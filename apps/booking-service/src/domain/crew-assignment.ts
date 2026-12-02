@@ -6,12 +6,17 @@ import { BookingError } from '../errors';
 import { PlanVisitWindow } from '../types/customer-plan.types';
 import {
   PACKAGE_VISIT_STATUS,
+  PackageVisitAssignmentHistoryRecord,
   PackageVisitRecord,
   PackageVisitStatus,
+  VISIT_ASSIGNMENT_EVENT,
+  VISIT_ASSIGNMENT_STATUS,
+  VisitAssignmentEvent,
 } from '../types/package-visit.types';
 import {
   appendScheduleHistory,
   commitmentSnapshot,
+  currentAssignmentSnapshot,
   visitCoversDate,
 } from './package-visit';
 import {
@@ -24,8 +29,8 @@ import {
 
 /** Planning gap between communities. Not a driving-time estimate. */
 export const DEFAULT_TRAVEL_BUFFER_MINUTES = 30;
-/** One TransactWrite covers the whole request. Larger groups are rejected. */
-export const MAX_ASSIGNMENT_VISITS = 25;
+/** Max visits per assign request. Each visit writes visit+history (+ shared idempotency) in one txn. */
+export const MAX_ASSIGNMENT_VISITS = 12;
 export const MAX_ASSIGNMENT_DAYS = 14;
 /** Inclusive manager commitment window for community range scheduling. */
 export const MAX_SCHEDULE_RANGE_DAYS = 7;
@@ -401,8 +406,9 @@ export function scheduleAndAssignVisit(input: {
   scheduleId: string;
   actorId: string;
   now: string;
+  staffIds?: string[];
 }): PackageVisitRecord {
-  const { visit, command, scheduleId, actorId, now } = input;
+  const { visit, command, scheduleId, actorId, now, staffIds = [] } = input;
   const action = visit.status === PACKAGE_VISIT_STATUS.SCHEDULED ? 'rescheduled' : 'scheduled';
   const next: PackageVisitRecord = {
     ...visit,
@@ -410,12 +416,16 @@ export function scheduleAndAssignVisit(input: {
     scheduleId,
     scheduleStartDate: command.scheduleStartDate,
     scheduleEndDate: command.scheduleEndDate,
+    // Keep materialized serviceDate; range commitment may widen the window.
+    serviceDate: visit.serviceDate ?? command.scheduleStartDate,
     visitWindowId: command.visitWindowId,
     communityId: command.communityId,
+    assignmentStatus: VISIT_ASSIGNMENT_STATUS.ASSIGNED,
     crewAssignment: {
       crewId: command.crewId,
       assignedAt: now,
       assignedBy: actorId,
+      assignedStaffIds: [...staffIds],
     },
     scheduleHistory: appendScheduleHistory(visit, {
       at: now,
@@ -437,6 +447,42 @@ export function scheduleAndAssignVisit(input: {
   // Range commitments do not keep an exact Availability slot.
   delete next.schedule;
   return next;
+}
+
+/** Builds the immutable assignment-history row for an assign / reassign / unassign. */
+export function buildAssignmentHistoryEntry(input: {
+  visit: PackageVisitRecord;
+  next: PackageVisitRecord;
+  eventId: string;
+  event: VisitAssignmentEvent;
+  actorId: string;
+  now: string;
+  scheduleId?: string;
+}): PackageVisitAssignmentHistoryRecord {
+  return {
+    visitId: input.visit.visitId,
+    planId: input.visit.planId,
+    vendorId: input.visit.vendorId,
+    eventId: input.eventId,
+    event: input.event,
+    at: input.now,
+    by: input.actorId,
+    from: currentAssignmentSnapshot(input.visit),
+    to: currentAssignmentSnapshot(input.next),
+    ...(input.scheduleId ? { scheduleId: input.scheduleId } : {}),
+  };
+}
+
+export function assignmentEventFor(
+  previous: PackageVisitRecord,
+  nextCrewId: string | null,
+): VisitAssignmentEvent {
+  const hadCrew = Boolean(previous.crewAssignment?.crewId);
+  if (!nextCrewId) return VISIT_ASSIGNMENT_EVENT.UNASSIGNED;
+  if (hadCrew && previous.crewAssignment!.crewId !== nextCrewId) {
+    return VISIT_ASSIGNMENT_EVENT.REASSIGNED;
+  }
+  return VISIT_ASSIGNMENT_EVENT.ASSIGNED;
 }
 
 export function assignmentConflicts(input: {
@@ -583,13 +629,16 @@ export function assignVisit(
   crewId: string,
   actorId: string,
   now: string,
+  staffIds: string[] = [],
 ): PackageVisitRecord {
   return {
     ...visit,
+    assignmentStatus: VISIT_ASSIGNMENT_STATUS.ASSIGNED,
     crewAssignment: {
       crewId,
       assignedAt: now,
       assignedBy: actorId,
+      assignedStaffIds: [...staffIds],
     },
     updatedAt: now,
     version: visit.version + 1,

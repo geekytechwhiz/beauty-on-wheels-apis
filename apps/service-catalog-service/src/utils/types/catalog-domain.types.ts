@@ -184,6 +184,10 @@ export interface OfferingVisitWindow {
     startTime?: string;
     /** Local HH:mm bound when not all-day. */
     endTime?: string;
+    /** Service weekdays for dated visit materialization. */
+    preferredDays?: Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'>;
+    /** IANA timezone for civil service dates. */
+    timezone?: string;
 }
 
 /**

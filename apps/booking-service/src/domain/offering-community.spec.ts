@@ -1,4 +1,22 @@
-import { assertOfferingCommunity } from './create-booking';
+import { assertOfferingCommunity, assertOnDemandOffering, isPackageOffering } from './create-booking';
+
+describe('assertOnDemandOffering', () => {
+  it('allows SERVICE offerings without billingPeriod', () => {
+    expect(isPackageOffering({ offeringType: 'SERVICE' })).toBe(false);
+    expect(() => assertOnDemandOffering({ offeringType: 'SERVICE' })).not.toThrow();
+  });
+
+  it('rejects PACKAGE and plan-only billingPeriod shape', () => {
+    expect(isPackageOffering({ offeringType: 'PACKAGE' })).toBe(true);
+    expect(isPackageOffering({ billingPeriod: 'oneTime' })).toBe(true);
+    expect(() => assertOnDemandOffering({ offeringType: 'PACKAGE' })).toThrow(
+      expect.objectContaining({ code: 'USE_CUSTOMER_PLAN', statusCode: 409 }),
+    );
+    expect(() => assertOnDemandOffering({ billingPeriod: 'monthly' })).toThrow(
+      expect.objectContaining({ code: 'USE_CUSTOMER_PLAN' }),
+    );
+  });
+});
 
 describe('assertOfferingCommunity', () => {
   it('requires an approved active mapping only when enforcement is on', () => {

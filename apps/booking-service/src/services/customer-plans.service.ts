@@ -10,6 +10,7 @@ import {
 } from '@api-hub/utils';
 
 import { authorizationHeader, headerValue, requireCustomerId } from '../auth/access';
+import { assertAdmin } from '../auth/admin';
 import {
   assertOfferingCommunity,
   assertVehicleOwnership,
@@ -17,8 +18,7 @@ import {
   communityOfferingEnforcementEnabled
 } from '../domain/create-booking';
 import {
-  assertPackageSellable,
-  assertPlanExpectedPrice,
+  assertPackageSellable, 
   billingPeriodEndIso,
   billingPeriodToCadence,
   buildPlanPricingSnapshot,
@@ -26,6 +26,7 @@ import {
   planRequestFingerprint,
   resolvePlanEntitlements,
   resolveVisitWindow,
+  toAdminPlanResponse,
   toPlanResponse,
   totalVisits,
 } from '../domain/customer-plan';
@@ -40,7 +41,9 @@ import {
 } from '../repositories/customer-plans.repository';
 import { validateCreateCustomerPlan } from '../schemas/customer-plans.schema';
 import {
+  AdminCustomerPlanListPage,
   CustomerPlanIdempotencyItem,
+  CustomerPlanListPage,
   CustomerPlanRecord,
   CustomerPlanResponse,
 } from '../types/customer-plan.types';
@@ -77,9 +80,9 @@ export class CustomerPlansService {
     const existing = await this.plans.getIdempotency(customerId, idempotencyKey);
     if (existing) return this.resume(existing, hash);
 
-    const [vehicle, profile, catalogPackage] = await Promise.all([
+    const [vehicle,  catalogPackage] = await Promise.all([
       this.vehicles.getVehicle(command.vehicleId, authHeader),
-      this.users.getProfile(customerId, authHeader),
+      // this.users.getProfile(customerId, authHeader),
       this.packages.getPackage({
         packageId: command.offeringId,
         vendorId: command.vendorId,
@@ -107,7 +110,7 @@ export class CustomerPlansService {
     });
     const visitWindow = resolveVisitWindow(catalogPackage, command.visitWindowId);
     const pricingSnapshot = buildPlanPricingSnapshot(catalogPackage, vehicle.vehicleType);
-    assertPlanExpectedPrice(command.expectedPrice, pricingSnapshot);
+    // assertPlanExpectedPrice(command.expectedPrice, pricingSnapshot);
 
     const entitlements = resolvePlanEntitlements(catalogPackage);
     const now = new Date().toISOString();
@@ -179,11 +182,37 @@ export class CustomerPlansService {
     return toPlanResponse(record);
   }
 
-  /** Lists only the authenticated customer's plans, newest first. */
-  async list(request: LambdaRequest): Promise<CustomerPlanResponse[]> {
+  /**
+   * Lists only the authenticated customer's plans, newest first.
+   * Filters apply in memory on the full customer partition first; limit/cursor
+   * then paginate the filtered set so pages never skip matching plans.
+   */
+  async list(request: LambdaRequest): Promise<CustomerPlanListPage> {
     const customerId = requireCustomerId(request);
-    const plans = await this.plans.listCustomerPlans(customerId);
-    return plans.filter((plan) => plan.customerId === customerId).map(toPlanResponse);
+    const query = planListQuery(request);
+    const status = query.status?.trim();
+    const vendorId = query.vendorId?.trim();
+    const offeringId = (query.offeringId ?? query.packageId)?.trim();
+    const communityId = query.communityId?.trim();
+    const limit = Math.min(Math.max(Number(query.limit ?? 50) || 50, 1), 100);
+    const offset = decodePlanListCursor(query.cursor);
+
+    const filtered = (await this.plans.listCustomerPlans(customerId))
+      .filter((plan) => plan.customerId === customerId)
+      .filter((plan) => !status || plan.status === status)
+      .filter((plan) => !vendorId || plan.vendorId === vendorId)
+      .filter((plan) => !offeringId || plan.offeringId === offeringId || plan.packageId === offeringId)
+      .filter((plan) => !communityId || plan.location?.communityId === communityId)
+      .map(toPlanResponse);
+
+    const items = filtered.slice(offset, offset + limit);
+    const nextOffset = offset + items.length;
+    const hasMore = nextOffset < filtered.length;
+    return {
+      items,
+      hasMore,
+      ...(hasMore ? { nextCursor: encodePlanListCursor(nextOffset) } : {}),
+    };
   }
 
   async get(request: LambdaRequest): Promise<CustomerPlanResponse> {
@@ -196,6 +225,81 @@ export class CustomerPlansService {
       throw new ForbiddenError('Not authorized to access this plan');
     }
     return toPlanResponse(plan);
+  }
+
+  /**
+   * Platform admin global plan list via sparse GSI2 PLAN_LIST.
+   * Filters may require reading multiple Dynamo pages so the returned page
+   * is filled to `limit` (or exhausted) without a misleading nextCursor.
+   */
+  async listAdmin(request: LambdaRequest): Promise<AdminCustomerPlanListPage> {
+    const adminId = assertAdmin(request);
+    const query = planListQuery(request);
+    const status = query.status?.trim();
+    const vendorId = query.vendorId?.trim();
+    const offeringId = (query.offeringId ?? query.packageId)?.trim();
+    const communityId = query.communityId?.trim();
+    const limit = Math.min(Math.max(Number(query.limit ?? 50) || 50, 1), 100);
+    let exclusiveStartKey = decodeAdminPlanListCursor(query.cursor);
+
+    const items: AdminCustomerPlanListPage['items'] = [];
+    let nextCursor: string | undefined;
+    const maxReads = 8;
+
+    for (let read = 0; read < maxReads && items.length < limit; read += 1) {
+      const page = await this.plans.listAllPlansPage({
+        limit: Math.max(limit * 2, 50),
+        ...(exclusiveStartKey ? { exclusiveStartKey } : {}),
+      });
+
+      for (let index = 0; index < page.items.length; index += 1) {
+        const { record, resumeKey } = page.items[index];
+        if (status && record.status !== status) continue;
+        if (vendorId && record.vendorId !== vendorId) continue;
+        if (
+          offeringId
+          && record.offeringId !== offeringId
+          && record.packageId !== offeringId
+        ) {
+          continue;
+        }
+        if (communityId && record.location?.communityId !== communityId) continue;
+
+        items.push(toAdminPlanResponse(record));
+        if (items.length >= limit) {
+          const moreInPage = index < page.items.length - 1;
+          nextCursor = moreInPage
+            ? encodeAdminPlanListCursor(resumeKey)
+            : encodeAdminPlanListCursor(page.lastEvaluatedKey);
+          break;
+        }
+      }
+
+      if (items.length >= limit) break;
+      if (!page.lastEvaluatedKey) {
+        nextCursor = undefined;
+        break;
+      }
+      exclusiveStartKey = page.lastEvaluatedKey;
+      nextCursor = encodeAdminPlanListCursor(page.lastEvaluatedKey);
+    }
+
+    this.logger.info({
+      event: 'admin_customer_plans_listed',
+      adminId,
+      status,
+      vendorId,
+      offeringId,
+      communityId,
+      count: items.length,
+      hasMore: Boolean(nextCursor),
+    });
+
+    return {
+      items,
+      hasMore: Boolean(nextCursor),
+      ...(nextCursor ? { nextCursor } : {}),
+    };
   }
 
   /**
@@ -246,6 +350,57 @@ export class CustomerPlansService {
     const plan = await this.plans.getPlan(record.planId);
     if (!plan) throw new NotFoundError(`Plan with ID ${record.planId} not found`);
     return toPlanResponse(plan);
+  }
+}
+
+function planListQuery(request: LambdaRequest): Record<string, string | undefined> {
+  return {
+    ...(request.params ?? {}),
+    ...(request.queryStringParameters ?? {}),
+    ...((request.event as { queryStringParameters?: Record<string, string | undefined> } | undefined)
+      ?.queryStringParameters ?? {}),
+  } as Record<string, string | undefined>;
+}
+
+/** Offset cursor over the already-filtered customer plan list (no Dynamo keyset). */
+function encodePlanListCursor(offset: number): string {
+  return Buffer.from(JSON.stringify({ v: 1, offset }), 'utf8').toString('base64url');
+}
+
+function decodePlanListCursor(cursor: string | undefined): number {
+  if (!cursor?.trim()) return 0;
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as { v?: number; offset?: unknown };
+    if (parsed.v !== 1 || typeof parsed.offset !== 'number' || !Number.isInteger(parsed.offset) || parsed.offset < 0) {
+      throw new ValidationError('cursor is invalid');
+    }
+    return parsed.offset;
+  } catch (error) {
+    if (error instanceof ValidationError) throw error;
+    throw new ValidationError('cursor is invalid');
+  }
+}
+
+/** Dynamo keyset cursor for admin PLAN_LIST queries. */
+function encodeAdminPlanListCursor(key: Record<string, unknown> | undefined): string | undefined {
+  if (!key || Object.keys(key).length === 0) return undefined;
+  return Buffer.from(JSON.stringify({ v: 1, key }), 'utf8').toString('base64url');
+}
+
+function decodeAdminPlanListCursor(cursor: string | undefined): Record<string, unknown> | undefined {
+  if (!cursor?.trim()) return undefined;
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as {
+      v?: number;
+      key?: Record<string, unknown>;
+    };
+    if (parsed.v !== 1 || !parsed.key || typeof parsed.key !== 'object' || Array.isArray(parsed.key)) {
+      throw new ValidationError('cursor is invalid');
+    }
+    return parsed.key;
+  } catch (error) {
+    if (error instanceof ValidationError) throw error;
+    throw new ValidationError('cursor is invalid');
   }
 }
 

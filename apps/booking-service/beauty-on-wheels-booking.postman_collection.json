@@ -140,32 +140,6 @@
             "description": "Update details of an existing booking (only allowed in CREATED, CONFIRMED, or PENDING states)."
           },
           "response": []
-        },
-        {
-          "name": "Cancel Booking (DELETE)",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/bookings/:bookingId",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "bookings",
-                ":bookingId"
-              ],
-              "variable": [
-                {
-                  "key": "bookingId",
-                  "value": "b7b0b6bb-f529-4d64-96ee-098765432101",
-                  "description": "The unique ID of the booking to cancel/delete"
-                }
-              ]
-            },
-            "description": "Cancel the booking (only allowed in CREATED, CONFIRMED, or PENDING states)."
-          },
-          "response": []
         }
       ]
     },

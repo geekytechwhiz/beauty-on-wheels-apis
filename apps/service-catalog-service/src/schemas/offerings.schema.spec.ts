@@ -26,7 +26,14 @@ const validCreate = {
     },
   ],
   visitWindows: [
-    { visitWindowId: 'morning', label: 'Morning', startTime: '08:00', endTime: '12:00' },
+    {
+      visitWindowId: 'morning',
+      label: 'Morning',
+      startTime: '08:00',
+      endTime: '12:00',
+      preferredDays: ['MON', 'WED', 'FRI'],
+      timezone: 'Asia/Kolkata',
+    },
   ],
   status: 'published',
 };
@@ -45,14 +52,51 @@ describe('offerings schema', () => {
     const result = validateCreateOffering(
       request({
         ...validCreate,
+        status: 'draft',
         visitWindows: [
-          { visitWindowId: 'morning', label: 'Morning', startTime: '08:00', endTime: '12:00' },
-          { visitWindowId: 'anytime', label: 'Anytime', allDay: true },
+          {
+            visitWindowId: 'morning',
+            label: 'Morning',
+            startTime: '08:00',
+            endTime: '12:00',
+            preferredDays: ['MON', 'THU'],
+            timezone: 'Asia/Kolkata',
+          },
+          {
+            visitWindowId: 'anytime',
+            label: 'Anytime',
+            allDay: true,
+            preferredDays: ['SAT', 'SUN'],
+            timezone: 'Asia/Kolkata',
+          },
         ],
       }),
     );
     expect(result.visitWindows).toHaveLength(2);
-    expect(result.visitWindows?.[1]).toMatchObject({ visitWindowId: 'anytime', allDay: true });
+    expect(result.visitWindows?.[0]).toMatchObject({
+      visitWindowId: 'morning',
+      preferredDays: ['MON', 'THU'],
+      timezone: 'Asia/Kolkata',
+    });
+    expect(result.visitWindows?.[1]).toMatchObject({
+      visitWindowId: 'anytime',
+      allDay: true,
+      preferredDays: ['SAT', 'SUN'],
+      timezone: 'Asia/Kolkata',
+    });
+  });
+
+  it('rejects published offerings whose visitWindows omit preferredDays', () => {
+    expect(() =>
+      validateCreateOffering(
+        request({
+          ...validCreate,
+          visitWindows: [
+            { visitWindowId: 'morning', label: 'Morning', startTime: '08:00', endTime: '12:00' },
+          ],
+        }),
+      ),
+    ).toThrow(/preferredDays/);
   });
 
   it('rejects missing vendorId or categoryId', () => {

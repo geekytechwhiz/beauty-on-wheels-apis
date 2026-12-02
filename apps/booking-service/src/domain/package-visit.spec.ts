@@ -1,13 +1,16 @@
 import {
+  assertVisitTransition,
   computeVisitProgress,
   earliestConfirmedServiceDate,
   enrichVisitFromPlan,
   materializePackageVisits,
   operationalSnapshot,
   planVisitSlotDemand,
+  resolveAssignmentStatus,
   validityEndsAt,
   visitCoversDate,
   visitHasDatedCommitment,
+  visitIndexDate,
 } from './package-visit';
 import { CustomerPlanRecord } from '../types/customer-plan.types';
 import { PACKAGE_VISIT_STATUS, PackageVisitRecord } from '../types/package-visit.types';
@@ -34,7 +37,14 @@ const plan = {
     { name: 'Interior', serviceKey: 'interior-wash', categoryId: 'cat', visitsPerPeriod: 1, durationMinutes: 45 },
   ],
   visitWindowId: 'morning',
-  visitWindow: { visitWindowId: 'morning', label: 'Morning' },
+  visitWindow: {
+    visitWindowId: 'morning',
+    label: 'Morning',
+    preferredDays: ['MON', 'WED', 'FRI'],
+    timezone: 'Asia/Kolkata',
+    startTime: '08:00',
+    endTime: '12:00',
+  },
   location: { fulfilmentType: 'community', communityId: 'c1' },
   pricingSnapshot: {
     totalAmount: 1999,
@@ -73,7 +83,9 @@ describe('package visit domain', () => {
     });
   });
 
-  it('materializes one visit per entitlement unit', () => {
+  it('materializes dated SCHEDULED visits with UNASSIGNED assignment state', () => {
+    // 2026-01-01 00:00Z = 2026-01-01 Asia/Kolkata (Thu). preferredDays MON/WED/FRI →
+    // first three: Fri 2, Mon 5, Wed 7 January.
     const visits = materializePackageVisits({ plan, now: '2026-01-01T00:00:00.000Z' });
     expect(visits).toHaveLength(3);
     expect(visits.map((v) => v.serviceId)).toEqual([
@@ -81,21 +93,59 @@ describe('package visit domain', () => {
       'exterior-wash',
       'interior-wash',
     ]);
-    expect(visits.every((v) => v.status === PACKAGE_VISIT_STATUS.UNSCHEDULED)).toBe(true);
+    expect(visits.every((v) => v.status === PACKAGE_VISIT_STATUS.SCHEDULED)).toBe(true);
+    expect(visits.every((v) => v.assignmentStatus === 'UNASSIGNED')).toBe(true);
+    expect(visits.every((v) => v.crewAssignment === undefined)).toBe(true);
+    expect(visits.map((v) => v.serviceDate)).toEqual([
+      '2026-01-02',
+      '2026-01-05',
+      '2026-01-07',
+    ]);
     expect(visits[2].durationMinutes).toBe(45);
     expect(visits[0].ordinal).toBe(1);
     expect(visits[2].ordinal).toBe(3);
   });
 
-   
+  it('rejects materialization when preferredDays are missing', () => {
+    expect(() => materializePackageVisits({
+      plan: {
+        ...plan,
+        visitWindow: { visitWindowId: 'morning', label: 'Morning' },
+      },
+      now: '2026-01-01T00:00:00.000Z',
+    })).toThrow(/preferredDays/);
+  });
+
+  it('indexes and covers serviceDate without treating createdAt as the visit date', () => {
+    const [visit] = materializePackageVisits({ plan, now: '2026-01-01T00:00:00.000Z' });
+    expect(visitIndexDate(visit)).toBe(visit.serviceDate);
+    expect(visitIndexDate(visit)).not.toBe(visit.createdAt.slice(0, 10));
+    expect(visitCoversDate(visit, visit.serviceDate!)).toBe(true);
+  });
+
+  it('treats legacy visits without assignmentStatus as UNASSIGNED or ASSIGNED from crew', () => {
+    const [base] = materializePackageVisits({ plan, now: '2026-01-01T00:00:00.000Z' });
+    const legacyUnassigned = { ...base };
+    delete legacyUnassigned.assignmentStatus;
+    expect(resolveAssignmentStatus(legacyUnassigned)).toBe('UNASSIGNED');
+    expect(resolveAssignmentStatus({
+      ...legacyUnassigned,
+      crewAssignment: { crewId: 'crew-1', assignedAt: '2026-01-02T00:00:00.000Z', assignedBy: 'owner-1' },
+    })).toBe('ASSIGNED');
+  });
+
   it('computes progress without double-counting completed entitlements', () => {
     const base = materializePackageVisits({ plan, now: '2026-01-01T00:00:00.000Z' });
     const visits: PackageVisitRecord[] = [
       { ...base[0], status: 'COMPLETED', entitlementConsumed: true },
-      { ...base[1], status: 'SCHEDULED', schedule: {
-        date: '2026-01-02', startTime: '09:00', timezone: 'Asia/Kolkata', branchId: 'b1', durationMinutes: 30,
-      } },
-      { ...base[2], status: 'UNSCHEDULED' },
+      { ...base[1], status: 'SCHEDULED' },
+      {
+        ...base[2],
+        status: 'UNSCHEDULED',
+        serviceDate: undefined,
+        scheduleStartDate: undefined,
+        scheduleEndDate: undefined,
+      },
     ];
     const progress = computeVisitProgress(visits);
     expect(progress.totalVisits).toBe(3);
@@ -133,8 +183,19 @@ describe('package visit domain', () => {
 
   describe('earliestConfirmedServiceDate', () => {
     it('returns undefined when no confirmed slots exist', () => {
-      const visits = materializePackageVisits({ plan, now: '2026-01-01T00:00:00.000Z' });
+      const visits = materializePackageVisits({ plan, now: '2026-01-01T00:00:00.000Z' }).map((visit) => {
+        const next = { ...visit, status: PACKAGE_VISIT_STATUS.UNSCHEDULED as const };
+        delete next.serviceDate;
+        delete next.scheduleStartDate;
+        delete next.scheduleEndDate;
+        return next;
+      });
       expect(earliestConfirmedServiceDate(visits)).toBeUndefined();
+    });
+
+    it('uses the earliest serviceDate from materialized visits', () => {
+      const visits = materializePackageVisits({ plan, now: '2026-01-01T00:00:00.000Z' });
+      expect(earliestConfirmedServiceDate(visits)).toBe('2026-01-02');
     });
 
     it('uses the earliest exact slot civil date, not confirmation order', () => {
@@ -142,6 +203,9 @@ describe('package visit domain', () => {
       expect(earliestConfirmedServiceDate([
         {
           ...a,
+          serviceDate: undefined,
+          scheduleStartDate: undefined,
+          scheduleEndDate: undefined,
           status: 'SCHEDULED',
           schedule: {
             date: '2026-11-29',
@@ -153,6 +217,9 @@ describe('package visit domain', () => {
         },
         {
           ...b,
+          serviceDate: undefined,
+          scheduleStartDate: undefined,
+          scheduleEndDate: undefined,
           status: 'SCHEDULED',
           schedule: {
             date: '2026-11-28',
@@ -162,7 +229,13 @@ describe('package visit domain', () => {
             durationMinutes: 30,
           },
         },
-        { ...c, status: 'UNSCHEDULED' },
+        {
+          ...c,
+          status: 'UNSCHEDULED',
+          serviceDate: undefined,
+          scheduleStartDate: undefined,
+          scheduleEndDate: undefined,
+        },
       ])).toBe('2026-11-28');
     });
 
@@ -172,6 +245,9 @@ describe('package visit domain', () => {
         {
           ...a,
           status: 'CANCELLED',
+          serviceDate: undefined,
+          scheduleStartDate: undefined,
+          scheduleEndDate: undefined,
           schedule: {
             date: '2026-11-20',
             startTime: '09:00',
@@ -183,6 +259,7 @@ describe('package visit domain', () => {
         {
           ...b,
           status: 'SCHEDULED',
+          serviceDate: undefined,
           scheduleStartDate: '2026-11-28',
           scheduleEndDate: '2026-11-30',
         },
@@ -266,6 +343,21 @@ describe('package visit domain', () => {
         ],
       });
       expect(demand).toBe(200);
+    });
+  });
+
+  describe('assertVisitTransition', () => {
+    it('allows SCHEDULED lifecycle and rejects terminal-state transitions', () => {
+      expect(() => assertVisitTransition(PACKAGE_VISIT_STATUS.SCHEDULED, PACKAGE_VISIT_STATUS.IN_PROGRESS)).not.toThrow();
+      expect(() => assertVisitTransition(PACKAGE_VISIT_STATUS.SCHEDULED, PACKAGE_VISIT_STATUS.SCHEDULED)).not.toThrow();
+      expect(() => assertVisitTransition(PACKAGE_VISIT_STATUS.UNSCHEDULED, PACKAGE_VISIT_STATUS.SCHEDULED)).not.toThrow();
+      expect(() => assertVisitTransition(PACKAGE_VISIT_STATUS.BLOCKED, PACKAGE_VISIT_STATUS.SCHEDULED)).not.toThrow();
+      expect(() => assertVisitTransition(PACKAGE_VISIT_STATUS.COMPLETED, PACKAGE_VISIT_STATUS.CANCELLED)).toThrow(
+        expect.objectContaining({ code: 'INVALID_VISIT_TRANSITION', statusCode: 409 }),
+      );
+      expect(() => assertVisitTransition(PACKAGE_VISIT_STATUS.IN_PROGRESS, PACKAGE_VISIT_STATUS.MISSED)).toThrow(
+        expect.objectContaining({ code: 'INVALID_VISIT_TRANSITION' }),
+      );
     });
   });
 });

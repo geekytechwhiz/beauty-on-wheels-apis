@@ -203,8 +203,16 @@ export class PlatformPackagesService {
     if (target === 'published') await this.assertPublishable(current);
     const now = this.now();
     const actor = approvalActor(request);
+    const visitWindows =
+      target === 'published' && current.visitWindows
+        ? current.visitWindows.map((window) => ({
+            ...window,
+            timezone: window.timezone?.trim() || 'Asia/Kolkata',
+          }))
+        : current.visitWindows;
     const next: PlatformPackageRecord = {
       ...current,
+      ...(visitWindows === undefined ? {} : { visitWindows }),
       status: target,
       version: current.version + 1,
       ...(target === 'published'
@@ -233,9 +241,9 @@ export class PlatformPackagesService {
     //   throw new ConflictError(
     //     'Sales-control version conflict. Refresh and retry.',
     //   );
-    // if (input.enabled) {
-    //   await this.assertSalesPrerequisites(packageId, communityId, input);
-    // }
+    if (input.enabled) {
+      await this.assertSalesPrerequisites(packageId, communityId, input);
+    }
     const now = this.now();
     const vendorId = input.fulfilmentVendorIds[0];
     const sales: PlatformPackageSalesControl = {
@@ -446,8 +454,21 @@ export class PlatformPackagesService {
   }
   private async assertPublishable(record: PlatformPackageRecord) {
     await this.assertCategories(record);
-    if (!record.includedServices.length || !record.vehiclePricing.length)
+    if (!record.includedServices.length || !record.vehiclePricing.length) {
       throw new ConflictError('Package is incomplete and cannot be published');
+    }
+    if (!record.visitWindows?.length) {
+      throw new ConflictError(
+        'Published packages require visitWindows with preferredDays',
+      );
+    }
+    for (const window of record.visitWindows) {
+      if (!window.preferredDays?.length) {
+        throw new ConflictError(
+          `visitWindow ${window.visitWindowId} requires preferredDays before publish`,
+        );
+      }
+    }
   }
   /**
    * Opening checkout requires an active community, approved vendor coverage, and

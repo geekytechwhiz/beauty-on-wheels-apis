@@ -1,16 +1,14 @@
+import { CatalogPackage } from '../integrations/catalog.client';
 import {
   assertPackageSellable,
-  assertPlanExpectedPrice,
   billingPeriodEndIso,
   billingPeriodToCadence,
-  buildPlanPricingSnapshot,
   deriveEntitlements,
   resolvePlanEntitlements,
   resolveVehiclePrice,
   resolveVisitWindow,
-  totalVisits,
+  totalVisits
 } from './customer-plan';
-import { CatalogPackage } from '../integrations/catalog.client';
 
 const pkg: CatalogPackage = {
   id: 'pkg_1',
@@ -30,7 +28,14 @@ const pkg: CatalogPackage = {
     { name: 'svc_b', categoryId: 'cat', visitsPerPeriod: 3, durationMinutes: 25 },
   ],
   visitWindows: [
-    { visitWindowId: 'morning', label: 'Morning', startTime: '08:00', endTime: '12:00' },
+    {
+      visitWindowId: 'morning',
+      label: 'Morning',
+      startTime: '08:00',
+      endTime: '12:00',
+      preferredDays: ['MON', 'WED'],
+      timezone: 'Asia/Kolkata',
+    },
     { visitWindowId: 'anytime', label: 'Anytime', allDay: true },
   ],
   items: [
@@ -65,19 +70,7 @@ describe('customer plan domain', () => {
     })).toEqual([{ serviceId: 'exterior-wash', quantity: 8 }]);
   });
 
-  it('snapshots the vehicle-matched catalog integer price without rescaling', () => {
-    expect(buildPlanPricingSnapshot(pkg, 'SUV')).toMatchObject({
-      totalAmount: 2499,
-      totalMinor: 2499,
-      currency: 'INR',
-      packageId: 'pkg_1',
-      offeringId: 'pkg_1',
-      vehicleType: 'SUV',
-      durationMinutes: 200,
-    });
-    expect(() => assertPlanExpectedPrice({ totalMinor: 2499, currency: 'inr' }, buildPlanPricingSnapshot(pkg, 'SUV'))).not.toThrow();
-    expect(() => assertPlanExpectedPrice({ totalMinor: 249900, currency: 'INR' }, buildPlanPricingSnapshot(pkg, 'SUV'))).toThrow();
-  });
+ 
 
   it('rejects unsupported vehicle types, ambiguous prices, and missing visit windows', () => {
     expect(() => resolveVehiclePrice(pkg, 'BIKE')).toThrow(/not supported/);
@@ -91,8 +84,14 @@ describe('customer plan domain', () => {
       },
       'SEDAN',
     )).toThrow(/more than one offering price/);
-    expect(resolveVisitWindow(pkg, 'morning')).toMatchObject({ visitWindowId: 'morning', startTime: '08:00' });
+    expect(resolveVisitWindow(pkg, 'morning')).toMatchObject({
+      visitWindowId: 'morning',
+      startTime: '08:00',
+      preferredDays: ['MON', 'WED'],
+      timezone: 'Asia/Kolkata',
+    });
     expect(() => resolveVisitWindow(pkg, 'evening')).toThrow(/not offered/);
+    expect(() => resolveVisitWindow(pkg, 'anytime')).toThrow(/preferredDays/);
   });
 
   it('maps billing period to cadence and computes period end from first-job start', () => {

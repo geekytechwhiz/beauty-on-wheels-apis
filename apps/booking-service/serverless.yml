@@ -1194,6 +1194,72 @@
                   createdAt: '2026-10-28T11:00:00.000Z'
                   updatedAt: '2026-10-28T11:05:00.000Z'
                   activatedAt: '2026-10-28T11:05:00.000Z'
+        - name: AdminCustomerPlan
+          description: >
+            Admin view of a CustomerPlan. Same fields as CustomerPlan plus customerId
+            for cross-customer ops reads. Optimistic-lock version stays server-side.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  planId:
+                    type: string
+                  customerId:
+                    type: string
+                  offeringId:
+                    type: string
+                  packageId:
+                    type: string
+                  packageName:
+                    type: string
+                  vendorId:
+                    type: string
+                  vehicleId:
+                    type: string
+                  vehicleType:
+                    type: string
+                  status:
+                    type: string
+                    enum: [PENDING_PAYMENT, AWAITING_FIRST_JOB, ACTIVE]
+                  paymentStatus:
+                    type: string
+                    enum: [PENDING, PAID]
+                  billingPeriod:
+                    type: string
+                    enum: [oneTime, weekly, monthly, yearly]
+                  cadence:
+                    type: string
+                    enum: [WEEKLY, BIWEEKLY, MONTHLY, YEARLY, ONE_TIME]
+                  remainingVisits:
+                    type: integer
+                  autoRenew:
+                    type: boolean
+                  firstJobId:
+                    type: string
+                  createdAt:
+                    type: string
+                  updatedAt:
+                    type: string
+                  activatedAt:
+                    type: string
+        - name: AdminCustomerPlanPage
+          description: Paginated admin CustomerPlan list envelope.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, hasMore]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                  hasMore:
+                    type: boolean
+                  nextCursor:
+                    type: string
+                    description: Opaque Dynamo keyset cursor for the next page
         - name: BookingChangeRequest
           description: Preview or commit a provider/service change on an owned PENDING_PAYMENT or CONFIRMED booking.
           content:
@@ -1728,32 +1794,35 @@
                     type: string
 
 
-    deletebookingid:
-      handler: src/handlers/bookingsHandler.handleDeletebookingid
+    postconfirm:
+      handler: src/handlers/bookingsHandler.handlePostconfirm
       events:
         - http:
-            path: /bookings/{bookingId}
-            method: delete
+            path: /bookings/{bookingId}/confirm
+            method: post
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
-            summary: "Cancel booking"
+            summary: "Confirm booking (channel compatibility)"
+            description: "WhatsApp/channel adapter: CREATED or PENDING → CONFIRMED without marking payment PAID. Idempotent when already CONFIRMED. PENDING_PAYMENT must use payment confirm routes. Owner or platform admin."
             swaggerTags:
               - Bookings
             responseData:
-              204:
-                description: "Cancelled"
+              200:
+                description: "Confirmed"
             documentation:
-              summary: Cancel booking
-              description: Cancel booking
+              summary: Confirm booking (channel compatibility)
+              description: "WhatsApp/channel adapter: CREATED or PENDING → CONFIRMED without marking payment PAID. Idempotent when already CONFIRMED. PENDING_PAYMENT must use payment confirm routes. Owner or platform admin."
               tags:
                 - Bookings
               methodResponses:
-                - statusCode: "204"
+                - statusCode: "200"
                   responseBody:
-                    description: Cancelled
-                - statusCode: "400"
+                    description: Confirmed
+                  responseModels:
+                    application/json: Booking
+                - statusCode: "409"
                   responseBody:
-                    description: Request failed
+                    description: Payment confirmation required or invalid transition
                   responseModels:
                     application/json: ErrorResponse
               pathParams:
@@ -1953,6 +2022,7 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Cancel booking"
+            description: "Canonical cancel route for ON_DEMAND bookings (replaces DELETE /bookings/{bookingId}). Customer owner only."
             swaggerTags:
               - Bookings
             responseData:
@@ -1960,7 +2030,7 @@
                 description: "Cancelled"
             documentation:
               summary: Cancel booking
-              description: Cancel booking
+              description: "Canonical cancel route for ON_DEMAND bookings (replaces DELETE /bookings/{bookingId}). Customer owner only."
               tags:
                 - Bookings
               methodResponses:
@@ -2121,6 +2191,103 @@
                     description: All bookings
                   responseModels:
                     application/json: BookingPage
+                - statusCode: "403"
+                  responseBody:
+                    description: Administrator access required
+                  responseModels:
+                    application/json: ErrorResponse
+
+    getadmincustomerplans:
+      handler: src/handlers/customer-plans.handleListAdminCustomerPlans
+      events:
+        - http:
+            path: /admin/customer-plans
+            method: get
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Admin list customer plans"
+            description: "Platform admin only. Lists CustomerPlan purchase records via sparse GSI2 PLAN_LIST. Filters (status, vendorId, offeringId/packageId, communityId) apply with multi-page reads so pagination stays correct. Operational visit work uses PackageVisit APIs."
+            swaggerTags:
+              - Customer Plans
+            queryStringParameters:
+              status:
+                required: false
+                type: string
+                description: Filter by CustomerPlan status
+              vendorId:
+                required: false
+                type: string
+                description: Filter by fulfilment vendorId
+              offeringId:
+                required: false
+                type: string
+                description: Filter by catalog offeringId
+              packageId:
+                required: false
+                type: string
+                description: Alias of offeringId
+              communityId:
+                required: false
+                type: string
+                description: Filter by plan location.communityId
+              limit:
+                required: false
+                type: string
+                description: Page size 1-100 (default 50)
+              cursor:
+                required: false
+                type: string
+                description: Opaque Dynamo keyset cursor from a prior page
+            responseData:
+              200:
+                description: "Paginated admin customer plans"
+            documentation:
+              summary: Admin list customer plans
+              description: Platform admin only. Queries sparse GSI2 PLAN_LIST for the global CustomerPlan index. Response items include customerId.
+              tags:
+                - Customer Plans
+              queryParams:
+                - name: status
+                  description: Filter by CustomerPlan status
+                  required: false
+                  schema:
+                    type: string
+                - name: vendorId
+                  description: Filter by fulfilment vendorId
+                  required: false
+                  schema:
+                    type: string
+                - name: offeringId
+                  description: Filter by catalog offeringId
+                  required: false
+                  schema:
+                    type: string
+                - name: packageId
+                  description: Alias of offeringId
+                  required: false
+                  schema:
+                    type: string
+                - name: communityId
+                  description: Filter by plan location.communityId
+                  required: false
+                  schema:
+                    type: string
+                - name: limit
+                  description: Page size 1-100 (default 50)
+                  required: false
+                  schema:
+                    type: string
+                - name: cursor
+                  description: Opaque Dynamo keyset cursor
+                  required: false
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Paginated admin customer plans
+                  responseModels:
+                    application/json: AdminCustomerPlanPage
                 - statusCode: "403"
                   responseBody:
                     description: Administrator access required
@@ -2393,23 +2560,86 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "List my customer plans"
-            description: "Lists plans owned by the authenticated customer."
+            description: "Lists plans owned by the authenticated customer. Filters (status, vendorId, offeringId/packageId, communityId) apply in memory on the customer partition, then limit/cursor paginate the filtered set."
             swaggerTags:
               - Customer Plans
+            queryStringParameters:
+              status:
+                required: false
+                type: string
+                description: Filter by CustomerPlan status
+              vendorId:
+                required: false
+                type: string
+                description: Filter by fulfilment vendorId
+              offeringId:
+                required: false
+                type: string
+                description: Filter by catalog offeringId
+              packageId:
+                required: false
+                type: string
+                description: Alias of offeringId
+              communityId:
+                required: false
+                type: string
+                description: Filter by plan location.communityId
+              limit:
+                required: false
+                type: string
+                description: Page size 1-100 (default 50)
+              cursor:
+                required: false
+                type: string
+                description: Opaque pagination cursor from a prior page
             responseData:
               200:
-                description: "List my customer plans"
+                description: "Paginated customer plans"
             documentation:
               summary: List my customer plans
-              description: Lists plans owned by the authenticated customer.
+              description: Lists plans owned by the authenticated customer. Filters apply before pagination.
               tags:
                 - Customer Plans
+              queryParams:
+                - name: status
+                  description: Filter by CustomerPlan status
+                  required: false
+                  schema:
+                    type: string
+                - name: vendorId
+                  description: Filter by fulfilment vendorId
+                  required: false
+                  schema:
+                    type: string
+                - name: offeringId
+                  description: Filter by catalog offeringId
+                  required: false
+                  schema:
+                    type: string
+                - name: packageId
+                  description: Alias of offeringId
+                  required: false
+                  schema:
+                    type: string
+                - name: communityId
+                  description: Filter by plan location.communityId
+                  required: false
+                  schema:
+                    type: string
+                - name: limit
+                  description: Page size 1-100 (default 50)
+                  required: false
+                  schema:
+                    type: string
+                - name: cursor
+                  description: Opaque pagination cursor
+                  required: false
+                  schema:
+                    type: string
               methodResponses:
                 - statusCode: "200"
                   responseBody:
-                    description: List my customer plans
-                  responseModels:
-                    application/json: CustomerPlan
+                    description: Paginated customer plans
                 - statusCode: "400"
                   responseBody:
                     description: Request failed

@@ -1,11 +1,15 @@
 import {
   assignmentConflicts,
+  assignmentEventFor,
+  buildAssignmentHistoryEntry,
   consensusInterval,
   parseAssignmentCommand,
+  scheduleAndAssignVisit,
   travelWarningsFor,
   windowInterval,
   workloadFor,
 } from './crew-assignment';
+import { PackageVisitRecord, VISIT_ASSIGNMENT_STATUS } from '../types/package-visit.types';
 
 const night = windowInterval({ visitWindowId: 'night', label: 'Night', startTime: '18:00', endTime: '21:00' }, 'night');
 const morning = windowInterval({ visitWindowId: 'morning', label: 'Morning', startTime: '06:00', endTime: '09:00' }, 'morning');
@@ -152,5 +156,68 @@ describe('crew assignment rules', () => {
       slot(),
       slot({ visitWindowId: 'late', interval: { known: true, allDay: false, startMinute: 21 * 60, endMinute: 22 * 60 } }),
     ], 30)).toEqual([]);
+  });
+
+  it('classifies assign / reassign / unassign history events and snapshots staff ids', () => {
+    const base = {
+      visitId: 'visit-1',
+      planId: 'plan-1',
+      customerId: 'customer-1',
+      vendorId: 'vendor-1',
+      communityId: 'community-1',
+      visitWindowId: 'night',
+      serviceId: 'exterior',
+      serviceName: 'Exterior',
+      sequence: 1,
+      ordinal: 1,
+      status: 'SCHEDULED',
+      serviceDate: '2026-10-30',
+      scheduleStartDate: '2026-10-30',
+      scheduleEndDate: '2026-10-30',
+      assignmentStatus: VISIT_ASSIGNMENT_STATUS.UNASSIGNED,
+      durationMinutes: 20,
+      scheduleHistory: [],
+      entitlementConsumed: false,
+      version: 1,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      updatedAt: '2026-10-01T00:00:00.000Z',
+    } as PackageVisitRecord;
+
+    const assigned = scheduleAndAssignVisit({
+      visit: base,
+      command: {
+        scheduleStartDate: '2026-10-30',
+        scheduleEndDate: '2026-11-02',
+        communityId: 'community-1',
+        visitWindowId: 'night',
+        crewId: 'crew-1',
+        visitIds: ['visit-1'],
+        replaceExisting: false,
+      },
+      scheduleId: 'SCH-1',
+      actorId: 'owner-1',
+      now: '2026-10-30T04:00:00.000Z',
+      staffIds: ['staff-1', 'staff-2'],
+    });
+    expect(assignmentEventFor(base, 'crew-1')).toBe('ASSIGNED');
+    expect(assigned.assignmentStatus).toBe('ASSIGNED');
+    expect(assigned.crewAssignment?.assignedStaffIds).toEqual(['staff-1', 'staff-2']);
+    expect(buildAssignmentHistoryEntry({
+      visit: base,
+      next: assigned,
+      eventId: 'idem-1#visit-1',
+      event: 'ASSIGNED',
+      actorId: 'owner-1',
+      now: '2026-10-30T04:00:00.000Z',
+      scheduleId: 'SCH-1',
+    })).toMatchObject({
+      eventId: 'idem-1#visit-1',
+      event: 'ASSIGNED',
+      from: { status: 'UNASSIGNED', crewId: null },
+      to: { status: 'ASSIGNED', crewId: 'crew-1', assignedStaffIds: ['staff-1', 'staff-2'] },
+    });
+
+    expect(assignmentEventFor(assigned, 'crew-2')).toBe('REASSIGNED');
+    expect(assignmentEventFor(assigned, null)).toBe('UNASSIGNED');
   });
 });

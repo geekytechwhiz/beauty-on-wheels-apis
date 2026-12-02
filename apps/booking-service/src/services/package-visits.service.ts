@@ -13,6 +13,7 @@ import { headerValue } from '../auth/access';
 import {
   VisitActor,
   assertCustomerOrVendorForPlan,
+  assertVendorManager,
   assertVendorStaffForPlan,
   resolveVisitActor,
 } from '../auth/visit-access';
@@ -359,7 +360,7 @@ export class PackageVisitsService {
 
     const visit = await this.requireVisit(plan.planId, visitId);
     if (visit.status === PACKAGE_VISIT_STATUS.CANCELLED) return toVisitResponse(visit);
-    //assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.CANCELLED);
+    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.CANCELLED);
 
     const allocationId = visit.schedule?.allocationId ?? (visit.schedule ? visit.visitId : undefined);
     if (allocationId) await this.releaseQuietly(allocationId);
@@ -424,7 +425,7 @@ export class PackageVisitsService {
         false,
       );
     }
-    //assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.BLOCKED);
+    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.BLOCKED);
 
     const now = new Date().toISOString();
     const next: PackageVisitRecord = {
@@ -469,7 +470,17 @@ export class PackageVisitsService {
 
     const visit = await this.requireVisit(plan.planId, visitId);
     if (visit.status === PACKAGE_VISIT_STATUS.SCHEDULED) return toVisitResponse(visit);
-    //assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.SCHEDULED);
+    // Unblock is BLOCKED → SCHEDULED only (UNSCHEDULED → SCHEDULED is schedule/crew).
+    if (visit.status !== PACKAGE_VISIT_STATUS.BLOCKED) {
+      throw new BookingError(
+        'INVALID_VISIT_TRANSITION',
+        `Cannot transition visit from ${visit.status} to ${PACKAGE_VISIT_STATUS.SCHEDULED}`,
+        409,
+        'status',
+        false,
+      );
+    }
+    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.SCHEDULED);
 
     const now = new Date().toISOString();
     const next: PackageVisitRecord = {
@@ -525,7 +536,7 @@ export class PackageVisitsService {
     if (visit.status === PACKAGE_VISIT_STATUS.IN_PROGRESS) {
       return { response: toVisitResponse(visit), idempotent: true };
     }
-    //assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.IN_PROGRESS);
+    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.IN_PROGRESS);
 
     const next: PackageVisitRecord = {
       ...visit,
@@ -608,7 +619,7 @@ export class PackageVisitsService {
       assertReplayMatches(visit, input);
       return { response: toVisitResponse(visit), idempotent: true };
     }
-    //assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.COMPLETED);
+    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.COMPLETED);
     await this.assertNoBlockingIssues(visit.visitId);
     await this.assertEvidenceUploaded(visit, input.evidenceObjectKeys ?? []);
 
@@ -689,7 +700,7 @@ export class PackageVisitsService {
     if (visit.status === PACKAGE_VISIT_STATUS.MISSED) {
       return { response: toVisitResponse(visit), idempotent: true };
     }
-    //assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.MISSED);
+    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.MISSED);
     const elapsed = windowElapsed({
       now,
       // Exact slot date, or the last day of a range commitment.

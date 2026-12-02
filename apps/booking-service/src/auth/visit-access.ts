@@ -66,6 +66,15 @@ export function assertVendorStaffForPlan(
   }
 }
 
+/** Block/unblock and similar manager-only visit ops. */
+export function assertVendorManager(
+  actor: VisitActor,
+): asserts actor is Extract<VisitActor, { kind: 'vendor' }> {
+  if (actor.kind !== 'vendor' || !actor.isManager) {
+    throw new ForbiddenError('Only vendor managers may perform this action');
+  }
+}
+
 function stringClaim(claims: Record<string, unknown>, ...keys: string[]): string | undefined {
   for (const key of keys) {
     const value = claims[key];

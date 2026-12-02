@@ -33,7 +33,14 @@ const plan: CustomerPlanRecord = {
   entitlements: [{ serviceId: 'svc', quantity: 3 }],
   includedServices: [{ name: 'svc', categoryId: 'cat', visitsPerPeriod: 3, durationMinutes: 30 }],
   visitWindowId: 'morning',
-  visitWindow: { visitWindowId: 'morning', label: 'Morning', startTime: '09:00', endTime: '12:00' },
+  visitWindow: {
+    visitWindowId: 'morning',
+    label: 'Morning',
+    startTime: '09:00',
+    endTime: '12:00',
+    preferredDays: ['MON', 'WED', 'FRI'],
+    timezone: 'Asia/Kolkata',
+  },
   location: { fulfilmentType: 'community', communityId: 'comm_1' },
   pricingSnapshot: {
     totalAmount: 1999,
@@ -162,6 +169,7 @@ describe('CustomerPlanPaymentsService', () => {
       planId: 'plan-1',
       paymentId: 'pay-id-1',
       dailyWindow: { startTime: '09:00', endTime: '12:00' },
+      preferredDays: ['MONDAY', 'WEDNESDAY', 'FRIDAY'],
     });
     expect(result.status).toBe('PAID');
     expect(plans.createVisitsIfAbsent).toHaveBeenCalled();
@@ -188,7 +196,12 @@ describe('CustomerPlanPaymentsService', () => {
         version: 2,
         firstJobId: expect.any(String),
         autoRenew: false,
-        visitProgress: expect.objectContaining({ totalVisits: 3, unscheduledVisits: 3 }),
+        visitProgress: expect.objectContaining({
+          totalVisits: 3,
+          scheduledVisits: 3,
+          unscheduledVisits: 0,
+        }),
+        scheduleState: 'COMPLETE',
       }),
       1,
     );

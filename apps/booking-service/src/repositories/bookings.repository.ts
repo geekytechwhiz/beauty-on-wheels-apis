@@ -277,6 +277,8 @@ export class BookingsRepository extends BaseRepository {
    * One-time VendorBooking lookups use GSI1SK = BOOKING#{date}#...
    * Both share GSI1PK = VENDOR#{vendorId}; this list returns both prefixes so
    * GET /vendors/{vendorId}/bookings matches what operators see in the console.
+   * First-job Bookings with planId are excluded from the BOOKING# branch —
+   * PackageVisit projections are the operational source of truth.
    */
   async getVendorBookings(vendorId: string): Promise<Booking[]> {
     const gsi1pk = `VENDOR#${vendorId}`;
@@ -288,7 +290,9 @@ export class BookingsRepository extends BaseRepository {
     const fromVisits = visitItems.map((item) =>
       BookingsMapper.packageVisitToBookingProjection(item),
     );
-    const fromBookings = bookingItems.map((item) => BookingsMapper.toDomain(item));
+    const fromBookings = bookingItems
+      .filter((item) => !item.planId?.trim())
+      .map((item) => BookingsMapper.toDomain(item));
 
     // Newest-first: prefer updatedAt/createdAt when present.
     return [...fromVisits, ...fromBookings].sort((a, b) => {

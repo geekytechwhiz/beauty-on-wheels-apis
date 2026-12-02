@@ -75,13 +75,72 @@ export interface PackageVisitScheduleHistoryEntry {
 }
 
 /**
+ * Current crew assignment status on a visit.
+ * Lifecycle `status` (SCHEDULED, …) is separate — assigning a crew does not change it.
+ */
+export const VISIT_ASSIGNMENT_STATUS = {
+  UNASSIGNED: 'UNASSIGNED',
+  ASSIGNED: 'ASSIGNED',
+} as const;
+
+export type VisitAssignmentStatus =
+  (typeof VISIT_ASSIGNMENT_STATUS)[keyof typeof VISIT_ASSIGNMENT_STATUS];
+
+/**
  * Crew assigned to this scheduled visit.
- * Staff membership is not stored here. It is read from Vendor Service at assignment time.
+ * Staff IDs may be snapshotted at assignment time; Vendor Service remains source of truth
+ * for mutable crew/staff details.
  */
 export interface PackageVisitCrewAssignment {
   crewId: string;
   assignedAt: string;
   assignedBy: string;
+  /** Active staff IDs on the crew at assignment time. Absent on legacy rows. */
+  assignedStaffIds?: string[];
+}
+
+/** Immutable assignment-history event kinds. */
+export const VISIT_ASSIGNMENT_EVENT = {
+  INITIALIZED: 'INITIALIZED',
+  ASSIGNED: 'ASSIGNED',
+  REASSIGNED: 'REASSIGNED',
+  UNASSIGNED: 'UNASSIGNED',
+} as const;
+
+export type VisitAssignmentEvent =
+  (typeof VISIT_ASSIGNMENT_EVENT)[keyof typeof VISIT_ASSIGNMENT_EVENT];
+
+/** Snapshot of assignment state written into history rows. */
+export interface VisitAssignmentSnapshot {
+  status: VisitAssignmentStatus;
+  crewId: string | null;
+  assignedStaffIds: string[];
+  assignedAt?: string | null;
+  assignedBy?: string | null;
+}
+
+/**
+ * Append-only assignment history item (same table, PK VISIT#{visitId}).
+ * eventId is stable for idempotency (e.g. INITIALIZED, or the HTTP Idempotency-Key).
+ */
+export interface PackageVisitAssignmentHistoryRecord {
+  visitId: string;
+  planId: string;
+  vendorId: string;
+  eventId: string;
+  event: VisitAssignmentEvent;
+  at: string;
+  by: string;
+  from?: VisitAssignmentSnapshot;
+  to: VisitAssignmentSnapshot;
+  /** Optional correlation with a bulk schedule action. */
+  scheduleId?: string;
+}
+
+export interface PackageVisitAssignmentHistoryDdbItem extends PackageVisitAssignmentHistoryRecord {
+  PK: string;
+  SK: string;
+  entityType: 'PackageVisitAssignmentHistory';
 }
 
 /**
@@ -150,6 +209,11 @@ export interface PackageVisitRecord {
   ordinal: number;
   status: PackageVisitStatus;
   durationMinutes: number;
+  /**
+   * Civil service date for this occurrence (community IANA timezone).
+   * Never derived from createdAt. Absent on visits materialized before dated creation.
+   */
+  serviceDate?: string;
   schedule?: PackageVisitSchedule;
   /**
    * Shared id for visits scheduled together in one manager bulk action.
@@ -163,6 +227,11 @@ export interface PackageVisitRecord {
   scheduleStartDate?: string;
   scheduleEndDate?: string;
   scheduleHistory: PackageVisitScheduleHistoryEntry[];
+  /**
+   * Explicit current assignment status. Legacy rows without this field are treated as
+   * ASSIGNED when crewAssignment is present, otherwise UNASSIGNED.
+   */
+  assignmentStatus?: VisitAssignmentStatus;
   /** Present only while this visit is assigned to a vendor crew. Cleared on cancel and reschedule. */
   crewAssignment?: PackageVisitCrewAssignment;
   /** When true, remainingVisits / entitlement accounting already applied. */

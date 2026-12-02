@@ -28,6 +28,8 @@ export interface PlatformPackageVisitWindow {
   allDay?: boolean;
   startTime?: string;
   endTime?: string;
+  preferredDays?: Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'>;
+  timezone?: string;
 }
 
 export interface PlatformPackageRecord {

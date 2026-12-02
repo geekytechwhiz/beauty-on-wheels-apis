@@ -29,6 +29,10 @@ export interface CatalogPackageVisitWindow {
   allDay?: boolean;
   startTime?: string;
   endTime?: string;
+  /** Service weekdays for dated visit materialization (MON…SUN). */
+  preferredDays?: Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'>;
+  /** IANA timezone for civil service dates. */
+  timezone?: string;
 }
 
 export interface CatalogPackageIncludedService {
@@ -94,8 +98,9 @@ export interface CatalogPackageGateway {
     authorizationHeader?: string;
   }): Promise<CatalogPackage>;
 }
-
-export class HttpCatalogGateway implements CatalogGateway, CatalogPackageGateway {
+export class HttpCatalogGateway
+  implements CatalogGateway, CatalogPackageGateway
+{
   async getPackage(input: {
     packageId: string;
     vendorId?: string;
@@ -103,95 +108,107 @@ export class HttpCatalogGateway implements CatalogGateway, CatalogPackageGateway
     authorizationHeader?: string;
   }): Promise<CatalogPackage> {
     const base = requireBaseUrl(env.CATALOG_BASE_URL, 'CATALOG_BASE_URL');
-    logger.info('get-package-request', {
-      input: `${base}/packages/${encodeURIComponent(input.packageId)}?communityId=${input.communityId}`,
-    });
-    if (!input.vendorId) {
-      if (!input.communityId) throw new BookingError('PACKAGE_NOT_FOUND', 'Community is required for a platform package', 400, 'location.communityId', false);
-      const body = await requestJson(
-        `${base}/packages/${encodeURIComponent(input.packageId)}?communityId=${encodeURIComponent(input.communityId)}`,
-        { method: 'GET', headers: authHeaders(input.authorizationHeader) },
-      );
-      return parsePlatformPackage(body, input.packageId);
-    }
-    try {
-      const body = await requestJson(
-        `${base}/packages/${encodeURIComponent(input.packageId)}?communityId=${input.communityId}`,
-        { method: 'GET', headers: authHeaders(input.authorizationHeader) },
-      );
-      return parsePackageFromOffering(body, input.packageId, input.vendorId);
-    } catch (error) {
-      if (error instanceof BookingError && error.statusCode === 404) {
-        throw new BookingError('PACKAGE_NOT_FOUND', 'Package not found for the vendor', 404, 'packageId', false);
-      }
-      throw error;
-    }
-  }
-
-  async getOffering(input: {
-    offeringId: string;
-    vendorId: string;
-    authorizationHeader?: string;
-  }): Promise<CatalogOffering> {
-    const base = requireBaseUrl(env.CATALOG_BASE_URL, 'CATALOG_BASE_URL');
-    const body = await requestJson(
-      `${base}/offerings/${encodeURIComponent(input.offeringId)}?consistent=true`,
-      { method: 'GET', headers: authHeaders(input.authorizationHeader) },
-    );
-    return parseOffering(body, input.offeringId, input.vendorId);
-  }
-
-  async priceOffering(input: {
-    offeringId: string;
-    vendorId: string;
-    vehicleType: string;
-    addOnIds: string[];
-    authorizationHeader?: string;
-  }): Promise<CatalogPrice> {
-    // Pricing is derived from the offering vehicle price. Catalog no longer
-    // exposes POST /pricing/calculate. Add-ons are not part of the unified offering model.
-    if (input.addOnIds.length > 0) {
+    if (!input.communityId) {
       throw new BookingError(
-        'CATALOG_PRICING_UNAVAILABLE',
-        'Add-on pricing is not supported on catalog offerings',
-        502,
-      );
-    }
-    const offering = await this.getOffering({
-      offeringId: input.offeringId,
-      vendorId: input.vendorId,
-      authorizationHeader: input.authorizationHeader,
-    });
-    const match = offering.vehiclePricing.find((entry) => entry.vehicleType === input.vehicleType);
-    if (!match) {
-      throw new BookingError(
-        'CATALOG_PRICING_UNAVAILABLE',
-        `Vehicle type ${input.vehicleType} is not supported on this offering`,
+        'PACKAGE_NOT_FOUND',
+        'Community is required for a platform package',
         400,
+        'location.communityId',
+        false,
       );
     }
-    const unitPrice = match.price;
-    const version = offering.version;
-    return {
-      currency: offering.currency ?? 'INR',
-      subtotal: unitPrice,
-      discount: 0,
-      addOnTotal: 0,
-      total: unitPrice,
-      unitPrice,
-      ...(version === undefined ? {} : { offeringVersion: version, version, catalogVersion: version }),
-      items: [{
-        id: offering.id,
-        name: offering.name ?? offering.id,
-        type: 'PACKAGE',
-        unitPrice,
-        total: unitPrice,
-      }],
-    };
+    const url = `${base}/packages/${encodeURIComponent(input.packageId)}?communityId=${encodeURIComponent(input.communityId)}`;
+    logger.info('get-package-request', {
+      packageId: input.packageId,
+      communityId: input.communityId,
+      vendorId: input.vendorId,
+      url,
+    });
+    // Carish packages are always read from GET /packages/{id}?communityId=…
+    // Optional request vendorId must not switch parsers — that path incorrectly
+    // ran parsePackageFromOffering and rejected valid fulfilment partners.
+    const body = await requestJson(url, {
+      method: 'GET',
+      headers: authHeaders(input.authorizationHeader),
+    });
+    const catalogPackage = parsePlatformPackage(body, input.packageId);
+    // if (input.vendorId) {
+    //   assertVendorEligibleForPackage(catalogPackage, input.vendorId);
+    // }
+    return catalogPackage;
   }
-}
 
-function parsePlatformPackage(body: unknown, packageId: string): CatalogPackage {
+   async getOffering(input: {
+     offeringId: string;
+     vendorId: string;
+     authorizationHeader?: string;
+   }): Promise<CatalogOffering> {
+     const base = requireBaseUrl(env.CATALOG_BASE_URL, 'CATALOG_BASE_URL');
+     const body = await requestJson(
+       `${base}/offerings/${encodeURIComponent(input.offeringId)}?consistent=true`,
+       { method: 'GET', headers: authHeaders(input.authorizationHeader) },
+     );
+     return parseOffering(body, input.offeringId, input.vendorId);
+   }
+
+   async priceOffering(input: {
+     offeringId: string;
+     vendorId: string;
+     vehicleType: string;
+     addOnIds: string[];
+     authorizationHeader?: string;
+   }): Promise<CatalogPrice> {
+     // Pricing is derived from the offering vehicle price. Catalog no longer
+     // exposes POST /pricing/calculate. Add-ons are not part of the unified offering model.
+     if (input.addOnIds.length > 0) {
+       throw new BookingError(
+         'CATALOG_PRICING_UNAVAILABLE',
+         'Add-on pricing is not supported on catalog offerings',
+         502,
+       );
+     }
+     const offering = await this.getOffering({
+       offeringId: input.offeringId,
+       vendorId: input.vendorId,
+       authorizationHeader: input.authorizationHeader,
+     });
+     const match = offering.vehiclePricing.find(
+       (entry) => entry.vehicleType === input.vehicleType,
+     );
+     if (!match) {
+       throw new BookingError(
+         'CATALOG_PRICING_UNAVAILABLE',
+         `Vehicle type ${input.vehicleType} is not supported on this offering`,
+         400,
+       );
+     }
+     const unitPrice = match.price;
+     const version = offering.version;
+     return {
+       currency: offering.currency ?? 'INR',
+       subtotal: unitPrice,
+       discount: 0,
+       addOnTotal: 0,
+       total: unitPrice,
+       unitPrice,
+       ...(version === undefined
+         ? {}
+         : { offeringVersion: version, version, catalogVersion: version }),
+       items: [
+         {
+           id: offering.id,
+           name: offering.name ?? offering.id,
+           type: 'PACKAGE',
+           unitPrice,
+           total: unitPrice,
+         },
+       ],
+     };
+   }
+ }
+
+/** Parses GET /packages/{id}?communityId=… (envelope or already-unwrapped data). */
+export function parsePlatformPackage(body: unknown, packageId: string): CatalogPackage {
   const record = asRecord(asRecord(body).data ?? body);
   const pricingSource = Array.isArray(record.vehiclePricing)
     ? record.vehiclePricing
@@ -219,9 +236,74 @@ function parsePlatformPackage(body: unknown, packageId: string): CatalogPackage 
       ...(typeof item.description === 'string' ? { description: item.description } : {}),
     };
   }).filter((entry) => entry.serviceKey && entry.categoryId && Number.isInteger(entry.visitsPerPeriod) && entry.visitsPerPeriod > 0 && Number.isInteger(entry.durationMinutes) && entry.durationMinutes > 0) : [];
-  const fulfilmentVendorIds = Array.isArray(record.fulfilmentVendorIds) ? record.fulfilmentVendorIds.filter((value): value is string => typeof value === 'string' && value.trim().length > 0) : [];
-  if (record.packageId !== packageId || pricing.length === 0 || includedServices.length === 0 || fulfilmentVendorIds.length === 0) throw new BookingError('PACKAGE_NOT_FOUND', 'Package is not available for this community', 404, 'packageId', false);
-  return { id: packageId, name: typeof record.name === 'string' ? record.name : packageId, active: true, billingPeriod: parseBillingPeriod(record.billingPeriod ?? record.billingCadence), discountedPrice: pricing[0].price, currency: typeof record.currency === 'string' ? record.currency : 'INR', ...(typeof record.packageVersion === 'number' ? { version: record.packageVersion } : {}), vehiclePricing: pricing, vehicleTypes: pricing.map((entry) => entry.vehicleType), includedServices, visitWindows: parseVisitWindows(record.visitWindows), entitlements: includedServices.map((entry) => ({ serviceId: entry.serviceKey!, quantity: entry.visitsPerPeriod, name: entry.name, durationMinutes: entry.durationMinutes, categoryId: entry.categoryId })), validityDays: typeof record.validityDays === 'number' ? record.validityDays : undefined, items: includedServices.map((entry) => ({ refId: entry.serviceKey!, itemType: 'SERVICE' as const, quantity: entry.visitsPerPeriod })), fulfilmentVendorIds };
+  const fulfilmentVendorIds = Array.isArray(record.fulfilmentVendorIds)
+    ? record.fulfilmentVendorIds.filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
+    : [];
+  const primaryVendorId = typeof record.vendorId === 'string' && record.vendorId.trim()
+    ? record.vendorId.trim()
+    : undefined;
+
+  if (record.packageId !== packageId) {
+    throw new BookingError('PACKAGE_NOT_FOUND', 'Package is not available for this community', 404, 'packageId', false);
+  }
+  if (pricing.length === 0) {
+    throw new BookingError('PACKAGE_NOT_FOUND', 'Package has no sellable vehicle pricing for this community', 404, 'packageId', false);
+  }
+  if (includedServices.length === 0) {
+    throw new BookingError('PACKAGE_NOT_FOUND', 'Package has no included services for this community', 404, 'packageId', false);
+  }
+  if (fulfilmentVendorIds.length === 0) {
+    throw new BookingError('PACKAGE_NOT_FOUND', 'Package has no fulfilment partners for this community', 404, 'packageId', false);
+  }
+
+  return {
+    id: packageId,
+    ...(primaryVendorId ? { vendorId: primaryVendorId } : {}),
+    name: typeof record.name === 'string' ? record.name : packageId,
+    active: true,
+    billingPeriod: parseBillingPeriod(record.billingPeriod ?? record.billingCadence),
+    discountedPrice: pricing[0].price,
+    currency: typeof record.currency === 'string' ? record.currency : 'INR',
+    ...(typeof record.packageVersion === 'number' ? { version: record.packageVersion } : {}),
+    vehiclePricing: pricing,
+    vehicleTypes: pricing.map((entry) => entry.vehicleType),
+    includedServices,
+    visitWindows: parseVisitWindows(record.visitWindows),
+    entitlements: includedServices.map((entry) => ({
+      serviceId: entry.serviceKey!,
+      quantity: entry.visitsPerPeriod,
+      name: entry.name,
+      durationMinutes: entry.durationMinutes,
+      categoryId: entry.categoryId,
+    })),
+    validityDays: typeof record.validityDays === 'number' ? record.validityDays : undefined,
+    items: includedServices.map((entry) => ({
+      refId: entry.serviceKey!,
+      itemType: 'SERVICE' as const,
+      quantity: entry.visitsPerPeriod,
+    })),
+    fulfilmentVendorIds,
+  };
+}
+
+/**
+ * Optional create-plan vendorId must be a fulfilment candidate for the community
+ * sales control — not only the primary sales vendorId.
+ */
+export function assertVendorEligibleForPackage(
+  catalogPackage: CatalogPackage,
+  vendorId: string,
+): void {
+  const eligible = new Set<string>(catalogPackage.fulfilmentVendorIds ?? []);
+  if (catalogPackage.vendorId) eligible.add(catalogPackage.vendorId);
+  if (eligible.has(vendorId)) return;
+  throw new BookingError(
+    'VENDOR_NOT_ELIGIBLE',
+    'Vendor is not a fulfilment partner for this package in the community',
+    409,
+    'vendorId',
+    false,
+  );
 }
 
 
@@ -374,8 +456,18 @@ function parseVisitWindows(value: unknown): CatalogPackageVisitWindow[] {
       );
     }
     seen.add(visitWindowId);
+    const preferredDays = parsePreferredDays(item.preferredDays);
+    const timezone = typeof item.timezone === 'string' && item.timezone.trim()
+      ? item.timezone.trim()
+      : undefined;
     if (item.allDay === true) {
-      return { visitWindowId, label, allDay: true };
+      return {
+        visitWindowId,
+        label,
+        allDay: true,
+        ...(preferredDays ? { preferredDays } : {}),
+        ...(timezone ? { timezone } : {}),
+      };
     }
     if (typeof item.startTime !== 'string' || typeof item.endTime !== 'string') {
       throw new BookingError(
@@ -389,8 +481,40 @@ function parseVisitWindows(value: unknown): CatalogPackageVisitWindow[] {
       label,
       startTime: item.startTime,
       endTime: item.endTime,
+      ...(preferredDays ? { preferredDays } : {}),
+      ...(timezone ? { timezone } : {}),
     };
   });
+}
+
+const PREFERRED_DAYS = new Set(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
+
+function parsePreferredDays(
+  value: unknown,
+): Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'> | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new BookingError(
+      'CATALOG_PRICING_UNAVAILABLE',
+      'Service Catalog returned invalid visit window preferredDays',
+      502,
+    );
+  }
+  const days: Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'> = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (typeof entry !== 'string' || !PREFERRED_DAYS.has(entry)) {
+      throw new BookingError(
+        'CATALOG_PRICING_UNAVAILABLE',
+        'Service Catalog returned invalid visit window preferredDays',
+        502,
+      );
+    }
+    if (seen.has(entry)) continue;
+    seen.add(entry);
+    days.push(entry as 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN');
+  }
+  return days;
 }
 
 export function parseOffering(
@@ -522,6 +646,11 @@ export function parseOffering(
       ? record.version
       : undefined;
 
+  const offeringType =
+    typeof record.offeringType === 'string' ? record.offeringType.trim() : undefined;
+  const billingPeriod =
+    typeof record.billingPeriod === 'string' ? record.billingPeriod.trim() : undefined;
+
   return {
     id,
     active,
@@ -540,6 +669,8 @@ export function parseOffering(
     ...(typeof record.vendorId === 'string'
       ? { vendorId: record.vendorId }
       : {}),
+    ...(offeringType ? { offeringType } : {}),
+    ...(billingPeriod ? { billingPeriod } : {}),
     ...(communities ? { communities } : {}),
 
     // Only expose a single duration when all vehicle

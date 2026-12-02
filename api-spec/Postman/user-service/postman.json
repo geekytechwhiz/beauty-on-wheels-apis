@@ -1,11 +1,11 @@
 {
   "item": [
     {
-      "id": "b2d4d140-7ae6-48f5-b025-02cf975a2145",
+      "id": "eed3b000-7e0b-4bb3-976c-c4a5317b917f",
       "name": "users",
       "item": [
         {
-          "id": "0bc7dd81-7584-485a-9a81-5aeac20c2170",
+          "id": "955b77bd-1b4e-4c89-bd75-455c6b1a20af",
           "name": "Look up a user by phone",
           "request": {
             "name": "Look up a user by phone",
@@ -54,7 +54,7 @@
           },
           "response": [
             {
-              "id": "25bf2a1f-1dc0-4423-b9ce-6d656ce6b68c",
+              "id": "5f3ae935-0e4d-463b-8b35-f6554e652ece",
               "name": "Matching user",
               "originalRequest": {
                 "url": {
@@ -122,12 +122,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"string\",\n  \"phone\": \"string\",\n  \"status\": \"active\"\n}",
+              "body": "{\n  \"id\": \"string\",\n  \"phone\": \"string\",\n  \"status\": \"suspended\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "6fe1cfeb-4331-41fb-a75a-2cb865c364a2",
+              "id": "e7c89221-1236-4b90-9fbf-8185836ac33f",
               "name": "Phone is missing or not E.164",
               "originalRequest": {
                 "url": {
@@ -195,12 +195,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 9067,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 2409,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "ce62dbc8-a038-43ba-87e7-9cb048278827",
+              "id": "c382c0ef-7923-4b7d-9ae0-38fec95f455f",
               "name": "Caller is not a service principal or admin",
               "originalRequest": {
                 "url": {
@@ -268,12 +268,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "86b87a23-f1d4-4ab3-92e8-8057d196785b",
+              "id": "2a25102a-e642-43ef-a76d-48080ed1dbd4",
               "name": "No user for that phone",
               "originalRequest": {
                 "url": {
@@ -341,7 +341,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -352,11 +352,11 @@
           }
         },
         {
-          "id": "3accdc47-56cb-458f-a097-347c36bd3ccf",
+          "id": "9639d614-77d2-4da2-ba00-01cbc2813335",
           "name": "{userId}",
           "item": [
             {
-              "id": "8c380795-6a25-446e-ad61-327b4a0cc94b",
+              "id": "82ac3a9e-fd28-4e42-90ff-1f8812c48c30",
               "name": "Get user",
               "request": {
                 "name": "Get user",
@@ -406,7 +406,7 @@
               },
               "response": [
                 {
-                  "id": "a4ead61e-e8f4-4fc2-b73a-04aad7c23dd6",
+                  "id": "44ec71df-1e59-4942-a197-174d1f1cc2ce",
                   "name": "User",
                   "originalRequest": {
                     "url": {
@@ -482,7 +482,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "6aafc486-e909-47bc-beb4-d0d69cf38042",
+                  "id": "cfa3a2da-69b9-4307-9457-1d9a5b80ed50",
                   "name": "Caller cannot read this user",
                   "originalRequest": {
                     "url": {
@@ -553,12 +553,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "7b9046f1-69dc-4ff6-8850-0e8232516154",
+                  "id": "c2d950a0-2f93-401b-b890-54941bc6d7f0",
                   "name": "User not found",
                   "originalRequest": {
                     "url": {
@@ -629,7 +629,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -640,11 +640,11 @@
               }
             },
             {
-              "id": "05aa646d-377b-4bb2-a85e-d95b5cf7eddf",
+              "id": "5e412613-0c0f-4342-b817-e96ca565ea1f",
               "name": "addresses",
               "item": [
                 {
-                  "id": "a17b7bad-0d03-4cc0-b7dd-ef8e36b7efdc",
+                  "id": "de510674-63f2-48bd-b395-a8cb582a1686",
                   "name": "List addresses",
                   "request": {
                     "name": "List addresses",
@@ -695,7 +695,7 @@
                   },
                   "response": [
                     {
-                      "id": "034f471a-269c-4c50-9495-e16a9ab8aba8",
+                      "id": "b97765ae-4dac-41e0-9add-d7e1b1723161",
                       "name": "Address list",
                       "originalRequest": {
                         "url": {
@@ -767,12 +767,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"work\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": false\n    },\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"business\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": false\n    }\n  ]\n}",
+                      "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"business\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": false\n    },\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"home\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": false\n    }\n  ]\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "6241b79c-d34f-4664-add6-c999dbd4b184",
+                      "id": "741f6487-fcc1-4626-abbb-a9b5d53ffc57",
                       "name": "Caller cannot read these addresses",
                       "originalRequest": {
                         "url": {
@@ -844,12 +844,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "45a8b8fc-77a1-4f27-86db-5861eb841a9e",
+                      "id": "77129964-07f3-4082-8229-c6172d5eec1e",
                       "name": "Customer profile not found",
                       "originalRequest": {
                         "url": {
@@ -921,7 +921,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -932,7 +932,7 @@
                   }
                 },
                 {
-                  "id": "e0f15d18-2cd0-4a29-8ad4-8b97dfae40b8",
+                  "id": "b867f526-31cc-4310-b52e-d2afe5f25213",
                   "name": "Add address",
                   "request": {
                     "name": "Add address",
@@ -996,7 +996,7 @@
                   },
                   "response": [
                     {
-                      "id": "28c49c8e-d426-42b1-884c-8a03d385ef37",
+                      "id": "8fe3ecd1-581f-4211-93c1-286d805eb719",
                       "name": "Created address",
                       "originalRequest": {
                         "url": {
@@ -1076,12 +1076,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"work\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 4806.9913763633585,\n  \"longitude\": 6079.782264241402\n}",
+                      "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"business\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 1835.728583429408,\n  \"longitude\": 8932.81782142936\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "3c3ff699-e35c-4e67-bf59-1c53af7bc02a",
+                      "id": "0f8c2d66-d849-4af0-ac0f-1256b5cd588b",
                       "name": "Invalid address",
                       "originalRequest": {
                         "url": {
@@ -1161,12 +1161,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "4e921198-f2d3-45e9-a0f2-aac3f1e89041",
+                      "id": "d6a24d59-5fe2-4d74-a60d-4ce26f88b1c4",
                       "name": "Caller cannot add an address",
                       "originalRequest": {
                         "url": {
@@ -1246,12 +1246,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "9f464221-68df-471e-a0fb-8e915b659741",
+                      "id": "7505580d-9b88-42a5-8620-ec7982c412ec",
                       "name": "Customer profile not found",
                       "originalRequest": {
                         "url": {
@@ -1331,7 +1331,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -1342,11 +1342,11 @@
                   }
                 },
                 {
-                  "id": "08b8c406-8ecb-4770-9187-6f2c6a376863",
+                  "id": "c6ae2e78-7e7a-43e0-8a93-3db4108d7d0a",
                   "name": "{addressId}",
                   "item": [
                     {
-                      "id": "28b21827-fd0f-46a5-ba35-36edeeaa64e8",
+                      "id": "3415a336-b6a9-4a38-8e35-60827c8dc7ab",
                       "name": "Get address",
                       "request": {
                         "name": "Get address",
@@ -1405,7 +1405,7 @@
                       },
                       "response": [
                         {
-                          "id": "f110c5a5-0ebb-41fb-a83c-53c6e68f1d4e",
+                          "id": "4d159e17-e024-4f8e-8058-bc28b74f8f15",
                           "name": "Address",
                           "originalRequest": {
                             "url": {
@@ -1485,12 +1485,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"work\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 4806.9913763633585,\n  \"longitude\": 6079.782264241402\n}",
+                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"business\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 1835.728583429408,\n  \"longitude\": 8932.81782142936\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "203949dd-f9d4-4b17-b0de-d98f7ac1a1b0",
+                          "id": "e46df375-dc94-4070-95fc-512affb8f739",
                           "name": "Caller cannot read this address",
                           "originalRequest": {
                             "url": {
@@ -1570,12 +1570,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "6fdbc67a-1294-4b8f-b3f2-a6323f9415ab",
+                          "id": "da5a4bfb-8d17-400d-95a0-dcc67e7ba561",
                           "name": "Address or customer profile not found",
                           "originalRequest": {
                             "url": {
@@ -1655,7 +1655,7 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         }
@@ -1666,7 +1666,7 @@
                       }
                     },
                     {
-                      "id": "d8b2f635-5194-42d5-b308-1f2e4410c88b",
+                      "id": "47dc68eb-c001-4600-838d-65efce8171bc",
                       "name": "Update address",
                       "request": {
                         "name": "Update address",
@@ -1738,7 +1738,7 @@
                       },
                       "response": [
                         {
-                          "id": "9bed7e65-8d7e-46aa-bf06-ae604b6ccc61",
+                          "id": "f9d0fa44-afa7-46ea-9293-5b6b199ade81",
                           "name": "Updated address",
                           "originalRequest": {
                             "url": {
@@ -1826,12 +1826,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"work\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 4806.9913763633585,\n  \"longitude\": 6079.782264241402\n}",
+                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"business\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 1835.728583429408,\n  \"longitude\": 8932.81782142936\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "29b88a84-4f98-4d5f-9169-f76f1d9c2187",
+                          "id": "35d25911-a569-4942-80bd-19f827f058a9",
                           "name": "Caller cannot update this address",
                           "originalRequest": {
                             "url": {
@@ -1919,12 +1919,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "293f5f0b-b9c1-46b4-bdb8-c7258b1a6dc4",
+                          "id": "6afec5ea-1004-4b0a-a5d3-514e7c2ec439",
                           "name": "Address not found",
                           "originalRequest": {
                             "url": {
@@ -2012,7 +2012,7 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         }
@@ -2023,7 +2023,7 @@
                       }
                     },
                     {
-                      "id": "cf2239d1-6483-417a-96e8-03346010cee2",
+                      "id": "2e9b591d-acbb-441f-8eae-218fe3cd5024",
                       "name": "Delete address",
                       "request": {
                         "name": "Delete address",
@@ -2082,7 +2082,7 @@
                       },
                       "response": [
                         {
-                          "id": "aabdc318-1bd8-4231-acd9-1163bac7c8c9",
+                          "id": "237f08e0-ed6f-4b26-841e-7c17d95e8510",
                           "name": "Deleted",
                           "originalRequest": {
                             "url": {
@@ -2163,7 +2163,7 @@
                           "_postman_previewlanguage": "text"
                         },
                         {
-                          "id": "c7cc922d-d04c-4bc8-8999-8430e2dfb44d",
+                          "id": "a5d9b89c-2c12-48a8-a807-031753b622df",
                           "name": "Caller cannot delete this address",
                           "originalRequest": {
                             "url": {
@@ -2243,12 +2243,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "268b9547-05ca-4f5c-a094-bc0a48861b7f",
+                          "id": "6b4cb393-81a6-4dc7-a172-dafef8f47fc7",
                           "name": "Address not found",
                           "originalRequest": {
                             "url": {
@@ -2328,7 +2328,7 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         }
@@ -2345,11 +2345,11 @@
               "event": []
             },
             {
-              "id": "7131880d-1339-4eac-9f11-c17ddb6c7c6d",
+              "id": "5e254516-1119-4226-9638-dce8d172def2",
               "name": "preferences",
               "item": [
                 {
-                  "id": "e895fcfa-cdfb-4eaf-a945-0318e2133ead",
+                  "id": "3d6084e6-8390-4200-a649-3ce51c8c608a",
                   "name": "Get operational channel preferences",
                   "request": {
                     "name": "Get operational channel preferences",
@@ -2400,7 +2400,7 @@
                   },
                   "response": [
                     {
-                      "id": "df52f084-224e-4a95-988a-35e6571cbddf",
+                      "id": "e61d5b30-f910-4b1e-8689-9965d0e2c828",
                       "name": "Operational preferences",
                       "originalRequest": {
                         "url": {
@@ -2472,12 +2472,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"userId\": \"string\",\n  \"whatsapp\": false,\n  \"sms\": false,\n  \"email\": false,\n  \"push\": true,\n  \"language\": \"string\",\n  \"timezone\": \"string\",\n  \"updatedAt\": \"string\"\n}",
+                      "body": "{\n  \"userId\": \"string\",\n  \"whatsapp\": true,\n  \"sms\": true,\n  \"email\": false,\n  \"push\": true,\n  \"language\": \"string\",\n  \"timezone\": \"string\",\n  \"updatedAt\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "b01a7131-1462-49bf-8fdb-5cbafaa8be73",
+                      "id": "50b23491-78f2-4f57-9b62-dd46aceef280",
                       "name": "Caller cannot read these preferences",
                       "originalRequest": {
                         "url": {
@@ -2549,7 +2549,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -2560,7 +2560,7 @@
                   }
                 },
                 {
-                  "id": "565a6000-67dc-4a1f-9428-4af4037ea46a",
+                  "id": "299a3d64-c626-4a9b-ac0d-596b1cf639d3",
                   "name": "Replace operational channel preferences",
                   "request": {
                     "name": "Replace operational channel preferences",
@@ -2624,7 +2624,7 @@
                   },
                   "response": [
                     {
-                      "id": "1760ca18-805e-47ab-8db3-30a5342fc107",
+                      "id": "bb27ae1c-979c-4a6d-b115-06360bc14e7d",
                       "name": "Operational preferences",
                       "originalRequest": {
                         "url": {
@@ -2704,12 +2704,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"userId\": \"string\",\n  \"whatsapp\": false,\n  \"sms\": false,\n  \"email\": false,\n  \"push\": true,\n  \"language\": \"string\",\n  \"timezone\": \"string\",\n  \"updatedAt\": \"string\"\n}",
+                      "body": "{\n  \"userId\": \"string\",\n  \"whatsapp\": true,\n  \"sms\": true,\n  \"email\": false,\n  \"push\": true,\n  \"language\": \"string\",\n  \"timezone\": \"string\",\n  \"updatedAt\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "85f2220c-1a6e-4670-bdcb-821db4edacdf",
+                      "id": "5a10bcc1-3083-43fd-93a3-f678a4005c69",
                       "name": "Invalid preferences",
                       "originalRequest": {
                         "url": {
@@ -2789,12 +2789,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "6052001f-8706-4c0d-83f2-9d8b6c218d1d",
+                      "id": "4646e6cf-7f79-4ede-986b-7abc7ce70e11",
                       "name": "Caller cannot update these preferences",
                       "originalRequest": {
                         "url": {
@@ -2874,12 +2874,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "033316c9-2da7-44a5-b786-2e88dd2aac1d",
+                      "id": "92e880ea-99e5-4d82-9aee-fd055a08ebef",
                       "name": "Customer profile not found",
                       "originalRequest": {
                         "url": {
@@ -2959,7 +2959,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -2973,11 +2973,11 @@
               "event": []
             },
             {
-              "id": "2bd28ba5-fd06-4bc4-ae48-ee168218f5db",
+              "id": "d94e6818-420b-4555-8f55-701fe9d15db6",
               "name": "support-tickets",
               "item": [
                 {
-                  "id": "f3d7621d-2412-477d-8564-a11957e5388e",
+                  "id": "b43e2ec9-fea5-4688-8520-a6d8e4737129",
                   "name": "Submit support ticket",
                   "request": {
                     "name": "Submit support ticket",
@@ -3041,7 +3041,7 @@
                   },
                   "response": [
                     {
-                      "id": "11ca80f0-ef65-49d0-a893-77e0aae4d0ce",
+                      "id": "2b69ecb8-83df-471c-9d0a-6cc2d520745a",
                       "name": "Submit support ticket",
                       "originalRequest": {
                         "url": {
@@ -3121,12 +3121,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"PAYMENT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1952-06-30T07:53:40.717Z\",\n  \"bookingId\": \"string\"\n}",
+                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"ACCOUNT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1955-06-05T11:28:03.764Z\",\n  \"bookingId\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "70ec16e8-267d-494a-8c4a-ecebb9fbfe04",
+                      "id": "83420339-93ab-4d3e-9935-8de717e9c077",
                       "name": "Path userId does not match the authenticated user",
                       "originalRequest": {
                         "url": {
@@ -3206,7 +3206,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -3217,7 +3217,7 @@
                   }
                 },
                 {
-                  "id": "697b0946-8cb2-4e7b-bd18-fd79868ba9f4",
+                  "id": "31bcc294-9796-46c5-badb-b686dc1894bd",
                   "name": "List support tickets",
                   "request": {
                     "name": "List support tickets",
@@ -3268,7 +3268,7 @@
                   },
                   "response": [
                     {
-                      "id": "1b6b092d-5eb1-4878-b663-a63ab400df7e",
+                      "id": "465feeab-fe76-49ea-bf14-89d10f3ba914",
                       "name": "List support tickets",
                       "originalRequest": {
                         "url": {
@@ -3340,12 +3340,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"PAYMENT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1952-06-30T07:53:40.717Z\",\n  \"bookingId\": \"string\"\n}",
+                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"ACCOUNT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1955-06-05T11:28:03.764Z\",\n  \"bookingId\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "6525aa8b-15e3-4bf2-b2d3-9b545cae8e77",
+                      "id": "3fa58b9f-710a-486f-a53b-555d517d8cd1",
                       "name": "Path userId does not match the authenticated user",
                       "originalRequest": {
                         "url": {
@@ -3417,7 +3417,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -3428,7 +3428,7 @@
                   }
                 },
                 {
-                  "id": "82b81760-6cdc-4e22-858c-a4c7d3ed2c1d",
+                  "id": "c5691f54-a333-4d90-a2e6-297fc196f183",
                   "name": "Get support ticket",
                   "request": {
                     "name": "Get support ticket",
@@ -3487,7 +3487,7 @@
                   },
                   "response": [
                     {
-                      "id": "4ca41f93-0769-4e33-89eb-6ec24aa49bb5",
+                      "id": "afcb26fa-79a7-40db-9f77-50d9b30f3e83",
                       "name": "Get support ticket",
                       "originalRequest": {
                         "url": {
@@ -3567,12 +3567,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"PAYMENT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1952-06-30T07:53:40.717Z\",\n  \"bookingId\": \"string\"\n}",
+                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"ACCOUNT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1955-06-05T11:28:03.764Z\",\n  \"bookingId\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "a951984a-d7f8-4123-be36-f84f4d2ad628",
+                      "id": "82deb14f-6be8-4cb0-8fd1-a628f98f5459",
                       "name": "Path userId does not match the authenticated user",
                       "originalRequest": {
                         "url": {
@@ -3652,7 +3652,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -3672,11 +3672,11 @@
       "event": []
     },
     {
-      "id": "a93112fd-4091-41ed-9145-30a19bcf594e",
+      "id": "8f1f405d-1e19-4d77-b1e4-4d7fa0fda396",
       "name": "customers/{userId}",
       "item": [
         {
-          "id": "f1d1f242-c487-4313-ab1f-5436976a0eae",
+          "id": "b301c9e5-29d7-42be-8414-f6688180d0fb",
           "name": "Get customer profile",
           "request": {
             "name": "Get customer profile",
@@ -3726,7 +3726,7 @@
           },
           "response": [
             {
-              "id": "701dd864-0e63-41b7-bc76-6d2fd318e7b2",
+              "id": "5f23244f-9f74-412e-998f-0ad03656285c",
               "name": "Customer profile",
               "originalRequest": {
                 "url": {
@@ -3797,12 +3797,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"inactive\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 1862,\n  \"defaultAddressId\": \"string\"\n}",
+              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"active\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 2863,\n  \"defaultAddressId\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "c5764d27-6a58-444d-b675-f78591afffcc",
+              "id": "cfc4e756-23f5-4c24-81d2-f392e5c712d9",
               "name": "Caller cannot read this profile",
               "originalRequest": {
                 "url": {
@@ -3873,12 +3873,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "d55067d2-cdc3-4171-b78e-8819a2697cce",
+              "id": "59ed78f1-5bf2-4daf-a42a-c6fce3682c58",
               "name": "Customer profile not found",
               "originalRequest": {
                 "url": {
@@ -3949,7 +3949,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -3960,7 +3960,7 @@
           }
         },
         {
-          "id": "033d1e25-3e0c-4fbb-b8b5-39a0a9b4290c",
+          "id": "112620d7-01ea-42e7-a51c-487525f76985",
           "name": "Create or update customer profile",
           "request": {
             "name": "Create or update customer profile",
@@ -4023,7 +4023,7 @@
           },
           "response": [
             {
-              "id": "82c35a00-3896-49e9-aef6-8747d7ceeda3",
+              "id": "e0ec18bd-e8b9-47a5-a27e-f6a310e85ca5",
               "name": "Customer profile",
               "originalRequest": {
                 "url": {
@@ -4102,12 +4102,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"suspended\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 8465,\n  \"defaultAddressId\": \"string\"\n}",
+              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"active\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 5527,\n  \"defaultAddressId\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "2b0925c0-4711-4d95-bc0a-b26879e8060f",
+              "id": "e69b3550-eb5f-47f2-a525-b685c370838e",
               "name": "Invalid profile",
               "originalRequest": {
                 "url": {
@@ -4186,12 +4186,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "03717e33-77e8-42a0-bf49-08c1102e28e5",
+              "id": "439e4d8b-ee21-4249-8646-b05bec88c794",
               "name": "Caller cannot update this profile",
               "originalRequest": {
                 "url": {
@@ -4270,12 +4270,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "a174c473-b88a-4485-9d92-e95b296ceb56",
+              "id": "1be720b6-f900-49a6-ac0d-3fbd19ac6114",
               "name": "Phone number is already in use",
               "originalRequest": {
                 "url": {
@@ -4354,7 +4354,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -4365,11 +4365,11 @@
           }
         },
         {
-          "id": "cf51601f-c79a-4c89-aeb9-602f40d3a827",
+          "id": "cd3ea82a-f671-40a3-854a-bfd0803aaef7",
           "name": "communities",
           "item": [
             {
-              "id": "382114ec-6e33-42f0-99ba-dce05c128b13",
+              "id": "26e97366-4cfb-412e-a491-0e90f28e0d17",
               "name": "Get customer community membership",
               "request": {
                 "name": "Get customer community membership",
@@ -4420,7 +4420,7 @@
               },
               "response": [
                 {
-                  "id": "94a5bf29-890c-4600-9d98-7a1b10e768fe",
+                  "id": "7006b09c-f44c-46de-bc63-fbe03109a508",
                   "name": "Membership",
                   "originalRequest": {
                     "url": {
@@ -4497,7 +4497,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "33cfb93e-5e18-4470-be7f-b3922b0148c3",
+                  "id": "b46c38ee-09b1-498d-8f84-d1828e1d37b1",
                   "name": "Caller cannot read this membership",
                   "originalRequest": {
                     "url": {
@@ -4569,12 +4569,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "0585d656-4461-44aa-aabd-79f95cebca5f",
+                  "id": "0888aba5-8fb9-470b-aa30-f6e3f00880e6",
                   "name": "Customer profile not found",
                   "originalRequest": {
                     "url": {
@@ -4646,7 +4646,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -4657,7 +4657,7 @@
               }
             },
             {
-              "id": "fe57362e-4e56-4a16-ade1-00bc21f648b6",
+              "id": "f2748b0a-b833-4f9e-b685-f2e49954c725",
               "name": "Replace customer community membership",
               "request": {
                 "name": "Replace customer community membership",
@@ -4721,7 +4721,7 @@
               },
               "response": [
                 {
-                  "id": "99451cd7-6954-4b61-ad70-c4e37098611c",
+                  "id": "37c78b5b-6bb7-4378-88e3-aaa221872b96",
                   "name": "Membership",
                   "originalRequest": {
                     "url": {
@@ -4806,7 +4806,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "3853d66a-99d1-4039-81e5-9428ada9d2d3",
+                  "id": "0282d170-2fab-4038-be44-29474f6e143e",
                   "name": "Community is not active",
                   "originalRequest": {
                     "url": {
@@ -4886,12 +4886,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "6b1fc891-56a2-4f48-8b76-7e6290481143",
+                  "id": "a5898d86-a627-456b-ae77-718ab2fb2717",
                   "name": "Caller cannot update this membership",
                   "originalRequest": {
                     "url": {
@@ -4971,12 +4971,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "0b576756-66a1-4027-85d5-76481f09cde2",
+                  "id": "1ab3264c-eeb7-4b82-b17f-d11e0d5df5cd",
                   "name": "Customer profile or community not found",
                   "originalRequest": {
                     "url": {
@@ -5056,7 +5056,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -5073,11 +5073,11 @@
       "event": []
     },
     {
-      "id": "c547a1ec-175e-4062-88be-641ba57313e8",
+      "id": "ab43c30e-b460-4b46-b9fc-33f283afeb30",
       "name": "communities",
       "item": [
         {
-          "id": "c71d4401-b7f2-4549-9c9f-d64225abc916",
+          "id": "874e520f-86d0-4aeb-ba27-eb8f3218b6db",
           "name": "Create community",
           "request": {
             "name": "Create community",
@@ -5132,7 +5132,7 @@
           },
           "response": [
             {
-              "id": "116d099c-ff9a-4a30-a441-fb214e298b23",
+              "id": "34ff583f-992a-411c-9d55-8c94426cb52e",
               "name": "Community",
               "originalRequest": {
                 "url": {
@@ -5203,12 +5203,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"inactive\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"INDEPENDENT_HOUSES\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"1NrAI1ySGxdq@yZntCFPXfvCm.en\",\n  \"totalResidentialUnits\": 4763,\n  \"estimatedVehicleCount\": 454,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+              "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "965dd9c4-56e7-4fa6-bde9-a1b03ab56c7f",
+              "id": "98dedf76-ab09-4436-8710-4032d95bd913",
               "name": "Administrator access is required",
               "originalRequest": {
                 "url": {
@@ -5279,7 +5279,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -5290,7 +5290,7 @@
           }
         },
         {
-          "id": "7b197f42-e46e-4cce-a3bd-38407eb51911",
+          "id": "bc29555c-36d9-48bc-9db1-2860fbe5360b",
           "name": "List communities",
           "request": {
             "name": "List communities",
@@ -5370,7 +5370,7 @@
           },
           "response": [
             {
-              "id": "32b1bd58-0cbc-4514-9a45-64d72e961806",
+              "id": "4c24443e-d162-401a-a0ab-fbec90c612c8",
               "name": "Community list",
               "originalRequest": {
                 "url": {
@@ -5462,12 +5462,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"inactive\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"MIXED_RESIDENTIAL\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"R-fPE1D7EOJ@QiSVxNonfOIXtsCZjrZEhSx.eft\",\n      \"totalResidentialUnits\": 1017,\n      \"estimatedVehicleCount\": 1686,\n      \"leadSource\": \"FIELD_SCOUTING\",\n      \"intakeNotes\": \"string\"\n    },\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"active\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"APARTMENT_COMPLEX\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"3vKT3iHQJusuaB@HZCDlMlVHNkukllFqkJdwVVA.yzao\",\n      \"totalResidentialUnits\": 2001,\n      \"estimatedVehicleCount\": 501,\n      \"leadSource\": \"REFERRAL\",\n      \"intakeNotes\": \"string\"\n    }\n  ],\n  \"pagination\": {\n    \"nextCursor\": \"string\",\n    \"hasMore\": false,\n    \"total\": 6433,\n    \"totalAvailability\": \"unavailable\",\n    \"totalReason\": \"items.length is this page only. Exhaust nextCursor before counting active communities.\"\n  }\n}",
+              "body": "{\n  \"items\": [\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"inactive\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"INDEPENDENT_HOUSES\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"tAF32xX1VCY3@hLOHwDaFeTFtXedcmTHsYmiaBaH.zw\",\n      \"totalResidentialUnits\": 3154,\n      \"estimatedVehicleCount\": 3934,\n      \"leadSource\": \"OTHER\",\n      \"intakeNotes\": \"string\"\n    },\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"inactive\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"GATED_COMMUNITY\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"LSN@UkTIksUicntY.kep\",\n      \"totalResidentialUnits\": 5223,\n      \"estimatedVehicleCount\": 4605,\n      \"leadSource\": \"ASSOCIATION_OUTREACH\",\n      \"intakeNotes\": \"string\"\n    }\n  ],\n  \"pagination\": {\n    \"nextCursor\": \"string\",\n    \"hasMore\": false,\n    \"total\": 683,\n    \"totalAvailability\": \"unavailable\",\n    \"totalReason\": \"items.length is this page only. Exhaust nextCursor before counting active communities.\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "16ebaa03-69c1-4155-b961-91320a95927c",
+              "id": "52d4d8c5-5bd4-441c-9d9a-e39916a1b5a0",
               "name": "Authentication is required",
               "originalRequest": {
                 "url": {
@@ -5559,7 +5559,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -5570,11 +5570,11 @@
           }
         },
         {
-          "id": "f5d3e42c-7581-4a18-955d-88a0c2c49371",
+          "id": "886ffc17-7d33-4115-b194-cd19441960c1",
           "name": "{communityId}",
           "item": [
             {
-              "id": "8ca64bd7-aa7a-4ed3-870d-1df5e19b9d49",
+              "id": "49367328-68e9-4855-b911-a47700149db2",
               "name": "Get community",
               "request": {
                 "name": "Get community",
@@ -5624,7 +5624,7 @@
               },
               "response": [
                 {
-                  "id": "cafd29b4-d9c9-4327-b42b-441b2b339181",
+                  "id": "531eef14-69d3-4698-aa3e-91e0086cff9a",
                   "name": "Community",
                   "originalRequest": {
                     "url": {
@@ -5695,12 +5695,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"inactive\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"INDEPENDENT_HOUSES\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"1NrAI1ySGxdq@yZntCFPXfvCm.en\",\n  \"totalResidentialUnits\": 4763,\n  \"estimatedVehicleCount\": 454,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "68aaa7ab-4c40-4001-a33a-69d721d11ed1",
+                  "id": "7ed0c38d-7a62-4b80-9fa9-5865ab490a3c",
                   "name": "Authentication is required",
                   "originalRequest": {
                     "url": {
@@ -5771,12 +5771,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "262aaa37-37db-4b3c-ba0e-6028b90f3305",
+                  "id": "bf0b1d15-7b09-4df4-ad60-b3f81299c2bc",
                   "name": "Community not found",
                   "originalRequest": {
                     "url": {
@@ -5847,7 +5847,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -5858,7 +5858,7 @@
               }
             },
             {
-              "id": "ed466c5a-13bb-4725-b046-c56089ed6b83",
+              "id": "63be79ce-5d5b-40ba-9a56-41b88c519dbd",
               "name": "Update community",
               "request": {
                 "name": "Update community",
@@ -5921,7 +5921,7 @@
               },
               "response": [
                 {
-                  "id": "a60a5457-1a45-4ba3-96a3-d44ef2fdf596",
+                  "id": "3b40732d-b132-48f5-b3ac-ea329d43e467",
                   "name": "Community",
                   "originalRequest": {
                     "url": {
@@ -6000,12 +6000,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"inactive\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"INDEPENDENT_HOUSES\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"1NrAI1ySGxdq@yZntCFPXfvCm.en\",\n  \"totalResidentialUnits\": 4763,\n  \"estimatedVehicleCount\": 454,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "7149000c-812b-4e3e-b27d-b1682a8eb523",
+                  "id": "5f1a8eb8-d201-4da9-b20e-000e7f976ec9",
                   "name": "Administrator access is required",
                   "originalRequest": {
                     "url": {
@@ -6084,12 +6084,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "4af512e7-d375-46ab-85cf-6eb4dcb0e9b5",
+                  "id": "6c522a8c-a360-4cb1-a5b3-c75603007506",
                   "name": "Community not found",
                   "originalRequest": {
                     "url": {
@@ -6168,7 +6168,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -6179,7 +6179,7 @@
               }
             },
             {
-              "id": "4d92cbcb-995a-4ab2-8e32-034c4f9b46c5",
+              "id": "44226af1-c977-4b63-b6e4-8a06d88ee392",
               "name": "Deactivate community",
               "request": {
                 "name": "Deactivate community",
@@ -6229,7 +6229,7 @@
               },
               "response": [
                 {
-                  "id": "242fc8b3-fc3e-4361-b332-6864cd9cf13d",
+                  "id": "3a9015d6-a80e-408e-bcaa-631cbf407052",
                   "name": "Inactive community",
                   "originalRequest": {
                     "url": {
@@ -6300,12 +6300,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"inactive\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"INDEPENDENT_HOUSES\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"1NrAI1ySGxdq@yZntCFPXfvCm.en\",\n  \"totalResidentialUnits\": 4763,\n  \"estimatedVehicleCount\": 454,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "6507c43d-32ff-4d88-8b40-428c9c50f41f",
+                  "id": "1722e67c-b3bb-4c59-ba18-0347400ebc4f",
                   "name": "Administrator access is required",
                   "originalRequest": {
                     "url": {
@@ -6376,12 +6376,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "a07481da-986e-45db-950f-23f6bb4bd5e8",
+                  "id": "0ffad9da-f0a5-4157-9e4e-4f0f6b7501b9",
                   "name": "Community not found",
                   "originalRequest": {
                     "url": {
@@ -6452,7 +6452,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 8929,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -6505,7 +6505,7 @@
     ]
   },
   "info": {
-    "_postman_id": "94db9337-136f-4cf5-8f46-be773a67ab57",
+    "_postman_id": "135184b0-5945-41b4-849d-6ff8400f4e2a",
     "name": "Carish user-service API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": {

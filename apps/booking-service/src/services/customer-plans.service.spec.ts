@@ -39,7 +39,14 @@ const catalogPackage: CatalogPackage = {
     { name: 'svc_wax', categoryId: 'cat_detail', visitsPerPeriod: 1, durationMinutes: 25 },
   ],
   visitWindows: [
-    { visitWindowId: 'morning', label: 'Morning', startTime: '09:00', endTime: '12:00' },
+    {
+      visitWindowId: 'morning',
+      label: 'Morning',
+      startTime: '09:00',
+      endTime: '12:00',
+      preferredDays: ['MON', 'WED', 'FRI'],
+      timezone: 'Asia/Kolkata',
+    },
   ],
   items: [
     { refId: 'svc_wash', itemType: 'SERVICE', quantity: 2 },
@@ -76,7 +83,14 @@ function planRecord(overrides: Partial<CustomerPlanRecord> = {}): CustomerPlanRe
     entitlements: [{ serviceId: 'svc_wash', quantity: 2 }, { serviceId: 'svc_wax', quantity: 1 }],
     includedServices: catalogPackage.includedServices,
     visitWindowId: 'morning',
-    visitWindow: { visitWindowId: 'morning', label: 'Morning', startTime: '09:00', endTime: '12:00' },
+    visitWindow: {
+      visitWindowId: 'morning',
+      label: 'Morning',
+      startTime: '09:00',
+      endTime: '12:00',
+      preferredDays: ['MON', 'WED', 'FRI'],
+      timezone: 'Asia/Kolkata',
+    },
     location: { fulfilmentType: 'community', communityId: 'comm_1' },
     pricingSnapshot: {
       totalAmount: 1999,
@@ -109,6 +123,7 @@ describe('CustomerPlansService', () => {
       createPlan: jest.fn().mockImplementation(async (record: CustomerPlanRecord) => record),
       getPlan: jest.fn(),
       listCustomerPlans: jest.fn().mockResolvedValue([]),
+      listAllPlansPage: jest.fn().mockResolvedValue({ items: [] }),
       savePlan: jest.fn().mockImplementation(async (record: CustomerPlanRecord) => record),
     } as unknown as jest.Mocked<CustomerPlansRepository>;
     vehicles = { getVehicle: jest.fn().mockResolvedValue({ id: 'veh_1', userId: 'customer-1', vehicleType: 'SEDAN' }) };
@@ -219,7 +234,68 @@ describe('CustomerPlansService', () => {
     it('lists only the authenticated customer plans', async () => {
       plans.listCustomerPlans.mockResolvedValue([planRecord(), planRecord({ planId: 'plan-x', customerId: 'customer-2' })]);
       const result = await service.list(request());
-      expect(result.map((plan) => plan.planId)).toEqual(['plan-1']);
+      expect(result.items.map((plan) => plan.planId)).toEqual(['plan-1']);
+      expect(result.hasMore).toBe(false);
+    });
+
+    it('filters listed plans by status, vendorId, offeringId, and communityId before paging', async () => {
+      plans.listCustomerPlans.mockResolvedValue([
+        planRecord({ planId: 'plan-1', status: 'ACTIVE', vendorId: 'vendor_1', offeringId: 'pkg_a', packageId: 'pkg_a' }),
+        planRecord({
+          planId: 'plan-2',
+          status: 'PENDING_PAYMENT',
+          vendorId: 'vendor_2',
+          offeringId: 'pkg_b',
+          packageId: 'pkg_b',
+          location: { fulfilmentType: 'community', communityId: 'comm_2' },
+        }),
+      ]);
+      const byStatus = await service.list({
+        ...request(),
+        queryStringParameters: { status: 'ACTIVE' },
+      } as LambdaRequest);
+      expect(byStatus.items.map((plan) => plan.planId)).toEqual(['plan-1']);
+
+      const byVendor = await service.list({
+        ...request(),
+        queryStringParameters: { vendorId: 'vendor_2' },
+      } as LambdaRequest);
+      expect(byVendor.items.map((plan) => plan.planId)).toEqual(['plan-2']);
+
+      const byOffering = await service.list({
+        ...request(),
+        queryStringParameters: { packageId: 'pkg_a' },
+      } as LambdaRequest);
+      expect(byOffering.items.map((plan) => plan.planId)).toEqual(['plan-1']);
+
+      const byCommunity = await service.list({
+        ...request(),
+        queryStringParameters: { communityId: 'comm_2' },
+      } as LambdaRequest);
+      expect(byCommunity.items.map((plan) => plan.planId)).toEqual(['plan-2']);
+    });
+
+    it('paginates the filtered set with limit and cursor', async () => {
+      plans.listCustomerPlans.mockResolvedValue([
+        planRecord({ planId: 'plan-1', status: 'ACTIVE' }),
+        planRecord({ planId: 'plan-2', status: 'ACTIVE' }),
+        planRecord({ planId: 'plan-3', status: 'PENDING_PAYMENT' }),
+      ]);
+      const page1 = await service.list({
+        ...request(),
+        queryStringParameters: { status: 'ACTIVE', limit: '1' },
+      } as LambdaRequest);
+      expect(page1.items.map((plan) => plan.planId)).toEqual(['plan-1']);
+      expect(page1.hasMore).toBe(true);
+      expect(page1.nextCursor).toBeTruthy();
+
+      const page2 = await service.list({
+        ...request(),
+        queryStringParameters: { status: 'ACTIVE', limit: '1', cursor: page1.nextCursor },
+      } as LambdaRequest);
+      expect(page2.items.map((plan) => plan.planId)).toEqual(['plan-2']);
+      expect(page2.hasMore).toBe(false);
+      expect(page2.nextCursor).toBeUndefined();
     });
 
     it('gets an owned plan and forbids another customer', async () => {
@@ -231,6 +307,70 @@ describe('CustomerPlansService', () => {
     it('returns 404 when the plan is missing', async () => {
       plans.getPlan.mockResolvedValue(null);
       await expect(service.get(request(undefined, { planId: 'nope' }))).rejects.toMatchObject({ statusCode: 404 });
+    });
+  });
+
+  describe('listAdmin', () => {
+    function adminRequest(query: Record<string, string> = {}): LambdaRequest {
+      return {
+        queryStringParameters: query,
+        context: { authContext: { userId: 'admin-1', roles: ['admin'] } },
+      } as unknown as LambdaRequest;
+    }
+
+    it('rejects non-admin callers before querying', async () => {
+      await expect(service.listAdmin(request())).rejects.toMatchObject({ statusCode: 403 });
+      expect(plans.listAllPlansPage).not.toHaveBeenCalled();
+    });
+
+    it('lists plans with customerId and filters by status', async () => {
+      plans.listAllPlansPage.mockResolvedValue({
+        items: [
+          {
+            record: planRecord({ planId: 'plan-1', status: 'ACTIVE', customerId: 'c-1' }),
+            resumeKey: { PK: 'a', SK: 'a', GSI2PK: 'PLAN_LIST', GSI2SK: 'PLAN#1' },
+          },
+          {
+            record: planRecord({ planId: 'plan-2', status: 'PENDING_PAYMENT', customerId: 'c-2' }),
+            resumeKey: { PK: 'b', SK: 'b', GSI2PK: 'PLAN_LIST', GSI2SK: 'PLAN#2' },
+          },
+        ],
+      });
+
+      const result = await service.listAdmin(adminRequest({ status: 'ACTIVE' }));
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({ planId: 'plan-1', customerId: 'c-1', status: 'ACTIVE' });
+      expect(result.items[0]).not.toHaveProperty('version');
+      expect(result.hasMore).toBe(false);
+      expect(plans.listAllPlansPage).toHaveBeenCalledWith(expect.objectContaining({ limit: expect.any(Number) }));
+    });
+
+    it('paginates with a Dynamo keyset cursor when the page fills', async () => {
+      const rows = [1, 2, 3].map((n) => ({
+        record: planRecord({ planId: `plan-${n}`, status: 'ACTIVE', customerId: `c-${n}` }),
+        resumeKey: { PK: `p${n}`, SK: `s${n}`, GSI2PK: 'PLAN_LIST', GSI2SK: `PLAN#${n}` },
+      }));
+      plans.listAllPlansPage.mockResolvedValue({ items: rows, lastEvaluatedKey: { PK: 'more' } });
+
+      const page1 = await service.listAdmin(adminRequest({ limit: '2' }));
+      expect(page1.items.map((plan) => plan.planId)).toEqual(['plan-1', 'plan-2']);
+      expect(page1.hasMore).toBe(true);
+      expect(page1.nextCursor).toBeTruthy();
+
+      plans.listAllPlansPage.mockResolvedValue({
+        items: [rows[2]],
+      });
+      const page2 = await service.listAdmin(adminRequest({ limit: '2', cursor: page1.nextCursor! }));
+      expect(plans.listAllPlansPage).toHaveBeenLastCalledWith(expect.objectContaining({
+        exclusiveStartKey: rows[1].resumeKey,
+      }));
+      expect(page2.items.map((plan) => plan.planId)).toEqual(['plan-3']);
+      expect(page2.hasMore).toBe(false);
+    });
+
+    it('rejects a malformed cursor', async () => {
+      await expect(service.listAdmin(adminRequest({ cursor: 'not-valid' }))).rejects.toThrow('cursor is invalid');
+      expect(plans.listAllPlansPage).not.toHaveBeenCalled();
     });
   });
 

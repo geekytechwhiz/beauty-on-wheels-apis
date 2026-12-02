@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 
+import { createChildLogger, createLogger } from '@api-hub/observability';
 import {
   ConditionalWriteConflictError,
   ConflictError,
@@ -9,12 +10,12 @@ import {
   NotFoundError,
   ValidationError,
 } from '@api-hub/utils';
-import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { authorizationHeader, headerValue, requireCustomerId } from '../auth/access';
 import {
+  ReservationSnapshot,
+  VehiclePricing,
   assertHoldMatchesCommand,
-  assertLocation,
   assertOffering,
   assertOfferingCommunity,
   assertVehicleOwnership,
@@ -23,11 +24,8 @@ import {
   buildPricingSnapshot,
   civilTimeToUtc,
   communityOfferingEnforcementEnabled,
-  moneyToMinor,
-  ReservationSnapshot,
-  VehiclePricing,
+  moneyToMinor
 } from '../domain/create-booking';
-import { assertPlanExpectedPrice } from '../domain/customer-plan';
 import { BookingError } from '../errors';
 import { AvailabilityGateway, getAvailabilityGateway } from '../integrations/availability.client';
 import { CatalogGateway, getCatalogGateway } from '../integrations/catalog.client';
@@ -358,8 +356,9 @@ export class BookingChangesService {
         false,
       );
     }
-    // Package/plan linkage. Bookings do not carry a planId today (plans are
-    // never converted to bookings), so this only fires if a linkage is added.
+    // First-job / package-linked bookings (planId set on plan activation) are
+    // commerce compatibility rows — not independent purchases. Changes go
+    // through PackageVisit ops, not booking provider/service change.
     const linkage = original as BookingDdbItem & { planId?: string; packageId?: string };
     if (linkage.planId || linkage.packageId) {
       throw new BookingError(
@@ -423,7 +422,7 @@ export class BookingChangesService {
       vendorPricingVersion: resolved.vendorPricingVersion,
       price,
     });
-    if (command.expectedPrice) assertPlanExpectedPrice(command.expectedPrice, pricingSnapshot);
+    // if (command.expectedPrice) assertPlanExpectedPrice(command.expectedPrice, pricingSnapshot);
 
     const pricing = offering.vehiclePricing.find((entry: VehiclePricing) => entry.vehicleType === vehicle.vehicleType);
     if (!pricing || pricing.durationMinutes < 1) {

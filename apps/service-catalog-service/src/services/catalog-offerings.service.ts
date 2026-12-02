@@ -51,6 +51,7 @@ import {
   OfferingCommunitiesService,
 } from './offering-communities.service';
 import {
+  assertPublishableVisitWindows,
   validateCreateOffering,
   validatePatchOffering,
   type ValidatedCreateOffering,
@@ -80,6 +81,8 @@ export interface OfferingVisitWindowResponse {
   allDay?: boolean;
   startTime?: string;
   endTime?: string;
+  preferredDays?: Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'>;
+  timezone?: string;
 }
 
 export interface OfferingCommunityEligibility {
@@ -243,12 +246,8 @@ export class CatalogOfferingsService {
     assertPatchBillingPeriodCopy(existing, body);
     const nextStatus = body.status ?? existing.status;
     const nextWindows = body.visitWindows ?? existing.visitWindows;
-    if (nextStatus === OFFERING_STATUS.PUBLISHED && (!nextWindows || nextWindows.length === 0)) {
-      throw new BaseError(
-        'Published package offerings require visitWindows preferences',
-        400,
-        'VISIT_WINDOWS_REQUIRED',
-      );
+    if (nextStatus === OFFERING_STATUS.PUBLISHED) {
+      assertPublishableVisitWindows(nextWindows);
     }
 
     const expectedVersion = body.expectedVersion ?? existing.version;

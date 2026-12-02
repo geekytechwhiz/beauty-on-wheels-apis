@@ -77,7 +77,10 @@ done < <(jq -r '.services[] | [.project, .name] | @tsv' "$CONFIG_FILE")
 
 [[ ${#SERVICE_ROWS[@]} -gt 0 ]] || fail "No services configured in $CONFIG_FILE"
 
-mkdir -p "$SPEC_ROOT"
+OPENAPI_ROOT="$SPEC_ROOT/OpenAPI"
+POSTMAN_ROOT="$SPEC_ROOT/Postman"
+
+mkdir -p "$OPENAPI_ROOT" "$POSTMAN_ROOT"
 
 validate_project() {
   local project="$1"
@@ -144,10 +147,11 @@ for ROW in "${SERVICE_ROWS[@]}"; do
 
   PROJECT_DIR="$ROOT_DIR/$PROJECT"
   SERVERLESS_BIN_PATH="$(resolve_serverless "$PROJECT_DIR")"
-  SERVICE_SPEC_DIR="$SPEC_ROOT/$SERVICE_NAME"
+  OPENAPI_SERVICE_DIR="$OPENAPI_ROOT/$SERVICE_NAME"
+  POSTMAN_SERVICE_DIR="$POSTMAN_ROOT/$SERVICE_NAME"
 
-  mkdir -p "$SERVICE_SPEC_DIR"
-  TEMP_DIR="$(mktemp -d "$SERVICE_SPEC_DIR/.tmp.XXXXXX")"
+  mkdir -p "$OPENAPI_SERVICE_DIR" "$POSTMAN_SERVICE_DIR"
+  TEMP_DIR="$(mktemp -d "$SPEC_ROOT/.tmp.$SERVICE_NAME.XXXXXX")"
 
   printf '\n==> Generating specs for %s\n' "$SERVICE_NAME"
 
@@ -171,16 +175,18 @@ for ROW in "${SERVICE_ROWS[@]}"; do
     '.info.name = $name' \
     "$TEMP_DIR/postman.json" > "$TEMP_DIR/postman.named.json"
 
-  mv "$TEMP_DIR/openapi.named.json" "$SERVICE_SPEC_DIR/openapi.json"
-  mv "$TEMP_DIR/postman.named.json" "$SERVICE_SPEC_DIR/postman.json"
+  mv "$TEMP_DIR/openapi.named.json" "$OPENAPI_SERVICE_DIR/openapi.json"
+  mv "$TEMP_DIR/postman.named.json" "$POSTMAN_SERVICE_DIR/postman.json"
 
   rm -f "$TEMP_DIR/openapi.json" "$TEMP_DIR/postman.json"
   rmdir "$TEMP_DIR"
   TEMP_DIR=""
 
-  printf 'Saved: %s/openapi.json\n' "$SERVICE_SPEC_DIR"
-  printf 'Saved: %s/postman.json\n' "$SERVICE_SPEC_DIR"
+  printf 'Saved: %s/openapi.json\n' "$OPENAPI_SERVICE_DIR"
+  printf 'Saved: %s/postman.json\n' "$POSTMAN_SERVICE_DIR"
 done
 
 trap - EXIT
-printf '\nFinished. Specs are in %s\n' "$SPEC_ROOT"
+printf '\nFinished. Specs are in:\n'
+printf '  OpenAPI: %s\n' "$OPENAPI_ROOT"
+printf '  Postman: %s\n' "$POSTMAN_ROOT"

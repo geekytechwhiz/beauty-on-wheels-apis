@@ -13,6 +13,7 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { headerValue, requireCustomerId } from '../auth/access';
 import { assertProviderAmountMatches, toProviderMinor } from '../domain/money';
+import { resolveVisitWindow } from '../domain/customer-plan';
 import {
   computeVisitProgress,
   materializePackageVisits,
@@ -20,6 +21,10 @@ import {
   validityEndsAt,
 } from '../domain/package-visit';
 import { BookingError } from '../errors';
+import {
+  CatalogPackageGateway,
+  getCatalogPackageGateway,
+} from '../integrations/catalog.client';
 import { getRazorpayGateway } from '../integrations/razorpay.client';
 import { getVendorGateway, VendorGateway } from '../integrations/vendor.client';
 import {
@@ -56,6 +61,7 @@ export class CustomerPlanPaymentsService {
     private readonly plans: CustomerPlansRepository = getCustomerPlansRepository(),
     private readonly bookings: BookingsRepository = getBookingsRepository(),
     private readonly vendors: VendorGateway = getVendorGateway(),
+    private readonly packages: CatalogPackageGateway = getCatalogPackageGateway(),
   ) {}
 
   async initiate(request: LambdaRequest): Promise<CustomerPlanPaymentResponse> {
@@ -247,33 +253,37 @@ export class CustomerPlanPaymentsService {
       && plan.paymentStatus === 'PAID'
       && Boolean(plan.firstJobId);
 
+    // Legacy PENDING_PAYMENT plans may predate preferredDays on the catalog window.
+    // Re-read the published package once so activation can proceed after ops republishes.
+    const activatedPlan = await this.ensurePreferredDays(plan);
+
     /** Converts the payment-time hold to sold capacity. Legacy pending payments reacquire. */
     if (!alreadyPaid) {
       await this.vendors.confirmPlanCapacity({
-        ...this.capacityMatch(plan),
-        demandQuantity: planVisitSlotDemand(plan),
-        planId: plan.planId,
+        ...this.capacityMatch(activatedPlan),
+        demandQuantity: planVisitSlotDemand(activatedPlan),
+        planId: activatedPlan.planId,
         paymentId: payment.paymentId,
       });
     }
 
     // Always ensure visit entitlement rows exist (idempotent).
     const visits = await this.plans.createVisitsIfAbsent(
-      materializePackageVisits({ plan, now }),
+      materializePackageVisits({ plan: activatedPlan, now }),
     );
     const progress = computeVisitProgress(visits);
     const firstVisitId = visits[0]?.visitId;
-    const firstJobId = plan.firstJobId ?? firstVisitId ?? EntityIdGenerator.BookingId();
+    const firstJobId = activatedPlan.firstJobId ?? firstVisitId ?? EntityIdGenerator.BookingId();
 
-    if (!plan.firstJobId) {
-      await this.bookings.createPackageLinkedBooking(buildFirstJobBooking(plan, firstJobId, now));
+    if (!activatedPlan.firstJobId) {
+      await this.bookings.createPackageLinkedBooking(buildFirstJobBooking(activatedPlan, firstJobId, now));
     }
     if (alreadyPaid) {
       // Payment replay: visits may have been missing on older activations.
-      if (!plan.visitProgress || plan.remainingVisits !== progress.remainingVisits) {
+      if (!activatedPlan.visitProgress || activatedPlan.remainingVisits !== progress.remainingVisits) {
         await this.plans.savePlan(
           {
-            ...plan,
+            ...activatedPlan,
             remainingVisits: progress.remainingVisits,
             scheduleState: progress.scheduleState,
             visitProgress: {
@@ -287,13 +297,13 @@ export class CustomerPlanPaymentsService {
               inProgressVisits: progress.inProgressVisits,
               blockedVisits: progress.blockedVisits,
             },
-            ...(plan.validityDays && !plan.validUntil
-              ? { validUntil: validityEndsAt(plan.activatedAt ?? now, plan.validityDays) }
+            ...(activatedPlan.validityDays && !activatedPlan.validUntil
+              ? { validUntil: validityEndsAt(activatedPlan.activatedAt ?? now, activatedPlan.validityDays) }
               : {}),
             updatedAt: now,
-            version: plan.version + 1,
+            version: activatedPlan.version + 1,
           },
-          plan.version,
+          activatedPlan.version,
         ).catch(() => undefined);
       }
       return;
@@ -301,13 +311,13 @@ export class CustomerPlanPaymentsService {
 
     await this.plans.savePlan(
       {
-        ...plan,
+        ...activatedPlan,
         status: 'AWAITING_FIRST_JOB',
         paymentStatus: 'PAID',
         firstJobId,
         activatedAt: now,
-        ...(plan.validityDays
-          ? { validUntil: validityEndsAt(now, plan.validityDays) }
+        ...(activatedPlan.validityDays
+          ? { validUntil: validityEndsAt(now, activatedPlan.validityDays) }
           : {}),
         scheduleState: progress.scheduleState,
         remainingVisits: progress.remainingVisits,
@@ -323,18 +333,48 @@ export class CustomerPlanPaymentsService {
           blockedVisits: progress.blockedVisits,
         },
         updatedAt: now,
-        version: plan.version + 1,
-        autoRenew: plan.autoRenew === true,
+        version: activatedPlan.version + 1,
+        autoRenew: activatedPlan.autoRenew === true,
       },
-      plan.version,
+      activatedPlan.version,
     );
     this.logger.info({
       event: 'customer_plan_awaiting_first_job',
-      planId: plan.planId,
+      planId: activatedPlan.planId,
       firstJobId,
       visitCount: visits.length,
-      autoRenew: plan.autoRenew === true,
+      autoRenew: activatedPlan.autoRenew === true,
     });
+  }
+
+  /**
+   * Plans snapshot visitWindow at checkout. Older snapshots may lack preferredDays
+   * even after catalog republish — refresh once from the published package.
+   */
+  private async ensurePreferredDays(plan: CustomerPlanRecord): Promise<CustomerPlanRecord> {
+    if (plan.visitWindow.preferredDays?.length) return plan;
+    const communityId = plan.location.communityId?.trim();
+    if (!communityId) {
+      throw new BookingError(
+        'SERVICE_DAYS_REQUIRED',
+        'Plan visit window is missing preferredDays; cannot materialize dated visits',
+        409,
+        'visitWindow.preferredDays',
+        false,
+      );
+    }
+    const catalogPackage = await this.packages.getPackage({
+      packageId: plan.offeringId,
+      communityId,
+    });
+    const visitWindow = resolveVisitWindow(catalogPackage, plan.visitWindowId);
+    this.logger.info({
+      event: 'customer_plan_preferred_days_backfilled',
+      planId: plan.planId,
+      visitWindowId: plan.visitWindowId,
+      preferredDays: visitWindow.preferredDays,
+    });
+    return { ...plan, visitWindow };
   }
 
   private async reconcileExpiry(payment: PlanPaymentRecord): Promise<PlanPaymentRecord> {

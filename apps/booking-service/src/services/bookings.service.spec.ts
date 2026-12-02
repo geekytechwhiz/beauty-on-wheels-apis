@@ -190,6 +190,69 @@ describe('BookingsService Unit Tests', () => {
             await expect(service.postbookings(req)).rejects.toThrow();
             expect(mockRepo.createBooking).not.toHaveBeenCalled();
         });
+
+        it('rejects PACKAGE offerings with USE_CUSTOMER_PLAN', async () => {
+            const catalog = {
+                getOffering: jest.fn().mockResolvedValue({
+                    id: 'pkg_1',
+                    active: true,
+                    offeringType: 'PACKAGE',
+                    billingPeriod: 'monthly',
+                    vehicleTypes: ['SEDAN'],
+                    vehiclePricing: [{ vehicleType: 'SEDAN', price: 1999, durationMinutes: 30 }],
+                }),
+                priceOffering: jest.fn(),
+            };
+            const vehicles = {
+                getVehicle: jest.fn().mockResolvedValue({ id: 'veh_1', userId: 'c1', vehicleType: 'SEDAN' }),
+            };
+            const vendors = {
+                getCheckoutEligibility: jest.fn().mockResolvedValue({
+                    vendor: {
+                        vendorId: 'v1',
+                        status: 'ACTIVE',
+                        operationalStatus: 'ONLINE',
+                        onboardingStatus: 'COMPLETED',
+                        communityIds: [],
+                    },
+                }),
+            };
+            const users = {
+                getProfile: jest.fn().mockResolvedValue({}),
+                assertAddress: jest.fn(),
+            };
+            (mockRepo as any).getIdempotency = jest.fn().mockResolvedValue(null);
+            service = new BookingsService(
+                mockRepo,
+                catalog as any,
+                vehicles as any,
+                vendors as any,
+                availability,
+                users as any,
+                operationalAccess,
+            );
+
+            const req = {
+                body: {
+                    vendorId: 'v1',
+                    branchId: 'br_1',
+                    vehicleId: 'veh_1',
+                    offeringId: 'pkg_1',
+                    schedule: { date: '2026-07-20', startTime: '10:00', timezone: 'Asia/Kolkata' },
+                    location: { fulfilmentType: 'community', communityId: 'comm_1' },
+                    expectedPrice: { totalMinor: 199900, currency: 'INR' },
+                },
+                context: { authContext: { userId: 'c1' } },
+                event: { headers: { 'Idempotency-Key': 'idem-pkg-1' } },
+            } as unknown as LambdaRequest;
+
+            await expect(service.postbookings(req)).rejects.toMatchObject({
+                code: 'USE_CUSTOMER_PLAN',
+                statusCode: 409,
+            });
+            expect(mockRepo.createBooking).not.toHaveBeenCalled();
+            expect(catalog.priceOffering).not.toHaveBeenCalled();
+        });
     });
 
     describe('getbookingid', () => {
@@ -240,115 +303,56 @@ describe('BookingsService Unit Tests', () => {
         });
     });
 
-    describe('putbookingid', () => {
-        it('rejects direct snapshot changes that would bypass validation', async () => {
+    describe('postconfirm', () => {
+        it('confirms CREATED bookings without marking payment PAID', async () => {
             const originalDdb = {
                 id: 'b1',
                 customerId: 'c1',
-                vendorId: 'v1',
-                bookingDate: '2026-07-20',
-                slotId: 'slot1',
-                serviceIds: ['s1'],
-                totalAmount: 100,
-                bookingStatus: 'PENDING_PAYMENT',
+                bookingStatus: 'CREATED',
                 paymentStatus: 'PENDING',
-                version: 1,
-                createdAt: '2026-07-13T00:00:00.000Z',
-                updatedAt: '2026-07-13T00:00:00.000Z',
-                entityType: 'Booking'
-            } as any;
-
-            mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
-            mockRepo.updateBooking.mockResolvedValue();
-
-            const req = {
-                ...customerRequest('b1'),
-                body: { bookingDate: '2026-07-21', slotId: 'slot2' }
-            } as LambdaRequest;
-
-            await expect(service.putbookingid(req)).rejects.toThrow(BusinessRuleError);
-            expect(mockRepo.updateBooking).not.toHaveBeenCalled();
-        });
-
-        it('permits a note-only update while payment is pending', async () => {
-            const originalDdb = { id: 'b1', customerId: 'c1', bookingStatus: 'PENDING_PAYMENT', paymentStatus: 'PENDING', version: 1, bookingDate: '2026-07-20', slotId: 'slot1', serviceIds: [], totalAmount: 100, createdAt: '2026-07-13T00:00:00.000Z', updatedAt: '2026-07-13T00:00:00.000Z', entityType: 'Booking' } as any;
-            mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
-            mockRepo.updateBooking.mockResolvedValue();
-            await service.putbookingid({ ...customerRequest('b1'), body: { notes: 'Gate code 1234' } } as LambdaRequest);
-            expect(mockRepo.updateBooking).toHaveBeenCalledWith(expect.objectContaining({ notes: 'Gate code 1234' }), originalDdb);
-        });
-
-        it('throws BusinessRuleError if booking is in COMPLETED state', async () => {
-            const originalDdb = {
-                id: 'b1',
-                customerId: 'c1',
-                bookingStatus: 'COMPLETED',
-                version: 1
-            } as any;
-
-            mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
-
-            const req = {
-                ...customerRequest('b1'),
-                body: { bookingDate: '2026-07-21' }
-            } as LambdaRequest;
-
-            await expect(service.putbookingid(req)).rejects.toThrow(BusinessRuleError);
-        });
-    });
-
-    describe('deletebookingid', () => {
-        it('cancels booking successfully', async () => {
-            const originalDdb = {
-                id: 'b1',
-                customerId: 'c1',
-                bookingStatus: 'CREATED',
-                version: 1
-            } as any;
-
-            mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
-            mockRepo.cancelBooking.mockResolvedValue();
-
-            const req = customerRequest('b1');
-
-            await service.deletebookingid(req);
-            expect(mockRepo.cancelBooking).toHaveBeenCalledWith(originalDdb);
-        });
-
-        it('throws BusinessRuleError if booking is in IN_PROGRESS state', async () => {
-            const originalDdb = {
-                id: 'b1',
-                customerId: 'c1',
-                bookingStatus: 'IN_PROGRESS',
-                version: 1
-            } as any;
-
-            mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
-
-            const req = customerRequest('b1');
-
-            await expect(service.deletebookingid(req)).rejects.toThrow(BusinessRuleError);
-        });
-    });
-
-    describe('status transitions', () => {
-        it('rejects direct customer confirmation', async () => {
-            const originalDdb = {
-                id: 'b1',
-                customerId: 'c1',
-                bookingStatus: 'CREATED',
                 version: 1
             } as any;
 
             mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
             mockRepo.updateBookingStatus.mockResolvedValue();
 
-            const req = customerRequest('b1');
+            const result = await service.postconfirm(customerRequest('b1'));
+            expect(result).toEqual({ id: 'b1', bookingStatus: 'CONFIRMED' });
+            expect(mockRepo.updateBookingStatus).toHaveBeenCalledWith('CONFIRMED', originalDdb);
+        });
 
-            await expect(service.postconfirm(req)).rejects.toThrow();
+        it('is idempotent when already CONFIRMED', async () => {
+            mockRepo.getBookingDetailsItem.mockResolvedValue({
+                id: 'b1',
+                customerId: 'c1',
+                bookingStatus: 'CONFIRMED',
+                version: 1,
+            } as any);
+
+            await expect(service.postconfirm(customerRequest('b1'))).resolves.toEqual({
+                id: 'b1',
+                bookingStatus: 'CONFIRMED',
+            });
             expect(mockRepo.updateBookingStatus).not.toHaveBeenCalled();
         });
 
+        it('rejects PENDING_PAYMENT without gateway payment confirm', async () => {
+            mockRepo.getBookingDetailsItem.mockResolvedValue({
+                id: 'b1',
+                customerId: 'c1',
+                bookingStatus: 'PENDING_PAYMENT',
+                paymentStatus: 'PENDING',
+                version: 1,
+            } as any);
+
+            await expect(service.postconfirm(customerRequest('b1'))).rejects.toMatchObject({
+                code: 'PAYMENT_CONFIRM_REQUIRED',
+                statusCode: 409,
+            });
+        });
+    });
+
+    describe('status transitions', () => {
         it('confirms and settles only a matching verified payment', async () => {
             const originalDdb = {
                 id: 'b1',

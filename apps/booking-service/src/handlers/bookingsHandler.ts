@@ -1,4 +1,4 @@
-import { withApiHandler, createdResponse, noContentResponse } from "@api-hub/middleware";
+import { withApiHandler, createdResponse } from "@api-hub/middleware";
 import { LambdaRequest } from "@api-hub/utils";
 
 import {
@@ -6,7 +6,6 @@ import {
 } from "../controllers/bookings.controller";
 
 import {
-    validateBooking,
     validateCreateBooking,
 } from "../schemas/bookings.schema";
 
@@ -75,28 +74,6 @@ export const handleGetbookingid =
         },
         async (request: LambdaRequest) =>
             controller.handleGetbookingid(request)
-    );
-
-export const handlePutbookingid =
-    withApiHandler(
-        {
-            operation: "putbookingid",
-            validator: (request: LambdaRequest) => { validateBooking(request); }
-        },
-        async (request: LambdaRequest) =>
-            controller.handlePutbookingid(request)
-    );
-
-export const handleDeletebookingid =
-    withApiHandler(
-        {
-            operation: "deletebookingid",
-            useLegacyResponseFormat: true
-        },
-        async (request: LambdaRequest) => {
-            await controller.handleDeletebookingid(request);
-            return noContentResponse();
-        }
     );
 
 export const handlePostconfirm =

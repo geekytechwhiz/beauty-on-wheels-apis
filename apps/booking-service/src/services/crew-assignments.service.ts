@@ -9,6 +9,8 @@ import {
   WindowInterval,
   assertCrewAssignable,
   assignmentConflicts,
+  assignmentEventFor,
+  buildAssignmentHistoryEntry,
   buildAssignmentSchedule,
   hashAssignmentRequest,
   newScheduleId,
@@ -23,7 +25,11 @@ import {
   workloadFor,
   consensusInterval,
 } from '../domain/crew-assignment';
-import { computeVisitProgress, enrichVisitFromPlan, withoutCrewAssignment } from '../domain/package-visit';
+import {
+  computeVisitProgress,
+  enrichVisitFromPlan,
+  withoutCrewAssignment,
+} from '../domain/package-visit';
 import { SUMMARY_VISIT_CAP, addCalendarDays } from '../domain/vendor-package-visits';
 import { BookingError } from '../errors';
 import { requireIdempotencyKey } from '../http/idempotency';
@@ -156,19 +162,34 @@ export class CrewAssignmentsService {
 
     const now = this.now().toISOString();
     const scheduleId = newScheduleId();
-    const updates = enriched.map((visit) => ({
-      next: scheduleAndAssignVisit({
+    const updates = enriched.map((visit) => {
+      const next = scheduleAndAssignVisit({
         visit,
         command,
         scheduleId,
         actorId: actor.userId,
         now,
-      }),
-      expectedVersion: visit.version,
-      fromStatus: (visit.status === PACKAGE_VISIT_STATUS.SCHEDULED
-        ? PACKAGE_VISIT_STATUS.SCHEDULED
-        : PACKAGE_VISIT_STATUS.UNSCHEDULED) as 'UNSCHEDULED' | 'SCHEDULED',
-    }));
+        staffIds,
+      });
+      const event = assignmentEventFor(visit, command.crewId);
+      return {
+        next,
+        expectedVersion: visit.version,
+        fromStatus: (visit.status === PACKAGE_VISIT_STATUS.SCHEDULED
+          ? PACKAGE_VISIT_STATUS.SCHEDULED
+          : PACKAGE_VISIT_STATUS.UNSCHEDULED) as 'UNSCHEDULED' | 'SCHEDULED',
+        history: buildAssignmentHistoryEntry({
+          visit,
+          next,
+          // Stable per visit + request so retries cannot duplicate history.
+          eventId: `${idempotencyKey}#${visit.visitId}`,
+          event,
+          actorId: actor.userId,
+          now,
+          scheduleId,
+        }),
+      };
+    });
 
     const resultingVisits = updates.map((update) => update.next);
     const workload = workloadFor(
@@ -193,7 +214,7 @@ export class CrewAssignmentsService {
     });
 
     try {
-      await this.plans.saveScheduleAssignments({
+      await this.plans.saveScheduleAssignmentsWithHistory({
         updates,
         idempotency: buildScheduleIdempotencyItem({
           vendorId,
@@ -264,10 +285,28 @@ export class CrewAssignmentsService {
     const now = this.now().toISOString();
     const crewId = visit.crewAssignment.crewId;
     const next = withoutCrewAssignment({ ...visit, updatedAt: now, version: visit.version + 1 });
+    const history = buildAssignmentHistoryEntry({
+      visit,
+      next,
+      // Stable event id: one UNASSIGNED history row per prior assignment timestamp.
+      eventId: `UNASSIGNED#${visit.crewAssignment.assignedAt}#${crewId}`,
+      event: 'UNASSIGNED',
+      actorId: actor.userId,
+      now,
+    });
     try {
-      await this.plans.saveVisits([{ next, expectedVersion: visit.version }]);
+      await this.plans.saveVisitAssignmentWithHistory({
+        next,
+        expectedVersion: visit.version,
+        fromStatus: PACKAGE_VISIT_STATUS.SCHEDULED,
+        history,
+      });
     } catch (error) {
       if (error instanceof ConditionalWriteConflictError) {
+        const refreshed = await this.plans.getVisitById(visitId);
+        if (refreshed && !refreshed.crewAssignment) {
+          return { visitId, crewId, idempotent: true };
+        }
         throw new BookingError(
           'ASSIGNMENT_CONFLICT',
           'A visit changed while it was being assigned. Reload and retry',

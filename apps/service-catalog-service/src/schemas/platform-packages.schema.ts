@@ -42,6 +42,8 @@ const includedService = z
   })
   .strict();
 
+const preferredDay = z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
+
 const visitWindow = z
   .object({
     visitWindowId: id,
@@ -49,6 +51,8 @@ const visitWindow = z
     allDay: z.boolean().optional(),
     startTime: time.optional(),
     endTime: time.optional(),
+    preferredDays: z.array(preferredDay).min(1).max(7).optional(),
+    timezone: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

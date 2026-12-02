@@ -128,11 +128,31 @@ export interface CustomerPlanRecord {
 /** Public shape returned by the customer-plan routes. */
 export type CustomerPlanResponse = Omit<CustomerPlanRecord, 'customerId' | 'version'>;
 
+/** Admin shape includes customerId for ops cross-customer reads. */
+export type AdminCustomerPlanResponse = Omit<CustomerPlanRecord, 'version'>;
+
+/** Filter-then-page list envelope for GET /customer-plans. */
+export interface CustomerPlanListPage {
+  items: CustomerPlanResponse[];
+  hasMore: boolean;
+  nextCursor?: string;
+}
+
+/** Cursor-paginated envelope for GET /admin/customer-plans. */
+export interface AdminCustomerPlanListPage {
+  items: AdminCustomerPlanResponse[];
+  hasMore: boolean;
+  nextCursor?: string;
+}
+
 export interface CustomerPlanDdbItem extends CustomerPlanRecord {
   PK: string;
   SK: string;
   GSI1PK: string;
   GSI1SK: string;
+  /** Sparse admin global list: GSI2PK = PLAN_LIST. */
+  GSI2PK: string;
+  GSI2SK: string;
   entityType: 'CustomerPlan';
 }
 

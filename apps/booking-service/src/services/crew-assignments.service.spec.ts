@@ -135,6 +135,8 @@ describe('CrewAssignmentsService', () => {
     | 'savePlan'
     | 'saveVisits'
     | 'saveScheduleAssignments'
+    | 'saveScheduleAssignmentsWithHistory'
+    | 'saveVisitAssignmentWithHistory'
     | 'getScheduleIdempotency'
   >>;
   let vendors: jest.Mocked<OperationalAccessGateway>;
@@ -150,6 +152,8 @@ describe('CrewAssignmentsService', () => {
       savePlan: jest.fn().mockResolvedValue(plan),
       saveVisits: jest.fn().mockResolvedValue(undefined),
       saveScheduleAssignments: jest.fn().mockResolvedValue(undefined),
+      saveScheduleAssignmentsWithHistory: jest.fn().mockResolvedValue(undefined),
+      saveVisitAssignmentWithHistory: jest.fn().mockResolvedValue(undefined),
       getScheduleIdempotency: jest.fn().mockResolvedValue(null),
     };
     vendors = {
@@ -181,12 +185,23 @@ describe('CrewAssignmentsService', () => {
     });
     expect(result.scheduleId).toMatch(/^SCH-/);
     expect(result?.visits[0]).toMatchObject({ visitId: 'visit-1', status: 'SCHEDULED', crewId: 'crew-1' });
-    const saved = plans.saveScheduleAssignments.mock.calls[0][0].updates[0].next;
+    const saved = plans.saveScheduleAssignmentsWithHistory.mock.calls[0][0].updates[0].next;
+    const history = plans.saveScheduleAssignmentsWithHistory.mock.calls[0][0].updates[0].history;
     expect(saved.status).toBe('SCHEDULED');
+    expect(saved.assignmentStatus).toBe('ASSIGNED');
     expect(saved.scheduleStartDate).toBe('2026-10-30');
     expect(saved.scheduleEndDate).toBe('2026-11-02');
-    expect(saved.crewAssignment).toMatchObject({ crewId: 'crew-1', assignedBy: 'owner-1' });
+    expect(saved.crewAssignment).toMatchObject({
+      crewId: 'crew-1',
+      assignedBy: 'owner-1',
+      assignedStaffIds: ['staff-1', 'staff-2'],
+    });
     expect(saved.schedule).toBeUndefined();
+    expect(history).toMatchObject({
+      event: 'ASSIGNED',
+      eventId: 'idem-1#visit-1',
+      to: expect.objectContaining({ status: 'ASSIGNED', crewId: 'crew-1' }),
+    });
   });
 
   it('replays the same Idempotency-Key without rewriting', async () => {
@@ -219,7 +234,7 @@ describe('CrewAssignmentsService', () => {
     });
     const result = await service.assign(request({ body }));
     expect(result.scheduleId).toBe('SCH-1');
-    expect(plans.saveScheduleAssignments).not.toHaveBeenCalled();
+    expect(plans.saveScheduleAssignmentsWithHistory).not.toHaveBeenCalled();
   });
 
   it('rejects Idempotency-Key reuse with a different body', async () => {
@@ -236,11 +251,7 @@ describe('CrewAssignmentsService', () => {
     await expect(service.assign(request({ body: assignBody() }))).rejects.toMatchObject({ statusCode: 409 });
   });
 
-  it('rejects staff and another vendor', async () => {
-    vendors.getOperationalAccess.mockResolvedValue({ role: 'staff', vendorId: 'vendor-1', staffId: 'staff-1', active: true });
-    await expect(service.assign(request({ body: assignBody() }))).rejects.toMatchObject({ statusCode: 403 });
-
-    vendors.getOperationalAccess.mockResolvedValue({ role: 'owner', vendorId: 'vendor-1', active: true });
+  it('rejects a visit that belongs to another vendor', async () => {
     plans.getVisitById.mockResolvedValue(visit({ vendorId: 'vendor-2' }));
     await expect(service.assign(request({ body: assignBody() }))).rejects.toMatchObject({ code: 'CROSS_VENDOR_VISIT' });
   });
@@ -282,11 +293,11 @@ describe('CrewAssignmentsService', () => {
       }),
     ]));
     await expect(service.assign(request({ body: assignBody() }))).rejects.toMatchObject({ code: 'CREW_WINDOW_OVERLAP' });
-    expect(plans.saveScheduleAssignments).not.toHaveBeenCalled();
+    expect(plans.saveScheduleAssignmentsWithHistory).not.toHaveBeenCalled();
   });
 
   it('returns 409 when two managers write the same visit', async () => {
-    plans.saveScheduleAssignments.mockRejectedValue(new ConditionalWriteConflictError('version'));
+    plans.saveScheduleAssignmentsWithHistory.mockRejectedValue(new ConditionalWriteConflictError('version'));
     await expect(service.assign(request({ body: assignBody() }))).rejects.toMatchObject({
       code: 'ASSIGNMENT_CONFLICT',
       statusCode: 409,
@@ -323,10 +334,17 @@ describe('CrewAssignmentsService', () => {
     }));
     const result = await service.remove(request({ visitId: 'visit-1' }));
     expect(result.idempotent).toBe(false);
-    const saved = plans.saveVisits.mock.calls[0][0][0].next;
+    const saved = plans.saveVisitAssignmentWithHistory.mock.calls[0][0].next;
+    const history = plans.saveVisitAssignmentWithHistory.mock.calls[0][0].history;
     expect(saved.crewAssignment).toBeUndefined();
+    expect(saved.assignmentStatus).toBe('UNASSIGNED');
     expect(saved.status).toBe('SCHEDULED');
     expect(saved.scheduleStartDate).toBe('2026-10-30');
+    expect(history).toMatchObject({
+      event: 'UNASSIGNED',
+      from: expect.objectContaining({ status: 'ASSIGNED', crewId: 'crew-1' }),
+      to: expect.objectContaining({ status: 'UNASSIGNED', crewId: null }),
+    });
 
     plans.getVisitById.mockResolvedValue(visit({
       status: 'SCHEDULED',

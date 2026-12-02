@@ -49,12 +49,18 @@ const IncludedServiceSchema = z.object({
   durationMinutes: z.number().int().positive(),
 }).strict();
 
+const preferredDaySchema = z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
+
 const VisitWindowSchema = z.object({
   visitWindowId: z.string().min(1).max(64),
   label: z.string().min(1).max(100),
   allDay: z.boolean().optional(),
   startTime: timeSchema.optional(),
   endTime: timeSchema.optional(),
+  /** Service weekdays used when Booking materializes dated package visits. */
+  preferredDays: z.array(preferredDaySchema).min(1).max(7).optional(),
+  /** IANA timezone for civil service dates (e.g. Asia/Kolkata). */
+  timezone: z.string().trim().min(1).max(64).optional(),
 }).strict().superRefine((value, context) => {
   if (value.allDay === true) {
     if (value.startTime !== undefined || value.endTime !== undefined) {
@@ -172,6 +178,8 @@ export interface ValidatedVisitWindow {
   allDay?: boolean;
   startTime?: string;
   endTime?: string;
+  preferredDays?: Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'>;
+  timezone?: string;
 }
 
 export interface ValidatedCreateOffering {
@@ -223,12 +231,8 @@ export function validateCreateOffering(req: LambdaRequest): ValidatedCreateOffer
   const visitWindows = result.data.visitWindows === undefined
     ? undefined
     : assertVisitWindows(result.data.visitWindows);
-  if (result.data.status === OFFERING_STATUS.PUBLISHED && (!visitWindows || visitWindows.length === 0)) {
-    throw new BaseError(
-      'Published package offerings require visitWindows preferences',
-      400,
-      'VISIT_WINDOWS_REQUIRED',
-    );
+  if (result.data.status === OFFERING_STATUS.PUBLISHED) {
+    assertPublishableVisitWindows(visitWindows);
   }
   return {
     vendorId: result.data.vendorId.trim(),
@@ -378,6 +382,8 @@ function assertVisitWindows(
     allDay?: boolean;
     startTime?: string;
     endTime?: string;
+    preferredDays?: Array<'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN'>;
+    timezone?: string;
   }[],
 ): ValidatedVisitWindow[] {
   const seen = new Set<string>();
@@ -392,16 +398,50 @@ function assertVisitWindows(
     }
     seen.add(visitWindowId);
     const label = assertCatalogName(entry.label, 'visitWindows.label');
+    const preferredDays = entry.preferredDays?.length
+      ? [...new Set(entry.preferredDays)]
+      : undefined;
+    const timezone = entry.timezone?.trim() || undefined;
     if (entry.allDay === true) {
-      return { visitWindowId, label, allDay: true };
+      return {
+        visitWindowId,
+        label,
+        allDay: true,
+        ...(preferredDays ? { preferredDays } : {}),
+        ...(timezone ? { timezone } : {}),
+      };
     }
     return {
       visitWindowId,
       label,
       startTime: entry.startTime!,
       endTime: entry.endTime!,
+      ...(preferredDays ? { preferredDays } : {}),
+      ...(timezone ? { timezone } : {}),
     };
   });
+}
+
+/** Booking materializes dated visits from preferredDays; publish cannot omit them. */
+export function assertPublishableVisitWindows(
+  visitWindows: ValidatedVisitWindow[] | undefined,
+): asserts visitWindows is ValidatedVisitWindow[] {
+  if (!visitWindows || visitWindows.length === 0) {
+    throw new BaseError(
+      'Published package offerings require visitWindows preferences',
+      400,
+      'VISIT_WINDOWS_REQUIRED',
+    );
+  }
+  for (const window of visitWindows) {
+    if (!window.preferredDays?.length) {
+      throw new BaseError(
+        `visitWindow ${window.visitWindowId} requires preferredDays before publish`,
+        400,
+        'PREFERRED_DAYS_REQUIRED',
+      );
+    }
+  }
 }
 
 /**

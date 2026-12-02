@@ -133,12 +133,23 @@ export function resolveVisitWindow(
 }
 
 export function toPlanVisitWindow(window: CatalogPackageVisitWindow): PlanVisitWindow {
+  if (!window.preferredDays?.length) {
+    throw new BookingError(
+      'SERVICE_DAYS_REQUIRED',
+      'Selected visit window is missing preferredDays; catalog must publish preferredDays on the visit window',
+      409,
+      'visitWindowId',
+      false,
+    );
+  }
   return {
     visitWindowId: window.visitWindowId,
     label: window.label,
     ...(window.allDay === true ? { allDay: true } : {}),
     ...(window.startTime === undefined ? {} : { startTime: window.startTime }),
     ...(window.endTime === undefined ? {} : { endTime: window.endTime }),
+    preferredDays: [...window.preferredDays],
+    ...(window.timezone?.trim() ? { timezone: window.timezone.trim() } : {}),
   };
 }
 
@@ -177,17 +188,7 @@ export function buildPlanPricingSnapshot(
   };
 }
 
-export function assertPlanExpectedPrice(
-  expected: { totalMinor: number; currency: string },
-  pricing: Pick<PlanPricingSnapshot, 'totalMinor' | 'currency'>,
-): void {
-  if (expected.currency.toUpperCase() !== pricing.currency.toUpperCase()) {
-    throw new BookingError('PRICE_MISMATCH', 'Expected currency does not match the authoritative price', 409, 'expectedPrice.currency');
-  }
-  // if (expected.totalMinor !== pricing.totalMinor) {
-  //   throw new BookingError('PRICE_MISMATCH', 'Expected price does not match the authoritative price', 409, 'expectedPrice.totalMinor');
-  // }
-}
+ 
 
 /** Billing period end exclusive of renewals; anchored to first-job start. */
 export function billingPeriodEndIso(startIso: string, billingPeriod: PlanBillingPeriod): string {
@@ -221,5 +222,12 @@ export function planRequestFingerprint(command: CreateCustomerPlanCommand): stri
 export function toPlanResponse(record: CustomerPlanRecord): CustomerPlanResponse {
   // Owner identity and the optimistic-lock counter stay server-side.
   const { customerId: _customerId, version: _version, ...response } = record;
+  return response;
+}
+
+export function toAdminPlanResponse(
+  record: CustomerPlanRecord,
+): Omit<CustomerPlanRecord, 'version'> {
+  const { version: _version, ...response } = record;
   return response;
 }

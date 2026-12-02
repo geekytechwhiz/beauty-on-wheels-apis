@@ -2553,7 +2553,7 @@
       "consistent": {
         "type": "boolean"
       },
-      "status-3a26aaf8-012b-497a-bb77-c83a1bd8c31e": {
+      "status-e7978150-d559-4047-98e2-339b2769940d": {
         "type": "string",
         "enum": [
           "draft",
@@ -2568,7 +2568,7 @@
       "packageId": {
         "type": "string"
       },
-      "status-a62883ad-e725-4d4d-b69d-32dd492d3753": {
+      "status-388b9e3d-033b-433b-94bf-03578317e6c1": {
         "type": "string",
         "enum": [
           "open",
@@ -2579,7 +2579,7 @@
           "disabled"
         ]
       },
-      "limit-eaf0f115-779f-4926-bd45-384a044237be": {
+      "limit-689ca516-3eb8-46bf-b072-f2b7ef7172a4": {
         "type": "integer",
         "minimum": 1,
         "maximum": 100,
@@ -3552,7 +3552,7 @@
             "description": "Optional lifecycle filter (draft, published, paused, archived)",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-3a26aaf8-012b-497a-bb77-c83a1bd8c31e"
+              "$ref": "#/components/schemas/status-e7978150-d559-4047-98e2-339b2769940d"
             }
           },
           {
@@ -4600,7 +4600,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-a62883ad-e725-4d4d-b69d-32dd492d3753"
+              "$ref": "#/components/schemas/status-388b9e3d-033b-433b-94bf-03578317e6c1"
             }
           },
           {
@@ -4609,7 +4609,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-eaf0f115-779f-4926-bd45-384a044237be"
+              "$ref": "#/components/schemas/limit-689ca516-3eb8-46bf-b072-f2b7ef7172a4"
             }
           },
           {

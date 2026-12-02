@@ -28,8 +28,33 @@ export interface CatalogOffering {
   categoryId?: string;
   vendorId?: string;
   durationMinutes?: number; // Legacy compatibility only
+  /** Catalog discriminator: PACKAGE must be purchased via POST /customer-plans. */
+  offeringType?: 'PACKAGE' | 'SERVICE' | string;
+  /** Present on catalog PACKAGE offerings (including oneTime / single-day passes). */
+  billingPeriod?: string;
   /** Authoritative offering-community rows from the catalog service read. */
   communities?: Array<{ communityId: string; status: string; approvalStatus?: string }>;
+}
+
+/**
+ * True when the offering is a catalog plan/pass (PACKAGE), not ON_DEMAND SERVICE.
+ * billingPeriod alone is treated as plan-only shape for bridged package rows.
+ */
+export function isPackageOffering(offering: Pick<CatalogOffering, 'offeringType' | 'billingPeriod'>): boolean {
+  if (offering.offeringType === 'PACKAGE') return true;
+  return typeof offering.billingPeriod === 'string' && offering.billingPeriod.trim().length > 0;
+}
+
+/** POST /bookings is ON_DEMAND only; packages/passes must use POST /customer-plans. */
+export function assertOnDemandOffering(offering: Pick<CatalogOffering, 'offeringType' | 'billingPeriod'>): void {
+  if (!isPackageOffering(offering)) return;
+  throw new BookingError(
+    'USE_CUSTOMER_PLAN',
+    'Catalog PACKAGE offerings must be purchased via POST /customer-plans',
+    409,
+    'offeringId',
+    false,
+  );
 }
 
 export interface CatalogPrice {

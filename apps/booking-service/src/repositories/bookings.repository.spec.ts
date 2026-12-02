@@ -43,6 +43,50 @@ const booking: Booking = {
   bookingStatus: 'PENDING',
 };
 
+describe('BookingsRepository getVendorBookings', () => {
+  it('excludes plan-linked first-job Bookings while keeping PackageVisit projections', async () => {
+    const repository = new BookingsRepository();
+    const queryAll = jest
+      .spyOn(repository as unknown as { queryAll: (...args: unknown[]) => Promise<unknown[]> }, 'queryAll')
+      .mockImplementation(async (params: { ExpressionAttributeValues?: Record<string, string> }) => {
+        const prefix = params.ExpressionAttributeValues?.[':gsi1skPrefix'];
+        if (prefix === 'VISIT#') {
+          return [{
+            visitId: 'visit-1',
+            planId: 'plan-1',
+            vendorId: 'vendor_001',
+            status: 'SCHEDULED',
+            updatedAt: '2026-10-12T12:00:00.000Z',
+            createdAt: '2026-10-12T11:00:00.000Z',
+          }];
+        }
+        return [
+          {
+            id: 'on-demand-1',
+            vendorId: 'vendor_001',
+            bookingStatus: 'CONFIRMED',
+            updatedAt: '2026-10-12T13:00:00.000Z',
+            createdAt: '2026-10-12T10:00:00.000Z',
+          },
+          {
+            id: 'first-job-1',
+            vendorId: 'vendor_001',
+            planId: 'plan-1',
+            bookingStatus: 'CONFIRMED',
+            updatedAt: '2026-10-12T14:00:00.000Z',
+            createdAt: '2026-10-12T09:00:00.000Z',
+          },
+        ];
+      });
+
+    const result = await repository.getVendorBookings('vendor_001');
+    expect(queryAll).toHaveBeenCalled();
+    expect(result.map((row) => row.id)).toEqual(['on-demand-1', 'visit-1']);
+    expect(result.some((row) => row.id === 'first-job-1')).toBe(false);
+    queryAll.mockRestore();
+  });
+});
+
 describe('BookingsRepository create', () => {
   it('persists the pricing snapshot and does not write a slot reservation', async () => {
     const repository = new CapturingRepository();

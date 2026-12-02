@@ -1,6 +1,14 @@
 import { EntityIdGenerator } from '@api-hub/utils';
 
 import { visitSlotUnits } from './ops-supply-demand';
+import {
+  billingPeriodsInHorizon,
+  expandPreferredServiceDates,
+  planServiceStartDate,
+  requirePreferredDays,
+  resolvePlanTimezone,
+  visitHorizonEndDate,
+} from './visit-recurrence';
 import { authoritativeWindowClock, mergeWindowSnapshot } from './visit-window';
 import { BookingError } from '../errors';
 import {
@@ -18,6 +26,9 @@ import {
   PackageVisitSchedule,
   PackageVisitScheduleHistoryEntry,
   PackageVisitStatus,
+  VISIT_ASSIGNMENT_STATUS,
+  VisitAssignmentSnapshot,
+  VisitAssignmentStatus,
 } from '../types/package-visit.types';
 
 const ALLOWED_TRANSITIONS: Record<PackageVisitStatus, readonly PackageVisitStatus[]> = {
@@ -36,21 +47,21 @@ const ALLOWED_TRANSITIONS: Record<PackageVisitStatus, readonly PackageVisitStatu
   BLOCKED: [PACKAGE_VISIT_STATUS.SCHEDULED, PACKAGE_VISIT_STATUS.CANCELLED],
 };
 
-// export function assertVisitTransition(
-//   from: PackageVisitStatus,
-//   to: PackageVisitStatus,
-// ): void {
-//   if (from === to && to === PACKAGE_VISIT_STATUS.SCHEDULED) return;
-//   if (!ALLOWED_TRANSITIONS[from].includes(to)) {
-//     throw new BookingError(
-//       'INVALID_VISIT_TRANSITION',
-//       `Cannot transition visit from ${from} to ${to}`,
-//       409,
-//       'status',
-//       false,
-//     );
-//   }
-// }
+export function assertVisitTransition(
+  from: PackageVisitStatus,
+  to: PackageVisitStatus,
+): void {
+  if (from === to && to === PACKAGE_VISIT_STATUS.SCHEDULED) return;
+  if (!ALLOWED_TRANSITIONS[from].includes(to)) {
+    throw new BookingError(
+      'INVALID_VISIT_TRANSITION',
+      `Cannot transition visit from ${from} to ${to}`,
+      409,
+      'status',
+      false,
+    );
+  }
+}
 
 export interface MaterializeVisitInput {
   plan: CustomerPlanRecord;
@@ -131,15 +142,66 @@ export function planVisitSlotDemand(
   }, 0);
 }
 
+/**
+ * Materializes dated PackageVisit rows for a paid plan.
+ *
+ * Dates come from preferredDays × [activation civil day, horizon end] in the
+ * plan window timezone (fallback Asia/Kolkata). Auto-renew expands one period's
+ * entitlements across six calendar months; otherwise one billing period.
+ * Visits start SCHEDULED + UNASSIGNED. Missing preferredDays is a hard error.
+ */
 export function materializePackageVisits(input: MaterializeVisitInput): PackageVisitRecord[] {
   const { plan, now } = input;
   const durationByService = durationLookup(plan.includedServices, plan.entitlements);
   const nameByService = nameLookup(plan.includedServices, plan.entitlements);
+  const preferredDays = requirePreferredDays(plan.visitWindow.preferredDays);
+  const timezone = resolvePlanTimezone(plan);
+  const startDate = planServiceStartDate(now, timezone);
+  const endDate = visitHorizonEndDate(startDate, plan);
+  const serviceDates = expandPreferredServiceDates(startDate, endDate, preferredDays);
+  if (serviceDates.length === 0) {
+    throw new BookingError(
+      'SERVICE_DAYS_EMPTY',
+      'No service dates fall on the plan preferredDays within the visit horizon',
+      409,
+      'visitWindow.preferredDays',
+      false,
+    );
+  }
+
+  const periods = billingPeriodsInHorizon(
+    startDate,
+    endDate,
+    plan.billingPeriod,
+    plan.autoRenew === true,
+  );
   const visits: PackageVisitRecord[] = [];
   let ordinal = 0;
+  let dateCursor = 0;
 
   for (const entitlement of plan.entitlements) {
-    for (let sequence = 1; sequence <= entitlement.quantity; sequence += 1) {
+    const count = entitlement.quantity * periods;
+    for (let sequence = 1; sequence <= count; sequence += 1) {
+      if (dateCursor >= serviceDates.length) {
+        throw new BookingError(
+          'SERVICE_DAYS_EXHAUSTED',
+          'Not enough preferred-day occurrences in the visit horizon for plan entitlements',
+          409,
+          'visitWindow.preferredDays',
+          false,
+        );
+      }
+      if (ordinal >= 999) {
+        throw new BookingError(
+          'VISIT_HORIZON_TOO_LARGE',
+          'Visit materialization exceeds the per-plan ordinal limit',
+          409,
+          'entitlements',
+          false,
+        );
+      }
+      const serviceDate = serviceDates[dateCursor];
+      dateCursor += 1;
       ordinal += 1;
       visits.push({
         visitId: EntityIdGenerator.ServiceVisitId(),
@@ -151,7 +213,11 @@ export function materializePackageVisits(input: MaterializeVisitInput): PackageV
         serviceName: nameByService.get(entitlement.serviceId) ?? entitlement.serviceId,
         sequence,
         ordinal,
-        status: PACKAGE_VISIT_STATUS.UNSCHEDULED,
+        status: PACKAGE_VISIT_STATUS.SCHEDULED,
+        serviceDate,
+        scheduleStartDate: serviceDate,
+        scheduleEndDate: serviceDate,
+        assignmentStatus: VISIT_ASSIGNMENT_STATUS.UNASSIGNED,
         durationMinutes: durationByService.get(entitlement.serviceId) ?? 30,
         scheduleHistory: [],
         entitlementConsumed: false,
@@ -162,6 +228,35 @@ export function materializePackageVisits(input: MaterializeVisitInput): PackageV
     }
   }
   return visits;
+}
+
+/** Current assignment snapshot for history / compatibility reads. */
+export function currentAssignmentSnapshot(visit: PackageVisitRecord): VisitAssignmentSnapshot {
+  const status = resolveAssignmentStatus(visit);
+  if (status === VISIT_ASSIGNMENT_STATUS.ASSIGNED && visit.crewAssignment) {
+    return {
+      status,
+      crewId: visit.crewAssignment.crewId,
+      assignedStaffIds: visit.crewAssignment.assignedStaffIds ?? [],
+      assignedAt: visit.crewAssignment.assignedAt,
+      assignedBy: visit.crewAssignment.assignedBy,
+    };
+  }
+  return {
+    status: VISIT_ASSIGNMENT_STATUS.UNASSIGNED,
+    crewId: null,
+    assignedStaffIds: [],
+    assignedAt: null,
+    assignedBy: null,
+  };
+}
+
+/** Legacy rows omit assignmentStatus — derive from crewAssignment presence. */
+export function resolveAssignmentStatus(visit: PackageVisitRecord): VisitAssignmentStatus {
+  if (visit.assignmentStatus) return visit.assignmentStatus;
+  return visit.crewAssignment?.crewId
+    ? VISIT_ASSIGNMENT_STATUS.ASSIGNED
+    : VISIT_ASSIGNMENT_STATUS.UNASSIGNED;
 }
 
 function durationLookup(
@@ -287,10 +382,15 @@ export function toVisitResponse(record: PackageVisitRecord): PackageVisitRespons
   return response;
 }
 
-/** Drops a crew assignment without changing visit status or the availability reservation. */
+/** Drops a crew assignment without changing visit lifecycle status or dated commitment. */
 export function withoutCrewAssignment(visit: PackageVisitRecord): PackageVisitRecord {
-  if (!visit.crewAssignment) return visit;
-  const next = { ...visit };
+  if (!visit.crewAssignment && visit.assignmentStatus !== VISIT_ASSIGNMENT_STATUS.ASSIGNED) {
+    return {
+      ...visit,
+      assignmentStatus: VISIT_ASSIGNMENT_STATUS.UNASSIGNED,
+    };
+  }
+  const next = { ...visit, assignmentStatus: VISIT_ASSIGNMENT_STATUS.UNASSIGNED };
   delete next.crewAssignment;
   return next;
 }
@@ -302,23 +402,30 @@ export function appendScheduleHistory(
   return [...(visit.scheduleHistory ?? []), entry];
 }
 
-/** Exact slot date, or inclusive range commitment covering the civil day. */
+/** Exact slot date, range commitment, or materialized serviceDate covering the civil day. */
 export function visitCoversDate(visit: PackageVisitRecord, date: string): boolean {
   if (visit.status === PACKAGE_VISIT_STATUS.UNSCHEDULED) return false;
   if (visit.scheduleStartDate && visit.scheduleEndDate) {
     return visit.scheduleStartDate <= date && date <= visit.scheduleEndDate;
   }
+  if (visit.serviceDate) return visit.serviceDate === date;
   return visit.schedule?.date === date;
 }
 
-/** True when the visit has any dated commitment (exact or range). */
+/** True when the visit has any dated commitment (exact, range, or serviceDate). */
 export function visitHasDatedCommitment(visit: PackageVisitRecord): boolean {
+  if (visit.serviceDate) return true;
   if (visit.scheduleStartDate && visit.scheduleEndDate) return true;
   return Boolean(visit.schedule?.date);
 }
 
-/** Civil date used for GSI1/GSI3 primary keys (range → start; exact → schedule.date). */
+/**
+ * Civil date used for GSI1/GSI3 primary keys.
+ * Prefer explicit serviceDate, then range start, then exact schedule.date.
+ * Never falls back to createdAt.
+ */
 export function visitIndexDate(visit: PackageVisitRecord): string | undefined {
+  if (visit.serviceDate) return visit.serviceDate;
   if (visit.scheduleStartDate) return visit.scheduleStartDate;
   return visit.schedule?.date;
 }

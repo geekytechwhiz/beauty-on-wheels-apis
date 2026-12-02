@@ -88,14 +88,16 @@
             }
           }
         }
-      },
-      "delete": {
-        "summary": "Cancel booking",
-        "description": "",
+      }
+    },
+    "/bookings/{bookingId}/confirm": {
+      "post": {
+        "summary": "Confirm booking (channel compatibility)",
+        "description": "WhatsApp/channel adapter: CREATED or PENDING → CONFIRMED without marking payment PAID. Idempotent when already CONFIRMED. PENDING_PAYMENT must use payment confirm routes. Owner or platform admin.",
         "tags": [
           "Bookings"
         ],
-        "operationId": "deletebookingid.delete./bookings/{bookingId}",
+        "operationId": "postconfirm.post./bookings/{bookingId}/confirm",
         "consumes": [
           "application/json"
         ],
@@ -111,8 +113,8 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "Cancelled"
+          "200": {
+            "description": "Confirmed"
           }
         }
       }
@@ -229,7 +231,7 @@
     "/bookings/{bookingId}/cancel": {
       "post": {
         "summary": "Cancel booking",
-        "description": "",
+        "description": "Canonical cancel route for ON_DEMAND bookings (replaces DELETE /bookings/{bookingId}). Customer owner only.",
         "tags": [
           "Bookings"
         ],
@@ -360,6 +362,78 @@
         "responses": {
           "200": {
             "description": "All bookings"
+          }
+        }
+      }
+    },
+    "/admin/customer-plans": {
+      "get": {
+        "summary": "Admin list customer plans",
+        "description": "Platform admin only. Lists CustomerPlan purchase records via sparse GSI2 PLAN_LIST. Filters (status, vendorId, offeringId/packageId, communityId) apply with multi-page reads so pagination stays correct. Operational visit work uses PackageVisit APIs.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "getadmincustomerplans.get./admin/customer-plans",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "type": "string",
+            "description": "Filter by CustomerPlan status",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "vendorId",
+            "type": "string",
+            "description": "Filter by fulfilment vendorId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offeringId",
+            "type": "string",
+            "description": "Filter by catalog offeringId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "packageId",
+            "type": "string",
+            "description": "Alias of offeringId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "communityId",
+            "type": "string",
+            "description": "Filter by plan location.communityId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "type": "string",
+            "description": "Page size 1-100 (default 50)",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "type": "string",
+            "description": "Opaque Dynamo keyset cursor from a prior page",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated admin customer plans"
           }
         }
       }
@@ -587,7 +661,7 @@
       },
       "get": {
         "summary": "List my customer plans",
-        "description": "Lists plans owned by the authenticated customer.",
+        "description": "Lists plans owned by the authenticated customer. Filters (status, vendorId, offeringId/packageId, communityId) apply in memory on the customer partition, then limit/cursor paginate the filtered set.",
         "tags": [
           "Customer Plans"
         ],
@@ -598,10 +672,60 @@
         "produces": [
           "application/json"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "type": "string",
+            "description": "Filter by CustomerPlan status",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "vendorId",
+            "type": "string",
+            "description": "Filter by fulfilment vendorId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offeringId",
+            "type": "string",
+            "description": "Filter by catalog offeringId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "packageId",
+            "type": "string",
+            "description": "Alias of offeringId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "communityId",
+            "type": "string",
+            "description": "Filter by plan location.communityId",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "type": "string",
+            "description": "Page size 1-100 (default 50)",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "type": "string",
+            "description": "Opaque pagination cursor from a prior page",
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
-            "description": "List my customer plans"
+            "description": "Paginated customer plans"
           }
         }
       }

@@ -26,6 +26,11 @@ export const handleListCustomerPlans = withApiHandler(
   async (request: LambdaRequest) => getCustomerPlansService().list(request),
 );
 
+export const handleListAdminCustomerPlans = withApiHandler(
+  { operation: 'getadmincustomerplans' },
+  async (request: LambdaRequest) => getCustomerPlansService().listAdmin(request),
+);
+
 export const handleGetCustomerPlan = withApiHandler(
   { operation: 'getcustomerplan' },
   async (request: LambdaRequest) => getCustomerPlansService().get(request),

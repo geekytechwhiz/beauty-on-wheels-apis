@@ -13,6 +13,8 @@ import {
 import { addCalendarDays } from '../domain/vendor-package-visits';
 import { visitCoversDate, visitIndexDate } from '../domain/package-visit';
 import {
+  PackageVisitAssignmentHistoryDdbItem,
+  PackageVisitAssignmentHistoryRecord,
   PackageVisitDdbItem,
   PackageVisitRecord,
 } from '../types/package-visit.types';
@@ -22,17 +24,22 @@ export const MAX_RANGE_SCHEDULE_DAYS = 7;
 
 /**
  * Key layout (shared booking table):
- *   plan            PK CUSTOMER_PLAN#{planId}  SK PLAN#{planId}          GSI1 CUSTOMER#{customerId} / PLAN#{createdAt}#{planId}
+ *   plan            PK CUSTOMER_PLAN#{planId}  SK PLAN#{planId}
+ *                   GSI1 CUSTOMER#{customerId} / PLAN#{createdAt}#{planId}
+ *                   GSI2 PLAN_LIST / PLAN#{createdAt}#{planId}  (sparse admin global list)
  *   plan payment    PK CUSTOMER_PLAN#{planId}  SK PAYMENT#{paymentId}    GSI1 CUSTOMER#{customerId} / PLAN_PAYMENT#{createdAt}#{paymentId}
  *   package visit   PK CUSTOMER_PLAN#{planId}  SK VISIT#{ordinal:03d}#{visitId}
  *                   GSI1 VENDOR#{vendorId} / VISIT#{date|UNSCHEDULED}#{startTime|0000}#{visitId}
  *                   GSI2 VISIT#{visitId} / META  (visit lookup only — not vendor work)
  *                   GSI3 (scheduled only) VENDOR#{vendorId}#DATE#{date} / VISIT#{startTime}#{visitId}
- *                     exact slot → schedule.date; range commitment → scheduleStartDate (primary)
+ *                     serviceDate → primary index date when present; else range start / schedule.date
  *                     listVendorVisitsForDate also overlaps GSI1 lookback for range coverage
+ *   assignment hist PK VISIT#{visitId}  SK ASSIGNMENT_HISTORY#{eventId}
+ *                   (base-table query by visitId; no new GSI)
  *   plan idempotency  PK PLAN_IDEMPOTENCY#{customerId}#{key}  SK PLAN_IDEMPOTENCY
  * The customer GSI1 prefix `PLAN#` never collides with the `BOOKING#` and
  * `PAYMENT#` prefixes already used on `CUSTOMER#{customerId}`.
+ * Admin PLAN_LIST on GSI2 is disjoint from VISIT# / PAYMENT_PROVIDER# / ISSUE# partitions.
  */
 export class CustomerPlansRepository extends BaseRepository {
   getTableName() {
@@ -65,6 +72,39 @@ export class CustomerPlansRepository extends BaseRepository {
     };
     const items = await this.queryAll<CustomerPlanDdbItem>(params);
     return items.map(toPlanRecord);
+  }
+
+  /**
+   * Access pattern: admin global plan list via sparse GSI2
+   * (GSI2PK = PLAN_LIST, GSI2SK begins_with PLAN#). Newest first.
+   */
+  async listAllPlansPage(input: {
+    limit: number;
+    exclusiveStartKey?: Record<string, unknown>;
+  }): Promise<{
+    items: Array<{ record: CustomerPlanRecord; resumeKey: Record<string, unknown> }>;
+    lastEvaluatedKey?: Record<string, unknown>;
+  }> {
+    const params: QueryCommandInput = {
+      TableName: this.getTableName(),
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk AND begins_with(GSI2SK, :prefix)',
+      ExpressionAttributeValues: {
+        ':pk': 'PLAN_LIST',
+        ':prefix': 'PLAN#',
+      },
+      ScanIndexForward: false,
+      Limit: input.limit,
+      ...(input.exclusiveStartKey ? { ExclusiveStartKey: input.exclusiveStartKey } : {}),
+    };
+    const page = await this.queryPage<CustomerPlanDdbItem>(params);
+    return {
+      items: page.items.map((item) => ({
+        record: toPlanRecord(item),
+        resumeKey: planListResumeKey(item),
+      })),
+      ...(page.lastEvaluatedKey ? { lastEvaluatedKey: page.lastEvaluatedKey } : {}),
+    };
   }
 
   async createPlan(record: CustomerPlanRecord, requestHash: string, idempotencyKey: string): Promise<CustomerPlanRecord> {
@@ -404,30 +444,151 @@ export class CustomerPlansRepository extends BaseRepository {
   }
 
   /**
-   * Creates visit rows idempotently. Chunks TransactWrite (max 100 items).
-   * Conditional put so payment retries do not duplicate visits.
+   * Creates visit rows + INITIALIZED assignment-history items idempotently.
+   * Chunks TransactWrite so visit+history pairs stay within the 25-item limit.
+   * Conditional puts so payment retries do not duplicate visits or history.
    */
   async createVisitsIfAbsent(visits: PackageVisitRecord[]): Promise<PackageVisitRecord[]> {
     if (visits.length === 0) return visits;
     const existing = await this.listVisits(visits[0].planId);
     if (existing.length > 0) return existing;
 
-    const chunks: PackageVisitRecord[][] = [];
-    for (let i = 0; i < visits.length; i += 20) {
-      chunks.push(visits.slice(i, i + 20));
-    }
-    for (const chunk of chunks) {
-      await this.transactWrite({
-        TransactItems: chunk.map((visit) => ({
-          Put: {
-            TableName: this.getTableName(),
-            Item: toVisitItem(visit),
-            ConditionExpression: 'attribute_not_exists(PK)',
+    // Each visit Put + history Put = 2 items; stay under DynamoDB's 25-item cap.
+    const pairChunkSize = 12;
+    for (let i = 0; i < visits.length; i += pairChunkSize) {
+      const chunk = visits.slice(i, i + pairChunkSize);
+      const transactItems = chunk.flatMap((visit) => {
+        const history = buildInitializedAssignmentHistory(visit);
+        return [
+          {
+            Put: {
+              TableName: this.getTableName(),
+              Item: toVisitItem(visit),
+              ConditionExpression: 'attribute_not_exists(PK)',
+            },
           },
-        })),
+          {
+            Put: {
+              TableName: this.getTableName(),
+              Item: toAssignmentHistoryItem(history),
+              ConditionExpression: 'attribute_not_exists(PK)',
+            },
+          },
+        ];
       });
+      await this.transactWrite({ TransactItems: transactItems });
     }
     return visits;
+  }
+
+  async listAssignmentHistory(visitId: string): Promise<PackageVisitAssignmentHistoryRecord[]> {
+    const params: QueryCommandInput = {
+      TableName: this.getTableName(),
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
+      ExpressionAttributeValues: {
+        ':pk': `VISIT#${visitId}`,
+        ':prefix': 'ASSIGNMENT_HISTORY#',
+      },
+      ScanIndexForward: true,
+    };
+    const items = await this.queryAll<PackageVisitAssignmentHistoryDdbItem>(params);
+    return items.map(toAssignmentHistoryRecord);
+  }
+
+  /**
+   * Atomically updates the visit's current assignment and appends one history item.
+   * History Put uses attribute_not_exists so retried eventIds cannot duplicate.
+   */
+  async saveVisitAssignmentWithHistory(input: {
+    next: PackageVisitRecord;
+    expectedVersion: number;
+    fromStatus?: 'UNSCHEDULED' | 'SCHEDULED';
+    history: PackageVisitAssignmentHistoryRecord;
+  }): Promise<void> {
+    const visitPut = input.fromStatus
+      ? {
+        Put: {
+          TableName: this.getTableName(),
+          Item: toVisitItem(input.next),
+          ConditionExpression: 'version = :expectedVersion AND #status = :fromStatus',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: {
+            ':expectedVersion': input.expectedVersion,
+            ':fromStatus': input.fromStatus,
+          },
+        },
+      }
+      : {
+        Put: {
+          TableName: this.getTableName(),
+          Item: toVisitItem(input.next),
+          ConditionExpression: 'version = :expectedVersion',
+          ExpressionAttributeValues: {
+            ':expectedVersion': input.expectedVersion,
+          },
+        },
+      };
+    await this.transactWrite({
+      TransactItems: [
+        visitPut,
+        {
+          Put: {
+            TableName: this.getTableName(),
+            Item: toAssignmentHistoryItem(input.history),
+            ConditionExpression: 'attribute_not_exists(PK)',
+          },
+        },
+      ],
+    });
+  }
+
+  /**
+   * Bulk schedule-and-assign with one history item per visit in the same transaction.
+   * Keeps total items ≤ 25 (max 12 visit updates when history is included).
+   */
+  async saveScheduleAssignmentsWithHistory(input: {
+    updates: Array<{
+      next: PackageVisitRecord;
+      expectedVersion: number;
+      fromStatus: 'UNSCHEDULED' | 'SCHEDULED';
+      history: PackageVisitAssignmentHistoryRecord;
+    }>;
+    idempotency?: VisitScheduleIdempotencyItem;
+  }): Promise<void> {
+    if (input.updates.length === 0 && !input.idempotency) return;
+    const visitAndHistory = input.updates.flatMap((update) => [
+      {
+        Put: {
+          TableName: this.getTableName(),
+          Item: toVisitItem(update.next),
+          ConditionExpression: 'version = :expectedVersion AND #status = :fromStatus',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: {
+            ':expectedVersion': update.expectedVersion,
+            ':fromStatus': update.fromStatus,
+          },
+        },
+      },
+      {
+        Put: {
+          TableName: this.getTableName(),
+          Item: toAssignmentHistoryItem(update.history),
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      },
+    ]);
+    const idempotencyItems = input.idempotency
+      ? [{
+        Put: {
+          TableName: this.getTableName(),
+          Item: input.idempotency,
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      }]
+      : [];
+    await this.transactWrite({
+      TransactItems: [...visitAndHistory, ...idempotencyItems],
+    });
   }
 
   async saveVisit(next: PackageVisitRecord, expectedVersion: number): Promise<PackageVisitRecord> {
@@ -600,14 +761,34 @@ function toPlanItem(record: CustomerPlanRecord): CustomerPlanDdbItem {
     ...planKey(record.planId),
     GSI1PK: `CUSTOMER#${record.customerId}`,
     GSI1SK: `PLAN#${record.createdAt}#${record.planId}`,
+    GSI2PK: 'PLAN_LIST',
+    GSI2SK: `PLAN#${record.createdAt}#${record.planId}`,
     entityType: 'CustomerPlan',
     ...record,
   };
 }
 
 function toPlanRecord(item: CustomerPlanDdbItem): CustomerPlanRecord {
-  const { PK: _pk, SK: _sk, GSI1PK: _g1pk, GSI1SK: _g1sk, entityType: _entityType, ...record } = item;
+  const {
+    PK: _pk,
+    SK: _sk,
+    GSI1PK: _g1pk,
+    GSI1SK: _g1sk,
+    GSI2PK: _g2pk,
+    GSI2SK: _g2sk,
+    entityType: _entityType,
+    ...record
+  } = item;
   return record;
+}
+
+function planListResumeKey(item: CustomerPlanDdbItem): Record<string, unknown> {
+  return {
+    PK: item.PK,
+    SK: item.SK,
+    GSI2PK: item.GSI2PK,
+    GSI2SK: item.GSI2SK,
+  };
 }
 
 function toPaymentItem(record: PlanPaymentRecord): PlanPaymentDdbItem {
@@ -754,6 +935,48 @@ function toVisitRecord(item: PackageVisitDdbItem): PackageVisitRecord {
     entityType: _entityType,
     ...record
   } = item;
+  return record;
+}
+
+function assignmentHistoryKey(visitId: string, eventId: string) {
+  return { PK: `VISIT#${visitId}`, SK: `ASSIGNMENT_HISTORY#${eventId}` };
+}
+
+export function buildInitializedAssignmentHistory(
+  visit: PackageVisitRecord,
+): PackageVisitAssignmentHistoryRecord {
+  return {
+    visitId: visit.visitId,
+    planId: visit.planId,
+    vendorId: visit.vendorId,
+    eventId: 'INITIALIZED',
+    event: 'INITIALIZED',
+    at: visit.createdAt,
+    by: 'system',
+    to: {
+      status: 'UNASSIGNED',
+      crewId: null,
+      assignedStaffIds: [],
+      assignedAt: null,
+      assignedBy: null,
+    },
+  };
+}
+
+export function toAssignmentHistoryItem(
+  record: PackageVisitAssignmentHistoryRecord,
+): PackageVisitAssignmentHistoryDdbItem {
+  return {
+    ...assignmentHistoryKey(record.visitId, record.eventId),
+    entityType: 'PackageVisitAssignmentHistory',
+    ...record,
+  };
+}
+
+function toAssignmentHistoryRecord(
+  item: PackageVisitAssignmentHistoryDdbItem,
+): PackageVisitAssignmentHistoryRecord {
+  const { PK: _pk, SK: _sk, entityType: _entityType, ...record } = item;
   return record;
 }
 

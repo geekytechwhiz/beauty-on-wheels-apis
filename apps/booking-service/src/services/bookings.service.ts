@@ -24,6 +24,7 @@ import {
     assertHoldMatchesCommand,
     assertOffering,
     assertOfferingCommunity,
+    assertOnDemandOffering,
     assertVehicleOwnership,
     assertVendorEligible,
     authoritativeOfferingVersion,
@@ -133,17 +134,16 @@ export class BookingsService {
             );
         }
 
-       
+        const customerId = this.resolveCustomerBookingListId(request, requestedCustomerId);
 
         this.logger.info({
           event: 'getbookings_start',
-          customerId: requestedCustomerId,
+          customerId,
           correlationId,
         });
 
         try {
-            const bookings =
-              await this.repository.getCustomerBookings(requestedCustomerId);
+            const bookings = await this.repository.getCustomerBookings(customerId);
 
             this.logger.info({
                 event: "getbookings_success",
@@ -171,7 +171,8 @@ export class BookingsService {
         if (!vendorId) {
             throw new ValidationError("vendorId is required");
         }
- 
+
+        await actorDetails(request, vendorId, this.operationalAccess);
 
         this.logger.info({
             event: "getvendorbookings_start",
@@ -211,17 +212,16 @@ export class BookingsService {
         });
 
         const bookings = await this.repository.getCommunityBookings(communityId);
-
-        
+        const scoped = await this.scopeCommunityBookings(request, bookings);
 
         this.logger.info({
             event: "getcommunitybookings_success",
             communityId,
-            count: bookings.length,
+            count: scoped.length,
             correlationId,
         });
 
-        return bookings;
+        return scoped;
     }
 
     /** Platform admin: all bookings via GSI1 BOOKING_LIST. */
@@ -293,7 +293,8 @@ export class BookingsService {
 
         assertVehicleOwnership(vehicle, customerId, command.vehicleId);
         assertVendorEligible(eligibility.vendor, command.vendorId);
-      
+
+        assertOnDemandOffering(offering);
         assertOffering(offering, command, vehicle.vehicleType);
         // assertLocation(command, eligibility.vendor, profile);
         assertOfferingCommunity({
@@ -505,77 +506,19 @@ export class BookingsService {
         return booking;
     }
 
-    async putbookingid(request: LambdaRequest) {
-        const correlationId = (request.context as any)?.correlationId || "unknown";
-        const bookingId = request.pathParameters?.bookingId;
-        const body = request.body as Booking;
-
-        this.logger.info({
-            event: "putbookingid_start",
-            bookingId,
-            body,
-            correlationId
-        });
-
-        if (!bookingId) {
-            throw new ValidationError("bookingId is required");
-        }
-
-        // Fetch original
-        const originalItem = await this.repository.getBookingDetailsItem(bookingId);
-        if (!originalItem) {
-            throw new NotFoundError(`Booking with ID ${bookingId} not found`);
-        }
-        this.assertCustomerOwnsBooking(request, originalItem.customerId);
-
-        // Creation snapshots are authoritative. Generic updates cannot bypass
-        // vehicle, service, pricing, schedule, or capacity validation.
-        const attempted = Object.keys(body ?? {}).filter((key) => key !== 'notes');
-        if (attempted.length > 0) {
-            throw new BusinessRuleError(
-                'Booking snapshots are immutable; create a new booking to change service, schedule, vehicle, or location',
-            );
-        }
-        if (originalItem.bookingStatus !== 'PENDING_PAYMENT') {
-            throw new BusinessRuleError(`Cannot update booking in ${originalItem.bookingStatus} state`);
-        }
-        const updatedBooking: Booking = {
-            ...BookingsMapper.toDomain(originalItem),
-            ...(body.notes === undefined ? {} : { notes: body.notes }),
-        };
-
-        try {
-            await this.repository.updateBooking(updatedBooking, originalItem);
-
-            this.logger.info({
-                event: "putbookingid_success",
-                bookingId,
-                correlationId
-            });
-
-            return { id: bookingId, ...updatedBooking };
-        } catch (error: any) {
-            this.logger.error({
-                event: "putbookingid_failed",
-                error: error.message,
-                correlationId
-            });
-
-            if (error instanceof ConditionalWriteConflictError) {
-                throw new ConflictError("Conflict updating booking. Either version mismatch or slot already booked.");
-            }
-            throw error;
-        }
-    }
-
-    async deletebookingid(request: LambdaRequest) {
+    /**
+     * WhatsApp / channel compatibility: CREATED|PENDING → CONFIRMED without marking
+     * payment PAID. ONLINE PENDING_PAYMENT must use payment confirm routes.
+     * Owner or platform admin (channel service tokens).
+     */
+    async postconfirm(request: LambdaRequest) {
         const correlationId = (request.context as any)?.correlationId || "unknown";
         const bookingId = request.pathParameters?.bookingId;
 
         this.logger.info({
-            event: "deletebookingid_start",
+            event: "postconfirm_start",
             bookingId,
-            correlationId
+            correlationId,
         });
 
         if (!bookingId) {
@@ -586,40 +529,43 @@ export class BookingsService {
         if (!original) {
             throw new NotFoundError(`Booking with ID ${bookingId} not found`);
         }
-        this.assertCustomerOwnsBooking(request, original.customerId);
+        this.assertCustomerOrAdminBookingAccess(request, original.customerId);
 
-        // Check if cancellable
-        const allowedToCancel = ['CREATED', 'CONFIRMED', 'PENDING'];
-        if (!allowedToCancel.includes(original.bookingStatus)) {
-            throw new BusinessRuleError(`Cannot cancel booking in ${original.bookingStatus} state`);
+        if (original.bookingStatus === 'CONFIRMED') {
+            return { id: bookingId, bookingStatus: 'CONFIRMED' as const };
         }
 
-        try {
-            await this.cancelAndRelease(original);
+        if (original.bookingStatus === 'PENDING_PAYMENT') {
+            throw new BookingError(
+                'PAYMENT_CONFIRM_REQUIRED',
+                'Online bookings must be confirmed via POST /bookings/{bookingId}/payments/{paymentId}/confirm after gateway verification',
+                409,
+                'bookingStatus',
+                false,
+            );
+        }
 
+        this.validateStateTransition(original.bookingStatus, 'CONFIRMED');
+
+        try {
+            await this.repository.updateBookingStatus('CONFIRMED', original);
             this.logger.info({
-                event: "deletebookingid_success",
+                event: "postconfirm_success",
                 bookingId,
-                correlationId
+                correlationId,
             });
+            return { id: bookingId, bookingStatus: 'CONFIRMED' as const };
         } catch (error: any) {
             this.logger.error({
-                event: "deletebookingid_failed",
+                event: "postconfirm_failed",
                 error: error.message,
-                correlationId
+                correlationId,
             });
             if (error instanceof ConditionalWriteConflictError) {
-                throw new ConflictError("Concurrency conflict while cancelling booking.");
+                throw new ConflictError("Concurrency conflict while confirming booking.");
             }
             throw error;
         }
-    }
-
-    async postconfirm(_request: LambdaRequest) {
-        // Deliberately retained only for backwards-compatible in-process callers.
-        // It is not registered as an HTTP handler. Payment confirmation must use
-        // confirmPaidBooking after trusted gateway verification.
-        throw new ForbiddenError('Bookings can only be confirmed by verified payment processing');
     }
 
     async postcheckin(request: LambdaRequest) {
@@ -954,6 +900,57 @@ export class BookingsService {
         if (!bookingCustomerId || bookingCustomerId !== customerId) {
             throw new ForbiddenError('Not authorized to access this booking');
         }
+    }
+
+    /**
+     * GET /bookings uses the authenticated principal.
+     * GET /customers/{customerId}/bookings allows self or platform admin.
+     */
+    private resolveCustomerBookingListId(
+        request: LambdaRequest,
+        requestedCustomerId: string | undefined,
+    ): string {
+        if (isAdminRequest(request) && requestedCustomerId) {
+            assertAdmin(request);
+            return requestedCustomerId;
+        }
+        const customerId = requireCustomerId(request);
+        if (requestedCustomerId && requestedCustomerId !== customerId) {
+            throw new ForbiddenError("Not authorized to view another customer's bookings");
+        }
+        return customerId;
+    }
+
+    /** Admin sees all community bookings; vendor owners see only their own. */
+    private async scopeCommunityBookings(
+        request: LambdaRequest,
+        bookings: Booking[],
+    ): Promise<Booking[]> {
+        if (isAdminRequest(request)) {
+            assertAdmin(request);
+            return bookings;
+        }
+
+        const userId = callerUserId(request);
+        if (!userId) {
+            throw new ForbiddenError('Not authorized to access community bookings');
+        }
+
+        const membership = await this.operationalAccess.getOperationalAccess(userId);
+        if (!membership.active || membership.role !== 'owner' || !membership.vendorId) {
+            throw new ForbiddenError('Vendor owner or administrator access is required');
+        }
+
+        return bookings.filter((booking) => booking.vendorId === membership.vendorId);
+    }
+
+    /** Customer owner or platform admin (WhatsApp / ops channel tokens). */
+    private assertCustomerOrAdminBookingAccess(request: LambdaRequest, bookingCustomerId?: string): void {
+        if (isAdminRequest(request)) {
+            assertAdmin(request);
+            return;
+        }
+        this.assertCustomerOwnsBooking(request, bookingCustomerId);
     }
 
     /** Customer owner, vendor owner of the booking's vendor, or platform admin. */

@@ -1984,24 +1984,39 @@
       "vendorId": {
         "type": "string"
       },
+      "communityId": {
+        "type": "string"
+      },
       "paymentId": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "offeringId": {
+        "type": "string"
+      },
+      "packageId": {
+        "type": "string"
+      },
+      "limit": {
+        "type": "string"
+      },
+      "cursor": {
         "type": "string"
       },
       "planId": {
         "type": "string"
       },
-      "limit": {
+      "limit-6fb2ef91-e520-49ca-97a0-d587e7e785c9": {
         "type": "integer",
         "minimum": 1,
         "maximum": 100
       },
-      "cursor": {
-        "type": "string"
-      },
       "visitId": {
         "type": "string"
       },
-      "0b769b85-b067-4cb4-9cf5-e6614a81b46a": {
+      "4e2f3244-2127-453d-bfaf-5563bec4e14f": {
         "type": "object",
         "required": [
           "reason"
@@ -2024,13 +2039,10 @@
       "toDate": {
         "type": "string"
       },
-      "communityId": {
-        "type": "string"
-      },
       "visitWindowId": {
         "type": "string"
       },
-      "status": {
+      "status-b57933f9-a638-4a68-8436-ec11e42065f4": {
         "type": "string",
         "enum": [
           "SCHEDULED",
@@ -2045,7 +2057,7 @@
       "search": {
         "type": "string"
       },
-      "limit-0a13a7b2-ae97-41fc-8ca8-abf1917e3e80": {
+      "limit-78e3586e-0489-4abf-9128-1db1b4646285": {
         "type": "integer",
         "minimum": 1,
         "maximum": 50
@@ -2053,15 +2065,15 @@
       "nextToken": {
         "type": "string"
       },
-      "fromDate-f23752a0-c84e-4e77-82e7-4737200ac5de": {
+      "fromDate-e4108640-351e-448e-8fe0-9c73ed698196": {
         "type": "string",
         "format": "date"
       },
-      "toDate-7cf07fc5-854e-43f0-8cc5-cb5a71e67e87": {
+      "toDate-464fa639-55be-4138-b931-7a9fd4062fb3": {
         "type": "string",
         "format": "date"
       },
-      "date-9d6a5e64-6244-44bf-bed6-e837559f5b85": {
+      "date-cae744aa-2757-4ce1-bcac-2b3ed69fdcc3": {
         "type": "string",
         "format": "date"
       },
@@ -2070,12 +2082,24 @@
         "minimum": 1,
         "maximum": 7
       },
-      "limit-72d8c1a3-0fcb-43e7-8721-ab93f89f002c": {
+      "status-9a7b697f-6fea-4e98-855b-ed96008715b7": {
+        "type": "string",
+        "enum": [
+          "SCHEDULED",
+          "IN_PROGRESS",
+          "COMPLETED",
+          "CANCELLED",
+          "MISSED",
+          "BLOCKED",
+          "UNSCHEDULED"
+        ]
+      },
+      "limit-dfbe0e39-09de-4052-ab0e-56d91169f1d0": {
         "type": "integer",
         "minimum": 1,
         "maximum": 50
       },
-      "status-214be248-5bbf-4ccf-afba-f11f0defb8ff": {
+      "status-ab123ead-7780-48c0-88c7-3a773d52fab5": {
         "type": "string",
         "enum": [
           "OPEN",
@@ -2087,13 +2111,10 @@
       "issueId": {
         "type": "string"
       },
-      "status-6d91671d-ee45-4767-b217-04c174b2f99a": {
-        "type": "string"
-      },
-      "limit-3be3fe98-2a2b-4dd1-b762-075398858d99": {
+      "limit-6f75599c-351b-4712-9fb1-c630f8f63269": {
         "type": "integer"
       },
-      "status-6876ccf9-0d60-42c8-a773-262e0c6c5134": {
+      "status-75d0fb3a-758e-4cbc-b46c-03b804592f45": {
         "type": "string",
         "enum": [
           "OPEN",
@@ -2101,6 +2122,109 @@
           "ACTION_REQUIRED",
           "RESOLVED"
         ]
+      },
+      "AdminCustomerPlan": {
+        "type": "object",
+        "properties": {
+          "planId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "offeringId": {
+            "type": "string"
+          },
+          "packageId": {
+            "type": "string"
+          },
+          "packageName": {
+            "type": "string"
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "vehicleType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "AWAITING_FIRST_JOB",
+              "ACTIVE"
+            ]
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "PAID"
+            ]
+          },
+          "billingPeriod": {
+            "type": "string",
+            "enum": [
+              "oneTime",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          },
+          "cadence": {
+            "type": "string",
+            "enum": [
+              "WEEKLY",
+              "BIWEEKLY",
+              "MONTHLY",
+              "YEARLY",
+              "ONE_TIME"
+            ]
+          },
+          "remainingVisits": {
+            "type": "integer"
+          },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "firstJobId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "activatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminCustomerPlanPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "hasMore"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminCustomerPlan"
+            }
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "type": "string",
+            "description": "Opaque Dynamo keyset cursor for the next page"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -2256,7 +2380,7 @@
     "/bookings/{bookingId}": {
       "get": {
         "summary": "Get booking",
-        "description": "Get booking",
+        "description": "Returns a booking by id for the owning customer, vendor owner, or platform admin.",
         "operationId": "getbookingid",
         "parameters": [
           {
@@ -2322,11 +2446,13 @@
             }
           }
         }
-      },
-      "delete": {
-        "summary": "Cancel booking",
-        "description": "Cancel booking",
-        "operationId": "deletebookingid",
+      }
+    },
+    "/bookings/{bookingId}/confirm": {
+      "post": {
+        "summary": "Confirm booking (channel compatibility)",
+        "description": "WhatsApp/channel adapter: CREATED or PENDING → CONFIRMED without marking payment PAID. Idempotent when already CONFIRMED. PENDING_PAYMENT must use payment confirm routes. Owner or platform admin.",
+        "operationId": "postconfirm",
         "parameters": [
           {
             "name": "bookingId",
@@ -2342,8 +2468,15 @@
           "Bookings"
         ],
         "responses": {
-          "204": {
-            "description": "Cancelled",
+          "200": {
+            "description": "Confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            },
             "headers": {
               "Access-Control-Allow-Origin": {
                 "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
@@ -2359,8 +2492,8 @@
               }
             }
           },
-          "400": {
-            "description": "Request failed",
+          "409": {
+            "description": "Payment confirmation required or invalid transition",
             "content": {
               "application/json": {
                 "schema": {
@@ -2680,7 +2813,7 @@
     "/bookings/{bookingId}/cancel": {
       "post": {
         "summary": "Cancel booking",
-        "description": "Cancel booking",
+        "description": "Canonical cancel route for ON_DEMAND bookings (replaces DELETE /bookings/{bookingId}). Customer owner only.",
         "operationId": "postcancel",
         "parameters": [
           {
@@ -2751,7 +2884,7 @@
     "/customers/{customerId}/bookings": {
       "get": {
         "summary": "Customer booking history",
-        "description": "Customer booking history",
+        "description": "Lists bookings for the path customer. Self-scoped for customers; platform admins may list any customer.",
         "operationId": "getcustomerbookings",
         "parameters": [
           {
@@ -2822,7 +2955,7 @@
     "/vendors/{vendorId}/bookings": {
       "get": {
         "summary": "Vendor bookings",
-        "description": "Vendor bookings",
+        "description": "Lists bookings for the path vendor via GSI1 VENDOR#{vendorId}. Owner or platform admin only.",
         "operationId": "getvendorbookings",
         "parameters": [
           {
@@ -2865,6 +2998,138 @@
           },
           "400": {
             "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/communities/{communityId}/bookings": {
+      "get": {
+        "summary": "Community bookings",
+        "description": "Lists community bookings via GSI1 COMMUNITY#{communityId}. Admin sees all; vendor owners are filtered to their vendorId.",
+        "operationId": "getcommunitybookings",
+        "parameters": [
+          {
+            "name": "communityId",
+            "in": "path",
+            "description": "communityId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/communityId"
+            }
+          }
+        ],
+        "tags": [
+          "Bookings"
+        ],
+        "responses": {
+          "200": {
+            "description": "Community bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPage"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/bookings": {
+      "get": {
+        "summary": "Admin list all bookings",
+        "description": "Platform admin only. Queries GSI1 BOOKING_LIST for the global booking index.",
+        "operationId": "getadminbookings",
+        "parameters": [],
+        "tags": [
+          "Bookings"
+        ],
+        "responses": {
+          "200": {
+            "description": "All bookings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingPage"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access required",
             "content": {
               "application/json": {
                 "schema": {
@@ -3372,22 +3637,79 @@
       },
       "get": {
         "summary": "List my customer plans",
-        "description": "Lists plans owned by the authenticated customer.",
+        "description": "Lists plans owned by the authenticated customer. Filters apply before pagination.",
         "operationId": "getcustomerplans",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter by CustomerPlan status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/status"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "query",
+            "description": "Filter by fulfilment vendorId",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "offeringId",
+            "in": "query",
+            "description": "Filter by catalog offeringId",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/offeringId"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "query",
+            "description": "Alias of offeringId",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/packageId"
+            }
+          },
+          {
+            "name": "communityId",
+            "in": "query",
+            "description": "Filter by plan location.communityId",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/communityId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size 1-100 (default 50)",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque pagination cursor",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/cursor"
+            }
+          }
+        ],
         "tags": [
           "Customer Plans"
         ],
         "responses": {
           "200": {
-            "description": "List my customer plans",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CustomerPlan"
-                }
-              }
-            },
+            "description": "Paginated customer plans",
             "headers": {
               "Access-Control-Allow-Origin": {
                 "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
@@ -3805,7 +4127,7 @@
             "description": "Page size (1-100, default 50)",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit"
+              "$ref": "#/components/schemas/limit-6fb2ef91-e520-49ca-97a0-d587e7e785c9"
             }
           },
           {
@@ -4191,7 +4513,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/0b769b85-b067-4cb4-9cf5-e6614a81b46a"
+                "$ref": "#/components/schemas/4e2f3244-2127-453d-bfaf-5563bec4e14f"
               }
             }
           }
@@ -4763,7 +5085,7 @@
     "/vendors/{vendorId}/package-visits": {
       "get": {
         "summary": "List vendor package visits",
-        "description": "Owner-only package-visit work queue. Omit date filters for scheduled + unscheduled on GSI1; pass date or fromDate/toDate for a dated scheduled board. Does not change GET /vendors/{vendorId}/bookings.",
+        "description": "Owner-only package-visit work queue (scheduled and unscheduled when no date filter). Does not change GET /vendors/{vendorId}/bookings.",
         "operationId": "listvendorpackagevisits",
         "parameters": [
           {
@@ -4826,7 +5148,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status"
+              "$ref": "#/components/schemas/status-b57933f9-a638-4a68-8436-ec11e42065f4"
             }
           },
           {
@@ -4844,7 +5166,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-0a13a7b2-ae97-41fc-8ca8-abf1917e3e80"
+              "$ref": "#/components/schemas/limit-78e3586e-0489-4abf-9128-1db1b4646285"
             }
           },
           {
@@ -5056,7 +5378,7 @@
             "description": "Inclusive start date YYYY-MM-DD",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/fromDate-f23752a0-c84e-4e77-82e7-4737200ac5de"
+              "$ref": "#/components/schemas/fromDate-e4108640-351e-448e-8fe0-9c73ed698196"
             }
           },
           {
@@ -5065,7 +5387,7 @@
             "description": "Inclusive end date YYYY-MM-DD",
             "required": true,
             "schema": {
-              "$ref": "#/components/schemas/toDate-7cf07fc5-854e-43f0-8cc5-cb5a71e67e87"
+              "$ref": "#/components/schemas/toDate-464fa639-55be-4138-b931-7a9fd4062fb3"
             }
           }
         ],
@@ -5193,7 +5515,7 @@
             "description": "Civil date YYYY-MM-DD. Defaults to today in the resolved vendor timezone.",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/date-9d6a5e64-6244-44bf-bed6-e837559f5b85"
+              "$ref": "#/components/schemas/date-cae744aa-2757-4ce1-bcac-2b3ed69fdcc3"
             }
           },
           {
@@ -5392,7 +5714,7 @@
       },
       "put": {
         "summary": "Schedule and assign package visits",
-        "description": "Owner-only bulk schedule-and-assign. Schedules selected package visits into an inclusive date range (max 7 days) and visit window, and assigns them to a crew. Requires Idempotency-Key. visitWindowId must match the customer preference. replaceExisting is required to move a visit off another crew. Unassign uses DELETE /vendors/{vendorId}/package-visits/{visitId}/assignment.",
+        "description": "Owner-only bulk schedule-and-assign. Persists SCHEDULED status with scheduleStartDate, scheduleEndDate, visitWindowId, and crewAssignment on each PackageVisit. Authorization uses the existing custom authorizer plus vendor membership lookup already used by this route.",
         "operationId": "assignvendorpackagevisits",
         "parameters": [
           {
@@ -5410,7 +5732,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "communityId, scheduleStartDate, scheduleEndDate, visitWindowId, crewId, and visitIds. Optional replaceExisting. Requires Idempotency-Key header.",
+          "description": "communityId, scheduleStartDate, scheduleEndDate, visitWindowId, crewId, visitIds. Optional replaceExisting.",
           "content": {
             "application/json": {
               "schema": {
@@ -5421,7 +5743,7 @@
         },
         "responses": {
           "200": {
-            "description": "Saved assignment, workload, and travel warnings",
+            "description": "scheduleId, range, window, crew, scheduledVisitCount, and per-visit status",
             "headers": {
               "Access-Control-Allow-Origin": {
                 "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
@@ -5696,7 +6018,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status"
+              "$ref": "#/components/schemas/status-9a7b697f-6fea-4e98-855b-ed96008715b7"
             }
           },
           {
@@ -5705,7 +6027,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-72d8c1a3-0fcb-43e7-8721-ab93f89f002c"
+              "$ref": "#/components/schemas/limit-dfbe0e39-09de-4052-ab0e-56d91169f1d0"
             }
           },
           {
@@ -6320,7 +6642,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-214be248-5bbf-4ccf-afba-f11f0defb8ff"
+              "$ref": "#/components/schemas/status-ab123ead-7780-48c0-88c7-3a773d52fab5"
             }
           },
           {
@@ -7210,7 +7532,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-6d91671d-ee45-4767-b217-04c174b2f99a"
+              "$ref": "#/components/schemas/status"
             }
           },
           {
@@ -7228,7 +7550,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-3be3fe98-2a2b-4dd1-b762-075398858d99"
+              "$ref": "#/components/schemas/limit-6f75599c-351b-4712-9fb1-c630f8f63269"
             }
           },
           {
@@ -7406,7 +7728,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-6876ccf9-0d60-42c8-a773-262e0c6c5134"
+              "$ref": "#/components/schemas/status-75d0fb3a-758e-4cbc-b46c-03b804592f45"
             }
           }
         ],
@@ -8359,6 +8681,108 @@
             }
           }
         }
+      }
+    },
+    "/admin/customer-plans": {
+      "get": {
+        "summary": "Admin list customer plans",
+        "description": "Platform admin only. Queries sparse GSI2 PLAN_LIST for the global CustomerPlan index. Response items include customerId.",
+        "operationId": "getadmincustomerplans",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by CustomerPlan status"
+          },
+          {
+            "name": "vendorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by fulfilment vendorId"
+          },
+          {
+            "name": "offeringId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by catalog offeringId"
+          },
+          {
+            "name": "packageId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Alias of offeringId"
+          },
+          {
+            "name": "communityId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Filter by plan location.communityId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Page size 1-100 (default 50)"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Opaque Dynamo keyset cursor"
+          }
+        ],
+        "tags": [
+          "Customer Plans"
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated admin customer plans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCustomerPlanPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator access required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuthorizer": []
+          }
+        ]
       }
     }
   },

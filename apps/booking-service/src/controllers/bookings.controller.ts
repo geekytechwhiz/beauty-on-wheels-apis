@@ -65,30 +65,6 @@ export class BookingsController {
 
 
 
-    async handlePutbookingid(
-        request: LambdaRequest
-    ) {
-
-        return this.service.putbookingid(
-            request
-        );
-
-    }
-
-
-
-    async handleDeletebookingid(
-        request: LambdaRequest
-    ) {
-
-        return this.service.deletebookingid(
-            request
-        );
-
-    }
-
-
-
     async handlePostconfirm(
         request: LambdaRequest
     ) {

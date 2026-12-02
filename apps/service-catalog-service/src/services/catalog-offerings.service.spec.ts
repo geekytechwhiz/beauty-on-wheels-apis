@@ -34,7 +34,14 @@ const createBody = {
     },
   ],
   visitWindows: [
-    { visitWindowId: 'morning', label: 'Morning', startTime: '08:00', endTime: '12:00' },
+    {
+      visitWindowId: 'morning',
+      label: 'Morning',
+      startTime: '08:00',
+      endTime: '12:00',
+      preferredDays: ['MON', 'WED', 'FRI'],
+      timezone: 'Asia/Kolkata',
+    },
   ],
   status: 'draft',
 };

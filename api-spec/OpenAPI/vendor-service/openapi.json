@@ -1,5 +1,5 @@
 {
-  "openapi": "3.0.0",
+  "openapi": "3.0.4",
   "components": {
     "schemas": {
       "CreateVendorRequest": {
@@ -4236,7 +4236,7 @@
       "status": {
         "type": "string"
       },
-      "limit-ad8b62f2-6860-42d1-9dbb-5748cd06af05": {
+      "limit-1638797d-5039-4f51-818a-abb31d29b009": {
         "type": "string"
       },
       "fromDate": {
@@ -4251,13 +4251,13 @@
       "dailyWindowEnd": {
         "type": "string"
       },
-      "limit-251f9684-2df8-432f-b453-c672d9ff5ecd": {
+      "limit-1f375ca1-1000-4b60-aab4-8ba6bbc76297": {
         "type": "string"
       },
       "commitmentId": {
         "type": "string"
       },
-      "limit-9926d963-9bfd-4e42-a171-81408ad40d65": {
+      "limit-cd91c8ec-19f9-437a-b403-dfb32d78ce0e": {
         "type": "string"
       },
       "serviceAreaId": {
@@ -4275,7 +4275,7 @@
       "documentId": {
         "type": "string"
       },
-      "status-d637ba77-d7f2-42a5-944f-a2cad8538bcb": {
+      "status-503b0fe0-3606-4810-af32-d5a0e6f5f6d0": {
         "type": "string",
         "enum": [
           "PENDING",
@@ -4286,7 +4286,7 @@
       "requestId": {
         "type": "string"
       },
-      "status-e4f03bef-17c7-47ff-a8b1-5174ea66eb4e": {
+      "status-98e72798-eff9-4f1e-95a3-87a9f0a2a948": {
         "type": "string",
         "enum": [
           "PENDING_REVIEW",
@@ -4310,7 +4310,7 @@
     }
   },
   "info": {
-    "title": "Beauty on Wheels - Vendor Service API",
+    "title": "Carish vendor-service API",
     "description": "Vendor profiles, onboarding, communities, service areas, staff, crews, capabilities, branches, documents, and bank details.",
     "version": "1.0.0"
   },
@@ -8106,7 +8106,7 @@
             "description": "Page size 1-100",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-ad8b62f2-6860-42d1-9dbb-5748cd06af05"
+              "$ref": "#/components/schemas/limit-1638797d-5039-4f51-818a-abb31d29b009"
             }
           },
           {
@@ -9391,7 +9391,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-251f9684-2df8-432f-b453-c672d9ff5ecd"
+              "$ref": "#/components/schemas/limit-1f375ca1-1000-4b60-aab4-8ba6bbc76297"
             }
           },
           {
@@ -9713,7 +9713,7 @@
             "description": "Page size 1-100",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-9926d963-9bfd-4e42-a171-81408ad40d65"
+              "$ref": "#/components/schemas/limit-cd91c8ec-19f9-437a-b403-dfb32d78ce0e"
             }
           },
           {
@@ -11748,7 +11748,7 @@
       "put": {
         "summary": "Replace vendor staff member",
         "description": "Replace vendor staff member",
-        "operationId": "updatevendorstaff-b6057f9f-e015-4a97-a1f0-773da11adf27",
+        "operationId": "updatevendorstaff-82b198b3-c812-4d9a-896f-97facd014268",
         "parameters": [
           {
             "name": "vendorId",
@@ -15328,7 +15328,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-d637ba77-d7f2-42a5-944f-a2cad8538bcb"
+              "$ref": "#/components/schemas/status-503b0fe0-3606-4810-af32-d5a0e6f5f6d0"
             }
           }
         ],
@@ -15971,7 +15971,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-e4f03bef-17c7-47ff-a8b1-5174ea66eb4e"
+              "$ref": "#/components/schemas/status-98e72798-eff9-4f1e-95a3-87a9f0a2a948"
             }
           }
         ],

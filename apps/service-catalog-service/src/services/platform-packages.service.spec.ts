@@ -36,6 +36,8 @@ const packageBody = {
     allDay: false,
     startTime: '06:30',
     endTime: '09:30',
+    preferredDays: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+    timezone: 'Asia/Kolkata',
   }],
 };
 
@@ -130,6 +132,69 @@ describe('PlatformPackagesService', () => {
     const result = await service.patch(actorRequest({ expectedVersion: 2, description: 'Updated copy' }, { packageId: 'pkg_1' }));
     expect(result).toMatchObject({ status: 'draft', version: 3, publishedVersion: 2 });
     expect(repository.save).toHaveBeenCalledWith(expect.objectContaining({ status: 'draft', publishedVersion: 2 }), 2);
+  });
+
+  it('refuses publish when visitWindows omit preferredDays', async () => {
+    repository.getPackage.mockResolvedValue({
+      PK: 'PLATFORM_PACKAGE#pkg_1',
+      SK: 'META',
+      entityType: 'PlatformPackage',
+      packageId: 'pkg_1',
+      ...packageBody,
+      visitWindows: [{
+        visitWindowId: 'win-weekday-morn',
+        label: 'Weekday Morning (06:30 - 09:30)',
+        startTime: '06:30',
+        endTime: '09:30',
+      }],
+      status: 'draft',
+      version: 1,
+      createdAt: 'x',
+      updatedAt: 'x',
+      createdBy: 'admin-1',
+      updatedBy: 'admin-1',
+    });
+    await expect(
+      service.transition(actorRequest({ expectedVersion: 1 }, { packageId: 'pkg_1' }), 'published'),
+    ).rejects.toThrow(/preferredDays/);
+    expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('publishes with preferredDays and defaults missing timezone to Asia/Kolkata', async () => {
+    repository.getPackage.mockResolvedValue({
+      PK: 'PLATFORM_PACKAGE#pkg_1',
+      SK: 'META',
+      entityType: 'PlatformPackage',
+      packageId: 'pkg_1',
+      ...packageBody,
+      visitWindows: [{
+        visitWindowId: 'win-weekday-morn',
+        label: 'Weekday Morning (06:30 - 09:30)',
+        startTime: '06:30',
+        endTime: '09:30',
+        preferredDays: ['MON', 'WED', 'FRI'],
+      }],
+      status: 'draft',
+      version: 1,
+      createdAt: 'x',
+      updatedAt: 'x',
+      createdBy: 'admin-1',
+      updatedBy: 'admin-1',
+    });
+    const result = await service.transition(
+      actorRequest({ expectedVersion: 1 }, { packageId: 'pkg_1' }),
+      'published',
+    );
+    expect(result).toMatchObject({
+      status: 'published',
+      version: 2,
+      publishedVersion: 2,
+      visitWindows: [{
+        visitWindowId: 'win-weekday-morn',
+        preferredDays: ['MON', 'WED', 'FRI'],
+        timezone: 'Asia/Kolkata',
+      }],
+    });
   });
 
   it('lists sales controls with package labels and an exact filtered total', async () => {

@@ -172,10 +172,10 @@ describe('PackageVisitsService', () => {
     service = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings);
   });
 
-  it('lets the customer list visits but not schedule or complete', async () => {
+  it('lets the customer list visits but not complete', async () => {
     const page = await service.list(customerRequest());
     expect(page.items).toHaveLength(1);
-    await expect(service.schedule(customerRequest())).rejects.toMatchObject({ statusCode: 403 });
+    // Schedule allows customer or vendor (plan ownership); complete is vendor staff only.
     await expect(service.complete(customerRequest())).rejects.toMatchObject({ statusCode: 403 });
   });
 

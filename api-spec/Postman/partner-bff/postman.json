@@ -1,0 +1,1882 @@
+{
+  "item": [
+    {
+      "id": "dce98861-6ddf-42e7-8a09-91ab680c806e",
+      "name": "partner/{vendorId}",
+      "item": [
+        {
+          "id": "55403ee2-48b3-45ad-b102-acad4dbf785b",
+          "name": "Get vendor home dashboard",
+          "request": {
+            "name": "Get vendor home dashboard",
+            "description": {
+              "content": "Returns the vendor home dashboard.",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "partner",
+                ":vendorId",
+                "home"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<string>",
+                  "key": "vendorId",
+                  "description": "(Required) Target vendor selector."
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "49b5eea3-daba-4546-ae57-690049fcaace",
+              "name": "Vendor home dashboard response",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "home"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"vendor\": {\n      \"vendorId\": \"string\",\n      \"membership\": {\n        \"role\": \"staff\",\n        \"permissions\": [\n          \"string\",\n          \"string\"\n        ],\n        \"staffId\": \"string\"\n      },\n      \"status\": \"string\",\n      \"nextAction\": \"string\",\n      \"onboarding\": {},\n      \"detailsAcceptance\": {}\n    },\n    \"home\": {\n      \"date\": \"1998-01-08\",\n      \"timezone\": \"string\",\n      \"today\": {},\n      \"tomorrow\": {},\n      \"upcoming\": {}\n    },\n    \"capacity\": {\n      \"pendingProposals\": [\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 6368,\n          \"status\": \"COUNTERED\",\n          \"responseDeadline\": \"1993-02-15T02:58:32.612Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": false,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        },\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 8987,\n          \"status\": \"COUNTERED\",\n          \"responseDeadline\": \"1982-01-15T11:06:00.430Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": true,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        }\n      ],\n      \"commitments\": [\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 6897,\n          \"status\": \"CHANGE_PENDING\",\n          \"reservedSoldQuantity\": 7134,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        },\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 1449,\n          \"status\": \"CHANGE_PENDING\",\n          \"reservedSoldQuantity\": 1002,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        }\n      ]\n    },\n    \"meta\": {\n      \"generatedAt\": \"2019-02-18T06:17:01.353Z\",\n      \"partialData\": true,\n      \"unavailableSections\": [\n        \"home\",\n        \"home\"\n      ],\n      \"dashboardEligible\": false\n    }\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "f5314d7a-78d8-4e10-a202-72aff4419940",
+              "name": "Invalid vendorId",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "home"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "a52e7f91-7a01-4864-bc03-e11430bc2554",
+              "name": "Missing or invalid application authentication",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "home"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "f884271c-e68f-469d-abf4-ec5d1d10e3a9",
+              "name": "Caller lacks vendor membership or owner access for home-summary",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "home"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "8bf91c25-6294-4030-9716-d7e2cd9aaa3a",
+              "name": "Vendor not found",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "home"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Not Found",
+              "code": 404,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "0fc10cf6-47f6-4764-b923-48172b08d725",
+              "name": "Core dependency failure (vendor context or home summary)",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "home"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Bad Gateway",
+              "code": 502,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "9c96e86e-96f3-4a05-8e9f-1cfaeab8edcc",
+          "name": "manager",
+          "item": [
+            {
+              "id": "589fad71-151e-46d1-bb96-88a8ee343165",
+              "name": "Get vendor home dashboard",
+              "request": {
+                "name": "Get vendor home dashboard",
+                "description": {
+                  "content": "Approved vendor-home BFF operation (operationId getVendorHome). Composes vendor context, booking home-summary (owners/admins only), and capacity widgets. Membership is resolved via Vendor operational-access; unrelated callers receive 403. When nextAction is not OPEN_VENDOR_DASHBOARD, home and capacity operational data are omitted. Optional capacity dependency failures return 200 with meta.partialData and unavailableSections. Core identity/home-summary failures return 4xx/5xx. No /vendors/{vendorId}/home alias is exposed; this /partner/{vendorId}/manager/home path is the stable public route.\n",
+                  "type": "text/plain"
+                },
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "manager",
+                    "home"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "key": "date",
+                      "value": "<date>",
+                      "description": "Optional civil date YYYY-MM-DD for the home summary; defaults to the vendor operations today."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "upcomingDays",
+                      "value": "3",
+                      "description": "Upcoming day window for the home summary (1-7). Defaults to 3."
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active vendor membership (or platform admin)."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "auth": null
+              },
+              "response": [
+                {
+                  "id": "59f4acd1-6640-424c-9a05-d95b2d4cb713",
+                  "name": "Vendor home BFF response",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "home"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "upcomingDays",
+                          "value": "3"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active vendor membership (or platform admin)."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"data\": {\n    \"vendor\": {\n      \"vendorId\": \"string\",\n      \"membership\": {\n        \"role\": \"owner\",\n        \"permissions\": [\n          \"string\",\n          \"string\"\n        ],\n        \"staffId\": \"string\"\n      },\n      \"status\": \"string\",\n      \"nextAction\": \"string\",\n      \"onboarding\": {},\n      \"detailsAcceptance\": {}\n    },\n    \"home\": {\n      \"date\": \"1972-12-24\",\n      \"timezone\": \"string\",\n      \"today\": {},\n      \"tomorrow\": {},\n      \"upcoming\": {}\n    },\n    \"capacity\": {\n      \"pendingProposals\": [\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 9748,\n          \"status\": \"SENT\",\n          \"responseDeadline\": \"2012-11-10T03:02:03.362Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": false,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        },\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 7493,\n          \"status\": \"COUNTERED\",\n          \"responseDeadline\": \"2012-08-15T17:01:32.966Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": false,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        }\n      ],\n      \"commitments\": [\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 6182,\n          \"status\": \"ACTIVE\",\n          \"reservedSoldQuantity\": 4313,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        },\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 4037,\n          \"status\": \"CHANGE_PENDING\",\n          \"reservedSoldQuantity\": 3106,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        }\n      ]\n    },\n    \"meta\": {\n      \"generatedAt\": \"1957-05-27T12:59:14.274Z\",\n      \"partialData\": false,\n      \"unavailableSections\": [\n        \"capacity.commitments\",\n        \"home\"\n      ],\n      \"dashboardEligible\": true\n    }\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "deb6b873-3475-4542-9c18-db69e353affd",
+                  "name": "Invalid vendorId",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "home"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "upcomingDays",
+                          "value": "3"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active vendor membership (or platform admin)."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "d9ee28b9-e324-4af1-8f74-0a6eadd8d2b5",
+                  "name": "Missing or invalid application authentication",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "home"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "upcomingDays",
+                          "value": "3"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active vendor membership (or platform admin)."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "2a0cfc6b-2bed-49d3-95fb-fed817ffbec7",
+                  "name": "Caller lacks vendor membership or owner access for home-summary",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "home"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "upcomingDays",
+                          "value": "3"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active vendor membership (or platform admin)."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "8afa89e9-5833-4db1-800a-f8590af2bd43",
+                  "name": "Vendor not found",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "home"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "upcomingDays",
+                          "value": "3"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active vendor membership (or platform admin)."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Not Found",
+                  "code": 404,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "8bf09118-9a44-4f39-8184-5e1b9288c13b",
+                  "name": "Core dependency failure (vendor context or home summary)",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "home"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "upcomingDays",
+                          "value": "3"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active vendor membership (or platform admin)."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Bad Gateway",
+                  "code": 502,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                }
+              ],
+              "event": [],
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              }
+            },
+            {
+              "id": "f55e77d5-f4c6-45a2-bdcc-5163b39c37f2",
+              "name": "Read today's work",
+              "request": {
+                "name": "Read today's work",
+                "description": {
+                  "content": "Returns a stable summary over the requested filter scope and a paginated list for the requested view. Changing view does not recalculate the summary.",
+                  "type": "text/plain"
+                },
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "manager",
+                    "work"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "key": "date",
+                      "value": "<date>",
+                      "description": "Service date in YYYY-MM-DD; defaults to the vendor operations date."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "communityId",
+                      "value": "<string>",
+                      "description": "Optional community scope."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "visitWindowId",
+                      "value": "<string>",
+                      "description": "Optional visit-window scope."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "view",
+                      "value": "<string>",
+                      "description": "Requested list grouping."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "pageSize",
+                      "value": "<integer>",
+                      "description": "Integer from 1 through 50."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "cursor",
+                      "value": "<string>",
+                      "description": "Opaque cursor bound to the vendor, current filters, and the snapshot instant of the first page. A walk never repeats or skips a visit that stays on the date."
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "auth": null
+              },
+              "response": [
+                {
+                  "id": "3d5ce930-69b8-4a4c-97a5-37f3d81608a0",
+                  "name": "Manager work response",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "work"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "view",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"2004-08-11T06:59:39.838Z\",\n    \"timezone\": \"Asia/Kolkata\",\n    \"appliedFilters\": {},\n    \"freshness\": {},\n    \"sections\": {},\n    \"data\": {\n      \"summary\": {}\n    },\n    \"pagination\": {\n      \"nextCursor\": \"string\",\n      \"hasMore\": false,\n      \"total\": 459,\n      \"totalAvailability\": \"available\"\n    }\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "3e5efab5-0e62-44ee-ae77-f4845c11af02",
+                  "name": "Invalid filters or cursor",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "work"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "view",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "6b29607d-a9b8-4e4d-9cb9-e44446847c81",
+                  "name": "Missing or invalid application authentication",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "work"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "view",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "9fe96792-02c0-4b75-8f40-1fd18ce0c480",
+                  "name": "Caller lacks manager membership",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "work"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "view",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                }
+              ],
+              "event": [],
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              }
+            },
+            {
+              "id": "fc6fe9bc-ec63-4704-b5d3-e49e3c500ea2",
+              "name": "Read work planning",
+              "request": {
+                "name": "Read work planning",
+                "description": {
+                  "content": "Returns only the requested planning tab. Availability is explicitly unavailable when dated attendance data is not supported. Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.",
+                  "type": "text/plain"
+                },
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "manager",
+                    "planning"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "key": "date",
+                      "value": "<date>",
+                      "description": "Service date in YYYY-MM-DD; defaults to the vendor operations date."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "communityId",
+                      "value": "<string>",
+                      "description": "Optional community scope."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "visitWindowId",
+                      "value": "<string>",
+                      "description": "Optional visit-window scope."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "tab",
+                      "value": "<string>",
+                      "description": "Requested planning tab."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "pageSize",
+                      "value": "<integer>",
+                      "description": "Integer from 1 through 50."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "cursor",
+                      "value": "<string>",
+                      "description": "Opaque cursor bound to the vendor and current filters."
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "auth": null
+              },
+              "response": [
+                {
+                  "id": "2c9d248f-b127-4917-968b-f510d0ae935f",
+                  "name": "Manager planning response",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "planning"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "tab",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"1989-02-14T03:34:02.055Z\",\n    \"timezone\": \"Asia/Kolkata\",\n    \"appliedFilters\": {},\n    \"freshness\": {},\n    \"sections\": {},\n    \"data\": {\n      \"counts\": {},\n      \"tab\": \"availability\",\n      \"capacity\": {}\n    },\n    \"pagination\": {\n      \"nextCursor\": \"string\",\n      \"hasMore\": true,\n      \"total\": 3712,\n      \"totalAvailability\": \"unavailable\"\n    }\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "accbacc4-70d7-4214-921b-2e1223c0f0e2",
+                  "name": "Invalid filters or cursor",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "planning"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "tab",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "a59d3df7-8267-4996-ba77-42d0450c92e1",
+                  "name": "Missing or invalid application authentication",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "planning"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "tab",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "1f15c1b9-f25a-447e-b044-19d8e6248c0d",
+                  "name": "Caller lacks manager membership",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "planning"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "visitWindowId",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "tab",
+                          "value": "<string>"
+                        },
+                        {
+                          "key": "pageSize",
+                          "value": "<integer>"
+                        },
+                        {
+                          "key": "cursor",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                }
+              ],
+              "event": [],
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              }
+            }
+          ],
+          "event": []
+        }
+      ],
+      "event": []
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "type": "string",
+      "value": "/",
+      "key": "baseUrl"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{bearerToken}}"
+      }
+    ]
+  },
+  "info": {
+    "_postman_id": "415f5d0e-b328-45cf-a9a6-841964ffeb9a",
+    "name": "Carish partner-bff API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": {
+      "content": "Partner BFF client-facing contracts. Requests use the platform access-token authorizer; downstream domain calls use the platform internal bearer from SSM, never the user token. GET /partner/{vendorId}/manager/home is the approved vendor-home dashboard composition surface (operationId getVendorHome). The previous sections-based manager-home payload is replaced by the stable vendor/home/capacity/meta contract documented below.\n",
+      "type": "text/plain"
+    }
+  }
+}

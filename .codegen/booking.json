@@ -124,129 +124,6 @@
           ]
         },
         {
-          "operationId": "putBookingid",
-          "name": "Putbookingid",
-          "methodName": "putbookingid",
-          "handlerName": "handlePutbookingid",
-          "controllerMethod": "handlePutbookingid",
-          "serviceMethod": "putbookingid",
-          "repositoryMethod": "putbookingid",
-          "method": "PUT",
-          "path": "/bookings/{bookingId}",
-          "summary": "Update booking",
-          "description": "",
-          "tags": [
-            "Bookings"
-          ],
-          "security": [
-            {
-              "bearerAuth": []
-            }
-          ],
-          "parameters": [
-            {
-              "in": "path",
-              "name": "bookingId",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "request": {
-            "name": "Booking",
-            "ref": "#/components/schemas/Booking"
-          },
-          "response": null,
-          "responses": [
-            {
-              "statusCode": 200,
-              "description": "Updated",
-              "bodyType": null
-            }
-          ]
-        },
-        {
-          "operationId": "deleteBookingid",
-          "name": "Deletebookingid",
-          "methodName": "deletebookingid",
-          "handlerName": "handleDeletebookingid",
-          "controllerMethod": "handleDeletebookingid",
-          "serviceMethod": "deletebookingid",
-          "repositoryMethod": "deletebookingid",
-          "method": "DELETE",
-          "path": "/bookings/{bookingId}",
-          "summary": "Cancel booking",
-          "description": "",
-          "tags": [
-            "Bookings"
-          ],
-          "security": [
-            {
-              "bearerAuth": []
-            }
-          ],
-          "parameters": [
-            {
-              "in": "path",
-              "name": "bookingId",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "request": null,
-          "response": null,
-          "responses": [
-            {
-              "statusCode": 204,
-              "description": "Cancelled",
-              "bodyType": null
-            }
-          ]
-        },
-        {
-          "operationId": "postConfirm",
-          "name": "Postconfirm",
-          "methodName": "postconfirm",
-          "handlerName": "handlePostconfirm",
-          "controllerMethod": "handlePostconfirm",
-          "serviceMethod": "postconfirm",
-          "repositoryMethod": "postconfirm",
-          "method": "POST",
-          "path": "/bookings/{bookingId}/confirm",
-          "summary": "Confirm booking",
-          "description": "",
-          "tags": [
-            "Bookings"
-          ],
-          "security": [
-            {
-              "bearerAuth": []
-            }
-          ],
-          "parameters": [
-            {
-              "in": "path",
-              "name": "bookingId",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "request": null,
-          "response": null,
-          "responses": [
-            {
-              "statusCode": 200,
-              "description": "Confirmed",
-              "bodyType": null
-            }
-          ]
-        },
-        {
           "operationId": "postCheckIn",
           "name": "Postcheckin",
           "methodName": "postcheckin",
@@ -363,6 +240,49 @@
               "statusCode": 200,
               "description": "Completed",
               "bodyType": null
+            }
+          ]
+        },
+        {
+          "operationId": "postConfirm",
+          "name": "Postconfirm",
+          "methodName": "postconfirm",
+          "handlerName": "handlePostconfirm",
+          "controllerMethod": "handlePostconfirm",
+          "serviceMethod": "postconfirm",
+          "repositoryMethod": "postconfirm",
+          "method": "POST",
+          "path": "/bookings/{bookingId}/confirm",
+          "summary": "Confirm booking (channel compatibility)",
+          "description": "WhatsApp/channel adapter: CREATED or PENDING → CONFIRMED without marking payment PAID.",
+          "tags": [
+            "Bookings"
+          ],
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "in": "path",
+              "name": "bookingId",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "request": null,
+          "response": {
+            "name": "Booking",
+            "ref": "#/components/schemas/Booking"
+          },
+          "responses": [
+            {
+              "statusCode": 200,
+              "description": "Confirmed",
+              "bodyType": "Booking"
             }
           ]
         },

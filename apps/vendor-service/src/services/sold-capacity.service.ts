@@ -3,6 +3,7 @@ import {
   ConditionalWriteConflictError,
   ValidationError,
 } from '@api-hub/utils';
+import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import {
   CAPACITY_HOLDING_STATUSES,
@@ -25,6 +26,11 @@ import {
   getCapacityProposalsRepository,
 } from '../repositories/capacity-proposals.repository';
 import { DayOfWeek } from '../types/api-types';
+
+const baseLogger = createLogger({
+  service: 'vendor-service',
+  redactPII: true,
+});
 
 export interface ReservePlanCapacityInput {
   vendorId: string;
@@ -119,6 +125,10 @@ export interface ReleaseVisitCapacityInput {
  * with day remaining >= visit demand.
  */
 export class SoldCapacityService {
+  private readonly logger = createChildLogger(baseLogger, {
+    service: 'SoldCapacityService',
+  });
+
   constructor(
     private readonly repository: CapacityProposalsRepository = getCapacityProposalsRepository(),
   ) {}
@@ -392,8 +402,8 @@ export class SoldCapacityService {
     });
     if (!commitment) {
       throw new BaseError(
-        `No accepted capacity commitment has enough remaining period visit-slots for this plan`
-          + ` (demand=${demandQuantity}, vendor=${vendorId}, community=${communityId}, offering=${offeringId})`,
+        `No accepted capacity commitment has enough remaining period visit-slots for this plan` +
+          ` (demand=${demandQuantity}, vendor=${vendorId}, community=${communityId}, offering=${offeringId}) commitment: ${JSON.stringify(commitment)}`,
         409,
         'CAPACITY_UNAVAILABLE',
       );
@@ -488,25 +498,185 @@ export class SoldCapacityService {
     dailyWindow?: DailyWindow;
     preferredDays?: DayOfWeek[];
   }): Promise<CapacityCommitmentDdbItem | null> {
-    const commitments = await this.repository.listCommitments(input.vendorId);
-    return (
-      commitments.find((item) => {
-        if (!CAPACITY_HOLDING_STATUSES.includes(item.status)) return false;
-        if (item.communityId !== input.communityId) return false;
-        if (packageScopeOfferingId(item.scope) !== input.offeringId) return false;
-        if (
-          input.dailyWindow
-          && !dailyWindowsOverlap(item.window.dailyWindow, input.dailyWindow)
-        ) {
-          return false;
-        }
-        if (!commitmentCoversPreferredDays(item.window, input.preferredDays)) {
-          return false;
-        }
-        const periodSupply = commitmentPeriodSupply(item);
-        return periodSupply - claimedPeriodQuantityOf(item) >= input.demandQuantity;
-      }) ?? null
-    );
+    this.logger.info({
+      event: 'period_capacity_selection_started',
+      vendorId: input.vendorId,
+      communityId: input.communityId,
+      offeringId: input.offeringId,
+      demandQuantity: input.demandQuantity,
+      requestedDailyWindow: input.dailyWindow,
+      preferredDays: input.preferredDays,
+    });
+
+    let commitments: CapacityCommitmentDdbItem[];
+    try {
+      commitments = await this.repository.listCommitments(input.vendorId);
+    } catch (error) {
+      this.logger.error({
+        event: 'period_capacity_commitments_load_failed',
+        vendorId: input.vendorId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+    this.logger.info({
+      event: 'period_capacity_commitments_loaded',
+      vendorId: input.vendorId,
+      commitmentCount: commitments.length,
+      commitmentIds: commitments.map((item) => item.commitmentId),
+    });
+
+    for (const item of commitments) {
+      this.logger.info({
+        event: 'period_capacity_commitment_evaluation_started',
+        commitmentId: item.commitmentId,
+        status: item.status,
+        communityId: item.communityId,
+        scope: item.scope,
+        window: item.window,
+        quantity: item.quantity,
+        claimedPeriodQuantity: item.claimedPeriodQuantity ?? 0,
+      });
+
+      const hasHoldingStatus = CAPACITY_HOLDING_STATUSES.includes(item.status);
+      this.logger.info({
+        event: 'period_capacity_status_evaluated',
+        commitmentId: item.commitmentId,
+        status: item.status,
+        holdingStatuses: CAPACITY_HOLDING_STATUSES,
+        hasHoldingStatus,
+      });
+      if (!hasHoldingStatus) {
+        this.logger.info({
+          event: 'period_capacity_commitment_rejected',
+          commitmentId: item.commitmentId,
+          reason: 'status_not_capacity_holding',
+        });
+        continue;
+      }
+
+      const communityMatches = item.communityId === input.communityId;
+      this.logger.info({
+        event: 'period_capacity_community_evaluated',
+        commitmentId: item.commitmentId,
+        commitmentCommunityId: item.communityId,
+        requestedCommunityId: input.communityId,
+        communityMatches,
+      });
+      if (!communityMatches) {
+        this.logger.info({
+          event: 'period_capacity_commitment_rejected',
+          commitmentId: item.commitmentId,
+          reason: 'community_mismatch',
+        });
+        continue;
+      }
+
+      const commitmentOfferingId = packageScopeOfferingId(item.scope);
+      const offeringMatches = commitmentOfferingId === input.offeringId;
+      this.logger.info({
+        event: 'period_capacity_offering_evaluated',
+        commitmentId: item.commitmentId,
+        commitmentOfferingId,
+        requestedOfferingId: input.offeringId,
+        offeringMatches,
+        hasLegacyServiceScopeCode: Boolean(item.scope?.serviceScopeCode),
+      });
+      if (!offeringMatches) {
+        this.logger.info({
+          event: 'period_capacity_commitment_rejected',
+          commitmentId: item.commitmentId,
+          reason: commitmentOfferingId ? 'offering_mismatch' : 'missing_offering_scope',
+        });
+        continue;
+      }
+
+      const dailyWindowOverlaps = input.dailyWindow
+        ? dailyWindowsOverlap(item.window.dailyWindow, input.dailyWindow)
+        : true;
+      this.logger.info({
+        event: 'period_capacity_daily_window_evaluated',
+        commitmentId: item.commitmentId,
+        commitmentDailyWindow: item.window.dailyWindow,
+        requestedDailyWindow: input.dailyWindow,
+        dailyWindowOverlaps,
+      });
+      if (!dailyWindowOverlaps) {
+        this.logger.info({
+          event: 'period_capacity_commitment_rejected',
+          commitmentId: item.commitmentId,
+          reason: 'daily_window_no_overlap',
+        });
+        continue;
+      }
+
+      const coversPreferredDays = commitmentCoversPreferredDays(
+        item.window,
+        input.preferredDays,
+      );
+      this.logger.info({
+        event: 'period_capacity_preferred_days_evaluated',
+        commitmentId: item.commitmentId,
+        commitmentDaysOfWeek: item.window.daysOfWeek,
+        requestedPreferredDays: input.preferredDays,
+        coversPreferredDays,
+      });
+      if (!coversPreferredDays) {
+        this.logger.info({
+          event: 'period_capacity_commitment_rejected',
+          commitmentId: item.commitmentId,
+          reason: 'preferred_days_not_covered',
+        });
+        continue;
+      }
+
+      const periodSupply = commitmentPeriodSupply(item);
+      const claimedPeriodQuantity = claimedPeriodQuantityOf(item);
+      const remainingPeriodSupply = periodSupply - claimedPeriodQuantity;
+      const hasSufficientPeriodCapacity = remainingPeriodSupply >= input.demandQuantity;
+      this.logger.info({
+        event: 'period_capacity_availability_evaluated',
+        commitmentId: item.commitmentId,
+        dailyQuantity: item.quantity,
+        serviceWindow: item.window,
+        periodSupply,
+        claimedPeriodQuantity,
+        remainingPeriodSupply,
+        demandQuantity: input.demandQuantity,
+        hasSufficientPeriodCapacity,
+      });
+      if (!hasSufficientPeriodCapacity) {
+        this.logger.info({
+          event: 'period_capacity_commitment_rejected',
+          commitmentId: item.commitmentId,
+          reason: 'insufficient_period_capacity',
+        });
+        continue;
+      }
+
+      this.logger.info({
+        event: 'period_capacity_commitment_selected',
+        commitmentId: item.commitmentId,
+        periodSupply,
+        claimedPeriodQuantity,
+        remainingPeriodSupply,
+        demandQuantity: input.demandQuantity,
+      });
+      return item;
+    }
+
+    this.logger.warn({
+      event: 'period_capacity_selection_exhausted',
+      vendorId: input.vendorId,
+      communityId: input.communityId,
+      offeringId: input.offeringId,
+      demandQuantity: input.demandQuantity,
+      requestedDailyWindow: input.dailyWindow,
+      preferredDays: input.preferredDays,
+      evaluatedCommitmentCount: commitments.length,
+      reason: 'no_commitment_satisfied_all_period_capacity_criteria',
+    });
+    return null;
   }
 
   private async selectCommitmentForVisit(input: {

@@ -10,9 +10,20 @@ booking
 
 Bootstrap Completed
 
+## Product paths (purchase split)
+
+| Path | API | Catalog shape | Notes |
+|------|-----|---------------|-------|
+| **ON_DEMAND** | `POST /bookings` | SERVICE offering + branch + dated slot | Classic one-time booking. PACKAGE offerings are rejected with `409 USE_CUSTOMER_PLAN`. |
+| **Plans / passes** | `POST /customer-plans` | PACKAGE (incl. `billingPeriod: oneTime` / single-day) | Sole purchase path for catalog plans and passes. |
+
+After plan payment, Booking materializes **PackageVisit** rows (ops source of truth) and may create a **first-job Booking** with `planId` for payment/commerce compatibility. That linked booking is **not** a second purchase; vendor home excludes `planId` bookings. Package-linked bookings cannot use booking provider/service change APIs.
+
+**Channel confirm:** `POST /bookings/{bookingId}/confirm` is retained as a WhatsApp/channel compatibility adapter. It moves `CREATED`/`PENDING` → `CONFIRMED` without setting `paymentStatus: PAID`. Online `PENDING_PAYMENT` must use payment confirm routes. Canonical cancel is `POST /bookings/{bookingId}/cancel` (`DELETE /bookings/{bookingId}` removed).
+
 ## Checkout
 
-Create booking accepts a vendor offering, vehicle, civil date/time, fulfilment location, add-on IDs, `expectedPrice.totalMinor`, and an optional `paymentMethod` (`CASH_ON_SERVICE` or `ONLINE`). Customer identity is resolved from the authorizer. Booking reads vendor eligibility, the authoritative offering/duration, and pricing from Service Catalog, then asks Availability Service to atomically reserve capacity. `slotId`, `holdId`, `quoteId`, and `offeringVersion` are not customer inputs.
+Create booking accepts a vendor SERVICE offering, vehicle, civil date/time, fulfilment location, add-on IDs, `expectedPrice.totalMinor`, and an optional `paymentMethod` (`CASH_ON_SERVICE` or `ONLINE`). Customer identity is resolved from the authorizer. Booking reads vendor eligibility, the authoritative offering/duration, and pricing from Service Catalog, then asks Availability Service to atomically reserve capacity. `slotId`, `holdId`, `quoteId`, and `offeringVersion` are not customer inputs. Catalog PACKAGE offerings must use `POST /customer-plans`.
 
 - `CASH_ON_SERVICE` creates a `CONFIRMED` booking with `paymentStatus: PENDING` (payment is due at service) and `slotReserved: true`; no payment attempt or provider identifier is created.
 - Explicit `ONLINE` uses the existing pending-payment/Razorpay flow when Razorpay is configured. In local/test/dev only, `ALLOW_UNPAID_ONLINE_BOOKING=true` instead creates a `CONFIRMED` booking with `paymentStatus: PENDING` and `slotReserved: true`, without fabricating a provider payment. Startup rejects that flag in `prod`/`production`.
@@ -20,7 +31,11 @@ Create booking accepts a vendor offering, vehicle, civil date/time, fulfilment l
 
 The mobile client should use `bookingStatus`, `paymentMethod`, `paymentStatus`, and `slotReserved` independently: show “Booking confirmed — payment pending” when status is `CONFIRMED`, method is `ONLINE`, and payment remains `PENDING`.
 
-Package plans (`POST /customer-plans`) purchase a catalog PACKAGE offering. They are community-based at purchase (no `branchId` required). After payment, Booking materializes one **PackageVisit** row per entitlement unit (`UNSCHEDULED`) and links a first-job Booking without inventing a service start date. Vendors schedule visits via `/customer-plans/{planId}/visits/...`, which reserves Availability capacity (`bookingId = visitId`, plus `planId` / `packageVisitId` metadata). When slots are confirmed, the linked Booking’s `bookingDate` is set to the earliest confirmed visit civil date (exact slot or range start) in the slot’s local timezone; `createdAt` / plan `activatedAt` remain the payment confirmation instant. Entitlement is consumed only on vendor **complete** (idempotent). Multi-visit confirm-schedules is sequential and may return `scheduleState: PARTIAL` when some reservations fail.
+Package plans (`POST /customer-plans`) purchase a catalog PACKAGE offering (including one-time / single-day passes). They are community-based at purchase (no `branchId` required). After payment, Booking materializes dated **PackageVisit** rows as **`SCHEDULED` with `serviceDate`** (preferredDays × visit horizon; legacy `UNSCHEDULED` rows still supported for crew-assign) and links a first-job Booking for commerce. Vendors refine slots via `/customer-plans/{planId}/visits/...` (Availability reserve) or bulk crew assign. When slots are confirmed, the linked Booking’s `bookingDate` is set to the earliest confirmed visit civil date; `createdAt` / plan `activatedAt` remain the payment confirmation instant. Entitlement is consumed only on vendor **complete** (idempotent). Multi-visit confirm-schedules is sequential and may return `scheduleState: PARTIAL` when some reservations fail.
+
+`GET /customer-plans` returns `{ items, hasMore, nextCursor? }`. Filters (`status`, `vendorId`, `offeringId` / `packageId`, `communityId`) apply on the customer partition first; `limit`/`cursor` then paginate the filtered set (default limit 50).
+
+`GET /admin/customer-plans` is platform-admin only and lists commercial CustomerPlan purchase records via sparse GSI2 `PLAN_LIST` (includes `customerId`). Vendor operational work continues to use PackageVisit APIs — there is no vendor CustomerPlan ledger.
 
 Visit routes (customer owner or vendor staff; start/complete/schedule are vendor staff only):
 
@@ -47,18 +62,21 @@ Indexes (do **not** use GSI2 for vendor work — GSI2 is visit lookup `VISIT#{vi
 | Scheduled package visits by day | **GSI3** | `GSI3PK = VENDOR#{vendorId}#DATE#{date}`, `GSI3SK = VISIT#{startTime}#{visitId}` |
 | One-time bookings by date | **GSI1** | `GSI1PK = VENDOR#{vendorId}`, `GSI1SK = BOOKING#{serviceDate}#{bookingId}` |
 | Customer booking history | **GSI1** | `GSI1PK = CUSTOMER#{customerId}`, `GSI1SK = BOOKING#...` |
+| Customer plan history | **GSI1** | `GSI1PK = CUSTOMER#{customerId}`, `GSI1SK = PLAN#...` |
 | Community booking list | **GSI1** | `GSI1PK = COMMUNITY#{communityId}`, `GSI1SK = BOOKING#...` (community-fulfilled only) |
 | Admin global booking list | **GSI1** | `GSI1PK = BOOKING_LIST`, `GSI1SK = BOOKING#...` |
+| Admin global plan list | **GSI2** (sparse) | `GSI2PK = PLAN_LIST`, `GSI2SK = PLAN#{createdAt}#{planId}` |
 | Unscheduled package visits | GSI1 only | `GSI1SK = VISIT#UNSCHEDULED#...` (excluded from home-summary) |
 | Package-linked first-job Booking | GSI1 | `GSI1SK = BOOKING#UNSCHEDULED#{id}` while unscheduled; `bookingDate` is the earliest confirmed PackageVisit civil service date (unset until a slot exists). Confirmation time stays on `createdAt` / plan `activatedAt`. |
 
-Booking list HTTP access patterns:
+Booking / plan list HTTP access patterns:
 
 - `GET /bookings` — authenticated customer self-history
 - `GET /customers/{customerId}/bookings` — self or platform admin
-- `GET /vendors/{vendorId}/bookings` — vendor owner or platform admin
+- `GET /vendors/{vendorId}/bookings` — vendor owner or platform admin (ON_DEMAND Bookings + PackageVisit projections; first-job `planId` Bookings excluded)
 - `GET /communities/{communityId}/bookings` — admin (all) or vendor owner (own vendor only)
 - `GET /admin/bookings` — platform admin global list
+- `GET /admin/customer-plans` — platform admin CustomerPlan purchase list (`PLAN_LIST`)
 - `GET /bookings/{bookingId}` — owning customer, vendor owner, or platform admin
 
 GSI1 is left unchanged for existing consumers (`VISIT#` / `BOOKING#` prefixes). Home-summary does not unify both work types on one BETWEEN query.
@@ -69,6 +87,15 @@ After deploying GSI3 (must be ACTIVE), run the resumable backfill (dry-run first
 pnpm exec ts-node --transpile-only apps/booking-service/src/scripts/backfill-vendor-work-indexes.ts \
   --table booking-service-<stage>-booking
 pnpm exec ts-node --transpile-only apps/booking-service/src/scripts/backfill-vendor-work-indexes.ts \
+  --table booking-service-<stage>-booking --apply
+```
+
+After shipping CustomerPlan writers that set sparse GSI2 `PLAN_LIST`, backfill existing plans (dry-run first):
+
+```bash
+pnpm exec ts-node --transpile-only apps/booking-service/src/scripts/backfill-plan-list-index.ts \
+  --table booking-service-<stage>-booking
+pnpm exec ts-node --transpile-only apps/booking-service/src/scripts/backfill-plan-list-index.ts \
   --table booking-service-<stage>-booking --apply
 ```
 

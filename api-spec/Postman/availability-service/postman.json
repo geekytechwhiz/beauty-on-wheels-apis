@@ -1,11 +1,11 @@
 {
   "item": [
     {
-      "id": "691e20c6-82c7-43b7-8c0d-9fc7deb3c9b0",
+      "id": "86b2dcc8-0d29-4c3d-8170-4f2de0cddb92",
       "name": "slot-holds",
       "item": [
         {
-          "id": "ccaa91c3-72b5-445c-8b79-7a7f9e2da4fb",
+          "id": "cf3f3715-5986-49e1-aa12-6ca6e55bc1d2",
           "name": "Create slot hold",
           "request": {
             "name": "Create slot hold",
@@ -60,7 +60,7 @@
           },
           "response": [
             {
-              "id": "53e67511-8f4e-4b54-8928-c42831a7c86a",
+              "id": "1fc5f967-fce9-4e81-9d2e-039483784d49",
               "name": "Hold created",
               "originalRequest": {
                 "url": {
@@ -136,7 +136,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "ec305de1-f766-4a37-be34-6e0f37f09701",
+              "id": "205168f1-a8e3-4c49-9ea9-026e1c708be4",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -207,7 +207,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 5391,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6504,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -218,11 +218,11 @@
           }
         },
         {
-          "id": "0655f2f6-fcff-41d2-a75e-26e587fb264a",
+          "id": "2d1e5829-363b-4247-a71a-41798ed98a59",
           "name": "{holdId}",
           "item": [
             {
-              "id": "f925ac62-f6b2-4171-8e11-db7b4fcf1936",
+              "id": "450dff6f-5f8d-423b-a234-550610373df6",
               "name": "Release slot hold",
               "request": {
                 "name": "Release slot hold",
@@ -272,7 +272,7 @@
               },
               "response": [
                 {
-                  "id": "2eb00ed2-737f-4cea-9e2f-6bf70d7e8bc9",
+                  "id": "12d66747-762e-4eb7-9d31-4d8a1a34e735",
                   "name": "Hold released",
                   "originalRequest": {
                     "url": {
@@ -344,7 +344,7 @@
                   "_postman_previewlanguage": "text"
                 },
                 {
-                  "id": "9b975b44-9980-40d0-9e4e-5015c86025ac",
+                  "id": "3b3bd144-fd9d-4aa2-948f-603fae83768d",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -415,7 +415,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -426,7 +426,7 @@
               }
             },
             {
-              "id": "d282140d-2fba-4316-ba93-b4c2ae6bbf86",
+              "id": "2ebf35fe-f012-467d-9eee-e73fc5bedb9f",
               "name": "Get slot hold",
               "request": {
                 "name": "Get slot hold",
@@ -476,7 +476,7 @@
               },
               "response": [
                 {
-                  "id": "2f0f214a-aed9-442d-9cb3-8413de348085",
+                  "id": "65ecf380-e886-4ef9-a781-77f11c4d50ae",
                   "name": "Hold",
                   "originalRequest": {
                     "url": {
@@ -552,7 +552,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "e59c4120-bb98-462e-bac4-3f57218d98b4",
+                  "id": "2f84ba63-788b-444f-b033-30126de736ba",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -623,7 +623,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -640,15 +640,15 @@
       "event": []
     },
     {
-      "id": "0ba507e2-4d13-432d-a953-a30ae1a429f4",
+      "id": "21740b45-dbea-4c82-9ebb-ad2ae4727596",
       "name": "vendors/{vendorId}",
       "item": [
         {
-          "id": "b3ede3dd-6574-4dd8-922d-d77495de33fd",
+          "id": "3f4254b5-65cf-4e45-82bd-60e1bd585757",
           "name": "slots",
           "item": [
             {
-              "id": "cd326edb-22e2-4417-a41d-c0035bcb857f",
+              "id": "38a23573-cefa-496a-aa8f-60954db006d2",
               "name": "List slots",
               "request": {
                 "name": "List slots",
@@ -699,7 +699,7 @@
               },
               "response": [
                 {
-                  "id": "d1ef2689-2e88-4357-83af-5dc227636b4d",
+                  "id": "e0664458-f5b2-4d34-8c86-c2ab6c823fca",
                   "name": "Slots",
                   "originalRequest": {
                     "url": {
@@ -771,12 +771,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"2015-09-17\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 5982,\n      \"available\": 4415,\n      \"status\": \"available\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1952-08-18\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 4617,\n      \"available\": 5762,\n      \"status\": \"blocked\"\n    }\n  ]\n}",
+                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"2021-12-05\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 6229,\n      \"available\": 4106,\n      \"status\": \"available\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1997-08-23\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 2122,\n      \"available\": 8130,\n      \"status\": \"full\"\n    }\n  ]\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "4d37e367-1655-452e-a2d8-3545ee8ad5a6",
+                  "id": "27ded33a-df93-4659-9e8f-8aa1e1549be0",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -848,7 +848,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -859,7 +859,7 @@
               }
             },
             {
-              "id": "fc5f1caf-68d5-48b5-8156-23faa991585e",
+              "id": "af571fca-c22c-4671-a77e-ae489304c4a2",
               "name": "Generate slots",
               "request": {
                 "name": "Generate slots",
@@ -910,7 +910,7 @@
               },
               "response": [
                 {
-                  "id": "f8b27447-e883-4d14-a82b-0bd92876fa78",
+                  "id": "15d10a3e-1165-4dbc-ac28-963aba2dda9a",
                   "name": "Slots generated",
                   "originalRequest": {
                     "url": {
@@ -982,12 +982,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1983-01-22\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 9784,\n      \"available\": 5359,\n      \"status\": \"blocked\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1960-04-09\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 6627,\n      \"available\": 4777,\n      \"status\": \"full\"\n    }\n  ]\n}",
+                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"2000-01-30\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 3402,\n      \"available\": 4599,\n      \"status\": \"blocked\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1973-03-08\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 7701,\n      \"available\": 3580,\n      \"status\": \"blocked\"\n    }\n  ]\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "c668add5-9621-4794-a43e-6a4c33fe6da7",
+                  "id": "aef3ce13-266e-4124-a371-494006ad0926",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -1059,7 +1059,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -1073,11 +1073,11 @@
           "event": []
         },
         {
-          "id": "b2d8176a-720d-428a-8909-66bcc5788de3",
+          "id": "206d44a9-8969-4ba0-84f1-57e515448c5d",
           "name": "holidays",
           "item": [
             {
-              "id": "9c47bbdb-342b-4a83-8b17-03f696da7487",
+              "id": "4354d675-042e-4eb7-8edc-c098f1c4d57b",
               "name": "List holidays",
               "request": {
                 "name": "List holidays",
@@ -1128,7 +1128,7 @@
               },
               "response": [
                 {
-                  "id": "8bed8fe7-f8e4-4276-b33a-0547a9fbd6dc",
+                  "id": "f79111b1-7fa6-42b7-a16c-741e786598ac",
                   "name": "Holiday list",
                   "originalRequest": {
                     "url": {
@@ -1200,12 +1200,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1964-05-21\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1993-10-22\"\n    }\n  ]\n}",
+                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1973-05-31\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1964-09-03\"\n    }\n  ]\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "6a140d9c-12cc-4319-a59c-e6586ad99021",
+                  "id": "b5a2f225-c5f9-47ab-8872-820b0eabcdd7",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -1277,7 +1277,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -1288,7 +1288,7 @@
               }
             },
             {
-              "id": "525e626f-5532-4029-9cc7-e317e66a3bfd",
+              "id": "d7c6c5cf-da02-4382-a021-0c75f491f980",
               "name": "Add holiday",
               "request": {
                 "name": "Add holiday",
@@ -1352,7 +1352,7 @@
               },
               "response": [
                 {
-                  "id": "e1bf62c4-26bf-4f60-b1de-3008c9385cd0",
+                  "id": "8bd1c84c-deb6-45f4-936a-bde2fffe8bbf",
                   "name": "Holiday added",
                   "originalRequest": {
                     "url": {
@@ -1437,7 +1437,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "9df11bcf-32be-427e-8b57-f7dbeef2b03b",
+                  "id": "bad74122-5595-4de4-91df-202bc65bb6df",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -1517,7 +1517,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -1528,11 +1528,11 @@
               }
             },
             {
-              "id": "ef76a681-ec02-438b-a511-ba6a0554092d",
+              "id": "7c19484d-ffb2-40bc-afa5-a0126929c5a5",
               "name": "{holidayId}",
               "item": [
                 {
-                  "id": "7f552681-240b-46b9-a640-32f500a87409",
+                  "id": "f842d5bf-461b-49b8-9bfa-bd127eb75946",
                   "name": "Update holiday",
                   "request": {
                     "name": "Update holiday",
@@ -1604,7 +1604,7 @@
                   },
                   "response": [
                     {
-                      "id": "642d8d30-654e-433a-af16-8502ad2fba69",
+                      "id": "fa70f85f-6d79-4658-8b7b-7665656928aa",
                       "name": "Holiday updated",
                       "originalRequest": {
                         "url": {
@@ -1697,7 +1697,7 @@
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "6755189f-ba1b-4bd0-ba67-3b1cfe24f6cd",
+                      "id": "31ccb9f3-032b-44dd-ab98-2858900b4aef",
                       "name": "Request failed",
                       "originalRequest": {
                         "url": {
@@ -1785,7 +1785,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -1796,7 +1796,7 @@
                   }
                 },
                 {
-                  "id": "c254abb6-68bf-4ff5-8129-87fdded94b2c",
+                  "id": "8c06603d-ae83-441f-919f-a12e44854ded",
                   "name": "Remove holiday",
                   "request": {
                     "name": "Remove holiday",
@@ -1855,7 +1855,7 @@
                   },
                   "response": [
                     {
-                      "id": "926d72be-bdd5-4ce0-afff-a7fc286738a9",
+                      "id": "3f731388-95c3-4246-831c-9106c95a31fb",
                       "name": "Holiday removed",
                       "originalRequest": {
                         "url": {
@@ -1936,7 +1936,7 @@
                       "_postman_previewlanguage": "text"
                     },
                     {
-                      "id": "cc846a23-31ec-4aa8-b54b-73abf82c733b",
+                      "id": "5d9d062c-48cc-4ac4-ba07-0fc48c201d62",
                       "name": "Request failed",
                       "originalRequest": {
                         "url": {
@@ -2016,7 +2016,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -2033,7 +2033,7 @@
           "event": []
         },
         {
-          "id": "d9beb42d-e5c9-468b-a2c7-efb10ef1a146",
+          "id": "d0cfb2b0-198a-45fc-8b90-609e6616f07a",
           "name": "List bookable community visit occurrences (communityId) or legacy branch slots (branchId)",
           "request": {
             "name": "List bookable community visit occurrences (communityId) or legacy branch slots (branchId)",
@@ -2135,7 +2135,7 @@
           },
           "response": [
             {
-              "id": "e4c85e24-a0b9-4fd8-9aa5-e23edce7fc99",
+              "id": "fad3f53f-ee31-4ad8-b06e-9f15d05e7e63",
               "name": "Bookable visit occurrences or slots",
               "originalRequest": {
                 "url": {
@@ -2244,12 +2244,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1983-01-22\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 9784,\n      \"available\": 5359,\n      \"status\": \"blocked\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1960-04-09\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 6627,\n      \"available\": 4777,\n      \"status\": \"full\"\n    }\n  ]\n}",
+              "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"2000-01-30\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 3402,\n      \"available\": 4599,\n      \"status\": \"blocked\"\n    },\n    {\n      \"id\": \"string\",\n      \"vendorId\": \"string\",\n      \"date\": \"1973-03-08\",\n      \"startTime\": \"string\",\n      \"endTime\": \"string\",\n      \"capacity\": 7701,\n      \"available\": 3580,\n      \"status\": \"blocked\"\n    }\n  ]\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "9d2f5148-38f1-4adb-981d-afcf57d2c569",
+              "id": "7b9a50eb-e274-47d5-81cd-09e931bead67",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -2358,7 +2358,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -2369,11 +2369,11 @@
           }
         },
         {
-          "id": "029441ea-ee05-439e-add5-0a8f80cdecc7",
+          "id": "b981b4d4-f5b2-4d4c-9c30-3ddf12e0b45c",
           "name": "working-hours",
           "item": [
             {
-              "id": "b76b8899-2bfd-4f9b-8ab5-459235af6c1f",
+              "id": "3346b55a-9d3f-4ace-a449-140616fdc547",
               "name": "Deprecated. Bookable time comes from service visits. This schedule remains for vendors that have not activated a visit.",
               "request": {
                 "name": "Deprecated. Bookable time comes from service visits. This schedule remains for vendors that have not activated a visit.",
@@ -2424,7 +2424,7 @@
               },
               "response": [
                 {
-                  "id": "54039e07-3b7b-4d92-8b96-5d1638ea5fbd",
+                  "id": "9d03f69b-6980-4309-a897-75d512d40d2b",
                   "name": "Working hours",
                   "originalRequest": {
                     "url": {
@@ -2501,7 +2501,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "ffe2715e-30d7-4c99-adac-224e3c7ebe23",
+                  "id": "65e221eb-460e-4710-8631-7c82744e53d1",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -2573,7 +2573,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -2584,7 +2584,7 @@
               }
             },
             {
-              "id": "e2462d6e-e3fd-49f4-bc72-5b4f82f86369",
+              "id": "92317082-c282-4b75-bd5b-1645545c9440",
               "name": "Update working hours",
               "request": {
                 "name": "Update working hours",
@@ -2648,7 +2648,7 @@
               },
               "response": [
                 {
-                  "id": "e78944ee-e004-4348-bbe0-870a7fe56a46",
+                  "id": "55238795-22f0-4ceb-a9cc-3b721f26edd4",
                   "name": "Updated",
                   "originalRequest": {
                     "url": {
@@ -2733,7 +2733,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "295cd167-3ff4-44b2-8d8d-bfe5bef83ffd",
+                  "id": "010705d6-8e05-4687-8665-80fa294ac451",
                   "name": "Request failed",
                   "originalRequest": {
                     "url": {
@@ -2813,7 +2813,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -2830,11 +2830,11 @@
       "event": []
     },
     {
-      "id": "f089b0ba-50fc-403f-892e-a1d2aff163f6",
+      "id": "a3a20e6e-802a-4fb7-b75a-877f6039a96e",
       "name": "slots/{slotId}",
       "item": [
         {
-          "id": "36d66e43-e68b-4d0e-b484-7fae87c4066a",
+          "id": "a69a5a7b-fe3a-4568-b0cc-be8abdcb5ca3",
           "name": "Get slot",
           "request": {
             "name": "Get slot",
@@ -2884,7 +2884,7 @@
           },
           "response": [
             {
-              "id": "ddaba7ef-0d78-42a0-8d14-924731649f76",
+              "id": "5f090bd0-1ca0-47c8-94a5-6a7d2045fdbe",
               "name": "Slot",
               "originalRequest": {
                 "url": {
@@ -2955,12 +2955,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"string\",\n  \"vendorId\": \"string\",\n  \"date\": \"1980-07-20\",\n  \"startTime\": \"string\",\n  \"endTime\": \"string\",\n  \"capacity\": 8036,\n  \"available\": 4029,\n  \"status\": \"available\"\n}",
+              "body": "{\n  \"id\": \"string\",\n  \"vendorId\": \"string\",\n  \"date\": \"1981-12-06\",\n  \"startTime\": \"string\",\n  \"endTime\": \"string\",\n  \"capacity\": 8823,\n  \"available\": 7931,\n  \"status\": \"available\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "ee8a908d-6405-4ddf-9940-aec5f8704e88",
+              "id": "42e68ee7-0d06-48a3-abd8-d66a732dfeed",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -3031,7 +3031,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -3042,7 +3042,7 @@
           }
         },
         {
-          "id": "fe83cb61-5f0a-4f8b-9568-558f4db09b21",
+          "id": "cfc6dcef-9c96-471f-942c-f530f5a50f51",
           "name": "Block slot",
           "request": {
             "name": "Block slot",
@@ -3093,7 +3093,7 @@
           },
           "response": [
             {
-              "id": "09939d91-e627-45d1-b1ce-c5a728f67326",
+              "id": "5e61fe0e-d5a6-4dac-b0d3-b71a3b4af3b8",
               "name": "Blocked",
               "originalRequest": {
                 "url": {
@@ -3165,12 +3165,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"string\",\n  \"vendorId\": \"string\",\n  \"date\": \"1980-07-20\",\n  \"startTime\": \"string\",\n  \"endTime\": \"string\",\n  \"capacity\": 8036,\n  \"available\": 4029,\n  \"status\": \"available\"\n}",
+              "body": "{\n  \"id\": \"string\",\n  \"vendorId\": \"string\",\n  \"date\": \"1981-12-06\",\n  \"startTime\": \"string\",\n  \"endTime\": \"string\",\n  \"capacity\": 8823,\n  \"available\": 7931,\n  \"status\": \"available\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "17476c83-eb85-42ea-90b0-d83bef2131cc",
+              "id": "f15b51d0-0313-4924-b006-9d1c211121e4",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -3242,7 +3242,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -3253,7 +3253,7 @@
           }
         },
         {
-          "id": "21e36d6c-ca25-47b2-9750-de70bcc397cf",
+          "id": "3f89cc9f-7803-4d93-81cb-5503bb782c46",
           "name": "Unblock slot",
           "request": {
             "name": "Unblock slot",
@@ -3304,7 +3304,7 @@
           },
           "response": [
             {
-              "id": "cbdc68c1-5e60-4f21-ad7f-d9e0153daf5d",
+              "id": "84dd991b-37a9-4998-a7a8-b912dd1fa408",
               "name": "Unblocked",
               "originalRequest": {
                 "url": {
@@ -3376,12 +3376,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"string\",\n  \"vendorId\": \"string\",\n  \"date\": \"1980-07-20\",\n  \"startTime\": \"string\",\n  \"endTime\": \"string\",\n  \"capacity\": 8036,\n  \"available\": 4029,\n  \"status\": \"available\"\n}",
+              "body": "{\n  \"id\": \"string\",\n  \"vendorId\": \"string\",\n  \"date\": \"1981-12-06\",\n  \"startTime\": \"string\",\n  \"endTime\": \"string\",\n  \"capacity\": 8823,\n  \"available\": 7931,\n  \"status\": \"available\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "675d7247-fad2-4324-8116-c6e8b67dfafa",
+              "id": "f64049aa-9d02-4cf4-ac25-71194f140786",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -3453,7 +3453,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -3467,7 +3467,7 @@
       "event": []
     },
     {
-      "id": "fa5df133-3dfc-4931-982d-02c615c64ae3",
+      "id": "bdab123a-2eca-4cbb-a431-3a7268f95292",
       "name": "Canonical customer availability by community and date range",
       "request": {
         "name": "Canonical customer availability by community and date range",
@@ -3560,7 +3560,7 @@
       },
       "response": [
         {
-          "id": "f826bfe6-345a-4fd4-8cef-d4656f925a66",
+          "id": "f899c842-daf9-4157-86de-509d0aaf25b7",
           "name": "Bookable community visit occurrences",
           "originalRequest": {
             "url": {
@@ -3666,7 +3666,7 @@
           "_postman_previewlanguage": "text"
         },
         {
-          "id": "6bd0d342-2713-4bec-85c1-698cb1794b0d",
+          "id": "6834b4ba-3cc8-4d92-84ab-a2b2d9bb3bf3",
           "name": "Request failed",
           "originalRequest": {
             "url": {
@@ -3771,7 +3771,7 @@
               "value": "application/json"
             }
           ],
-          "body": "{\n  \"success\": true,\n  \"statusCode\": 5905,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+          "body": "{\n  \"success\": true,\n  \"statusCode\": 7741,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\"\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
           "cookie": [],
           "_postman_previewlanguage": "json"
         }
@@ -3818,7 +3818,7 @@
     ]
   },
   "info": {
-    "_postman_id": "45a03e7c-ad94-4cd6-ab8b-0b8edf868445",
+    "_postman_id": "c2858f3e-182f-415c-b963-4d7453d22a19",
     "name": "Carish availability-service API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": {

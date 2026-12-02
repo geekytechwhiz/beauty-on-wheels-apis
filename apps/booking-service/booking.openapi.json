@@ -945,219 +945,6 @@
             }
           }
         }
-      },
-      "put": {
-        "summary": "Update booking",
-        "description": "Update booking",
-        "operationId": "putbookingid",
-        "parameters": [
-          {
-            "name": "bookingId",
-            "in": "path",
-            "description": "bookingId",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/bookingId"
-            }
-          }
-        ],
-        "tags": [
-          "Bookings"
-        ],
-        "requestBody": {
-          "required": true,
-          "description": "Update booking",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Booking"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Updated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Booking"
-                }
-              }
-            },
-            "headers": {
-              "Access-Control-Allow-Origin": {
-                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
-                }
-              },
-              "Access-Control-Allow-Credentials": {
-                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "headers": {
-              "Access-Control-Allow-Origin": {
-                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
-                }
-              },
-              "Access-Control-Allow-Credentials": {
-                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "summary": "Cancel booking",
-        "description": "Cancel booking",
-        "operationId": "deletebookingid",
-        "parameters": [
-          {
-            "name": "bookingId",
-            "in": "path",
-            "description": "bookingId",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/bookingId"
-            }
-          }
-        ],
-        "tags": [
-          "Bookings"
-        ],
-        "responses": {
-          "204": {
-            "description": "Cancelled",
-            "headers": {
-              "Access-Control-Allow-Origin": {
-                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
-                }
-              },
-              "Access-Control-Allow-Credentials": {
-                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "headers": {
-              "Access-Control-Allow-Origin": {
-                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
-                }
-              },
-              "Access-Control-Allow-Credentials": {
-                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/bookings/{bookingId}/confirm": {
-      "post": {
-        "summary": "Confirm booking",
-        "description": "Confirm booking",
-        "operationId": "postconfirm",
-        "parameters": [
-          {
-            "name": "bookingId",
-            "in": "path",
-            "description": "bookingId",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/bookingId"
-            }
-          }
-        ],
-        "tags": [
-          "Bookings"
-        ],
-        "responses": {
-          "200": {
-            "description": "Confirmed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Booking"
-                }
-              }
-            },
-            "headers": {
-              "Access-Control-Allow-Origin": {
-                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
-                }
-              },
-              "Access-Control-Allow-Credentials": {
-                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Request failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "headers": {
-              "Access-Control-Allow-Origin": {
-                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
-                }
-              },
-              "Access-Control-Allow-Credentials": {
-                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
-                "schema": {
-                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/bookings/{bookingId}/check-in": {
@@ -1376,7 +1163,7 @@
     "/bookings/{bookingId}/cancel": {
       "post": {
         "summary": "Cancel booking",
-        "description": "Cancel booking",
+        "description": "Canonical cancel route for ON_DEMAND bookings (replaces DELETE /bookings/{bookingId}). Customer owner only.",
         "operationId": "postcancel",
         "parameters": [
           {
@@ -1729,7 +1516,7 @@
     "/customer-plans/{planId}/visits/{visitId}/block": {
       "post": {
         "summary": "Block a package visit",
-        "description": "Vendor manager only. Persists SCHEDULED \u2192 BLOCKED with a required reason. Keeps the Availability reservation and crew assignment. Appends scheduleHistory action blocked. BLOCKED is not inferred from issues or missing crew.",
+        "description": "Vendor manager only. Persists SCHEDULED → BLOCKED with a required reason. Keeps the Availability reservation and crew assignment. Appends scheduleHistory action blocked. BLOCKED is not inferred from issues or missing crew.",
         "operationId": "blockplanvisit",
         "parameters": [
           {
@@ -1868,7 +1655,7 @@
     "/customer-plans/{planId}/visits/{visitId}/unblock": {
       "post": {
         "summary": "Unblock a package visit",
-        "description": "Vendor manager only. Persists BLOCKED \u2192 SCHEDULED and clears blockedAt, blockedBy, and blockReason. Appends scheduleHistory action unblocked.",
+        "description": "Vendor manager only. Persists BLOCKED → SCHEDULED and clears blockedAt, blockedBy, and blockReason. Appends scheduleHistory action unblocked.",
         "operationId": "unblockplanvisit",
         "parameters": [
           {
@@ -1953,6 +1740,49 @@
                 "description": "CORS credentials",
                 "schema": {
                   "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/{bookingId}/confirm": {
+      "post": {
+        "summary": "Confirm booking (channel compatibility)",
+        "description": "WhatsApp/channel adapter: CREATED or PENDING → CONFIRMED without marking payment PAID. Idempotent when already CONFIRMED. PENDING_PAYMENT must use payment confirm routes. Owner or platform admin.",
+        "operationId": "postconfirm",
+        "parameters": [
+          {
+            "name": "bookingId",
+            "in": "path",
+            "description": "bookingId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/bookingId"
+            }
+          }
+        ],
+        "tags": [
+          "Bookings"
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Payment confirmation required or invalid transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

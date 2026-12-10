@@ -15,7 +15,16 @@ const ChecklistItemSchema = z.object({
 export const CompleteVisitSchema = z.object({
   checklist: z.array(ChecklistItemSchema).min(1).max(50),
   evidenceObjectKeys: z.array(z.string().trim().min(1).max(512)).max(10).optional(),
+  photos: z.array(z.object({
+    objectKey: z.string().trim().min(1).max(512),
+    angle: z.enum(['FRONT', 'REAR', 'DASHBOARD', 'WHEELS']),
+    phase: z.enum(['BEFORE', 'AFTER']),
+    caption: z.string().trim().max(500).optional(),
+  }).strict()).max(10).optional(),
 }).superRefine((value, context) => {
+  if (value.evidenceObjectKeys && value.photos) {
+    context.addIssue({ code: 'custom', path: ['photos'], message: 'Use photos instead of evidenceObjectKeys when supplying photo metadata' });
+  }
   const seen = new Set<string>();
   value.checklist.forEach((item, index) => {
     if (seen.has(item.itemId)) {
@@ -40,6 +49,8 @@ export type CompletionReviewInput = z.infer<typeof CompletionReviewSchema>;
 
 export const EvidenceUploadUrlSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  angle: z.enum(['FRONT', 'REAR', 'DASHBOARD', 'WHEELS']),
+  phase: z.enum(['BEFORE', 'AFTER']),
 }).strict();
 
 export function parseCompleteVisitBody(body: unknown): CompleteVisitInput {

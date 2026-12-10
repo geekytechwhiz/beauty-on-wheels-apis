@@ -73,7 +73,9 @@ export interface AddressRequest {
   latitude?: number;
   longitude?: number;
   isDefault?: boolean;
-  communityId: string;
+  communityId?: string;
+  /** Customer-provided parking/bay label. This is separate from address line2. */
+  parkingSlotNumber?: string;
 }
 
 export interface Address {
@@ -92,6 +94,7 @@ export interface Address {
   country?: string;
   latitude?: number;
   longitude?: number;
+  parkingSlotNumber?: string;
 }
 
 export interface AddressListResponse {

@@ -2931,6 +2931,39 @@
                   schema:
                     type: string
 
+    postplanvisitreview:
+      handler: src/handlers/customer-reviews.handlePostPlanVisitReview
+      events:
+        - http:
+            path: /customer-plans/{planId}/visits/{visitId}/review
+            method: post
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Submit plan visit review"
+
+    getplanvisitreview:
+      handler: src/handlers/customer-reviews.handleGetPlanVisitReview
+      events:
+        - http:
+            path: /customer-plans/{planId}/visits/{visitId}/review
+            method: get
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Get plan visit review"
+
+    getplanvisitproof:
+      handler: src/handlers/customer-plans.handleGetPlanVisitProof
+      events:
+        - http:
+            path: /customer-plans/{planId}/visits/{visitId}/proof
+            method: get
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Get approved visit proof"
+            description: "Customer owner can read approved evidence through short-lived URLs. Pending review returns no photos."
+            swaggerTags:
+              - Customer Plans
+
     scheduleplanvisit:
       handler: src/handlers/customer-plans.handleSchedulePlanVisit
       events:

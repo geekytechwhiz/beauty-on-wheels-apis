@@ -62,7 +62,7 @@ export class VisitCompletionService {
    * POST /vendors/{vendorId}/package-visits/{visitId}/evidence/upload-url
    * Returns 501 EVIDENCE_STORAGE_NOT_CONFIGURED when EVIDENCE_BUCKET is unset.
    */
-  async evidenceUploadUrl(request: LambdaRequest): Promise<{ uploadUrl: string; objectKey: string; expiresAt: string }> {
+  async evidenceUploadUrl(request: LambdaRequest): Promise<{ uploadUrl: string; objectKey: string; expiresAt: string; angle: string; phase: string }> {
     const actor = await resolveVendorScopedActor(
       request,
       requirePathParam(request, 'vendorId'),
@@ -86,7 +86,8 @@ export class VisitCompletionService {
     }
     const body = parseEvidenceUploadUrlBody(request.body);
     const objectKey = `${evidencePrefix(visit.vendorId, visit.visitId)}${randomUUID()}.${extensionForContentType(body.contentType)}`;
-    return this.storage().createUploadUrl({ objectKey, contentType: body.contentType });
+    const upload = await this.storage().createUploadUrl({ objectKey, contentType: body.contentType });
+    return { ...upload, angle: body.angle, phase: body.phase };
   }
 
   /** POST /ops/package-visits/{visitId}/completion-review */

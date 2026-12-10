@@ -28,7 +28,21 @@ describe('OutboundMessageService', () => {
 
   it('sends a marketing template after opt-in', async () => {
     await store.setMarketingConsent('9198', true);
-    await service.sendTemplate('9198', TEMPLATE_KEY.MARKETING_OFFER, { offerName: 'Monsoon' });
+    (meta.template as jest.Mock).mockResolvedValue({ messageId: 'wamid.mkt' });
+    await expect(
+      service.sendTemplate('9198', TEMPLATE_KEY.MARKETING_OFFER, { offerName: 'Monsoon' }),
+    ).resolves.toEqual({ messageId: 'wamid.mkt' });
     expect(meta.template).toHaveBeenCalledWith('9198', 'marketing_offer_v1', 'en', [{ type: 'text', text: 'Monsoon' }]);
+  });
+
+  it('rejects a purpose that does not match the template', async () => {
+    await expect(
+      service.sendTemplate('9198', TEMPLATE_KEY.BOOKING_CONFIRMATION, {
+        bookingId: 'b1',
+        date: '2026-01-01',
+        amount: '10',
+      }, { purpose: 'marketing' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(meta.template).not.toHaveBeenCalled();
   });
 });

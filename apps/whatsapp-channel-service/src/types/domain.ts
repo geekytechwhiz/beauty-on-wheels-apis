@@ -148,6 +148,42 @@ export interface MarketingConsent {
   updatedAt: string;
 }
 
+/** Normalized outbound delivery lifecycle. Values are camelCase on the wire. */
+export const DELIVERY_STATUS = {
+  QUEUED: 'queued',
+  SUBMITTED: 'submitted',
+  SENT: 'sent',
+  DELIVERED: 'delivered',
+  READ: 'read',
+  FAILED: 'failed',
+} as const;
+
+export type DeliveryStatus = (typeof DELIVERY_STATUS)[keyof typeof DELIVERY_STATUS];
+
+export interface OutboundDeliveryRecord {
+  notificationId: string;
+  whatsappMessageId?: string;
+  status: DeliveryStatus;
+  purpose?: string;
+  templateKey?: string;
+  recipientMasked?: string;
+  correlationId?: string;
+  idempotencyKey?: string;
+  metaErrorCode?: string | number;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt: number;
+}
+
+export interface IdempotencyRecord {
+  idempotencyKey: string;
+  notificationId: string;
+  whatsappMessageId?: string;
+  status: DeliveryStatus;
+  createdAt: string;
+  expiresAt: number;
+}
+
 export type BookingClaimStatus = 'claimed' | 'exists' | 'inProgress';
 
 export interface BookingClaimResult {

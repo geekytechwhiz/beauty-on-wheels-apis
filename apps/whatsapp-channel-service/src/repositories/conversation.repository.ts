@@ -2,16 +2,37 @@ import { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { ddbDocClient } from '@api-hub/utils';
 import { ChannelError, CHANNEL_ERROR_CODE } from '../errors/channel-error';
-import { consentPk, conversationPk, eventPk, identityPk, SK } from '../infra/keys';
+import {
+  consentPk,
+  conversationPk,
+  deliveryByMetaPk,
+  deliveryPk,
+  eventPk,
+  idempotencyPk,
+  identityPk,
+  SK,
+} from '../infra/keys';
 import {
   BookingClaimResult,
   ChannelIdentity,
   ConversationRecord,
+  DeliveryStatus,
+  IdempotencyRecord,
   MarketingConsent,
+  OutboundDeliveryRecord,
 } from '../types/domain';
 
 const EVENT_TTL_SECONDS = 7 * 24 * 60 * 60;
 const CLAIM_TTL_SECONDS = 15 * 60;
+
+const DELIVERY_RANK: Record<DeliveryStatus, number> = {
+  queued: 0,
+  submitted: 1,
+  sent: 2,
+  delivered: 3,
+  read: 4,
+  failed: 5,
+};
 
 export interface ConversationStore {
   get(channelUserId: string): Promise<ConversationRecord | undefined>;
@@ -26,6 +47,15 @@ export interface ConversationStore {
   releaseEvent(eventId: string): Promise<void>;
   getMarketingConsent(channelUserId: string): Promise<boolean>;
   setMarketingConsent(channelUserId: string, optedIn: boolean): Promise<void>;
+  getIdempotency(idempotencyKey: string): Promise<IdempotencyRecord | undefined>;
+  putIdempotency(record: IdempotencyRecord): Promise<boolean>;
+  putDelivery(record: OutboundDeliveryRecord): Promise<void>;
+  updateDeliveryStatus(
+    whatsappMessageId: string,
+    status: DeliveryStatus,
+    options?: { metaErrorCode?: string | number },
+  ): Promise<OutboundDeliveryRecord | undefined>;
+  getDeliveryByNotificationId(notificationId: string): Promise<OutboundDeliveryRecord | undefined>;
 }
 
 function isConditionalFailure(error: unknown): boolean {
@@ -41,6 +71,9 @@ export class InMemoryConversationStore implements ConversationStore {
   private readonly identities = new Map<string, ChannelIdentity>();
   private readonly events = new Map<string, { status: 'processing' | 'processed'; lockExpiresAt: number }>();
   private readonly consent = new Map<string, boolean>();
+  private readonly idempotency = new Map<string, IdempotencyRecord>();
+  private readonly deliveries = new Map<string, OutboundDeliveryRecord>();
+  private readonly deliveriesByMeta = new Map<string, string>();
 
   async get(channelUserId: string): Promise<ConversationRecord | undefined> {
     const record = this.conversations.get(channelUserId);
@@ -143,6 +176,51 @@ export class InMemoryConversationStore implements ConversationStore {
 
   async setMarketingConsent(channelUserId: string, optedIn: boolean): Promise<void> {
     this.consent.set(channelUserId, optedIn);
+  }
+
+  async getIdempotency(idempotencyKey: string): Promise<IdempotencyRecord | undefined> {
+    const record = this.idempotency.get(idempotencyKey);
+    return record ? clone(record) : undefined;
+  }
+
+  async putIdempotency(record: IdempotencyRecord): Promise<boolean> {
+    if (this.idempotency.has(record.idempotencyKey)) return false;
+    this.idempotency.set(record.idempotencyKey, clone(record));
+    return true;
+  }
+
+  async putDelivery(record: OutboundDeliveryRecord): Promise<void> {
+    this.deliveries.set(record.notificationId, clone(record));
+    if (record.whatsappMessageId) {
+      this.deliveriesByMeta.set(record.whatsappMessageId, record.notificationId);
+    }
+  }
+
+  async updateDeliveryStatus(
+    whatsappMessageId: string,
+    status: DeliveryStatus,
+    options?: { metaErrorCode?: string | number },
+  ): Promise<OutboundDeliveryRecord | undefined> {
+    const notificationId = this.deliveriesByMeta.get(whatsappMessageId);
+    if (!notificationId) return undefined;
+    const current = this.deliveries.get(notificationId);
+    if (!current) return undefined;
+    if ((DELIVERY_RANK[status] ?? -1) < (DELIVERY_RANK[current.status] ?? -1) && status !== 'failed') {
+      return clone(current);
+    }
+    const next: OutboundDeliveryRecord = {
+      ...current,
+      status,
+      metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
+      updatedAt: new Date().toISOString(),
+    };
+    this.deliveries.set(notificationId, next);
+    return clone(next);
+  }
+
+  async getDeliveryByNotificationId(notificationId: string): Promise<OutboundDeliveryRecord | undefined> {
+    const record = this.deliveries.get(notificationId);
+    return record ? clone(record) : undefined;
   }
 }
 
@@ -394,6 +472,116 @@ export class DynamoConversationStore implements ConversationStore {
         ...consent,
       },
     }));
+  }
+
+  async getIdempotency(idempotencyKey: string): Promise<IdempotencyRecord | undefined> {
+    const out = await this.db.send(new GetCommand({
+      TableName: this.tableName,
+      Key: { PK: idempotencyPk(idempotencyKey), SK: SK.IDEMPOTENCY },
+    }));
+    if (!out.Item) return undefined;
+    return {
+      idempotencyKey: String(out.Item.idempotencyKey),
+      notificationId: String(out.Item.notificationId),
+      whatsappMessageId: out.Item.whatsappMessageId ? String(out.Item.whatsappMessageId) : undefined,
+      status: out.Item.status as DeliveryStatus,
+      createdAt: String(out.Item.createdAt),
+      expiresAt: Number(out.Item.expiresAt),
+    };
+  }
+
+  async putIdempotency(record: IdempotencyRecord): Promise<boolean> {
+    try {
+      await this.db.send(new PutCommand({
+        TableName: this.tableName,
+        Item: {
+          PK: idempotencyPk(record.idempotencyKey),
+          SK: SK.IDEMPOTENCY,
+          entityType: 'IdempotencyRecord',
+          ...record,
+        },
+        ConditionExpression: 'attribute_not_exists(PK)',
+      }));
+      return true;
+    } catch (error) {
+      if (isConditionalFailure(error)) return false;
+      throw error;
+    }
+  }
+
+  async putDelivery(record: OutboundDeliveryRecord): Promise<void> {
+    await this.db.send(new PutCommand({
+      TableName: this.tableName,
+      Item: {
+        PK: deliveryPk(record.notificationId),
+        SK: SK.DELIVERY,
+        entityType: 'OutboundDelivery',
+        ...record,
+      },
+    }));
+    if (record.whatsappMessageId) {
+      await this.db.send(new PutCommand({
+        TableName: this.tableName,
+        Item: {
+          PK: deliveryByMetaPk(record.whatsappMessageId),
+          SK: SK.DELIVERY,
+          entityType: 'OutboundDeliveryIndex',
+          notificationId: record.notificationId,
+          whatsappMessageId: record.whatsappMessageId,
+          status: record.status,
+          expiresAt: record.expiresAt,
+        },
+      }));
+    }
+  }
+
+  async updateDeliveryStatus(
+    whatsappMessageId: string,
+    status: DeliveryStatus,
+    options?: { metaErrorCode?: string | number },
+  ): Promise<OutboundDeliveryRecord | undefined> {
+    const index = await this.db.send(new GetCommand({
+      TableName: this.tableName,
+      Key: { PK: deliveryByMetaPk(whatsappMessageId), SK: SK.DELIVERY },
+    }));
+    const notificationId = index.Item?.notificationId ? String(index.Item.notificationId) : undefined;
+    if (!notificationId) return undefined;
+    const current = await this.getDeliveryByNotificationId(notificationId);
+    if (!current) return undefined;
+    if ((DELIVERY_RANK[status] ?? -1) < (DELIVERY_RANK[current.status] ?? -1) && status !== 'failed') {
+      return current;
+    }
+    const updatedAt = new Date().toISOString();
+    const next: OutboundDeliveryRecord = {
+      ...current,
+      status,
+      metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
+      updatedAt,
+    };
+    await this.putDelivery(next);
+    return next;
+  }
+
+  async getDeliveryByNotificationId(notificationId: string): Promise<OutboundDeliveryRecord | undefined> {
+    const out = await this.db.send(new GetCommand({
+      TableName: this.tableName,
+      Key: { PK: deliveryPk(notificationId), SK: SK.DELIVERY },
+    }));
+    if (!out.Item) return undefined;
+    return {
+      notificationId: String(out.Item.notificationId),
+      whatsappMessageId: out.Item.whatsappMessageId ? String(out.Item.whatsappMessageId) : undefined,
+      status: out.Item.status as DeliveryStatus,
+      purpose: out.Item.purpose ? String(out.Item.purpose) : undefined,
+      templateKey: out.Item.templateKey ? String(out.Item.templateKey) : undefined,
+      recipientMasked: out.Item.recipientMasked ? String(out.Item.recipientMasked) : undefined,
+      correlationId: out.Item.correlationId ? String(out.Item.correlationId) : undefined,
+      idempotencyKey: out.Item.idempotencyKey ? String(out.Item.idempotencyKey) : undefined,
+      metaErrorCode: out.Item.metaErrorCode as string | number | undefined,
+      createdAt: String(out.Item.createdAt),
+      updatedAt: String(out.Item.updatedAt),
+      expiresAt: Number(out.Item.expiresAt),
+    };
   }
 
   private toConversation(item: Record<string, unknown>): ConversationRecord {

@@ -26,6 +26,9 @@ provider:
     WHATSAPP_PHONE_NUMBER_ID: ${env:WHATSAPP_PHONE_NUMBER_ID, ''}
     WHATSAPP_BUSINESS_ACCOUNT_ID: ${env:WHATSAPP_BUSINESS_ACCOUNT_ID, ''}
     WHATSAPP_VERIFY_TOKEN: ${env:WHATSAPP_VERIFY_TOKEN, ''}
+    WHATSAPP_MODE: ${env:WHATSAPP_MODE, 'development'}
+    WHATSAPP_TEST_RECIPIENTS: ${env:WHATSAPP_TEST_RECIPIENTS, ''}
+    WHATSAPP_ALLOW_SESSION_TEXT: ${env:WHATSAPP_ALLOW_SESSION_TEXT, 'true'}
     WHATSAPP_SECRET_NAME: ${self:custom.whatsappSecretName}
     WHATSAPP_CONVERSATION_TABLE: ${self:custom.conversationTableName}
     CATALOG_SERVICE_URL: ${env:CATALOG_SERVICE_URL, ''}
@@ -89,6 +92,7 @@ custom:
   inboundQueueName: ${self:custom.resourcePrefix}-whatsapp-inbound
   inboundDlqName: ${self:custom.resourcePrefix}-whatsapp-inbound-dlq
   whatsappSecretName: ${env:WHATSAPP_SECRET_NAME, 'apdev-beauty-on-wheels/whatsapp'}
+  securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
   dotenv:
     exclude:
       - WHATSAPP_ACCESS_TOKEN
@@ -96,6 +100,8 @@ custom:
       - SERVICE_AUTH_TOKEN
       - META_WHATSAPP_ACCESS_TOKEN
       - META_APP_SECRET
+      # WHATSAPP_TOKEN is intentionally NOT excluded so serverless-offline can inject a local override.
+      # Leave it empty before `serverless deploy`. Prefer Secrets Manager in AWS.
   esbuild:
     bundle: true
     minify: false
@@ -159,8 +165,10 @@ functions:
           path: /whatsapp/messages
           method: post
           cors: ${self:custom.httpCors}
-          summary: Send a WhatsApp text message
-          description: Validates the recipient and text, then sends the message through the Meta WhatsApp Cloud API. Credentials come from the environment or the WhatsApp secret.
+          # Production: uncomment the next line after authorizer-service is deployed.
+          # authorizer: ${self:custom.securedAuthorizer}
+          summary: Send a WhatsApp notification
+          description: Server-to-server send of registered templates (or development session text). Enable custom.securedAuthorizer on deployed stages. Credentials come from Secrets Manager or a local WHATSAPP_TOKEN override.
 
   inbound:
     handler: src/handlers/inbound.handler

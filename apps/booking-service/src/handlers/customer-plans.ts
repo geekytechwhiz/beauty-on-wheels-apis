@@ -73,6 +73,11 @@ export const handleGetPlanVisit = withApiHandler(
   async (request: LambdaRequest) => getPackageVisitsService().get(request),
 );
 
+export const handleGetPlanVisitProof = withApiHandler(
+  { operation: 'getplanvisitproof' },
+  async (request: LambdaRequest) => getPackageVisitsService().proof(request),
+);
+
 export const handleSchedulePlanVisit = withApiHandler(
   { operation: 'scheduleplanvisit', useLegacyResponseFormat: true },
   async (request: LambdaRequest) => {

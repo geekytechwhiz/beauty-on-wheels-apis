@@ -971,6 +971,103 @@
         }
       }
     },
+    "/customer-plans/{planId}/visits/{visitId}/review": {
+      "post": {
+        "summary": "Submit plan visit review",
+        "description": "",
+        "operationId": "postplanvisitreview.post./customer-plans/{planId}/visits/{visitId}/review",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      },
+      "get": {
+        "summary": "Get plan visit review",
+        "description": "",
+        "operationId": "getplanvisitreview.get./customer-plans/{planId}/visits/{visitId}/review",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/customer-plans/{planId}/visits/{visitId}/proof": {
+      "get": {
+        "summary": "Get approved visit proof",
+        "description": "Customer owner can read approved evidence through short-lived URLs. Pending review returns no photos.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "getplanvisitproof.get./customer-plans/{planId}/visits/{visitId}/proof",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
     "/customer-plans/{planId}/visits/{visitId}/schedule": {
       "post": {
         "summary": "Schedule a package visit",

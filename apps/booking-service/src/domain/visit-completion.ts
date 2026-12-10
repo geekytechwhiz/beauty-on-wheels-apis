@@ -9,6 +9,12 @@ import {
 export interface CompletionSubmission {
   checklist: Array<{ itemId: string; label: string; done: true }>;
   evidenceObjectKeys?: string[];
+  photos?: Array<{
+    objectKey: string;
+    angle: 'FRONT' | 'REAR' | 'DASHBOARD' | 'WHEELS';
+    phase: 'BEFORE' | 'AFTER';
+    caption?: string;
+  }>;
 }
 
 export interface CompletionActor {
@@ -51,7 +57,10 @@ export function buildCompletionEvidence(
 ): VisitCompletionEvidence {
   return {
     checklist: input.checklist.map((item) => ({ itemId: item.itemId, label: item.label, done: true as const })),
-    evidenceKeys: [...(input.evidenceObjectKeys ?? [])],
+    evidenceKeys: [...(input.evidenceObjectKeys ?? input.photos?.map((photo) => photo.objectKey) ?? [])],
+    ...(input.photos ? {
+      photos: input.photos.map((photo) => ({ ...photo, capturedAt: nowIso })),
+    } : {}),
     submittedAt: nowIso,
     submittedBy: { staffId: actor.staffId, ...(actor.userId ? { userId: actor.userId } : {}) },
   };
@@ -66,7 +75,7 @@ export function sameSubmission(
   const sortedItems = (items: Array<{ itemId: string; label: string }>) => JSON.stringify(
     [...items].map((item) => [item.itemId, item.label]).sort((a, b) => a[0].localeCompare(b[0])),
   );
-  const keys = [...(input.evidenceObjectKeys ?? [])].sort();
+  const keys = [...(input.evidenceObjectKeys ?? input.photos?.map((photo) => photo.objectKey) ?? [])].sort();
   const storedKeys = [...stored.evidenceKeys].sort();
   return sortedItems(stored.checklist) === sortedItems(input.checklist)
     && JSON.stringify(keys) === JSON.stringify(storedKeys);

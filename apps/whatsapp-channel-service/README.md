@@ -46,17 +46,29 @@ Examples: `cloudflared tunnel --url http://localhost:4010` or `ngrok http 4010`.
 
 `GET /webhooks/whatsapp` returns `hub.challenge` as plain text. `POST /webhooks/whatsapp` checks `X-Hub-Signature-256`, then enqueues the body. The inbound worker runs the conversation. Duplicate Meta message ids are acknowledged and not processed twice.
 
-Send a text message through Meta:
+Send a development session text (only when `WHATSAPP_ALLOW_SESSION_TEXT=true`):
 
 ```bash
-curl -s -X POST http://localhost:4010/whatsapp/messages \
+curl -s -X POST http://localhost:4010/dev/whatsapp/messages \
   -H 'content-type: application/json' \
+  -H 'x-correlation-id: local-test-1' \
   -d '{"to":"919876543210","message":"Hello from Car Wash WhatsApp!"}'
 ```
 
-A successful response uses the platform envelope. `data.messageId` is the id Meta returned, and `data.to` is the recipient in E.164 digits. Meta errors come back as `success: false` with `error.code` of `WHATSAPP_SEND_FAILED` or `WHATSAPP_AUTH_FAILED`. The access token is never included. Use the in-memory server above, or `npx nx serve @api-hub/whatsapp-channel-service` (Serverless Offline prefixes the stage, so the path is `/dev/whatsapp/messages`).
+Prefer a registered template (OTP / utility / marketing):
 
-This route is unauthenticated, same as the webhook routes in this service. Put it behind the platform authorizer before it is exposed beyond local testing. It can send messages with the business access token.
+```bash
+curl -s -X POST http://localhost:4010/dev/whatsapp/messages \
+  -H 'content-type: application/json' \
+  -H 'x-idempotency-key: booking-b1-confirm' \
+  -d '{"to":"919876543210","purpose":"utility","templateKey":"BOOKING_CONFIRMATION","parameters":{"bookingId":"b1","date":"2026-04-01","amount":"499"}}'
+```
+
+A successful response uses the platform envelope. `data.status` is `submitted` when Meta accepted the request (not delivered). `data.messageId` is Meta’s id when present; `data.notificationId` is the internal id. Webhook status events advance delivery to `sent` / `delivered` / `read` / `failed`.
+
+Local Offline credentials: `serverless-dotenv-plugin` excludes `WHATSAPP_ACCESS_TOKEN` from the Lambda env. Put the Meta test token in `WHATSAPP_TOKEN` for Offline, or grant `secretsmanager:GetSecretValue` on `WHATSAPP_SECRET_NAME`. Never commit tokens. Empty `WHATSAPP_TOKEN` before deploy.
+
+Auth: set `SERVICE_AUTH_TOKEN` to require `Authorization: Bearer …` on this route. For AWS, uncomment `authorizer: ${self:custom.securedAuthorizer}` on `sendMessage` after `authorizer-service` is deployed.
 
 ## AWS deployment
 
@@ -79,11 +91,30 @@ Persisted states use camelCase: `welcome`, `mainMenu`, `browseCategory`, `select
 
 ## Troubleshooting
 
+### “Access denied” — classify the boundary
+
+| Source | Evidence | Fix |
+|---|---|---|
+| AWS Secrets Manager | Log `whatsapp_secret_read_failed` with `errorName=AccessDeniedException`; HTTP `WHATSAPP_CONFIG_MISSING` and `denialSource=awsSecretsManager` | Grant `secretsmanager:GetSecretValue` on `WHATSAPP_SECRET_NAME`, or set local `WHATSAPP_TOKEN` for Offline |
+| API Gateway / platform authorizer | API Gateway `401`/`403` before Lambda logs | Send a valid Cognito/service bearer; enable only after authorizer-service exists |
+| Service token | `denialSource=serviceAuthToken` | Send `Authorization: Bearer <SERVICE_AUTH_TOKEN>` |
+| Meta Graph API | Log `meta_api_failed` with `denialSource=metaGraphApi`, `metaErrorCode` (`190` token, `10`/`3` permission, `100`/`33` phone-number object not found or not permitted), `metaFbtraceId` | Refresh system-user token; assign WABA + **phone number** assets to the system user; confirm `WHATSAPP_PHONE_NUMBER_ID` belongs to that WABA; verify test recipients in development mode |
+| Marketing consent / allowlist | `403` with consent or allowlist message | Opt-in via STOP/consent flow, or add digits to `WHATSAPP_TEST_RECIPIENTS` |
+
 - Webhook verification returns 403: `WHATSAPP_VERIFY_TOKEN` does not match the Meta console.
-- Webhook POST returns 401: `WHATSAPP_APP_SECRET` is missing from the JSON secret, or it does not match the Meta app. The check fails closed until that field is present.
+- Webhook POST returns 401: `WHATSAPP_APP_SECRET` / `WHATSAPP_LOCAL_APP_SECRET` is missing, or it does not match the Meta app. Signature checks fail closed.
 - Customers are asked to finish onboarding: there is no user lookup by phone. Set `WHATSAPP_CUSTOMER_LINKS` for a pilot, or add the user API documented in `INTEGRATION_NOTES.md`.
 - Pricing or availability messages: those dependencies are not implemented in this repo. The channel does not invent prices or slots.
 - CloudWatch logs use `@api-hub/observability` with PII redaction. Search by `correlationId`, `conversationId`, `whatsappMessageId`, `customerId`, or `bookingId`. Phone numbers are masked.
+
+### Meta dashboard actions (account owner)
+
+1. Create/keep a WhatsApp Cloud API test number and verify test recipients.
+2. Create a system user token with `whatsapp_business_messaging` and `whatsapp_business_management`; assign the WABA and phone-number assets.
+3. Store the token and app secret in Secrets Manager (`WHATSAPP_SECRET_NAME` JSON). Rotate by updating the secret; Lambdas pick it up on cold start / cache miss.
+4. Approve templates whose Meta names match `src/templates/registry.ts` (`auth_otp_v1`, booking/payment templates, `marketing_offer_v1`).
+5. Subscribe the public HTTPS callback to `messages` (inbound + status).
+6. Before production: switch `WHATSAPP_MODE=production`, set `WHATSAPP_ALLOW_SESSION_TEXT=false`, use a production phone number id and secret name, enable the platform authorizer on `sendMessage`.
 
 ## Production checklist
 

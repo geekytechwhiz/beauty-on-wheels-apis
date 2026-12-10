@@ -9,7 +9,18 @@ const schema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().default(''),
   WHATSAPP_SECRET_NAME: z.string().default(''),
   WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  /**
+   * Local serverless-offline override. `WHATSAPP_ACCESS_TOKEN` is excluded from
+   * dotenv→Lambda injection; this name is not, so Offline can still send.
+   * Never commit a real value. Prefer Secrets Manager in deployed stages.
+   */
+  WHATSAPP_TOKEN: z.string().optional(),
   WHATSAPP_APP_SECRET: z.string().optional(),
+  /** Local offline override when WHATSAPP_APP_SECRET is dotenv-excluded. */
+  WHATSAPP_LOCAL_APP_SECRET: z.string().optional(),
+  WHATSAPP_MODE: z.enum(['development', 'production']).default('development'),
+  WHATSAPP_TEST_RECIPIENTS: z.string().default(''),
+  WHATSAPP_ALLOW_SESSION_TEXT: z.enum(['true', 'false']).default('true'),
   WHATSAPP_CONVERSATION_TABLE: z.string().default(''),
   CATALOG_SERVICE_URL: z.string().default(''),
   AVAILABILITY_SERVICE_URL: z.string().default(''),
@@ -40,6 +51,9 @@ export interface ChannelConfig {
   whatsappSecretName: string;
   accessToken?: string;
   appSecret?: string;
+  mode: 'development' | 'production';
+  testRecipients: string[];
+  allowSessionText: boolean;
   conversationTable: string;
   catalogServiceUrl: string;
   availabilityServiceUrl: string;
@@ -85,6 +99,15 @@ function parseLinks(raw: string): Record<string, string> {
   return links;
 }
 
+function parseRecipients(raw: string): string[] {
+  if (!raw.trim()) return [];
+  return [...new Set(
+    raw.split(',')
+      .map((value) => value.trim().replace(/^\+/, '').replace(/\D/g, ''))
+      .filter(Boolean),
+  )];
+}
+
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConfig {
   if (cached && source === process.env) return cached;
   const parsed = schema.parse({
@@ -96,7 +119,12 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
     WHATSAPP_VERIFY_TOKEN: source.WHATSAPP_VERIFY_TOKEN,
     WHATSAPP_SECRET_NAME: source.WHATSAPP_SECRET_NAME,
     WHATSAPP_ACCESS_TOKEN: source.WHATSAPP_ACCESS_TOKEN,
+    WHATSAPP_TOKEN: source.WHATSAPP_TOKEN,
     WHATSAPP_APP_SECRET: source.WHATSAPP_APP_SECRET,
+    WHATSAPP_LOCAL_APP_SECRET: source.WHATSAPP_LOCAL_APP_SECRET,
+    WHATSAPP_MODE: source.WHATSAPP_MODE,
+    WHATSAPP_TEST_RECIPIENTS: source.WHATSAPP_TEST_RECIPIENTS,
+    WHATSAPP_ALLOW_SESSION_TEXT: source.WHATSAPP_ALLOW_SESSION_TEXT,
     WHATSAPP_CONVERSATION_TABLE: source.WHATSAPP_CONVERSATION_TABLE,
     CATALOG_SERVICE_URL: source.CATALOG_SERVICE_URL,
     AVAILABILITY_SERVICE_URL: source.AVAILABILITY_SERVICE_URL,
@@ -125,8 +153,11 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
     businessAccountId: parsed.WHATSAPP_BUSINESS_ACCOUNT_ID.trim(),
     verifyToken: parsed.WHATSAPP_VERIFY_TOKEN,
     whatsappSecretName: parsed.WHATSAPP_SECRET_NAME.trim(),
-    accessToken: blank(parsed.WHATSAPP_ACCESS_TOKEN),
-    appSecret: blank(parsed.WHATSAPP_APP_SECRET),
+    accessToken: blank(parsed.WHATSAPP_ACCESS_TOKEN) ?? blank(parsed.WHATSAPP_TOKEN),
+    appSecret: blank(parsed.WHATSAPP_APP_SECRET) ?? blank(parsed.WHATSAPP_LOCAL_APP_SECRET),
+    mode: parsed.WHATSAPP_MODE,
+    testRecipients: parseRecipients(parsed.WHATSAPP_TEST_RECIPIENTS),
+    allowSessionText: parsed.WHATSAPP_ALLOW_SESSION_TEXT === 'true',
     conversationTable: parsed.WHATSAPP_CONVERSATION_TABLE,
     catalogServiceUrl: parsed.CATALOG_SERVICE_URL,
     availabilityServiceUrl: parsed.AVAILABILITY_SERVICE_URL,

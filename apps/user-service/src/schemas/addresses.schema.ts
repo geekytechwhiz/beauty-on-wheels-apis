@@ -21,6 +21,8 @@ export const AddressRequestSchema = z
 
     line2: z.string().trim().max(200).optional(),
 
+    parkingSlotNumber: z.string().trim().min(1).max(64).optional(),
+
     city: z.string().trim().min(1).max(80),
 
     state: z.string().trim().min(1).max(80),

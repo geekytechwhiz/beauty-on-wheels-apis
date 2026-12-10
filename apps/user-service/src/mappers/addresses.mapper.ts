@@ -17,6 +17,7 @@ export function toAddress(record: AddressRecord): Address {
     updatedAt: record.updatedAt,
     ...(record.line2 ? { line2: record.line2 } : {}),
     ...(record.postalCode ? { postalCode: record.postalCode } : {}),
+    ...(record.parkingSlotNumber ? { parkingSlotNumber: record.parkingSlotNumber } : {}),
   };
 }
 
@@ -36,12 +37,15 @@ export function toAddressRecord(input: {
     addressId: input.addressId,
     userId: input.userId,
     type: input.body.type ?? ADDRESS_TYPE.HOME,
-    communityId: input.body.communityId,
+    // Legacy standalone addresses predate community membership. Keep the stored
+    // string-compatible representation rather than inferring a community.
+    communityId: input.body.communityId ?? '',
     line1: input.body.line1,
     line2: input.body.line2,
     city: input.body.city,
     state: input.body.state,
     postalCode: input.body.postalCode,
+    parkingSlotNumber: input.body.parkingSlotNumber,
     isDefault: input.isDefault,
     status: input.status,
     createdAt: input.createdAt,

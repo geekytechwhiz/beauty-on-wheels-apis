@@ -8,7 +8,7 @@ import {
     SessionsRepository,
     getSessionsRepository
 } from "../repositories/sessions.repository";
-import { Session, SessionNotFoundException } from "../types/repository.types";
+import { Session, SessionNotFoundException, SessionResponse } from "../types/repository.types";
 
 const baseLogger = createLogger({
     service: "sessions-service",
@@ -41,8 +41,19 @@ export class SessionsService {
             throw new BaseError("Unauthorized", 401, "UNAUTHORIZED");
         }
 
+        const currentSessionId = request.context.authContext?.claims?.sessionId
+          ?? request.context.authContext?.claims?.sid;
         const sessions = await this.repository.listSessions(userId);
-        return sessions;
+        return sessions.map((session): SessionResponse => ({
+            sessionId: session.sessionId,
+            deviceName: session.device ?? null,
+            platform: platformFromDevice(session.device),
+            // Exact IPs are never returned; this service has no authoritative geo source.
+            approxLocation: null,
+            lastActiveAt: session.updatedAt ?? session.createdAt ?? null,
+            current: typeof currentSessionId === 'string' && currentSessionId === session.sessionId,
+            expiresAt: session.expiresAt,
+        }));
     }
 
     async deletesessions(
@@ -115,6 +126,17 @@ export class SessionsService {
             await this.repository.deleteRefreshToken(session.refreshTokenHash);
         }
     }
+}
+
+function platformFromDevice(device: string | undefined): string | null {
+    if (!device) return null;
+    const value = device.toLowerCase();
+    if (value.includes('android')) return 'ANDROID';
+    if (value.includes('iphone') || value.includes('ipad') || value.includes('ios')) return 'IOS';
+    if (value.includes('windows')) return 'WINDOWS';
+    if (value.includes('mac')) return 'MACOS';
+    if (value.includes('linux')) return 'LINUX';
+    return null;
 }
 
 let service: SessionsService;

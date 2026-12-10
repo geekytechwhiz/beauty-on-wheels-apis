@@ -1,0 +1,77 @@
+# Use this workspace to collaborate
+workspace:
+  id: 0a937169-ff99-43e5-87c0-942fcd651ae3
+
+localResources:
+  collections:
+    - ../apps/authorizer-service/postman.json
+    - ../apps/availability-service/postman.json
+    - ../apps/booking-service/b-postman.json
+    - ../apps/booking-service/beauty-on-wheels-booking.postman_collection.json
+    - ../apps/booking-service/postman.json
+    - ../apps/email-service/postman.json
+    - ../apps/identity-v1-service/beauty-on-wheels-identity-v1.postman_collection.json
+    - ../apps/identity-v1-service/i-postman.json
+    - ../apps/identity-v1-service/postman.json
+    - ../apps/partner-bff/postman.json
+    - ../apps/service-catalog-service/beauty-on-wheels-service-catalog.postman_collection.json
+    - ../apps/service-catalog-service/postman.json
+    - ../apps/service-catalog-service/s-postman.json
+    - ../apps/user-service/postman.json
+    - ../apps/user-service/u-postman.json
+    - ../apps/vendor-service/Vendor Service.postman_collection.json
+    - ../apps/vendor-service/postman.json
+    - ../apps/vendor-service/ven-postman.json
+    - ../docs/contracts/availability.postman.json
+    - ../docs/contracts/booking.postman.json
+    - ../docs/contracts/capacity-proposal-negotiation.postman_collection.json
+    - ../docs/contracts/partner-session.postman_collection.json
+    - ../docs/contracts/service-catalog.postman.json
+    - ../docs/contracts/vehicles.postman.json
+    - ../docs/contracts/vendors.postman.json
+    - ../apps/vehicle-service/beauty-on-wheels-vehicle.postman_collection.json
+    - ../apps/vehicle-service/postman.json
+    - ../apps/vehicle-service/vh-postman.json
+    - ../api-spec/Postman/availability-service/postman.json
+    - ../api-spec/Postman/booking-service/postman.json
+    - ../api-spec/Postman/service-catalog-service/postman.json
+    - ../api-spec/Postman/partner-bff/postman.json
+    - ../api-spec/Postman/vehicle-service/postman.json
+    - ../api-spec/Postman/user-service/postman.json
+    - ../api-spec/Postman/identity-service/postman.json
+    - ../api-spec/Postman/vendor-service/postman.json
+  environments:
+    - ../apps/vendor-service/Vendor Service.postman_environment.json
+  specs:
+    - ../apps/authorizer-service/openapi.json
+    - ../apps/availability-service/openapi.json
+    - ../apps/booking-service/booking.openapi.json
+    - ../apps/booking-service/openapi.json
+    - ../apps/email-service/openapi.json
+    - ../apps/email-service/swagger.json
+    - ../apps/identity-v1-service/openapi.json
+    - ../apps/partner-bff/openapi.json
+    - ../apps/service-catalog-service/openapi.json
+    - ../apps/service-catalog-service/swagger.json
+    - ../apps/user-service/openapi.json
+    - ../apps/user-service/swagger.json
+    - ../apps/vendor-service/openapi.json
+    - ../apps/whatsapp-channel-service/swagger.json
+    - ../docs/contracts/partner-session.openapi.yaml
+    - ../apps/vehicle-service/openapi.json
+    - ../api-spec/OpenAPI/booking-service/openapi.json
+    - ../api-spec/OpenAPI/identity-service/openapi.json
+    - ../api-spec/OpenAPI/partner-bff/openapi.json
+    - ../api-spec/OpenAPI/availability-service/openapi.json
+    - ../api-spec/OpenAPI/vehicle-service/openapi.json
+    - ../api-spec/OpenAPI/service-catalog-service/openapi.json
+    - ../api-spec/OpenAPI/user-service/openapi.json
+    - ../api-spec/OpenAPI/vendor-service/openapi.json
+    - ../tools/codegen/specs/availability-service.yaml
+    - ../tools/codegen/specs/booking.yaml
+    - ../tools/codegen/specs/identity.yaml
+    - ../tools/codegen/specs/pricing-service.yaml
+    - ../tools/codegen/specs/service-catalog.yaml
+    - ../tools/codegen/specs/user.yaml
+    - ../tools/codegen/specs/vehicle.yaml
+    - ../tools/codegen/specs/vendor.yaml

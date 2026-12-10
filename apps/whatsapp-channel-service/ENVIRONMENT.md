@@ -30,8 +30,13 @@ WhatsApp credentials are one JSON secret in Secrets Manager. The secret name is 
 | `WHATSAPP_PHONE_NUMBER_ID` | Yes to send | Meta phone number id. Dev value `1431657753354506`. |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Yes | WhatsApp Business Account id. Dev value `1390181996618679`. |
 | `WHATSAPP_VERIFY_TOKEN` | Yes | Meta webhook verify token. Not stored in the WhatsApp secret. |
-| `WHATSAPP_ACCESS_TOKEN` | Local override only | When empty, the access token comes from the JSON secret. Never put this in `serverless.yml`. |
-| `WHATSAPP_APP_SECRET` | Local override only | When empty, `WHATSAPP_APP_SECRET` is taken from the same JSON secret if present. |
+| `WHATSAPP_ACCESS_TOKEN` | Local override only | When empty, the access token comes from the JSON secret. Excluded from dotenv→Lambda injection. Never put this in `serverless.yml`. |
+| `WHATSAPP_TOKEN` | Local Offline override | Alias for the access token that Offline can inject (because `WHATSAPP_ACCESS_TOKEN` is excluded). Empty before deploy. Never commit. |
+| `WHATSAPP_APP_SECRET` | Local override only | When empty, taken from the same JSON secret if present. Excluded from dotenv→Lambda. |
+| `WHATSAPP_LOCAL_APP_SECRET` | Local Offline override | App secret alias for Offline webhook signature tests. |
+| `WHATSAPP_MODE` | No | `development` (default) or `production`. Development may enforce `WHATSAPP_TEST_RECIPIENTS`. |
+| `WHATSAPP_TEST_RECIPIENTS` | No | Comma-separated E.164 digits allowed in development. Empty = no allowlist filter. |
+| `WHATSAPP_ALLOW_SESSION_TEXT` | No | `true` (default) allows free-form `message` without `templateKey` in development. |
 | `WHATSAPP_CONVERSATION_TABLE` | Yes | Set to `${service}-${stage}-conversations` by the stack. |
 | `CATALOG_SERVICE_URL` | Yes to browse | Service Catalog base URL. |
 | `AVAILABILITY_SERVICE_URL` | Yes to book | Availability base URL. |

@@ -38,6 +38,7 @@ import { windowElapsed } from '../domain/visit-window';
 import { BookingError } from '../errors';
 import { AvailabilityGateway, getAvailabilityGateway } from '../integrations/availability.client';
 import { VendorGateway, getVendorGateway } from '../integrations/vendor.client';
+import { SchedulingCrewGateway, getSchedulingCrewGateway } from '../integrations/scheduling-crews.client';
 import { visitSlotUnits } from '../domain/ops-supply-demand';
 import { BookingsMapper } from '../mappers/bookings.mapper';
 import {
@@ -66,6 +67,7 @@ import {
   PackageVisitListPage,
   PackageVisitRecord,
   PackageVisitResponse,
+  CustomerPackageVisitResponse,
   PackageVisitSchedule,
 } from '../types/package-visit.types';
 
@@ -84,6 +86,7 @@ export class PackageVisitsService {
       BookingsRepository,
       'getBookingDetailsItem' | 'updateBooking'
     > = getBookingsRepository(),
+    private readonly crews: SchedulingCrewGateway = getSchedulingCrewGateway(),
   ) {}
 
   async list(request: LambdaRequest): Promise<PackageVisitListPage> {
@@ -97,7 +100,7 @@ export class PackageVisitsService {
       ...(cursor ? { exclusiveStartKey: cursor } : {}),
     });
     return {
-      items: page.items.map(toVisitResponse),
+      items: await Promise.all(page.items.map((visit) => this.customerVisitResponse(visit, actor))),
       hasMore: Boolean(page.lastEvaluatedKey),
       ...(page.lastEvaluatedKey
         ? { nextCursor: Buffer.from(JSON.stringify(page.lastEvaluatedKey)).toString('base64url') }
@@ -105,13 +108,51 @@ export class PackageVisitsService {
     };
   }
 
-  async get(request: LambdaRequest): Promise<PackageVisitResponse> {
+  async get(request: LambdaRequest): Promise<PackageVisitResponse | CustomerPackageVisitResponse> {
     const actor = resolveVisitActor(request);
     const planId = pathParam(request, 'planId');
     const visitId = pathParam(request, 'visitId');
     const plan = await this.requirePlanAccess(planId, actor);
     const visit = await this.requireVisit(plan.planId, visitId);
-    return toVisitResponse(visit);
+    return this.customerVisitResponse(visit, actor);
+  }
+
+  private async customerVisitResponse(visit: PackageVisitRecord, actor: VisitActor): Promise<PackageVisitResponse | CustomerPackageVisitResponse> {
+    const response = toVisitResponse(visit);
+    if (actor.kind !== 'customer') return response;
+    if (!visit.crewAssignment?.crewId) return { ...response, assignedWasher: null };
+    try {
+      const crew = (await this.crews.listCrews(visit.vendorId)).find((item) => item.crewId === visit.crewAssignment!.crewId);
+      const member = crew?.staff.find((item) => visit.crewAssignment!.assignedStaffIds?.includes(item.staffId));
+      if (!member?.name) return { ...response, assignedWasher: null };
+      return { ...response, assignedWasher: { staffId: member.staffId, displayName: privacySafeName(member.name), verified: member.status === 'ACTIVE' } };
+    } catch {
+      // A read-side vendor dependency outage must not leak assignment data or fail a customer visit read.
+      return { ...response, assignedWasher: null };
+    }
+  }
+
+  /** Customer proof is visible only after operations approves the completed evidence. */
+  async proof(request: LambdaRequest): Promise<{ visitId: string; validationStatus: string | null; photos: Array<{ photoId: string; angle: string; phase: string; url: string; urlExpiresAt: string; caption?: string; capturedAt: string }> }> {
+    const actor = resolveVisitActor(request);
+    const plan = await this.requirePlanAccess(pathParam(request, 'planId'), actor);
+    const visit = await this.requireVisit(plan.planId, pathParam(request, 'visitId'));
+    if (!visit.completionEvidence) throw new NotFoundError('Visit evidence not found');
+    if (visit.validationStatus !== VISIT_VALIDATION_STATUS.APPROVED) {
+      return { visitId: visit.visitId, validationStatus: visit.validationStatus ?? null, photos: [] };
+    }
+    const photos = visit.completionEvidence.photos ?? [];
+    if (photos.length === 0) throw new NotFoundError('Visit evidence not found');
+    const storage = this.evidence();
+    if (!storage.isConfigured()) throw storageNotConfigured();
+    return {
+      visitId: visit.visitId,
+      validationStatus: visit.validationStatus,
+      photos: await Promise.all(photos.map(async (photo) => {
+        const signed = await storage.createReadUrl({ objectKey: photo.objectKey });
+        return { photoId: photo.objectKey.split('/').pop()!, angle: photo.angle, phase: photo.phase, url: signed.url, urlExpiresAt: signed.expiresAt, ...(photo.caption ? { caption: photo.caption } : {}), capturedAt: photo.capturedAt };
+      })),
+    };
   }
 
   /**
@@ -621,7 +662,8 @@ export class PackageVisitsService {
     }
     assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.COMPLETED);
     await this.assertNoBlockingIssues(visit.visitId);
-    await this.assertEvidenceUploaded(visit, input.evidenceObjectKeys ?? []);
+    const evidenceKeys = input.evidenceObjectKeys ?? input.photos?.map((photo) => photo.objectKey) ?? [];
+    await this.assertEvidenceUploaded(visit, evidenceKeys);
 
     const completed: PackageVisitRecord = {
       ...visit,
@@ -1043,6 +1085,13 @@ function previousScheduleRestorable(
   schedule: PackageVisitSchedule | undefined,
 ): schedule is PackageVisitSchedule {
   return Boolean(schedule?.date && schedule.startTime);
+}
+
+/** Existing customer privacy policy fallback: first name plus surname initial only. */
+function privacySafeName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0] ?? '';
+  return `${parts[0]} ${parts[parts.length - 1][0]}.`;
 }
 
 function endTimeFromStart(startTime: string, durationMinutes: number): string {

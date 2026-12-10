@@ -162,6 +162,7 @@ export class AddressesService {
         city: body.city,
         state: body.state,
         postalCode: body.postalCode,
+        parkingSlotNumber: body.parkingSlotNumber,
         isDefault: plan.isDefault,
       },
       isDefault: plan.isDefault,

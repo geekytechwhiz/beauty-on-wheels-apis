@@ -1,6 +1,7 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 import { ChannelConfig } from '../config/env';
+import { ChannelError, CHANNEL_ERROR_CODE } from '../errors/channel-error';
 
 const logger = createChildLogger(createLogger({ service: 'whatsapp-channel-service', redactPII: true }), {
   component: 'secrets',
@@ -53,10 +54,41 @@ export async function readSecret(region: string, secretId: string): Promise<stri
     if (error instanceof Error && error.message === `Secret ${secretName} has no string value`) {
       throw error;
     }
+    if (isChannelError(error)) throw error;
     const errorName = error instanceof Error ? error.name : 'Error';
     logger.error({ event: 'whatsapp_secret_read_failed', secretName, errorName });
+    if (isSecretsAccessDenied(error)) {
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING,
+        'Cannot read WhatsApp credentials from Secrets Manager (access denied). Set a local WHATSAPP_TOKEN override for serverless-offline, or grant secretsmanager:GetSecretValue on WHATSAPP_SECRET_NAME.',
+        {
+          metadata: {
+            field: 'WHATSAPP_SECRET_NAME',
+            secretName,
+            errorName,
+            denialSource: 'awsSecretsManager',
+          },
+        },
+      );
+    }
     throw error;
   }
+}
+
+function isChannelError(error: unknown): error is ChannelError {
+  return error instanceof ChannelError;
+}
+
+function isSecretsAccessDenied(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const name = error.name;
+  const message = error.message.toLowerCase();
+  return (
+    name === 'AccessDeniedException'
+    || name === 'AccessDenied'
+    || message.includes('accessdenied')
+    || message.includes('not authorized to perform: secretsmanager:getsecretvalue')
+  );
 }
 
 function stringField(record: Record<string, unknown>, key: string): string {

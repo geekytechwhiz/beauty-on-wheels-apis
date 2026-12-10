@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createLogger } from '@api-hub/observability';
-import { getWhatsAppMessageService } from './composition';
+import { createWhatsAppMessageService } from './composition';
 import { loadConfig } from './config/env';
 import { ConversationFlow } from './flows/conversation.flow';
 import { loadWhatsAppCredentials } from './infra/secrets';
@@ -24,6 +24,7 @@ const config = loadConfig();
 const port = config.port;
 const logger = createLogger({ service: 'whatsapp-channel-service', redactPII: true });
 let runtimePromise: Promise<WebhookRuntime> | undefined;
+let localStore: InMemoryConversationStore | undefined;
 
 function localRuntime(): Promise<WebhookRuntime> {
   if (!runtimePromise) {
@@ -62,6 +63,7 @@ async function buildLocalRuntime(): Promise<WebhookRuntime> {
     config,
   );
   const channel = new WhatsAppChannelService(store, meta, flow, customers);
+  localStore = store;
   return {
     verifyWebhook: (mode, verifyToken, challenge) => meta.verifyWebhook(mode, verifyToken, challenge),
     verifySignature: (rawBody, signature) => meta.verifySignature(rawBody, signature),
@@ -93,7 +95,11 @@ createServer(async (req, res) => {
     const response = isHealthRequest(request)
       ? healthResponse(request.headers['x-correlation-id'])
       : isSendMessageRequest(request)
-        ? await handleSendMessageRequest(request, () => getWhatsAppMessageService())
+        ? await handleSendMessageRequest(request, async () => {
+            await localRuntime();
+            const credentials = await loadWhatsAppCredentials(config);
+            return createWhatsAppMessageService(config, credentials, localStore ?? new InMemoryConversationStore());
+          })
         : await handleHttpRequest(request, await localRuntime());
     res.writeHead(response.statusCode, response.headers);
     res.end(response.body);

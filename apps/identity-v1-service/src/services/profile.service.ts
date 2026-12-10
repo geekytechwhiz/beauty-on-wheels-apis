@@ -67,6 +67,7 @@ export class ProfileService {
             userType: user?.userType ?? 'CUSTOMER',
             // Application roles only. Legacy roleId "user" is not a role.
             roles: resolveApplicationRoles(roleIds),
+            hasPassword: Boolean(user?.passwordHash),
         };
     }
 

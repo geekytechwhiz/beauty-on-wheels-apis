@@ -2,8 +2,8 @@
   "swagger": "2.0",
   "info": {
     "title": "WhatsApp Channel Service API",
-    "version": "1.0.0",
-    "description": "Meta webhook, outbound text messages, and health endpoints for the Beauty on Wheels WhatsApp channel. Downstream catalog, vendor, vehicle, availability, booking, and user calls are not exposed here."
+    "version": "1.1.0",
+    "description": "Meta webhook, outbound WhatsApp notifications, and health endpoints for the Beauty on Wheels WhatsApp channel. Downstream catalog, vendor, vehicle, availability, booking, and user calls are not exposed here."
   },
   "basePath": "/dev",
   "schemes": ["https"],
@@ -62,26 +62,69 @@
     },
     "/whatsapp/messages": {
       "post": {
-        "summary": "Send a WhatsApp text message",
+        "summary": "Send a WhatsApp notification",
         "operationId": "sendWhatsAppMessage",
         "consumes": ["application/json"],
         "produces": ["application/json"],
         "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "type": "string",
+            "required": false,
+            "description": "Bearer token required when SERVICE_AUTH_TOKEN is configured, and when the platform authorizer is enabled on the route"
+          },
+          {
+            "name": "X-Idempotency-Key",
+            "in": "header",
+            "type": "string",
+            "required": false
+          },
+          {
+            "name": "X-Correlation-Id",
+            "in": "header",
+            "type": "string",
+            "required": false
+          },
           {
             "name": "body",
             "in": "body",
             "required": true,
             "schema": {
               "type": "object",
-              "required": ["to", "message"],
+              "required": ["to"],
               "properties": {
                 "to": {
                   "type": "string",
                   "description": "Recipient phone number in E.164 form, with or without a leading plus. Example: 919876543210"
                 },
+                "purpose": {
+                  "type": "string",
+                  "enum": ["authentication", "utility", "marketing"],
+                  "description": "Message purpose. Must match the registered template purpose when templateKey is set."
+                },
+                "templateKey": {
+                  "type": "string",
+                  "description": "Registered internal template key (preferred). Required when session text is disabled."
+                },
+                "locale": {
+                  "type": "string",
+                  "description": "Optional language override. Defaults to the template registry language."
+                },
+                "parameters": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" },
+                  "description": "Template body variables. OTP values must not be logged by callers."
+                },
+                "correlationId": {
+                  "type": "string"
+                },
+                "idempotencyKey": {
+                  "type": "string"
+                },
                 "message": {
                   "type": "string",
-                  "description": "Text body. Must not be empty."
+                  "description": "Development-only session text when WHATSAPP_ALLOW_SESSION_TEXT=true and templateKey is omitted."
                 }
               }
             }
@@ -89,7 +132,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Meta accepted the message",
+            "description": "Meta accepted the message for delivery (status=submitted). Delivery/read come from webhooks.",
             "schema": {
               "type": "object",
               "properties": {
@@ -97,17 +140,22 @@
                 "data": {
                   "type": "object",
                   "properties": {
+                    "notificationId": { "type": "string" },
                     "messageId": { "type": "string" },
-                    "to": { "type": "string" }
+                    "to": { "type": "string" },
+                    "status": { "type": "string", "enum": ["queued", "submitted", "sent", "delivered", "read", "failed"] },
+                    "purpose": { "type": "string" },
+                    "templateKey": { "type": "string" },
+                    "idempotentReplay": { "type": "boolean" }
                   }
                 }
               }
             }
           },
-          "400": { "description": "Missing or invalid to or message" },
-          "401": { "description": "Meta rejected the access token" },
-          "403": { "description": "Meta rejected the request" },
-          "500": { "description": "WhatsApp configuration is incomplete" },
+          "400": { "description": "Missing or invalid fields / unknown template" },
+          "401": { "description": "Caller or Meta authentication failed" },
+          "403": { "description": "Caller, consent, allowlist, or Meta authorization failed" },
+          "500": { "description": "WhatsApp configuration incomplete or Secrets Manager access denied" },
           "502": { "description": "Meta API or network failure" },
           "504": { "description": "Meta API timed out" }
         }

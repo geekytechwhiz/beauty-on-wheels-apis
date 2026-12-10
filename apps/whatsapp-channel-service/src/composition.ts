@@ -12,9 +12,14 @@ import {
   HttpVehicleClient,
   HttpVendorClient,
 } from './providers/domain.providers';
-import { DynamoConversationStore } from './repositories/conversation.repository';
+import {
+  ConversationStore,
+  DynamoConversationStore,
+  InMemoryConversationStore,
+} from './repositories/conversation.repository';
 import { WhatsAppChannelService } from './services/channel.service';
 import { CustomerChannelService } from './services/customer-channel.service';
+import { OutboundMessageService } from './services/outbound-message.service';
 import { WhatsAppMessageService } from './services/whatsapp-message.service';
 import { WebhookRuntime } from './services/webhook-http';
 import { InboundEnvelope } from './types/whatsapp';
@@ -123,8 +128,16 @@ export function getWebhookRuntime(): Promise<WebhookRuntime> {
 export function createWhatsAppMessageService(
   config: ChannelConfig,
   credentials: WhatsAppCredentials,
+  store?: ConversationStore,
 ): WhatsAppMessageService {
-  return new WhatsAppMessageService(new MetaWhatsAppProvider(toMetaConfig(config, credentials)));
+  const meta = new MetaWhatsAppProvider(toMetaConfig(config, credentials));
+  const conversationStore = store ?? (
+    config.conversationTable
+      ? new DynamoConversationStore(config.conversationTable)
+      : new InMemoryConversationStore()
+  );
+  const outbound = new OutboundMessageService(meta, conversationStore);
+  return new WhatsAppMessageService(meta, outbound, conversationStore, config);
 }
 
 export function getWhatsAppMessageService(): Promise<WhatsAppMessageService> {

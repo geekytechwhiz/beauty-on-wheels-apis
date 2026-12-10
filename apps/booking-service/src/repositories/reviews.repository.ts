@@ -28,6 +28,24 @@ export class ReviewsRepository extends BaseRepository {
     await this.put(this.getTableName(), item, 'attribute_not_exists(PK)');
     return record;
   }
+
+  async getReviewForVisit(visitId: string): Promise<BookingReviewRecord | null> {
+    const item = await this.get<BookingReviewDdbItem>(this.getTableName(), { PK: `VISIT#${visitId}`, SK: 'REVIEW' });
+    return item ? toRecord(item) : null;
+  }
+
+  async createVisitReview(record: BookingReviewRecord): Promise<BookingReviewRecord> {
+    const item: BookingReviewDdbItem = {
+      PK: `VISIT#${record.visitId}`,
+      SK: 'REVIEW',
+      GSI1PK: `VENDOR#${record.vendorId}`,
+      GSI1SK: `REVIEW#${record.submittedAt}#${record.reviewId}`,
+      entityType: 'BookingReview',
+      ...record,
+    };
+    await this.put(this.getTableName(), item, 'attribute_not_exists(PK)');
+    return record;
+  }
 }
 
 function toRecord(item: BookingReviewDdbItem): BookingReviewRecord {
@@ -39,6 +57,9 @@ function toRecord(item: BookingReviewDdbItem): BookingReviewRecord {
     rating: item.rating,
     comment: item.comment,
     submittedAt: item.submittedAt,
+    planId: item.planId,
+    visitId: item.visitId,
+    highlightIds: item.highlightIds,
   };
 }
 

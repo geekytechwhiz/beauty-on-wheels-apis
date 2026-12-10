@@ -60,6 +60,7 @@ export interface AddressRecord {
   country?: string;
   latitude?: number;
   longitude?: number;
+  parkingSlotNumber?: string;
   isDefault: boolean;
   status: AddressStatus;
   createdAt: string;

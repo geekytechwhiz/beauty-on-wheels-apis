@@ -67,6 +67,8 @@ export interface MeResponse {
   roleId?: string;
   emailVerified?: boolean;
   phoneVerified?: boolean;
+  /** Derived from the persisted identity record; never exposes a credential. */
+  hasPassword: boolean;
   version?: number;
   profileImageUrl?: string;
   language?: string;
@@ -93,6 +95,17 @@ export interface Session {
   ttl?: number;
   createdAt?: string;
   updatedAt?: string;
+}
+
+/** Public projection for GET /sessions; token hashes and exact IPs are never returned. */
+export interface SessionResponse {
+  sessionId: string;
+  deviceName: string | null;
+  platform: string | null;
+  approxLocation: string | null;
+  lastActiveAt: string | null;
+  current: boolean;
+  expiresAt: string;
 }
 
 export interface Otp {

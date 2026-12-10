@@ -148,8 +148,13 @@ export class MetaWhatsAppProvider {
     });
   }
 
-  async template(to: string, name: string, language: string, parameters: Array<{ type: 'text'; text: string }>): Promise<void> {
-    await this.deliver({
+  async template(
+    to: string,
+    name: string,
+    language: string,
+    parameters: Array<{ type: 'text'; text: string }>,
+  ): Promise<{ messageId: string }> {
+    const payload = await this.deliver({
       to,
       type: 'template',
       template: {
@@ -158,6 +163,11 @@ export class MetaWhatsAppProvider {
         components: parameters.length ? [{ type: 'body', parameters }] : [],
       },
     });
+    const messageId = readMessageId(payload);
+    if (!messageId) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, 'Meta WhatsApp API did not return a message id');
+    }
+    return { messageId };
   }
 
   async markRead(messageId: string): Promise<void> {
@@ -235,24 +245,49 @@ export class MetaWhatsAppProvider {
     if (!response.ok) {
       recordMetric(WHATSAPP_METRIC.META_API_FAILED);
       const metaError = readMetaError(raw);
-      const retryable = response.status === 429 || response.status >= 500;
+      const permanentAuth = isMetaAuthError(response.status, metaError.code);
+      const retryable = !permanentAuth && (response.status === 429 || response.status >= 500);
       logger.error({
         event: 'meta_api_failed',
         status: response.status,
         retryable,
+        denialSource: 'metaGraphApi',
+        graphPath: `/${this.config.apiVersion}/${this.config.phoneNumberId}/messages`,
         metaErrorCode: metaError.code,
+        metaErrorSubcode: metaError.errorSubcode,
         metaErrorType: metaError.type,
+        metaFbtraceId: metaError.fbtraceId,
         metaErrorMessage: metaError.message ? this.redact(metaError.message) : undefined,
+        metaErrorDetails: metaError.details ? this.redact(metaError.details) : undefined,
       });
-      if (response.status === 401) {
-        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR, 'Meta WhatsApp API rejected the request');
+      if (response.status === 401 || metaError.code === 190 || metaError.code === 0) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR, 'Meta WhatsApp API rejected the request', {
+          metadata: {
+            denialSource: 'metaGraphApi',
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+          },
+        });
       }
-      if (response.status === 403) {
-        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR, 'Meta WhatsApp API rejected the request');
+      if (response.status === 403 || metaError.code === 10 || metaError.code === 3) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR, 'Meta WhatsApp API rejected the request', {
+          metadata: {
+            denialSource: 'metaGraphApi',
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+          },
+        });
       }
       throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, `Meta WhatsApp API failed with status ${response.status}`, {
         retryable,
-        metadata: { status: response.status },
+        metadata: {
+          denialSource: 'metaGraphApi',
+          status: response.status,
+          metaErrorCode: metaError.code,
+          metaFbtraceId: metaError.fbtraceId,
+        },
       });
     }
 
@@ -325,14 +360,39 @@ function readMessageId(payload: Record<string, unknown>): string {
   return typeof id === 'string' ? id : '';
 }
 
-function readMetaError(raw: string): { code?: number | string; type?: string; message?: string } {
+function readMetaError(raw: string): {
+  code?: number | string;
+  errorSubcode?: number | string;
+  type?: string;
+  message?: string;
+  details?: string;
+  fbtraceId?: string;
+} {
   const payload = parseJsonObject(raw);
   const error = payload.error;
   if (!error || typeof error !== 'object' || Array.isArray(error)) return {};
-  const record = error as { code?: unknown; type?: unknown; message?: unknown };
+  const record = error as {
+    code?: unknown;
+    error_subcode?: unknown;
+    type?: unknown;
+    message?: unknown;
+    fbtrace_id?: unknown;
+    error_data?: { details?: unknown };
+  };
+  const details = record.error_data?.details;
   return {
     code: typeof record.code === 'number' || typeof record.code === 'string' ? record.code : undefined,
+    errorSubcode: typeof record.error_subcode === 'number' || typeof record.error_subcode === 'string'
+      ? record.error_subcode
+      : undefined,
     type: typeof record.type === 'string' ? record.type : undefined,
     message: typeof record.message === 'string' ? record.message : undefined,
+    details: typeof details === 'string' ? details : undefined,
+    fbtraceId: typeof record.fbtrace_id === 'string' ? record.fbtrace_id : undefined,
   };
+}
+
+function isMetaAuthError(status: number, code: number | string | undefined): boolean {
+  if (status === 401 || status === 403) return true;
+  return code === 0 || code === 3 || code === 10 || code === 190;
 }

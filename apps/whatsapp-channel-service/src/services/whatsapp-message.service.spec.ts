@@ -1,6 +1,9 @@
 import { StructuredLogger } from '@api-hub/observability';
 import { MetaWhatsAppProvider, MetaClientConfig } from '../providers/meta-whatsapp.provider';
+import { InMemoryConversationStore } from '../repositories/conversation.repository';
+import { TEMPLATE_KEY } from '../templates/registry';
 import { handleSendMessageRequest } from './message-http';
+import { OutboundMessageService } from './outbound-message.service';
 import { WhatsAppMessageService } from './whatsapp-message.service';
 
 const ACCESS_TOKEN = 'test-access-token-value';
@@ -27,16 +30,34 @@ function graphResponse(status: number, body: unknown) {
   };
 }
 
-function harness(fetchImpl: jest.Mock, config: MetaClientConfig = metaConfig()) {
-  const service = new WhatsAppMessageService(new MetaWhatsAppProvider(config, fetchImpl as unknown as typeof fetch));
+function harness(
+  fetchImpl: jest.Mock,
+  options: {
+    config?: MetaClientConfig;
+    mode?: 'development' | 'production';
+    testRecipients?: string[];
+    allowSessionText?: boolean;
+    store?: InMemoryConversationStore;
+  } = {},
+) {
+  const config = options.config ?? metaConfig();
+  const store = options.store ?? new InMemoryConversationStore();
+  const meta = new MetaWhatsAppProvider(config, fetchImpl as unknown as typeof fetch);
+  const outbound = new OutboundMessageService(meta, store);
+  const service = new WhatsAppMessageService(meta, outbound, store, {
+    mode: options.mode ?? 'development',
+    testRecipients: options.testRecipients ?? [],
+    allowSessionText: options.allowSessionText ?? true,
+  });
   return {
-    postMessage(body: unknown) {
+    store,
+    postMessage(body: unknown, headers: Record<string, string> = {}) {
       const rawBody = typeof body === 'string' ? body : JSON.stringify(body);
       return handleSendMessageRequest({
         method: 'POST',
         path: '/dev/whatsapp/messages',
         rawBody,
-        headers: { 'x-correlation-id': 'corr-test' },
+        headers: { 'x-correlation-id': 'corr-test', ...headers },
         query: {},
       }, async () => service);
     },
@@ -59,17 +80,19 @@ describe('POST /whatsapp/messages', () => {
     });
     const payload = JSON.parse(response.body) as {
       success: boolean;
-      data: { messageId: string; to: string };
+      data: { messageId: string; to: string; notificationId: string; status: string };
     };
 
     expect(response.statusCode).toBe(200);
     expect(payload.success).toBe(true);
-    expect(payload.data).toEqual({ messageId: 'wamid.abc', to: RECIPIENT });
+    expect(payload.data.messageId).toBe('wamid.abc');
+    expect(payload.data.to).toBe(RECIPIENT);
+    expect(payload.data.status).toBe('submitted');
+    expect(payload.data.notificationId).toBeTruthy();
 
     const [url, init] = fetchImpl.mock.calls[0] as [string, { headers: Record<string, string>; body: string }];
     expect(url).toBe(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`);
     expect(init.headers.authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
-    expect(init.headers['content-type']).toBe('application/json');
     expect(JSON.parse(init.body)).toEqual({
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
@@ -77,6 +100,83 @@ describe('POST /whatsapp/messages', () => {
       type: 'text',
       text: { preview_url: false, body: 'Hello from Car Wash WhatsApp!' },
     });
+  });
+
+  it('sends a registered utility template', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      messages: [{ id: 'wamid.tpl' }],
+    }));
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      purpose: 'utility',
+      templateKey: TEMPLATE_KEY.BOOKING_CONFIRMATION,
+      parameters: { bookingId: 'b1', date: '2026-01-01', amount: '499' },
+      idempotencyKey: 'idem-1',
+    });
+    const payload = JSON.parse(response.body) as {
+      data: { messageId: string; status: string; templateKey: string };
+    };
+    expect(response.statusCode).toBe(200);
+    expect(payload.data).toMatchObject({
+      messageId: 'wamid.tpl',
+      status: 'submitted',
+      templateKey: TEMPLATE_KEY.BOOKING_CONFIRMATION,
+    });
+    expect(JSON.parse((fetchImpl.mock.calls[0] as [string, { body: string }])[1].body).type).toBe('template');
+  });
+
+  it('replays an idempotent template send without calling Meta again', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      messages: [{ id: 'wamid.idem' }],
+    }));
+    const api = harness(fetchImpl);
+    const body = {
+      to: RECIPIENT,
+      purpose: 'utility',
+      templateKey: TEMPLATE_KEY.BOOKING_CANCELLED,
+      parameters: { bookingId: 'b1' },
+      idempotencyKey: 'idem-replay',
+    };
+    const first = await api.postMessage(body);
+    const second = await api.postMessage(body);
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(JSON.parse(second.body).data.idempotentReplay).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects marketing templates without consent', async () => {
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      purpose: 'marketing',
+      templateKey: TEMPLATE_KEY.MARKETING_OFFER,
+      parameters: { offerName: 'Spring' },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(JSON.parse(response.body).error.code).toBe('WHATSAPP_AUTH_FAILED');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('rejects recipients outside the development allowlist', async () => {
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl, { testRecipients: ['911111111111'] }).postMessage({
+      to: RECIPIENT,
+      message: 'Hello',
+    });
+    expect(response.statusCode).toBe(403);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('rejects free-form text when session text is disabled', async () => {
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl, { allowSessionText: false }).postMessage({
+      to: RECIPIENT,
+      message: 'Hello',
+    });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body).error.code).toBe('VALIDATION_ERROR');
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('rejects a missing recipient', async () => {
@@ -112,7 +212,7 @@ describe('POST /whatsapp/messages', () => {
 
   it('fails when the access token is missing and does not call Meta', async () => {
     const fetchImpl = jest.fn();
-    const response = await harness(fetchImpl, metaConfig({ accessToken: '' })).postMessage({
+    const response = await harness(fetchImpl, { config: metaConfig({ accessToken: '' }) }).postMessage({
       to: RECIPIENT,
       message: 'Hello',
     });
@@ -124,9 +224,32 @@ describe('POST /whatsapp/messages', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it('maps Secrets Manager AccessDeniedException without leaking credentials', async () => {
+    const fetchImpl = jest.fn();
+    const denied = Object.assign(new Error('User is not authorized to perform: secretsmanager:GetSecretValue'), {
+      name: 'AccessDeniedException',
+    });
+    const response = await handleSendMessageRequest({
+      method: 'POST',
+      path: '/whatsapp/messages',
+      rawBody: JSON.stringify({ to: RECIPIENT, message: 'Hello' }),
+      headers: { 'x-correlation-id': 'corr-denied' },
+      query: {},
+    }, async () => {
+      throw denied;
+    });
+    const payload = JSON.parse(response.body) as { error: { code: string; message: string; details: Array<{ code?: string }> } };
+    expect(response.statusCode).toBe(500);
+    expect(payload.error.code).toBe('WHATSAPP_CONFIG_MISSING');
+    expect(payload.error.message).toContain('Secrets Manager');
+    expect(payload.error.details.some((detail) => detail.code === 'awsSecretsManager')).toBe(true);
+    expect(JSON.stringify(payload)).not.toContain(ACCESS_TOKEN);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('fails when the phone number id is missing and does not call Meta', async () => {
     const fetchImpl = jest.fn();
-    const response = await harness(fetchImpl, metaConfig({ phoneNumberId: '' })).postMessage({
+    const response = await harness(fetchImpl, { config: metaConfig({ phoneNumberId: '' }) }).postMessage({
       to: RECIPIENT,
       message: 'Hello',
     });
@@ -139,7 +262,7 @@ describe('POST /whatsapp/messages', () => {
 
   it('fails when the API version is missing and does not call Meta', async () => {
     const fetchImpl = jest.fn();
-    const response = await harness(fetchImpl, metaConfig({ apiVersion: ' ' })).postMessage({
+    const response = await harness(fetchImpl, { config: metaConfig({ apiVersion: ' ' }) }).postMessage({
       to: RECIPIENT,
       message: 'Hello',
     });
@@ -165,13 +288,25 @@ describe('POST /whatsapp/messages', () => {
     expect(JSON.stringify(payload)).not.toContain(ACCESS_TOKEN);
   });
 
-  it.each([401, 403])('normalizes a Meta %s response', async (status) => {
-    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(status, {
+  it('normalizes a Meta 401 / code 190 token rejection', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(401, {
       error: { message: `bad ${ACCESS_TOKEN}`, type: 'OAuthException', code: 190 },
     }));
     const response = await harness(fetchImpl).postMessage({ to: RECIPIENT, message: 'Hello' });
     const payload = JSON.parse(response.body) as { error: { code: string; message: string } };
-    expect(response.statusCode).toBe(status);
+    expect(response.statusCode).toBe(401);
+    expect(payload.error.code).toBe('WHATSAPP_AUTH_FAILED');
+    expect(payload.error.message).toBe('Failed to send WhatsApp message');
+    expect(JSON.stringify(payload)).not.toContain(ACCESS_TOKEN);
+  });
+
+  it('normalizes a Meta 403 / code 10 permission rejection', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(403, {
+      error: { message: `permission ${ACCESS_TOKEN}`, type: 'OAuthException', code: 10 },
+    }));
+    const response = await harness(fetchImpl).postMessage({ to: RECIPIENT, message: 'Hello' });
+    const payload = JSON.parse(response.body) as { error: { code: string; message: string } };
+    expect(response.statusCode).toBe(403);
     expect(payload.error.code).toBe('WHATSAPP_AUTH_FAILED');
     expect(payload.error.message).toBe('Failed to send WhatsApp message');
     expect(JSON.stringify(payload)).not.toContain(ACCESS_TOKEN);

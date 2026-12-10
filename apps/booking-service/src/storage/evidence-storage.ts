@@ -1,5 +1,5 @@
 /* eslint-disable mvrx/no-direct-dynamodb */
-import { HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
 import { env } from '../configs/env.config';
@@ -42,6 +42,7 @@ export interface EvidenceStorage {
   isConfigured(): boolean;
   createUploadUrl(params: { objectKey: string; contentType: string }): Promise<EvidenceUpload>;
   headObject(objectKey: string): Promise<StoredEvidenceHead | null>;
+  createReadUrl(params: { objectKey: string }): Promise<{ url: string; expiresAt: string }>;
 }
 
 export function storageNotConfigured(): BookingError {
@@ -106,6 +107,12 @@ export class S3EvidenceStorage implements EvidenceStorage {
         true,
       );
     }
+  }
+
+  async createReadUrl(params: { objectKey: string }): Promise<{ url: string; expiresAt: string }> {
+    if (!this.isConfigured()) throw storageNotConfigured();
+    const url = await getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: params.objectKey }), { expiresIn: this.expiresIn });
+    return { url, expiresAt: new Date(this.now().getTime() + this.expiresIn * 1000).toISOString() };
   }
 }
 

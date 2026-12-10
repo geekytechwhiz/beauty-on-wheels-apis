@@ -1,11 +1,14 @@
 export interface BookingReviewRecord {
   reviewId: string;
-  bookingId: string;
+  bookingId?: string;
   customerId: string;
   vendorId: string;
   rating: number;
   comment?: string;
   submittedAt: string;
+  planId?: string;
+  visitId?: string;
+  highlightIds?: string[];
 }
 
 export interface BookingReviewDdbItem extends BookingReviewRecord {

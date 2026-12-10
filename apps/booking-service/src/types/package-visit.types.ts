@@ -178,6 +178,14 @@ export interface VisitChecklistItem {
 export interface VisitCompletionEvidence {
   checklist: VisitChecklistItem[];
   evidenceKeys: string[];
+  /** Metadata is persisted with the completion, never in public object metadata. */
+  photos?: Array<{
+    objectKey: string;
+    angle: 'FRONT' | 'REAR' | 'DASHBOARD' | 'WHEELS';
+    phase: 'BEFORE' | 'AFTER';
+    caption?: string;
+    capturedAt: string;
+  }>;
   submittedAt: string;
   submittedBy: { staffId: string; userId?: string };
 }
@@ -277,6 +285,10 @@ export type PackageVisitResponse = Omit<
   PackageVisitRecord,
   'customerId' | 'version' | 'crewAssignment' | 'reviewNote' | 'agreedVendorRateMinor'
 >;
+
+export interface CustomerPackageVisitResponse extends PackageVisitResponse {
+  assignedWasher: { staffId: string; displayName: string; verified: boolean } | null;
+}
 
 export interface PackageVisitDdbItem extends PackageVisitRecord {
   PK: string;

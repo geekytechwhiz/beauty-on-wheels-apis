@@ -4,6 +4,7 @@ import { ConversationFlow } from '../flows/conversation.flow';
 import { ConversationStore } from '../repositories/conversation.repository';
 import { recordMetric, WHATSAPP_METRIC } from '../infra/metrics';
 import { MetaWhatsAppProvider } from '../providers/meta-whatsapp.provider';
+import { DELIVERY_STATUS, DeliveryStatus } from '../types/domain';
 import { CustomerChannelService } from './customer-channel.service';
 import { WhatsAppWebhookPayload } from '../types/whatsapp';
 
@@ -22,7 +23,26 @@ export class WhatsAppChannelService {
   async processWebhook(payload: WhatsAppWebhookPayload, correlationId: string): Promise<void> {
     await withContext({ correlationId }, async () => {
       for (const status of this.meta.parseStatuses(payload)) {
-        logger.info({ event: 'whatsapp_status', status: status.status, whatsappMessageId: status.messageId, correlationId });
+        const normalized = normalizeDeliveryStatus(status.status);
+        logger.info({
+          event: 'whatsapp_status',
+          status: normalized ?? status.status,
+          whatsappMessageId: status.messageId,
+          correlationId,
+        });
+        if (!status.messageId || !normalized) continue;
+        const claimed = await this.store.claimEvent(status.eventId, status.messageId);
+        if (!claimed) {
+          logger.info({ event: 'duplicate_status_webhook', whatsappMessageId: status.messageId, correlationId });
+          continue;
+        }
+        try {
+          await this.store.updateDeliveryStatus(status.messageId, normalized);
+          await this.store.completeEvent(status.eventId);
+        } catch (error) {
+          await this.store.releaseEvent(status.eventId);
+          throw error;
+        }
       }
 
       const messages = this.meta.parseMessages(payload);
@@ -58,5 +78,20 @@ export class WhatsAppChannelService {
         }
       }
     });
+  }
+}
+
+function normalizeDeliveryStatus(status: string | undefined): DeliveryStatus | undefined {
+  switch (status) {
+    case 'sent':
+      return DELIVERY_STATUS.SENT;
+    case 'delivered':
+      return DELIVERY_STATUS.DELIVERED;
+    case 'read':
+      return DELIVERY_STATUS.READ;
+    case 'failed':
+      return DELIVERY_STATUS.FAILED;
+    default:
+      return undefined;
   }
 }

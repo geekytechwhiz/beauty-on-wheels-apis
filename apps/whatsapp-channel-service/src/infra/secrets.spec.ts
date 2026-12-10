@@ -123,6 +123,40 @@ describe('loadWhatsAppCredentials', () => {
     expectNoSecretValues(ACCESS_TOKEN, APP_SECRET);
   });
 
+  it('accepts WHATSAPP_TOKEN as a local serverless-offline access token alias', async () => {
+    const send = installClient(secretJson());
+    const credentials = await loadWhatsAppCredentials(config({
+      WHATSAPP_TOKEN: ACCESS_TOKEN,
+      WHATSAPP_LOCAL_APP_SECRET: APP_SECRET,
+      WHATSAPP_PHONE_NUMBER_ID: PHONE_NUMBER_ID,
+      WHATSAPP_BUSINESS_ACCOUNT_ID: BUSINESS_ACCOUNT_ID,
+    }));
+    expect(send).not.toHaveBeenCalled();
+    expect(credentials.accessToken).toBe(ACCESS_TOKEN);
+    expect(credentials.appSecret).toBe(APP_SECRET);
+    expectNoSecretValues(ACCESS_TOKEN, APP_SECRET);
+  });
+
+  it('maps Secrets Manager AccessDeniedException to WHATSAPP_CONFIG_MISSING', async () => {
+    const error = new Error('not authorized');
+    error.name = 'AccessDeniedException';
+    const send = installClient(secretJson());
+    send.mockRejectedValue(error);
+
+    await expect(loadWhatsAppCredentials(config())).rejects.toMatchObject({
+      code: 'WHATSAPP_CONFIG_MISSING',
+      metadata: expect.objectContaining({ denialSource: 'awsSecretsManager' }),
+    });
+    expect(logged).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        event: 'whatsapp_secret_read_failed',
+        secretName: SECRET_NAME,
+        errorName: 'AccessDeniedException',
+      }),
+    ]));
+    expectNoSecretValues(ACCESS_TOKEN);
+  });
+
   it('requires WHATSAPP_SECRET_NAME before calling Secrets Manager', async () => {
     const send = installClient(secretJson());
     await expect(loadWhatsAppCredentials(config({ WHATSAPP_SECRET_NAME: ' ' }))).rejects.toThrow(

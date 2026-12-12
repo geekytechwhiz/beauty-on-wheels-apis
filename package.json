@@ -67,6 +67,8 @@
     "spec:dev": "export AWS_PROFILE=carish-new && serverless openapi generate -o openapi.json -f json -a 3.0.4 -p postman.json --stage dev",
     "api:spec": "bash scripts/deploy-and-export-api-specs.sh",
     "api:deploy-and-spec": "bash scripts/deploy-and-export-api-specs.sh --deploy",
+    "openapi:generate": "bash scripts/generate-and-sync-openapi.sh --skip-sync",
+    "openapi:sync": "bash scripts/generate-and-sync-openapi.sh",
     "authorizer":"export AWS_PROFILE=carish-new && cd apps/authorizer-service && serverless deploy --stage dev --region ap-south-1",
     "vehicle":"export AWS_PROFILE=carish-new && cd apps/vehicle-service && serverless deploy --stage dev --region ap-south-1",
     "vendor":"export AWS_PROFILE=carish-new && cd apps/vendor-service && serverless deploy --stage dev --region ap-south-1",

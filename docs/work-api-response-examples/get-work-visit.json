@@ -1,0 +1,20 @@
+{
+  "id": "visit-101",
+  "priority": { "bay": "B1", "slot": 18 },
+  "vehicleRegistration": "KL 07 AK 9120",
+  "vehicleModel": "Honda City",
+  "community": { "id": "olive-courtyard", "name": "Olive Courtyard" },
+  "service": { "type": "EXTERIOR", "name": "Exterior Wash" },
+  "assignment": { "crewId": "crew-a", "crewName": "Crew A", "members": ["Arun", "Sreejith"] },
+  "status": "BLOCKED",
+  "statusHistory": [
+    { "status": "SCHEDULED", "occurredAt": "2026-11-12T18:00:00+05:30", "actor": "SYSTEM" },
+    { "status": "ASSIGNED", "occurredAt": "2026-11-13T03:50:00+05:30", "actor": "PARTNER_MANAGER" },
+    { "status": "BLOCKED", "occurredAt": "2026-11-13T05:12:00+05:30", "actor": "CREW_A" },
+    { "status": "BLOCKER_ACKNOWLEDGED", "occurredAt": "2026-11-13T05:18:00+05:30", "actor": "PARTNER_MANAGER" },
+    { "status": "AWAITING_REASSIGNMENT", "occurredAt": "2026-11-13T06:09:00+05:30", "actor": "SYSTEM" }
+  ],
+  "blocker": { "code": "ACCESS_BLOCKER", "description": "Vehicle boxed in by visitor SUV in bay.", "flaggedAt": "2026-11-13T05:12:00+05:30" },
+  "startedAt": null,
+  "updatedAt": "2026-11-13T06:09:00+05:30"
+}

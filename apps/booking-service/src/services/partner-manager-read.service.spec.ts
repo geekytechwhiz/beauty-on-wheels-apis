@@ -135,6 +135,65 @@ describe('PartnerManagerReadService', () => {
     await expect(service.read(event({ query: { date: '2026-11-13', view: 'all', cursor } }))).rejects.toMatchObject({ statusCode: 400 });
   });
 
+  it('includes community package visits scheduled by start/end date without an exact slot', async () => {
+    plans.listVendorVisitsForDate.mockResolvedValue([{
+      visitId: 'VI-range-1',
+      planId: 'PL-1',
+      customerId: 'U-1',
+      vendorId: 'vendor-1',
+      communityId: 'CO-1',
+      visitWindowId: 'win-weekday-morn',
+      visitWindowName: 'Weekday Morning (06:30 - 09:30)',
+      visitWindowSnapshot: { startTime: '06:30', endTime: '13:30', timezone: 'Asia/Kolkata', visitWindowId: 'win-weekday-morn' },
+      serviceId: 'interior_clean',
+      serviceName: 'Cabin Vacuum and Surface Wipe',
+      sequence: 2,
+      ordinal: 2,
+      status: 'SCHEDULED',
+      durationMinutes: 10,
+      serviceDate: '2026-12-04',
+      scheduleStartDate: '2026-12-04',
+      scheduleEndDate: '2026-12-04',
+      assignmentStatus: 'UNASSIGNED',
+      registrationNumber: 'KL07A5555',
+      vehicleDisplayName: 'Slavia',
+      vehicleId: 'VH-1',
+      vehicleType: 'SEDAN',
+      scheduleHistory: [],
+      entitlementConsumed: false,
+      version: 1,
+      createdAt: '2026-12-02T14:46:27.636Z',
+      updatedAt: '2026-12-02T14:46:27.636Z',
+    }]);
+    const result = await service.read(event({
+      query: { date: '2026-12-04', view: 'all', pageSize: 20 },
+    })) as WorkResult;
+    expect(result.items).toEqual([expect.objectContaining({
+      visitId: 'VI-range-1',
+      planId: 'PL-1',
+      communityId: 'CO-1',
+      visitWindowId: 'win-weekday-morn',
+      visitWindowName: 'Weekday Morning (06:30 - 09:30)',
+      date: '2026-12-04',
+      startTime: '06:30',
+      status: 'SCHEDULED',
+      vehicle: {
+        vehicleId: 'VH-1',
+        registrationNumber: 'KL07A5555',
+        displayName: 'Slavia',
+        vehicleType: 'SEDAN',
+      },
+      service: {
+        serviceId: 'interior_clean',
+        name: 'Cabin Vacuum and Surface Wipe',
+        estimatedMinutes: 10,
+      },
+      window: { startTime: '06:30', endTime: '13:30' },
+    })]);
+    expect(result.total).toBe(1);
+    expect(result.summary).toMatchObject({ expected: 1, unassigned: 1 });
+  });
+
   it('returns whole-scope planning workload independently of the selected page', async () => {
     plans.listVendorVisitsForDate.mockResolvedValue([
       { ...visit, visitId: 'assigned-30', crewAssignment: { crewId: 'crew-1', assignedAt: '2026-11-12T00:00:00.000Z', assignedBy: 'owner-1' } },

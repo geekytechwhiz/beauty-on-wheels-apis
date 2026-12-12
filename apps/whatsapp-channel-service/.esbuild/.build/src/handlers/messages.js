@@ -86865,40 +86865,49 @@ function parseRecipients(raw) {
 function loadConfig3(source = process.env) {
   if (cached2 && source === process.env)
     return cached2;
-  const parsed = schema.parse({
-    STAGE: source.STAGE,
-    DEFAULT_AWS_REGION: source.DEFAULT_AWS_REGION,
-    WHATSAPP_API_VERSION: source.WHATSAPP_API_VERSION,
-    WHATSAPP_PHONE_NUMBER_ID: source.WHATSAPP_PHONE_NUMBER_ID,
-    WHATSAPP_BUSINESS_ACCOUNT_ID: source.WHATSAPP_BUSINESS_ACCOUNT_ID,
-    WHATSAPP_VERIFY_TOKEN: source.WHATSAPP_VERIFY_TOKEN,
-    WHATSAPP_SECRET_NAME: source.WHATSAPP_SECRET_NAME,
-    WHATSAPP_ACCESS_TOKEN: source.WHATSAPP_ACCESS_TOKEN,
-    WHATSAPP_TOKEN: source.WHATSAPP_TOKEN,
-    WHATSAPP_APP_SECRET: source.WHATSAPP_APP_SECRET,
-    WHATSAPP_LOCAL_APP_SECRET: source.WHATSAPP_LOCAL_APP_SECRET,
-    WHATSAPP_MODE: source.WHATSAPP_MODE,
-    WHATSAPP_TEST_RECIPIENTS: source.WHATSAPP_TEST_RECIPIENTS,
-    WHATSAPP_ALLOW_SESSION_TEXT: source.WHATSAPP_ALLOW_SESSION_TEXT,
-    WHATSAPP_CONVERSATION_TABLE: source.WHATSAPP_CONVERSATION_TABLE,
-    CATALOG_SERVICE_URL: source.CATALOG_SERVICE_URL,
-    AVAILABILITY_SERVICE_URL: source.AVAILABILITY_SERVICE_URL,
-    PRICING_SERVICE_URL: source.PRICING_SERVICE_URL,
-    BOOKING_SERVICE_URL: source.BOOKING_SERVICE_URL,
-    USER_SERVICE_URL: source.USER_SERVICE_URL,
-    VEHICLE_SERVICE_URL: source.VEHICLE_SERVICE_URL,
-    VENDOR_SERVICE_URL: source.VENDOR_SERVICE_URL,
-    SERVICE_AUTH_TOKEN: source.SERVICE_AUTH_TOKEN,
-    CONVERSATION_TTL_SECONDS: source.CONVERSATION_TTL_SECONDS,
-    DOWNSTREAM_TIMEOUT_MS: source.DOWNSTREAM_TIMEOUT_MS,
-    WHATSAPP_PROCESS_INLINE: source.WHATSAPP_PROCESS_INLINE,
-    INBOUND_QUEUE_URL: source.INBOUND_QUEUE_URL,
-    WHATSAPP_PILOT_VENDOR_IDS: source.WHATSAPP_PILOT_VENDOR_IDS,
-    WHATSAPP_BUSINESS_NAME: source.WHATSAPP_BUSINESS_NAME,
-    WHATSAPP_CUSTOMER_LINKS: source.WHATSAPP_CUSTOMER_LINKS,
-    DEFAULT_TIMEZONE: source.DEFAULT_TIMEZONE,
-    PORT: source.PORT
-  });
+  let parsed;
+  try {
+    parsed = schema.parse({
+      STAGE: source.STAGE,
+      DEFAULT_AWS_REGION: source.DEFAULT_AWS_REGION,
+      WHATSAPP_API_VERSION: source.WHATSAPP_API_VERSION,
+      WHATSAPP_PHONE_NUMBER_ID: source.WHATSAPP_PHONE_NUMBER_ID,
+      WHATSAPP_BUSINESS_ACCOUNT_ID: source.WHATSAPP_BUSINESS_ACCOUNT_ID,
+      WHATSAPP_VERIFY_TOKEN: source.WHATSAPP_VERIFY_TOKEN,
+      WHATSAPP_SECRET_NAME: source.WHATSAPP_SECRET_NAME,
+      WHATSAPP_ACCESS_TOKEN: source.WHATSAPP_ACCESS_TOKEN,
+      WHATSAPP_TOKEN: source.WHATSAPP_TOKEN,
+      WHATSAPP_APP_SECRET: source.WHATSAPP_APP_SECRET,
+      WHATSAPP_LOCAL_APP_SECRET: source.WHATSAPP_LOCAL_APP_SECRET,
+      WHATSAPP_MODE: source.WHATSAPP_MODE,
+      WHATSAPP_TEST_RECIPIENTS: source.WHATSAPP_TEST_RECIPIENTS,
+      WHATSAPP_ALLOW_SESSION_TEXT: source.WHATSAPP_ALLOW_SESSION_TEXT,
+      WHATSAPP_CONVERSATION_TABLE: source.WHATSAPP_CONVERSATION_TABLE,
+      CATALOG_SERVICE_URL: source.CATALOG_SERVICE_URL,
+      AVAILABILITY_SERVICE_URL: source.AVAILABILITY_SERVICE_URL,
+      PRICING_SERVICE_URL: source.PRICING_SERVICE_URL,
+      BOOKING_SERVICE_URL: source.BOOKING_SERVICE_URL,
+      USER_SERVICE_URL: source.USER_SERVICE_URL,
+      VEHICLE_SERVICE_URL: source.VEHICLE_SERVICE_URL,
+      VENDOR_SERVICE_URL: source.VENDOR_SERVICE_URL,
+      SERVICE_AUTH_TOKEN: source.SERVICE_AUTH_TOKEN,
+      CONVERSATION_TTL_SECONDS: source.CONVERSATION_TTL_SECONDS,
+      DOWNSTREAM_TIMEOUT_MS: source.DOWNSTREAM_TIMEOUT_MS,
+      WHATSAPP_PROCESS_INLINE: source.WHATSAPP_PROCESS_INLINE,
+      INBOUND_QUEUE_URL: source.INBOUND_QUEUE_URL,
+      WHATSAPP_PILOT_VENDOR_IDS: source.WHATSAPP_PILOT_VENDOR_IDS,
+      WHATSAPP_BUSINESS_NAME: source.WHATSAPP_BUSINESS_NAME,
+      WHATSAPP_CUSTOMER_LINKS: source.WHATSAPP_CUSTOMER_LINKS,
+      DEFAULT_TIMEZONE: source.DEFAULT_TIMEZONE,
+      PORT: source.PORT
+    });
+  } catch (error53) {
+    if (error53 instanceof external_exports.ZodError) {
+      const details = error53.issues.map((issue2) => `${issue2.path.join(".") || "env"}: ${issue2.message}`).join("; ");
+      throw new Error(`Invalid WhatsApp channel configuration: ${details}`);
+    }
+    throw error53;
+  }
   const config3 = {
     stage: parsed.STAGE,
     region: parsed.DEFAULT_AWS_REGION,
@@ -88208,7 +88217,7 @@ var TEMPLATE_REGISTRY = {
   hello_world: {
     key: TEMPLATE_KEY.HELLO_WORLD,
     metaName: "hello_world",
-    language: "en",
+    language: "en_US",
     version: "1",
     purpose: MESSAGE_PURPOSE.UTILITY,
     requiredVariables: [],
@@ -88219,6 +88228,18 @@ var TEMPLATE_REGISTRY = {
 };
 function isTemplateKey(value) {
   return Object.prototype.hasOwnProperty.call(TEMPLATE_REGISTRY, value);
+}
+function resolveTemplateKey(value) {
+  const trimmed = value.trim();
+  if (!trimmed)
+    return void 0;
+  if (isTemplateKey(trimmed))
+    return trimmed;
+  for (const definition of Object.values(TEMPLATE_REGISTRY)) {
+    if (definition.metaName === trimmed)
+      return definition.key;
+  }
+  return void 0;
 }
 function isMessagePurpose(value) {
   return Object.values(MESSAGE_PURPOSE).includes(value);
@@ -88332,10 +88353,18 @@ var WhatsAppMessageService = class {
     if (templateKey) {
       return this.sendTemplate(to, templateKey, command5, correlationId, idempotencyKey);
     }
+    const hasMessage = typeof command5.message === "string" && command5.message.trim() !== "";
     if (!this.config.allowSessionText || this.config.mode === "production") {
       throw new ChannelError(
         CHANNEL_ERROR_CODE.VALIDATION_ERROR,
         "templateKey is required; free-form session text is disabled in this environment",
+        { metadata: { field: "templateKey" } }
+      );
+    }
+    if (!hasMessage) {
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.VALIDATION_ERROR,
+        "Provide templateKey (or a Meta template payload) or message text",
         { metadata: { field: "templateKey" } }
       );
     }
@@ -88669,16 +88698,85 @@ function readCommand(rawBody, correlationId, idempotencyHeader) {
     });
   }
   const record2 = parsed;
+  const metaTemplate = readMetaTemplate(record2);
+  const templateKey = record2.templateKey ?? metaTemplate?.templateKey;
+  const locale = record2.locale ?? metaTemplate?.locale;
+  const parameters = record2.parameters ?? metaTemplate?.parameters;
+  if (isMetaTemplateIntent(record2) && !templateKey) {
+    throw new ChannelError(
+      CHANNEL_ERROR_CODE.VALIDATION_ERROR,
+      "template.name is required for template messages (or provide templateKey)",
+      { metadata: { field: "template.name" } }
+    );
+  }
   return {
     to: record2.to,
     message: record2.message,
     purpose: record2.purpose,
-    templateKey: record2.templateKey,
-    locale: record2.locale,
-    parameters: record2.parameters,
+    templateKey,
+    locale,
+    parameters,
     correlationId: record2.correlationId ?? correlationId,
     idempotencyKey: record2.idempotencyKey ?? idempotencyHeader
   };
+}
+function isMetaTemplateIntent(record2) {
+  if (record2.type === "template")
+    return true;
+  return record2.template !== void 0 && record2.template !== null;
+}
+function readMetaTemplate(record2) {
+  if (!isMetaTemplateIntent(record2))
+    return void 0;
+  const template = record2.template;
+  if (!template || typeof template !== "object" || Array.isArray(template)) {
+    return {};
+  }
+  const body = template;
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const templateKey = name ? resolveTemplateKey(name) ?? name : void 0;
+  const language = body.language;
+  let locale;
+  if (typeof language === "string" && language.trim()) {
+    locale = language.trim();
+  } else if (language && typeof language === "object" && !Array.isArray(language)) {
+    const code = language.code;
+    if (typeof code === "string" && code.trim())
+      locale = code.trim();
+  }
+  const parameters = readMetaTemplateParameters(body.components, templateKey);
+  return { templateKey, locale, parameters };
+}
+function readMetaTemplateParameters(components, templateKey) {
+  if (!Array.isArray(components))
+    return void 0;
+  const body = components.find((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry))
+      return false;
+    return entry.type === "body";
+  });
+  if (!body || !Array.isArray(body.parameters))
+    return void 0;
+  const texts = [];
+  for (const entry of body.parameters) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry))
+      continue;
+    const param = entry;
+    if (typeof param.text !== "string")
+      continue;
+    const name = typeof param.parameter_name === "string" && param.parameter_name.trim() ? param.parameter_name.trim() : void 0;
+    texts.push({ name, text: param.text });
+  }
+  if (texts.length === 0)
+    return void 0;
+  const parameters = {};
+  const requiredNames = templateKey && isTemplateKey(templateKey) ? TEMPLATE_REGISTRY[templateKey].requiredVariables : [];
+  texts.forEach((entry, index) => {
+    const key = entry.name ?? requiredNames[index];
+    if (key)
+      parameters[key] = entry.text;
+  });
+  return Object.keys(parameters).length > 0 ? parameters : void 0;
 }
 function normalizeError(error53) {
   if (isChannelError(error53))
@@ -88698,10 +88796,23 @@ function normalizeError(error53) {
       }
     );
   }
-  if (/WHATSAPP_(ACCESS_TOKEN|TOKEN|PHONE_NUMBER_ID|API_VERSION|SECRET_NAME)|missing required fields/i.test(text)) {
-    return new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, "WhatsApp configuration is incomplete");
+  if (name === "ZodError" || /Invalid WhatsApp channel configuration/i.test(text) || /WHATSAPP_(ACCESS_TOKEN|TOKEN|PHONE_NUMBER_ID|API_VERSION|SECRET_NAME|MODE)|missing required fields/i.test(text)) {
+    return new ChannelError(
+      CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING,
+      text.startsWith("Invalid WhatsApp channel configuration") ? text : "WhatsApp configuration is incomplete",
+      {
+        metadata: {
+          denialSource: "channelConfig",
+          errorName: name || "ConfigError"
+        }
+      }
+    );
   }
-  logger10.error({ event: "whatsapp_send_unexpected", errorName: name || "Error" });
+  logger10.error({
+    event: "whatsapp_send_unexpected",
+    errorName: name || "Error",
+    errorMessage: text || void 0
+  });
   return new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_SEND_FAILED, SEND_FAILED_MESSAGE);
 }
 function toErrorResponse(error53, correlationId) {

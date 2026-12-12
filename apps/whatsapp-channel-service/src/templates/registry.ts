@@ -113,7 +113,7 @@ export const TEMPLATE_REGISTRY: Record<TemplateKey, WhatsAppTemplateDefinition> 
   hello_world: {
     key: TEMPLATE_KEY.HELLO_WORLD,
     metaName: 'hello_world',
-    language: 'en',
+    language: 'en_US',
     version: '1',
     purpose: MESSAGE_PURPOSE.UTILITY,
     requiredVariables: [],
@@ -125,6 +125,17 @@ export const TEMPLATE_REGISTRY: Record<TemplateKey, WhatsAppTemplateDefinition> 
 
 export function isTemplateKey(value: string): value is TemplateKey {
   return Object.prototype.hasOwnProperty.call(TEMPLATE_REGISTRY, value);
+}
+
+/** Resolve a registered key or Meta template name to the internal template key. */
+export function resolveTemplateKey(value: string): TemplateKey | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (isTemplateKey(trimmed)) return trimmed;
+  for (const definition of Object.values(TEMPLATE_REGISTRY)) {
+    if (definition.metaName === trimmed) return definition.key;
+  }
+  return undefined;
 }
 
 export function isMessagePurpose(value: string): value is MessagePurpose {

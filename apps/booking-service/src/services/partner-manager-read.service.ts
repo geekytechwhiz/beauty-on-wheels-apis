@@ -1,7 +1,11 @@
 import { BaseError, ForbiddenError, LambdaRequest, ValidationError } from '@api-hub/utils';
 
 import { actorDetails } from '../auth/vendor-operations';
-import { enrichVisitFromPlan } from '../domain/package-visit';
+import {
+  enrichVisitFromPlan,
+  visitHasDatedCommitment,
+  visitIndexDate,
+} from '../domain/package-visit';
 import { isActiveVisitBlocker } from '../domain/vendor-issue';
 import {
   resolveVendorTimezone,
@@ -15,7 +19,7 @@ import { BookingError } from '../errors';
 import {
   PACKAGE_VISIT_STATUS,
   PackageVisitRecord,
-  PackageVisitSchedule,
+  PackageVisitScheduleSnapshot,
   PackageVisitStatus,
   VISIT_VALIDATION_STATUS,
   VisitValidationStatus,
@@ -231,7 +235,7 @@ export class PartnerManagerReadService {
       timezoneSource,
       days: days.map((day) => ({
         date: day.date,
-        visits: (day.visits ?? []).map(project),
+        visits: (day.visits ?? []).map((visit) => project(visit, day.date)),
         progress: progress(day.visits ?? [], issueResult.issues, issueResult.available),
       })),
       issues: issueResult.issues.map(projectIssue),
@@ -264,7 +268,7 @@ export class PartnerManagerReadService {
       date,
       summary: progress(visits, issueResult.issues, issueResult.available),
       crewSummaries: crewSummaries(visits, issueResult.issues, issueResult.available),
-      items: page.items.map(project),
+      items: page.items.map((visit) => project(visit, date)),
       issues: issueResult.issues
         .filter((issue) => issue.visitId && visitIds.has(issue.visitId))
         .map(projectIssue),
@@ -305,7 +309,7 @@ export class PartnerManagerReadService {
       },
       capacityWorkload: planningCapacityWorkload(visits),
       summary: progress(visits, [], true),
-      items: page.items.map(project),
+      items: page.items.map((visit) => project(visit, date)),
       nextCursor: page.nextCursor,
       hasMore: Boolean(page.nextCursor),
       sourceAsOf: this.now().toISOString(),
@@ -451,11 +455,18 @@ function defaultOverviewDates(now: Date, timezone: string): string[] {
   return Array.from({ length: MAX_DAYS }, (_, index) => addCalendarDays(today, index));
 }
 
+/**
+ * Keep dated package commitments for the vendor work / planning screens.
+ * Community package visits use scheduleStartDate/scheduleEndDate (and often
+ * serviceDate); legacy exact-slot rows still use schedule.date.
+ */
 function filter(visits: readonly PackageVisitRecord[], query: Query): PackageVisitRecord[] {
-  return visits.filter((visit) =>
-    Boolean(visit.schedule?.date)
-    && (!query.communityId || visit.communityId === query.communityId)
-    && (!query.visitWindowId || visit.visitWindowId === query.visitWindowId));
+  return visits.filter(
+    (visit) =>
+      visitHasDatedCommitment(visit) &&
+      (!query.communityId || visit.communityId === query.communityId) &&
+      (!query.visitWindowId || visit.visitWindowId === query.visitWindowId),
+  );
 }
 
 function matchesWorkView(status: PackageVisitStatus, view: WorkView): boolean {
@@ -503,19 +514,44 @@ function assignedAsOf(visit: PackageVisitRecord, asOf: number): boolean {
 
 /**
  * Sort key on `date` at `asOf`. The earliest schedule change after `asOf`
- * carries the prior schedule in `from`; a visit first scheduled after `asOf`
- * was not part of the snapshot.
+ * carries the prior commitment in `from`; a visit first scheduled after `asOf`
+ * was not part of the snapshot. Community range rows use start/end dates (and
+ * window clock) instead of an exact Availability slot.
  */
 function sortKeyAsOf(visit: PackageVisitRecord, date: string, asOf: number): SortKey | undefined {
-  const keyOf = (schedule: Partial<PackageVisitSchedule> | undefined) => schedule?.date === date
-    ? { startTime: schedule.startTime ?? '', visitId: visit.visitId }
+  const keyOf = (snapshot: PackageVisitScheduleSnapshot | undefined) => commitmentCoversDate(snapshot, date)
+    ? {
+      startTime: snapshot?.startTime ?? visit.visitWindowSnapshot?.startTime ?? '',
+      visitId: visit.visitId,
+    }
     : undefined;
+  const current: PackageVisitScheduleSnapshot = {
+    ...(visit.schedule ?? {}),
+    ...(visit.scheduleStartDate ? { scheduleStartDate: visit.scheduleStartDate } : {}),
+    ...(visit.scheduleEndDate ? { scheduleEndDate: visit.scheduleEndDate } : {}),
+    ...(visit.serviceDate ? { date: visit.serviceDate } : {}),
+  };
   const earliestLater = (visit.scheduleHistory ?? [])
     .filter((entry) => instant(entry.at) > asOf)
     .sort((left, right) => instant(left.at) - instant(right.at))[0];
-  if (!earliestLater) return keyOf(visit.schedule);
+  if (!earliestLater) return keyOf(current);
   if (earliestLater.action === 'scheduled' && !earliestLater.from) return undefined;
-  return keyOf(earliestLater.from?.date ? earliestLater.from : visit.schedule);
+  return keyOf(earliestLater.from && commitmentPresent(earliestLater.from) ? earliestLater.from : current);
+}
+
+function commitmentPresent(snapshot: PackageVisitScheduleSnapshot): boolean {
+  return Boolean(
+    snapshot.date
+    || (snapshot.scheduleStartDate && snapshot.scheduleEndDate),
+  );
+}
+
+function commitmentCoversDate(snapshot: PackageVisitScheduleSnapshot | undefined, date: string): boolean {
+  if (!snapshot) return false;
+  if (snapshot.scheduleStartDate && snapshot.scheduleEndDate) {
+    return snapshot.scheduleStartDate <= date && date <= snapshot.scheduleEndDate;
+  }
+  return snapshot.date === date;
 }
 
 function compareKeys(left: SortKey, right: SortKey): number {
@@ -671,9 +707,13 @@ function encodeCursor(value: CursorPayload): string {
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
 }
 
-function project(visit: PackageVisitRecord): ProjectedVisit {
-  if (!visit.schedule?.date) throw new ValidationError('Scheduled visit is missing a date');
+function project(visit: PackageVisitRecord, onDate?: string): ProjectedVisit {
+  if (!visitHasDatedCommitment(visit)) throw new ValidationError('Scheduled visit is missing a date');
   if (visit.status === PACKAGE_VISIT_STATUS.UNSCHEDULED) throw new ValidationError('Unscheduled visit cannot be projected');
+  // Prefer the civil day being read (work/planning/overview); fall back to the commitment index date.
+  const date = onDate ?? visitIndexDate(visit);
+  if (!date) throw new ValidationError('Scheduled visit is missing a date');
+  const startTime = visit.schedule?.startTime ?? visit.visitWindowSnapshot?.startTime;
   const statusAt = currentStatusAt(visit);
   const parkingBay = visit.parkingBay?.trim();
   return {
@@ -687,8 +727,8 @@ function project(visit: PackageVisitRecord): ProjectedVisit {
       ...(visit.visitWindowSnapshot.endTime ? { endTime: visit.visitWindowSnapshot.endTime } : {}),
       ...(visit.visitWindowSnapshot.allDay !== undefined ? { allDay: visit.visitWindowSnapshot.allDay } : {}),
     } } : {}),
-    date: visit.schedule.date,
-    ...(visit.schedule.startTime ? { startTime: visit.schedule.startTime } : {}),
+    date,
+    ...(startTime ? { startTime } : {}),
     status: visit.status,
     ...(statusAt ? { statusAt } : {}),
     ...(visit.validationStatus && REVIEW_STATUSES.has(visit.validationStatus) ? { reviewStatus: visit.validationStatus } : {}),

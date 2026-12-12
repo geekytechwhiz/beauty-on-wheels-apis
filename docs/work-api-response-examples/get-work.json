@@ -1,0 +1,56 @@
+{
+  "asOf": "2026-11-13T06:10:00+05:30",
+  "communities": [
+    { "id": "all", "name": "All", "visitCount": 23 },
+    { "id": "olive-courtyard", "name": "Olive Courtyard", "visitCount": 9 },
+    { "id": "asset-homes", "name": "Asset Homes", "visitCount": 8 },
+    { "id": "skyline-ivy", "name": "Skyline Ivy", "visitCount": 6 },
+    { "id": "palm-residency", "name": "Palm Residency", "visitCount": 4 }
+  ],
+  "statusCounts": { "all": 23, "active": 17, "done": 5, "rework": 1 },
+  "crews": [
+    {
+      "id": "crew-a", "name": "Crew A", "members": ["Arun", "Sreejith"], "phone": "+919847022310",
+      "presence": "NOT_CHECKED_IN", "checkedInAt": null, "assignedVisitCount": 7,
+      "currentWork": { "label": "Washing B1", "visitCount": 16, "elapsed": "04:12" },
+      "progress": { "completed": 1, "inProgress": 1, "notStarted": 2, "blockedOrRework": 2, "skipped": 1 },
+      "reassignableVisitIds": ["visit-101", "visit-102"], "revision": "crew-a-work-v42"
+    },
+    {
+      "id": "crew-b", "name": "Crew B", "members": ["Rahul", "Vishnu"], "phone": "+919876543210",
+      "presence": "ON_SITE", "checkedInAt": "2026-11-13T04:04:00+05:30", "assignedVisitCount": 5,
+      "currentWork": { "label": "Exterior wash A2", "visitCount": 8, "elapsed": "02:06" },
+      "progress": { "completed": 2, "inProgress": 1, "notStarted": 2, "blockedOrRework": 0, "skipped": 0 },
+      "reassignableVisitIds": ["visit-203", "visit-204"], "revision": "crew-b-work-v18"
+    },
+    {
+      "id": "crew-c", "name": "Crew C", "members": ["Nikhil", "Deepu"], "phone": "+919846111222",
+      "presence": "ON_SITE", "checkedInAt": "2026-11-13T04:09:00+05:30", "assignedVisitCount": 4,
+      "currentWork": { "label": "Interior P2", "visitCount": 6, "elapsed": "01:48" },
+      "progress": { "completed": 0, "inProgress": 1, "notStarted": 3, "blockedOrRework": 0, "skipped": 0 },
+      "reassignableVisitIds": ["visit-301", "visit-302", "visit-303"], "revision": "crew-c-work-v11"
+    },
+    {
+      "id": "crew-d", "name": "Crew D", "members": ["Manu", "Akhil"], "phone": "+919745333444",
+      "presence": "ON_BREAK", "checkedInAt": "2026-11-13T04:00:00+05:30", "assignedVisitCount": 3,
+      "currentWork": null,
+      "progress": { "completed": 2, "inProgress": 0, "notStarted": 1, "blockedOrRework": 0, "skipped": 0 },
+      "reassignableVisitIds": ["visit-401"], "revision": "crew-d-work-v7"
+    },
+    {
+      "id": "crew-e", "name": "Crew E", "members": ["Jishnu", "Sanjay"], "phone": "+919544555666",
+      "presence": "OFFLINE", "checkedInAt": null, "assignedVisitCount": 4,
+      "currentWork": null,
+      "progress": { "completed": 0, "inProgress": 0, "notStarted": 4, "blockedOrRework": 0, "skipped": 0 },
+      "reassignableVisitIds": ["visit-501", "visit-502", "visit-503", "visit-504"], "revision": "crew-e-work-v3"
+    }
+  ],
+  "visits": [
+    { "id": "visit-101", "priority": { "bay": "B1", "slot": 18 }, "vehicleRegistration": "KL 07 AK 9120", "vehicleModel": "Honda City", "community": { "id": "olive-courtyard", "name": "Olive Courtyard" }, "serviceType": "EXTERIOR", "assignment": { "crewId": "crew-a", "crewName": "Crew A" }, "status": "BLOCKED", "flaggedAt": "2026-11-13T05:12:00+05:30" },
+    { "id": "visit-102", "priority": { "bay": "B1", "slot": 12 }, "vehicleRegistration": "KL 07 CF 4210", "vehicleModel": "Hyundai i20", "community": { "id": "olive-courtyard", "name": "Olive Courtyard" }, "serviceType": "EXTERIOR", "assignment": { "crewId": "crew-a", "crewName": "Crew A" }, "status": "REWORK", "flaggedAt": "2026-11-13T05:25:00+05:30" },
+    { "id": "visit-303", "priority": { "bay": "B1", "slot": 26 }, "vehicleRegistration": "KL 07 DA 2094", "vehicleModel": "MG Astor", "community": { "id": "olive-courtyard", "name": "Olive Courtyard" }, "serviceType": "INTERIOR_WITH_KEY", "assignment": null, "status": "UNASSIGNED", "flaggedAt": "2026-11-13T05:34:00+05:30" },
+    { "id": "visit-204", "priority": { "bay": "B1", "slot": 16 }, "vehicleRegistration": "KL 07 BP 3304", "vehicleModel": "Tata Nexon", "community": { "id": "olive-courtyard", "name": "Olive Courtyard" }, "serviceType": "INTERIOR_WITH_KEY", "assignment": { "crewId": "crew-a", "crewName": "Crew A" }, "status": "IN_PROGRESS", "flaggedAt": "2026-11-13T05:58:00+05:30" },
+    { "id": "visit-401", "priority": { "bay": "P2", "slot": 12 }, "vehicleRegistration": "KL 07 BP 4392", "vehicleModel": "Kia Seltos", "community": { "id": "asset-homes", "name": "Asset Homes" }, "serviceType": "EXTERIOR", "assignment": { "crewId": "crew-b", "crewName": "Crew B" }, "status": "APPROVED", "flaggedAt": "2026-11-13T05:05:00+05:30" }
+  ],
+  "nextCursor": "eyJvZmZzZXQiOjV9"
+}

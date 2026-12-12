@@ -275,7 +275,6 @@ export interface PartnerInternalClient {
     actor: PartnerActor,
     query: { date?: string; upcomingDays?: number },
   ): Promise<VendorHomeSummarySource>;
-  readVendorBookings(actor: PartnerActor): Promise<VendorHomeSummarySource>;
 }
 
 /**
@@ -340,18 +339,6 @@ export class HttpPartnerInternalClient implements PartnerInternalClient {
     ) as Promise<ManagerOverview | ManagerWorkPage | ManagerPlanningPage | VendorHomeSummarySource>;
   }
 
-   async readVendorBookings(
-    actor: PartnerActor,
-  ): Promise<VendorHomeSummarySource> {
-    return this.get(
-      // this.config.bookingBaseUrl,
-      'https://ho3jui18ua.execute-api.ap-south-1.amazonaws.com/dev',
-      '/vendors/{vendorId}/bookings',
-      { vendorId: actor.vendorId },
-      `Vendor Bookings`,
-      READ_TIMEOUT_MS,
-    ) as Promise<VendorHomeSummarySource>;
-  }
   async readVendor(
     actor: PartnerActor,
     query: {
@@ -379,132 +366,103 @@ export class HttpPartnerInternalClient implements PartnerInternalClient {
 
   async readHomeSummary(
     actor: PartnerActor,
+    query: { date?: string; upcomingDays?: number },
   ): Promise<VendorHomeSummarySource> {
-
-    const bookings = await this.readVendorBookings(actor);
-    logger.info({ event: 'readVendorBookings', bookings });
-    return bookings;
+    return this.readBooking(actor, 'homeSummary', query) as Promise<VendorHomeSummarySource>;
   }
 
-    private async post(
-      baseUrl: string,
-      path: string,
-      body: unknown,
-      dependency: string,
-      timeoutMs: number,
-    ): Promise<unknown> {
-      const base = baseUrl.trim().replace(/\/$/, '');
-      const token = this.config.internalServiceToken.trim();
-      if (!base) {
-        throw unavailable(`${dependency} base URL is not configured`);
-      }
-      if (!token) {
-        throw unavailable('Internal service token is not configured');
-      }
-
-      const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
-      let response: Response;
-      try {
-        response = await this.fetchImpl(url, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch (error) {
-        const cause =
-          error instanceof Error && error.cause instanceof Error
-            ? error.cause.message
-            : undefined;
-        logger.warn({
-          event: 'partner_dependency_http_failed',
-          dependency,
-          path,
-          url,
-          errorName: error instanceof Error ? error.name : typeof error,
-          errorMessage: error instanceof Error ? error.message : undefined,
-          ...(cause ? { errorCause: cause } : {}),
-          timeoutMs,
-        });
-        throw unavailable(`${dependency} is unavailable`);
-      }
-
-      const raw = await response.text();
-      let parsed: unknown = {};
-      if (raw) {
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          throw unavailable(`${dependency} returned an unreadable response`);
-        }
-      }
-
-      if (!response.ok) {
-        const envelope = record(parsed);
-        const error = record(envelope.error);
-        const message = record(envelope.message);
-        const details = Array.isArray(error.details) ? error.details : [];
-        const detailMessage = details
-          .map((item) => text(record(item).message))
-          .find((item): item is string => Boolean(item));
-        const dependencyMessage =
-          text(error.message) ??
-          text(message.description) ??
-          detailMessage ??
-          `${dependency} failed`;
-        const statusCode =
-          typeof error.statusCode === 'number' ? error.statusCode : response.status;
-        logger.warn({
-          event: 'partner_dependency_http_rejected',
-          dependency,
-          path,
-          statusCode,
-          errorCode: text(error.code),
-          dependencyMessage,
-        });
-        throw new BaseError(
-          dependencyMessage,
-          statusCode >= 500 ? 502 : statusCode,
-          text(error.code) ?? 'DEPENDENCY_ERROR',
-          undefined,
-          { retryable: statusCode >= 500 },
-        );
-      }
-
-      return unwrapData(parsed);
+  private async post(
+    baseUrl: string,
+    path: string,
+    body: unknown,
+    dependency: string,
+    timeoutMs: number,
+  ): Promise<unknown> {
+    const base = baseUrl.trim().replace(/\/$/, '');
+    const token = this.config.internalServiceToken.trim();
+    if (!base) {
+      throw unavailable(`${dependency} base URL is not configured`);
+    }
+    if (!token) {
+      throw unavailable('Internal service token is not configured');
     }
 
-    private async get(
-      baseUrl: string,
-      path: string,
-      query: object,
-      dependency: string,
-      timeoutMs: number,
-    ): Promise<unknown> {
-      const base = baseUrl.trim().replace(/\/$/, '');
-      const token = this.config.internalServiceToken.trim();
-      if (!base) {
-        throw unavailable(`${dependency} base URL is not configured`);
-      }
-      if (!token) {
-        throw unavailable('Internal service token is not configured');
-      }
-      const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
-      return await this.fetchImpl(url, {
-        method: 'GET',
+    const url = `${base}${path.startsWith('/') ? path : `/${path}`}`;
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        method: 'POST',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
+        body: JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
       });
+    } catch (error) {
+      const cause =
+        error instanceof Error && error.cause instanceof Error
+          ? error.cause.message
+          : undefined;
+      logger.warn({
+        event: 'partner_dependency_http_failed',
+        dependency,
+        path,
+        url,
+        errorName: error instanceof Error ? error.name : typeof error,
+        errorMessage: error instanceof Error ? error.message : undefined,
+        ...(cause ? { errorCause: cause } : {}),
+        timeoutMs,
+      });
+      throw unavailable(`${dependency} is unavailable`);
     }
+
+    const raw = await response.text();
+    let parsed: unknown = {};
+    if (raw) {
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        throw unavailable(`${dependency} returned an unreadable response`);
+      }
+    }
+
+    if (!response.ok) {
+      const envelope = record(parsed);
+      const error = record(envelope.error);
+      const message = record(envelope.message);
+      const details = Array.isArray(error.details) ? error.details : [];
+      const detailMessage = details
+        .map((item) => text(record(item).message))
+        .find((item): item is string => Boolean(item));
+      const dependencyMessage =
+        text(error.message) ??
+        text(message.description) ??
+        detailMessage ??
+        `${dependency} failed`;
+      const statusCode =
+        typeof error.statusCode === 'number' ? error.statusCode : response.status;
+      logger.warn({
+        event: 'partner_dependency_http_rejected',
+        dependency,
+        path,
+        statusCode,
+        errorCode: text(error.code),
+        dependencyMessage,
+      });
+      throw new BaseError(
+        dependencyMessage,
+        statusCode >= 500 ? 502 : statusCode,
+        text(error.code) ?? 'DEPENDENCY_ERROR',
+        undefined,
+        { retryable: statusCode >= 500 },
+      );
+    }
+
+    return unwrapData(parsed);
   }
+}
 
 /** @deprecated Use {@link HttpPartnerInternalClient}. Kept as a type alias for existing imports. */
 export const LambdaPartnerInternalClient = HttpPartnerInternalClient;

@@ -1,5 +1,5 @@
 import { createLogger } from '@api-hub/observability';
-import { apiClients, BaseError, ForbiddenError } from '@api-hub/utils';
+import { BaseError, ForbiddenError } from '@api-hub/utils';
 
 import type {
   PartnerActor,
@@ -21,7 +21,6 @@ import {
   type VendorHomeResponse,
   type VendorHomeUnavailableSection,
 } from './vendor-home.types';
-import { BookingInternalClient } from '../../clients/booking-internal.client';
 
 /**
  * Composes the client-facing vendor home dashboard from approved domain
@@ -38,7 +37,6 @@ import { BookingInternalClient } from '../../clients/booking-internal.client';
 export class VendorHomeService {
   constructor(
     private readonly client: PartnerInternalClient,
-    private readonly bookingClient: BookingInternalClient,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -181,18 +179,6 @@ export class VendorHomeService {
         dashboardEligible: true,
       },
     };
-  }
-
-  async getVendorHome(
-    vendorId: string,
-    accessToken?: string,
-  ): Promise<any> {
-    const homeResult = await this.bookingClient.readVendorBookings(
-      vendorId,
-      accessToken,
-    );
-    // return mapHomeSection(homeResult);
-    return homeResult;
   }
 }
 

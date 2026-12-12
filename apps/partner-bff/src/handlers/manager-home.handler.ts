@@ -8,11 +8,9 @@ import {
 } from '../features/vendor-home/vendor-home.query';
 import { VendorHomeService } from '../features/vendor-home/vendor-home.service';
 import { resolvePartnerActor } from '../shared/actor';
-import { HttpBookingInternalClient } from '../clients/booking-internal.client';
 
 const client = new HttpPartnerInternalClient();
-const bookingClient = new HttpBookingInternalClient();
-const service = new VendorHomeService(client, bookingClient);
+const service = new VendorHomeService(client);
 
 /**
  * Approved vendor-home BFF surface.
@@ -28,13 +26,14 @@ export const handleManagerHome = withApiHandler(
     return service.get(actor, query);
   },
 );
+
+/** Alias of getVendorHome at GET /partner/{vendorId}/home. */
 export const handleVendorHome = withApiHandler(
   { operation: 'getVendorHome' },
   async (request: LambdaRequest) => {
     assertVendorId(request.pathParameters?.vendorId);
-    return service.getVendorHome(
-      request.pathParameters?.vendorId as string,
-      request.context.authHeader,
-    );
+    const actor = await resolvePartnerActor(request, client);
+    const query = parseVendorHomeQuery(request.params as Record<string, unknown>);
+    return service.get(actor, query);
   },
 );

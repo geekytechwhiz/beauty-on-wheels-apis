@@ -1,4 +1,8 @@
 {
+  "s3": {
+    "prefix": "OpenAPI",
+    "region": "ap-south-1"
+  },
   "services": [
     { "project": "apps/identity-v1-service", "name": "identity-service" },
     { "project": "apps/vendor-service", "name": "vendor-service" },

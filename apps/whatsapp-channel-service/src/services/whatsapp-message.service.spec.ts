@@ -125,6 +125,55 @@ describe('POST /whatsapp/messages', () => {
     expect(JSON.parse((fetchImpl.mock.calls[0] as [string, { body: string }])[1].body).type).toBe('template');
   });
 
+  it('accepts a Meta-style template payload without message text', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      messages: [{ id: 'wamid.hello' }],
+    }));
+    const response = await harness(fetchImpl).postMessage({
+      messaging_product: 'whatsapp',
+      to: RECIPIENT,
+      type: 'template',
+      template: {
+        name: 'hello_world',
+        language: { code: 'en_US' },
+      },
+    });
+    const payload = JSON.parse(response.body) as {
+      data: { messageId: string; status: string; templateKey: string };
+    };
+    expect(response.statusCode).toBe(200);
+    expect(payload.data).toMatchObject({
+      messageId: 'wamid.hello',
+      status: 'submitted',
+      templateKey: TEMPLATE_KEY.HELLO_WORLD,
+    });
+    expect(JSON.parse((fetchImpl.mock.calls[0] as [string, { body: string }])[1].body)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: RECIPIENT,
+      type: 'template',
+      template: {
+        name: 'hello_world',
+        language: { code: 'en_US' },
+        components: [],
+      },
+    });
+  });
+
+  it('rejects a Meta-style template payload missing template.name', async () => {
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      type: 'template',
+      template: { language: { code: 'en_US' } },
+    });
+    const payload = JSON.parse(response.body) as { error: { code: string; message: string } };
+    expect(response.statusCode).toBe(400);
+    expect(payload.error.code).toBe('VALIDATION_ERROR');
+    expect(payload.error.message).toContain('template.name');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('replays an idempotent template send without calling Meta again', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
       messages: [{ id: 'wamid.idem' }],
@@ -190,13 +239,13 @@ describe('POST /whatsapp/messages', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('rejects a missing message', async () => {
+  it('rejects a missing message when no template is provided', async () => {
     const fetchImpl = jest.fn();
     const response = await harness(fetchImpl).postMessage({ to: RECIPIENT, message: '   ' });
     const payload = JSON.parse(response.body) as { error: { code: string; message: string } };
     expect(response.statusCode).toBe(400);
     expect(payload.error.code).toBe('VALIDATION_ERROR');
-    expect(payload.error.message).toBe('Message text is required');
+    expect(payload.error.message).toBe('Provide templateKey (or a Meta template payload) or message text');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

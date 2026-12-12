@@ -1,0 +1,10 @@
+{
+  "events": [
+    { "id": "evt-9001", "type": "VISIT_BLOCKED", "occurredAt": "2026-11-13T05:12:00+05:30", "entity": { "type": "VISIT", "id": "visit-101" }, "data": { "crewId": "crew-a", "reason": "ACCESS_BLOCKER" } },
+    { "id": "evt-9002", "type": "CREW_CHECKED_IN", "occurredAt": "2026-11-13T05:14:00+05:30", "entity": { "type": "CREW", "id": "crew-b" }, "data": { "communityId": "asset-homes" } },
+    { "id": "evt-9003", "type": "VISIT_STATUS_CHANGED", "occurredAt": "2026-11-13T05:25:00+05:30", "entity": { "type": "VISIT", "id": "visit-102" }, "data": { "fromStatus": "IN_PROGRESS", "toStatus": "REWORK" } },
+    { "id": "evt-9004", "type": "VISIT_REASSIGNED", "occurredAt": "2026-11-13T05:42:00+05:30", "entity": { "type": "VISIT", "id": "visit-302" }, "data": { "sourceCrewId": "crew-e", "targetCrewId": "crew-c" } },
+    { "id": "evt-9005", "type": "VISIT_COMPLETED", "occurredAt": "2026-11-13T06:03:00+05:30", "entity": { "type": "VISIT", "id": "visit-401" }, "data": { "crewId": "crew-b", "communityId": "asset-homes" } }
+  ],
+  "nextCursor": "eyJvY2N1cnJlZEF0IjoiMjAyNi0xMS0xM1QwNjowMzowMCswNTozMCIsImlkIjoiZXZ0LTkwMDUifQ=="
+}

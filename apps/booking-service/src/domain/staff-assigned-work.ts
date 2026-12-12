@@ -168,7 +168,7 @@ export function parseStaffWorkQuery(
   }
   const limitRaw = source.limit?.trim();
   const limit = limitRaw ? Number(limitRaw) : 20;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 50) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 150) {
     throw new ValidationError('limit must be an integer from 1 to 50');
   }
   const offset = decodeStaffToken(source.nextToken);

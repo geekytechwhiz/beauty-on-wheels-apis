@@ -105,7 +105,29 @@
                 },
                 "templateKey": {
                   "type": "string",
-                  "description": "Registered internal template key (preferred). Required when session text is disabled."
+                  "description": "Registered internal template key (preferred). Required when session text is disabled. Alternatively send type=template with template.name."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": ["template"],
+                  "description": "Optional Meta-compatible discriminator. When set to template, message text is not required."
+                },
+                "template": {
+                  "type": "object",
+                  "description": "Optional Meta-compatible template object. name is resolved against the template registry (key or metaName).",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "language": {
+                      "type": "object",
+                      "properties": {
+                        "code": { "type": "string" }
+                      }
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": { "type": "object" }
+                    }
+                  }
                 },
                 "locale": {
                   "type": "string",
@@ -124,7 +146,7 @@
                 },
                 "message": {
                   "type": "string",
-                  "description": "Development-only session text when WHATSAPP_ALLOW_SESSION_TEXT=true and templateKey is omitted."
+                  "description": "Development-only session text when WHATSAPP_ALLOW_SESSION_TEXT=true and templateKey/template are omitted. Not required for template sends."
                 }
               }
             }

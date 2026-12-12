@@ -89,10 +89,18 @@ export class WhatsAppMessageService {
       return this.sendTemplate(to, templateKey, command, correlationId, idempotencyKey);
     }
 
+    const hasMessage = typeof command.message === 'string' && command.message.trim() !== '';
     if (!this.config.allowSessionText || this.config.mode === 'production') {
       throw new ChannelError(
         CHANNEL_ERROR_CODE.VALIDATION_ERROR,
         'templateKey is required; free-form session text is disabled in this environment',
+        { metadata: { field: 'templateKey' } },
+      );
+    }
+    if (!hasMessage) {
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.VALIDATION_ERROR,
+        'Provide templateKey (or a Meta template payload) or message text',
         { metadata: { field: 'templateKey' } },
       );
     }

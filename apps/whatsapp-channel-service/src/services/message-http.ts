@@ -5,6 +5,7 @@ import { ApiResponse, ErrorBody } from '@api-hub/utils';
 import { loadConfig } from '../config/env';
 import { ChannelError, CHANNEL_ERROR_CODE, isChannelError } from '../errors/channel-error';
 import { HttpRequest, HttpResponse } from './webhook-http';
+import { isTemplateKey, resolveTemplateKey, TEMPLATE_REGISTRY } from '../templates/registry';
 import { SendNotificationCommand, WhatsAppMessageService } from './whatsapp-message.service';
 
 const logger = createChildLogger(createLogger({ service: 'whatsapp-channel-service', redactPII: true }), {
@@ -115,16 +116,94 @@ function readCommand(
     });
   }
   const record = parsed as Record<string, unknown>;
+  const metaTemplate = readMetaTemplate(record);
+  const templateKey = record.templateKey ?? metaTemplate?.templateKey;
+  const locale = record.locale ?? metaTemplate?.locale;
+  const parameters = record.parameters ?? metaTemplate?.parameters;
+
+  if (isMetaTemplateIntent(record) && !templateKey) {
+    throw new ChannelError(
+      CHANNEL_ERROR_CODE.VALIDATION_ERROR,
+      'template.name is required for template messages (or provide templateKey)',
+      { metadata: { field: 'template.name' } },
+    );
+  }
+
   return {
     to: record.to,
     message: record.message,
     purpose: record.purpose,
-    templateKey: record.templateKey,
-    locale: record.locale,
-    parameters: record.parameters,
+    templateKey,
+    locale,
+    parameters,
     correlationId: record.correlationId ?? correlationId,
     idempotencyKey: record.idempotencyKey ?? idempotencyHeader,
   };
+}
+
+function isMetaTemplateIntent(record: Record<string, unknown>): boolean {
+  if (record.type === 'template') return true;
+  return record.template !== undefined && record.template !== null;
+}
+
+function readMetaTemplate(record: Record<string, unknown>): {
+  templateKey?: string;
+  locale?: string;
+  parameters?: Record<string, string>;
+} | undefined {
+  if (!isMetaTemplateIntent(record)) return undefined;
+  const template = record.template;
+  if (!template || typeof template !== 'object' || Array.isArray(template)) {
+    return {};
+  }
+  const body = template as Record<string, unknown>;
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  const templateKey = name ? (resolveTemplateKey(name) ?? name) : undefined;
+  const language = body.language;
+  let locale: string | undefined;
+  if (typeof language === 'string' && language.trim()) {
+    locale = language.trim();
+  } else if (language && typeof language === 'object' && !Array.isArray(language)) {
+    const code = (language as Record<string, unknown>).code;
+    if (typeof code === 'string' && code.trim()) locale = code.trim();
+  }
+  const parameters = readMetaTemplateParameters(body.components, templateKey);
+  return { templateKey, locale, parameters };
+}
+
+function readMetaTemplateParameters(
+  components: unknown,
+  templateKey: string | undefined,
+): Record<string, string> | undefined {
+  if (!Array.isArray(components)) return undefined;
+  const body = components.find((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false;
+    return (entry as Record<string, unknown>).type === 'body';
+  }) as Record<string, unknown> | undefined;
+  if (!body || !Array.isArray(body.parameters)) return undefined;
+
+  const texts: Array<{ name?: string; text: string }> = [];
+  for (const entry of body.parameters) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const param = entry as Record<string, unknown>;
+    if (typeof param.text !== 'string') continue;
+    const name = typeof param.parameter_name === 'string' && param.parameter_name.trim()
+      ? param.parameter_name.trim()
+      : undefined;
+    texts.push({ name, text: param.text });
+  }
+  if (texts.length === 0) return undefined;
+
+  const parameters: Record<string, string> = {};
+  const requiredNames = templateKey && isTemplateKey(templateKey)
+    ? TEMPLATE_REGISTRY[templateKey].requiredVariables
+    : [];
+
+  texts.forEach((entry, index) => {
+    const key = entry.name ?? requiredNames[index];
+    if (key) parameters[key] = entry.text;
+  });
+  return Object.keys(parameters).length > 0 ? parameters : undefined;
 }
 
 function normalizeError(error: unknown): ChannelError {
@@ -149,10 +228,29 @@ function normalizeError(error: unknown): ChannelError {
       },
     );
   }
-  if (/WHATSAPP_(ACCESS_TOKEN|TOKEN|PHONE_NUMBER_ID|API_VERSION|SECRET_NAME)|missing required fields/i.test(text)) {
-    return new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, 'WhatsApp configuration is incomplete');
+  if (
+    name === 'ZodError'
+    || /Invalid WhatsApp channel configuration/i.test(text)
+    || /WHATSAPP_(ACCESS_TOKEN|TOKEN|PHONE_NUMBER_ID|API_VERSION|SECRET_NAME|MODE)|missing required fields/i.test(text)
+  ) {
+    return new ChannelError(
+      CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING,
+      text.startsWith('Invalid WhatsApp channel configuration')
+        ? text
+        : 'WhatsApp configuration is incomplete',
+      {
+        metadata: {
+          denialSource: 'channelConfig',
+          errorName: name || 'ConfigError',
+        },
+      },
+    );
   }
-  logger.error({ event: 'whatsapp_send_unexpected', errorName: name || 'Error' });
+  logger.error({
+    event: 'whatsapp_send_unexpected',
+    errorName: name || 'Error',
+    errorMessage: text || undefined,
+  });
   return new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_SEND_FAILED, SEND_FAILED_MESSAGE);
 }
 

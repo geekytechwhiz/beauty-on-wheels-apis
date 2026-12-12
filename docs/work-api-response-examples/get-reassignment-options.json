@@ -1,0 +1,16 @@
+{
+  "sourceCrew": {
+    "id": "crew-a",
+    "name": "Crew A",
+    "reassignableVisitIds": ["visit-101", "visit-102"]
+  },
+  "targets": [
+    { "crewId": "crew-b", "name": "Crew B", "members": ["Rahul", "Vishnu"], "currentAssigned": 5, "capacity": 10, "projectedAssigned": 7, "eligible": true, "ineligibilityReasons": [] },
+    { "crewId": "crew-c", "name": "Crew C", "members": ["Nikhil", "Deepu"], "currentAssigned": 4, "capacity": 10, "projectedAssigned": 6, "eligible": true, "ineligibilityReasons": [] },
+    { "crewId": "crew-d", "name": "Crew D", "members": ["Manu", "Akhil"], "currentAssigned": 9, "capacity": 10, "projectedAssigned": 11, "eligible": false, "ineligibilityReasons": ["INSUFFICIENT_CAPACITY"] },
+    { "crewId": "crew-e", "name": "Crew E", "members": ["Jishnu", "Sanjay"], "currentAssigned": 3, "capacity": 8, "projectedAssigned": 5, "eligible": false, "ineligibilityReasons": ["COMMUNITY_NOT_ELIGIBLE"] },
+    { "crewId": "crew-f", "name": "Crew F", "members": ["Faisal", "Binu"], "currentAssigned": 2, "capacity": 8, "projectedAssigned": 4, "eligible": false, "ineligibilityReasons": ["REQUIRED_SKILL_MISSING"] }
+  ],
+  "asOf": "2026-11-13T06:10:00+05:30",
+  "sourceRevision": "crew-a-work-v42"
+}

@@ -488,6 +488,29 @@ describe('PackageVisitsService', () => {
     expect(plans.completeVisitAndUpdatePlan).not.toHaveBeenCalled();
   });
 
+  it('shows approved photos that were submitted as object keys only', async () => {
+    const key = 'visit-evidence/vendor-1/visit-1/AFTER-REAR-abc.jpg';
+    const approved = {
+      ...inProgressVisit(),
+      status: 'COMPLETED' as const,
+      validationStatus: 'APPROVED' as const,
+      completionEvidence: {
+        checklist,
+        evidenceKeys: [key],
+        submittedAt: '2026-01-10T05:00:00.000Z',
+        submittedBy: { staffId: 'crew-1' },
+      },
+    };
+    plans.getVisit.mockResolvedValue(approved);
+    (storage as unknown as { createReadUrl: jest.Mock }).createReadUrl = jest.fn()
+      .mockResolvedValue({ url: 'https://signed.test/a', expiresAt: '2026-01-10T06:00:00.000Z' });
+    await expect(service.proof(customerRequest())).resolves.toMatchObject({
+      photos: [{ photoId: 'AFTER-REAR-abc.jpg', angle: 'REAR', phase: 'AFTER', url: 'https://signed.test/a' }],
+    });
+    plans.getVisit.mockResolvedValue({ ...approved, validationStatus: 'PENDING_REVIEW' });
+    await expect(service.proof(customerRequest())).resolves.toMatchObject({ photos: [] });
+  });
+
   it('records PARTIAL when confirm-schedules has a failure', async () => {
     const second: PackageVisitRecord = { ...visit, visitId: 'visit-2', ordinal: 2, sequence: 2 };
     plans.listVisits.mockResolvedValue([visit, second]);

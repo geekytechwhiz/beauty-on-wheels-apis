@@ -47,10 +47,11 @@ export const CompletionReviewSchema = z.object({
 
 export type CompletionReviewInput = z.infer<typeof CompletionReviewSchema>;
 
+/** angle and phase are optional: the published contract needs only contentType, and one post-wash photo is required. */
 export const EvidenceUploadUrlSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
-  angle: z.enum(['FRONT', 'REAR', 'DASHBOARD', 'WHEELS']),
-  phase: z.enum(['BEFORE', 'AFTER']),
+  angle: z.enum(['FRONT', 'REAR', 'DASHBOARD', 'WHEELS']).default('FRONT'),
+  phase: z.enum(['BEFORE', 'AFTER']).default('AFTER'),
 }).strict();
 
 export function parseCompleteVisitBody(body: unknown): CompleteVisitInput {

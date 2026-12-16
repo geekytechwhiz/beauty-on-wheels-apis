@@ -2,6 +2,7 @@ import { ForbiddenError, LambdaRequest, NotFoundError, UnauthorizedError, Valida
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import {
+  CommunityLabel,
   STAFF_WORK_VISIT_CAP,
   StaffAssignedWork,
   assignedToCrews,
@@ -10,10 +11,15 @@ import {
   pageStaffWork,
   parseStaffWorkQuery,
   staffDates,
+  staffMember,
 } from '../domain/staff-assigned-work';
 import { enrichVisitFromPlan } from '../domain/package-visit';
 import { BookingError } from '../errors';
 import { requestQuery } from '../http/request-query';
+import {
+  CommunityDirectoryGateway,
+  getCommunityDirectoryGateway,
+} from '../integrations/community-directory.client';
 import {
   OperationalAccessGateway,
   getOperationalAccessGateway,
@@ -77,6 +83,7 @@ export class StaffAssignedWorkService {
     private readonly crews: SchedulingCrewGateway = getSchedulingCrewGateway(),
     private readonly now: () => Date = () => new Date(),
     private readonly visits?: PackageVisitsService,
+    private readonly communities: CommunityDirectoryGateway = getCommunityDirectoryGateway(),
   ) {}
 
   async list(request: LambdaRequest): Promise<StaffAssignedWork> {
@@ -88,6 +95,7 @@ export class StaffAssignedWorkService {
     }
     const query = parseStaffWorkQuery(requestQuery(request), this.now());
     const roster = await this.crews.listCrews(access.vendorId);
+    const staff = staffMember(roster, access.staffId);
     const mine = eligibleCrews(roster, access.vendorId, access.staffId);
     if (mine.length === 0) {
       this.logger.info({
@@ -96,13 +104,16 @@ export class StaffAssignedWorkService {
         staffId: access.staffId,
         reason: 'noCrewAssignment',
       });
-      return emptyStaffWork(access.staffId, query);
+      return emptyStaffWork(staff, query);
     }
 
-    const loaded: PackageVisitRecord[] = [];
+    // A multi-day commitment is returned for every day it covers; keep one row per visit.
+    const loaded = new Map<string, PackageVisitRecord>();
     for (const date of staffDates(query)) {
-      loaded.push(...await this.plans.listVendorVisitsForDate(access.vendorId, date));
-      if (loaded.length > STAFF_WORK_VISIT_CAP) {
+      for (const visit of await this.plans.listVendorVisitsForDate(access.vendorId, date)) {
+        loaded.set(visit.visitId, visit);
+      }
+      if (loaded.size > STAFF_WORK_VISIT_CAP) {
         throw new BookingError(
           'SUMMARY_TOO_LARGE',
           'Narrow the date range. Assigned-work totals are not returned for a partial read.',
@@ -113,12 +124,13 @@ export class StaffAssignedWorkService {
       }
     }
     const crewIds = new Set(mine.map((crew) => crew.crewId));
-    const assigned = assignedToCrews(loaded, access.vendorId, crewIds);
+    const assigned = assignedToCrews([...loaded.values()], access.vendorId, crewIds, query);
     const enriched = await this.enrich(assigned);
     const page = pageStaffWork({
-      staffId: access.staffId,
+      staff,
       crews: mine,
       visits: enriched,
+      communities: await this.communityLabels(enriched),
       query,
     });
     this.logger.info({
@@ -134,12 +146,12 @@ export class StaffAssignedWorkService {
   }
 
   /**
-   * SCHEDULED → IN_PROGRESS. Actor is the crewId from the body (team assignment).
+   * SCHEDULED → IN_PROGRESS. Actor is the crew assigned to the visit, unless the body names one.
    * Cross-service staff/crew membership checks are skipped for now.
    */
   async start(request: LambdaRequest): Promise<StaffVisitActionResult> {
     const assigned = await this.requireAssigned(request);
-    const crewId = crewIdOf(request.body);
+    const crewId = actingCrewId(request.body, assigned.visit);
     const result = await this.packageVisits().applyStart(
       assigned.plan,
       assigned.visit,
@@ -150,14 +162,15 @@ export class StaffAssignedWorkService {
   }
 
   /**
-   * IN_PROGRESS → COMPLETED. Idempotency-Key, checklist body, and crewId are required.
+   * IN_PROGRESS → COMPLETED. Idempotency-Key and checklist body are required.
+   * Actor is the crew assigned to the visit, unless the body names one.
    * Entitlement is consumed once. Refused while a blocking issue is linked to the visit.
    * Cross-service staff/crew membership checks are skipped for now.
    */
   async complete(request: LambdaRequest): Promise<StaffVisitActionResult> {
     const assigned = await this.requireAssigned(request);
     requireIdempotency(request);
-    const crewId = crewIdOf(request.body);
+    const crewId = actingCrewId(request.body, assigned.visit);
     const input = parseCompleteVisitBody(request.body);
     const result = await this.packageVisits().applyComplete(
       assigned.plan,
@@ -186,7 +199,7 @@ export class StaffAssignedWorkService {
 
   /**
    * Loads the visit/plan for a staff action. Staff/crew membership and
-   * operational-access checks are deferred; the client supplies crewId on the body.
+   * operational-access checks are deferred.
    */
   private async requireAssigned(request: LambdaRequest): Promise<{
     plan: CustomerPlanRecord;
@@ -205,10 +218,30 @@ export class StaffAssignedWorkService {
     return { plan, visit };
   }
 
+  /** Names are labels. The work list is still returned when the directory cannot be read. */
+  private async communityLabels(visits: readonly PackageVisitRecord[]): Promise<CommunityLabel[]> {
+    const ids = [...new Set(visits.flatMap((visit) => (visit.communityId ? [visit.communityId] : [])))];
+    if (ids.length === 0) return [];
+    try {
+      return await this.communities.listCommunities(ids);
+    } catch (error) {
+      this.logger.warn({
+        event: 'staff_assigned_work_community_names_unavailable',
+        communityCount: ids.length,
+        reason: error instanceof Error ? error.message : 'unknown',
+      });
+      return [];
+    }
+  }
+
   private async enrich(visits: PackageVisitRecord[]): Promise<PackageVisitRecord[]> {
     const cache = new Map<string, CustomerPlanRecord | null>();
     const planIds = [...new Set(visits.filter((visit) => (
-      clockMissing(visit) || !visit.communityId || !visit.registrationNumber
+      clockMissing(visit)
+      || !visit.communityId
+      || !visit.registrationNumber
+      || !visit.vehicleDisplayName
+      || !visit.parkingBay
     )).map((visit) => visit.planId))];
     await Promise.all(planIds.filter((planId) => !cache.has(planId)).map(async (planId) => {
       cache.set(planId, await this.plans.getPlan(planId));
@@ -239,13 +272,16 @@ function requireIdempotency(request: LambdaRequest): string {
   return key;
 }
 
-/** Crew/team id from the action body. Point-of-contact is resolved elsewhere. */
-function crewIdOf(body: unknown): string {
+/**
+ * Crew recorded as the actor. The mobile app sends no crewId, so the crew assigned
+ * to the visit is used. A crewId in the body still wins for existing callers.
+ */
+function actingCrewId(body: unknown, visit: PackageVisitRecord): string {
   const raw = body && typeof body === 'object' && !Array.isArray(body)
     ? (body as Record<string, unknown>).crewId
     : undefined;
-  const crewId = typeof raw === 'string' ? raw.trim() : '';
-  if (!crewId) throw new ValidationError('crewId is required');
+  const crewId = (typeof raw === 'string' ? raw.trim() : '') || visit.crewAssignment?.crewId;
+  if (!crewId) throw new ValidationError('crewId is required because no crew is assigned to this visit');
   return crewId;
 }
 

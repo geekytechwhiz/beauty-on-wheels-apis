@@ -15,6 +15,7 @@ import { toVisitResponse } from '../domain/package-visit';
 import {
   applyCompletionReview,
   assertEvidenceMutable,
+  evidenceFileName,
   evidencePrefix,
 } from '../domain/visit-completion';
 import { BookingError } from '../errors';
@@ -85,7 +86,7 @@ export class VisitCompletionService {
       );
     }
     const body = parseEvidenceUploadUrlBody(request.body);
-    const objectKey = `${evidencePrefix(visit.vendorId, visit.visitId)}${randomUUID()}.${extensionForContentType(body.contentType)}`;
+    const objectKey = `${evidencePrefix(visit.vendorId, visit.visitId)}${evidenceFileName(body, randomUUID(), extensionForContentType(body.contentType))}`;
     const upload = await this.storage().createUploadUrl({ objectKey, contentType: body.contentType });
     return { ...upload, angle: body.angle, phase: body.phase };
   }

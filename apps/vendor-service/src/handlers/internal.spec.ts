@@ -1,4 +1,4 @@
-import { getCheckoutEligibility, getPricingConfiguration, partnerManagerRead } from './internal';
+import { getCheckoutEligibility, getPricingConfiguration, lookupActiveCommunities, partnerManagerRead } from './internal';
 
 const mockResolveOperationalAccess = jest.fn();
 const mockGetMyVendor = jest.fn();
@@ -43,6 +43,15 @@ jest.mock('../services/checkout-eligibility.service', () => ({
   }),
 }));
 
+jest.mock('../repositories/communities.repository', () => ({
+  ...jest.requireActual('../repositories/communities.repository'),
+  getCommunitiesRepository: () => ({
+    getActiveCommunity: async (communityId: string) => communityId === 'c-1'
+      ? { communityId, name: ' Asset Cyber Heights ', localityName: 'Kakkanad', cityName: 'Kochi', status: 'ACTIVE' }
+      : null,
+  }),
+}));
+
 jest.mock('../services/pricing-configuration.service', () => ({
   getPricingConfigurationService: () => ({
     get: jest.fn(async (vendorId: string) => ({
@@ -55,6 +64,15 @@ jest.mock('../services/pricing-configuration.service', () => ({
 }));
 
 describe('vendor internal handlers', () => {
+  it('returns active community ids with their directory labels', async () => {
+    await expect(lookupActiveCommunities({ communityIds: ['c-1', 'c-inactive'] })).resolves.toEqual({
+      data: {
+        communityIds: ['c-1'],
+        communities: [{ communityId: 'c-1', name: 'Asset Cyber Heights', locality: 'Kakkanad', city: 'Kochi' }],
+      },
+    });
+  });
+
   it('reads eligibility without honoring an internal flag', async () => {
     const result = await getCheckoutEligibility({
       vendorId: 'vendor-1',

@@ -1557,7 +1557,7 @@
                     minLength: 1
                     maxLength: 1000
         - name: StaffAssignedWork
-          description: Visits assigned to the signed-in staff member's active crews
+          description: Visits assigned to the signed-in staff member's active crews for the staff home / shift screens
           content:
             application/json:
               schema:
@@ -1565,6 +1565,9 @@
                 properties:
                   timezone:
                     type: string
+                  date:
+                    type: string
+                    description: Present when fromDate equals toDate
                   fromDate:
                     type: string
                   toDate:
@@ -1578,6 +1581,23 @@
                         type: string
                       name:
                         type: string
+                  shift:
+                    type: object
+                    description: Visit-derived shift preview. Not a persisted check-in record.
+                    properties:
+                      assignedVisitCount:
+                        type: integer
+                      startTime:
+                        type: string
+                      endTime:
+                        type: string
+                      firstArrivalWindow:
+                        type: object
+                        properties:
+                          startTime:
+                            type: string
+                          endTime:
+                            type: string
                   communities:
                     type: array
                     items:
@@ -1591,6 +1611,10 @@
                           type: string
                         city:
                           type: string
+                        assignedCount:
+                          type: integer
+                        completedCount:
+                          type: integer
                   reason:
                     type: string
                     enum: [noCrewAssignment]
@@ -1598,11 +1622,19 @@
                     type: boolean
                   ordering:
                     type: string
-                    enum: [list]
+                    enum: [arrivalWindowThenParkingBay]
                   crews:
                     type: array
+                    description: Crews with work in the range. Identity only — no staff roster.
                     items:
                       type: object
+                      properties:
+                        crewId:
+                          type: string
+                        name:
+                          type: string
+                        vanLabel:
+                          type: string
                   metrics:
                     type: object
                   items:
@@ -3964,7 +3996,7 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "List the signed-in staff member's assigned package visits"
-            description: "Authenticated staff only. The caller cannot send vendorId, staffId, or crewId. Identity userId is resolved to an active staff record and that staff member's active crews. Owners, inactive staff, and other vendors receive 403. No crew assignment returns 200 with reason noCrewAssignment and an empty list. Defaults to today in Asia/Kolkata. Metrics count the full filtered range, not the current page. ordering is list, not an optimized wash sequence. Missing visit-window clocks are omitted rather than inferred from a label or a slot time. Vehicle registration, display name, and type are returned when stored on the visit. Parking bay, startedAt, completedAt, missedAt, validationStatus and blockReason are returned when stored. communityId is returned when stored, and communities carries the directory name and locality for each one. crews lists only the crews that have work in the range; staff is always the caller. Customer name, street address, and coordinates are omitted."
+            description: "Authenticated staff only. The caller cannot send vendorId, staffId, or crewId. Identity userId is resolved to an active staff record and that staff member's active crews. Owners, inactive staff, and other vendors receive 403. No crew assignment returns 200 with reason noCrewAssignment and an empty list. Defaults to today in Asia/Kolkata. Community range commitments (scheduleStartDate/scheduleEndDate without an exact schedule.date) are included. Metrics and shift/community progress count the full filtered range, not the current page. ordering is arrivalWindowThenParkingBay. Items include nested community, visitWindow, crew, vehicle, service, and blockers for the shift check-in and active-queue screens. crews lists only crews with work in the range and omits the roster. Customer name, street address, and coordinates are omitted. siteDetails, suppliesPoint, and persisted shift check-in status are not available from current domain data."
             swaggerTags:
               - Customer Plans
             queryStringParameters:
@@ -4039,7 +4071,7 @@
               methodResponses:
                 - statusCode: "200"
                   responseBody:
-                    description: "crews, metrics for the full range, items for this page, and nextToken. reason noCrewAssignment when the staff member has no active crew."
+                    description: "staff, shift preview, communities with progress, crews with work (identity only), metrics for the full range, nested items for this page, ordering arrivalWindowThenParkingBay, and nextToken. reason noCrewAssignment when the staff member has no active crew."
                   responseModels:
                     application/json: StaffAssignedWork
                 - statusCode: "400"

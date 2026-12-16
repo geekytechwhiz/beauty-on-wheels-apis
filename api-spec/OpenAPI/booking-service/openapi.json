@@ -1795,9 +1795,14 @@
       },
       "StaffAssignedWork": {
         "type": "object",
+        "description": "Visits assigned to the signed-in staff member's active crews for the staff home / shift screens",
         "properties": {
           "timezone": {
             "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "description": "Present when fromDate equals toDate"
           },
           "fromDate": {
             "type": "string"
@@ -1807,6 +1812,69 @@
           },
           "staffId": {
             "type": "string"
+          },
+          "staff": {
+            "type": "object",
+            "properties": {
+              "staffId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "shift": {
+            "type": "object",
+            "description": "Visit-derived shift preview. Not a persisted check-in record.",
+            "properties": {
+              "assignedVisitCount": {
+                "type": "integer"
+              },
+              "startTime": {
+                "type": "string"
+              },
+              "endTime": {
+                "type": "string"
+              },
+              "firstArrivalWindow": {
+                "type": "object",
+                "properties": {
+                  "startTime": {
+                    "type": "string"
+                  },
+                  "endTime": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "communities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "communityId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "locality": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "assignedCount": {
+                  "type": "integer"
+                },
+                "completedCount": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "reason": {
             "type": "string",
@@ -1820,13 +1888,25 @@
           "ordering": {
             "type": "string",
             "enum": [
-              "list"
+              "arrivalWindowThenParkingBay"
             ]
           },
           "crews": {
             "type": "array",
+            "description": "Crews with work in the range. Identity only — no staff roster.",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "crewId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "vanLabel": {
+                  "type": "string"
+                }
+              }
             }
           },
           "metrics": {

@@ -888,7 +888,7 @@
                 }
               ]
             },
-            "description": "Staff only. The path has no staffId. Owners receive 403. No crew returns reason noCrewAssignment."
+            "description": "Staff only. The path has no staffId. Owners receive 403. No crew returns reason noCrewAssignment. Returns the caller's assigned package visits for the date (community range commitments included), with nested job cards, shift preview, community progress, and crews that have work only (no roster). ordering is arrivalWindowThenParkingBay."
           },
           "event": [
             {
@@ -898,6 +898,15 @@
                 "exec": [
                   "pm.test('staff route does not accept a staff id', function () {",
                   "  pm.expect(pm.request.url.toString()).to.not.include('staffId');",
+                  "});",
+                  "pm.test('response is staff work not a crew roster', function () {",
+                  "  const data = pm.response.json().data || pm.response.json();",
+                  "  pm.expect(data).to.have.property('items');",
+                  "  pm.expect(data).to.have.property('shift');",
+                  "  pm.expect(data.ordering).to.eql('arrivalWindowThenParkingBay');",
+                  "  (data.crews || []).forEach(function (crew) {",
+                  "    pm.expect(crew).to.not.have.property('staff');",
+                  "  });",
                   "});"
                 ]
               }

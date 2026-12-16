@@ -1,7 +1,7 @@
 import { ValidationError } from '@api-hub/utils';
 
 import { SchedulingCrew } from './crew-assignment';
-import { visitHasDatedCommitment } from './package-visit';
+import { resolveAssignmentStatus, visitHasDatedCommitment } from './package-visit';
 import { describeWindowClock } from './visit-window';
 import {
   OPERATIONS_TIMEZONE,
@@ -14,6 +14,7 @@ import {
   PACKAGE_VISIT_STATUS,
   PackageVisitRecord,
   PackageVisitStatus,
+  VisitAssignmentStatus,
   VisitValidationStatus,
 } from '../types/package-visit.types';
 
@@ -22,9 +23,11 @@ export const STAFF_WORK_VISIT_CAP = SUMMARY_VISIT_CAP;
 export const STAFF_WORK_REASON = {
   NO_CREW: 'noCrewAssignment',
 } as const;
+export const STAFF_WORK_ORDERING = 'arrivalWindowThenParkingBay' as const;
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const ACTIVE = 'ACTIVE';
+const STAFF_WORK_LIMIT_MAX = 50;
 
 export interface StaffWorkQuery {
   fromDate: string;
@@ -39,11 +42,11 @@ export interface StaffCrewMemberView {
   name?: string;
 }
 
+/** Crew identity only. Staff home does not return the crew roster. */
 export interface StaffCrewView {
   crewId: string;
   name: string;
   vanLabel: string;
-  staff: StaffCrewMemberView[];
 }
 
 /** Public directory label. No association contact or address is read. */
@@ -54,13 +57,79 @@ export interface CommunityLabel {
   city?: string;
 }
 
+export interface StaffCommunityProgress extends CommunityLabel {
+  assignedCount: number;
+  completedCount: number;
+}
+
+export interface StaffVisitBlocker {
+  reason: string;
+}
+
+export interface StaffArrivalWindow {
+  startTime: string;
+  endTime: string;
+}
+
+/**
+ * Shift preview derived from today's assigned visits.
+ * Check-in / OFF_SHIFT is not a booking domain concept — omit status.
+ */
+export interface StaffShiftSummary {
+  assignedVisitCount: number;
+  startTime?: string;
+  endTime?: string;
+  firstArrivalWindow?: StaffArrivalWindow;
+}
+
 export interface StaffAssignedVisit {
   visitId: string;
-  crewId: string;
+  planId: string;
   /** Day the visit is on this staff member's list. See staffWorkDate. */
   scheduledDate: string;
+  /** Alias of scheduledDate when the query is a single civil day. */
+  date?: string;
   scheduleStartDate?: string;
   scheduleEndDate?: string;
+  status: PackageVisitStatus;
+  statusAt?: string;
+  assignmentStatus: VisitAssignmentStatus;
+  community?: {
+    communityId: string;
+    name?: string;
+    locality?: string;
+    city?: string;
+  };
+  visitWindow?: {
+    visitWindowId: string;
+    displayName?: string;
+    startTime?: string;
+    endTime?: string;
+    timezone?: string;
+    allDay?: boolean;
+    crossesMidnight?: boolean;
+    windowTimeKnown: boolean;
+  };
+  crew: {
+    crewId: string;
+    name?: string;
+    vanLabel?: string;
+  };
+  vehicle: {
+    vehicleId?: string;
+    registrationNumber?: string;
+    displayName?: string;
+    vehicleType?: string;
+    parkingBay?: string;
+  };
+  service: {
+    serviceId: string;
+    name?: string;
+    estimatedMinutes?: number;
+  };
+  blockers: StaffVisitBlocker[];
+  /** Flat fields kept for existing clients. Prefer nested objects above. */
+  crewId: string;
   communityId?: string;
   visitWindowId?: string;
   visitWindowName?: string;
@@ -70,23 +139,14 @@ export interface StaffAssignedVisit {
   windowStart?: string;
   windowEnd?: string;
   windowTimezone?: string;
-  vehicle: {
-    registrationNumber?: string;
-    displayName?: string;
-    vehicleType?: string;
-  };
   serviceId: string;
   serviceName?: string;
   estimatedMinutes?: number;
-  /** Bay label only. Absent when the customer never declared one. */
   parkingBay?: string;
-  status: PackageVisitStatus;
-  /** Server clock. Drives the in-progress timer. */
   startedAt?: string;
   completedAt?: string;
   missedAt?: string;
   validationStatus?: VisitValidationStatus;
-  /** Present only while the visit is BLOCKED. */
   blockReason?: string;
 }
 
@@ -104,20 +164,27 @@ export interface StaffWorkMetrics {
 
 export interface StaffAssignedWork {
   timezone: typeof OPERATIONS_TIMEZONE;
+  /** Present when fromDate === toDate (including `date=` queries). */
+  date?: string;
   fromDate: string;
   toDate: string;
   staffId: string;
   /** The signed-in staff member. Sent even when nothing is assigned. */
   staff: StaffCrewMemberView;
-  /** Only crews with work in the range. The full roster is not a shift. */
+  /**
+   * Visit-derived shift preview for check-in / active queue headers.
+   * Not a persisted check-in record.
+   */
+  shift: StaffShiftSummary;
+  /** Only crews with work in the range. Identity only — no roster. */
   crews: StaffCrewView[];
-  /** Directory labels for the communities in the range. Missing when the directory has no name. */
-  communities: CommunityLabel[];
+  /** Directory labels plus per-community progress for the filtered visit set. */
+  communities: StaffCommunityProgress[];
   reason?: typeof STAFF_WORK_REASON.NO_CREW;
   /** Totals cover every matching visit in the range, including visits on later pages. */
   complete: true;
-  /** Display order only. Not a wash sequence or optimized route. */
-  ordering: 'list';
+  /** Display order: arrival window start, then parking bay, then visitId. */
+  ordering: typeof STAFF_WORK_ORDERING;
   metrics: StaffWorkMetrics;
   items: StaffAssignedVisit[];
   nextToken: string | null;
@@ -147,10 +214,6 @@ export function toStaffCrew(crew: SchedulingCrew): StaffCrewView {
     crewId: crew.crewId,
     name: crew.name,
     vanLabel: crew.vanLabel,
-    staff: crew.staff.filter((member) => isActiveStatus(member.status)).map((member) => ({
-      staffId: member.staffId,
-      ...(member.name?.trim() ? { name: member.name.trim() } : {}),
-    })),
   };
 }
 
@@ -200,8 +263,8 @@ export function parseStaffWorkQuery(
   }
   const limitRaw = source.limit?.trim();
   const limit = limitRaw ? Number(limitRaw) : 20;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 150) {
-    throw new ValidationError('limit must be an integer from 1 to 50');
+  if (!Number.isInteger(limit) || limit < 1 || limit > STAFF_WORK_LIMIT_MAX) {
+    throw new ValidationError(`limit must be an integer from 1 to ${STAFF_WORK_LIMIT_MAX}`);
   }
   const offset = decodeStaffToken(source.nextToken);
   return {
@@ -245,6 +308,30 @@ function clampDate(date: string, from: string, to: string): string {
   return date > to ? to : date;
 }
 
+function timestamp(value: string | undefined): string | undefined {
+  return value && Number.isFinite(Date.parse(value)) ? value : undefined;
+}
+
+/** Same rules as partner-manager projection — terminal timestamps, else latest schedule history. */
+export function staffVisitStatusAt(visit: PackageVisitRecord): string | undefined {
+  switch (visit.status) {
+    case PACKAGE_VISIT_STATUS.IN_PROGRESS: return timestamp(visit.startedAt);
+    case PACKAGE_VISIT_STATUS.COMPLETED: return timestamp(visit.completedAt);
+    case PACKAGE_VISIT_STATUS.MISSED: return timestamp(visit.missedAt);
+    case PACKAGE_VISIT_STATUS.CANCELLED: return timestamp(visit.cancelledAt);
+    case PACKAGE_VISIT_STATUS.BLOCKED: return timestamp(visit.blockedAt);
+    case PACKAGE_VISIT_STATUS.SCHEDULED:
+      return (visit.scheduleHistory ?? [])
+        .filter((entry) => (
+          (entry.action === 'scheduled' || entry.action === 'rescheduled')
+          && timestamp(entry.at)
+        ))
+        .sort((left, right) => Date.parse(right.at) - Date.parse(left.at))[0]?.at;
+    default:
+      return undefined;
+  }
+}
+
 /**
  * Civil day a visit belongs to on the staff list, or undefined when it is not work for the range.
  *
@@ -265,7 +352,7 @@ export function staffWorkDate(visit: PackageVisitRecord, range: StaffWorkRange):
   return range.fromDate <= date && date <= range.toDate ? date : undefined;
 }
 
-/** Day, then arrival window, then community, then bay. Unknown windows and bays sort last. */
+/** Day, then arrival window, then community, then bay, then visitId. Unknown windows and bays sort last. */
 export function compareAssignedVisits(
   left: PackageVisitRecord,
   right: PackageVisitRecord,
@@ -277,7 +364,6 @@ export function compareAssignedVisits(
     || (left.communityId ?? '').localeCompare(right.communityId ?? '')
     || Number(!left.parkingBay) - Number(!right.parkingBay)
     || (left.parkingBay ?? '').localeCompare(right.parkingBay ?? '', 'en', { numeric: true })
-    || (left.registrationNumber ?? '').localeCompare(right.registrationNumber ?? '')
     || left.visitId.localeCompare(right.visitId);
 }
 
@@ -332,37 +418,144 @@ export function staffWorkMetrics(visits: readonly PackageVisitRecord[]): StaffWo
   };
 }
 
-export function toStaffAssignedVisit(visit: PackageVisitRecord, range: StaffWorkRange): StaffAssignedVisit | undefined {
+export function staffShiftSummary(visits: readonly PackageVisitRecord[]): StaffShiftSummary {
+  const metrics = staffWorkMetrics(visits);
+  let firstStart: string | undefined;
+  let firstEnd: string | undefined;
+  let earliestStart: string | undefined;
+  let latestEnd: string | undefined;
+  for (const visit of visits) {
+    const clock = describeWindowClock(visit.visitWindowSnapshot);
+    if (!clock.windowTimeKnown || clock.allDay || !clock.windowStart || !clock.windowEnd) continue;
+    if (!firstStart || clock.windowStart < firstStart) {
+      firstStart = clock.windowStart;
+      firstEnd = clock.windowEnd;
+    }
+    if (!earliestStart || clock.windowStart < earliestStart) earliestStart = clock.windowStart;
+    if (!latestEnd || clock.windowEnd > latestEnd) latestEnd = clock.windowEnd;
+  }
+  return {
+    assignedVisitCount: metrics.assigned,
+    ...(earliestStart ? { startTime: earliestStart } : {}),
+    ...(latestEnd ? { endTime: latestEnd } : {}),
+    ...(firstStart && firstEnd ? { firstArrivalWindow: { startTime: firstStart, endTime: firstEnd } } : {}),
+  };
+}
+
+export function communityProgress(
+  visits: readonly PackageVisitRecord[],
+  labels: readonly CommunityLabel[],
+): StaffCommunityProgress[] {
+  const byId = new Map(labels.map((label) => [label.communityId, label]));
+  const counts = new Map<string, { assigned: number; completed: number }>();
+  for (const visit of visits) {
+    const communityId = visit.communityId?.trim();
+    if (!communityId) continue;
+    const row = counts.get(communityId) ?? { assigned: 0, completed: 0 };
+    if (visit.status !== PACKAGE_VISIT_STATUS.CANCELLED) row.assigned += 1;
+    if (visit.status === PACKAGE_VISIT_STATUS.COMPLETED) row.completed += 1;
+    counts.set(communityId, row);
+  }
+  return [...counts.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([communityId, row]) => {
+      const label = byId.get(communityId);
+      return {
+        communityId,
+        name: label?.name ?? communityId,
+        ...(label?.locality ? { locality: label.locality } : {}),
+        ...(label?.city ? { city: label.city } : {}),
+        assignedCount: row.assigned,
+        completedCount: row.completed,
+      };
+    });
+}
+
+export function toStaffAssignedVisit(
+  visit: PackageVisitRecord,
+  range: StaffWorkRange,
+  context: {
+    crews: ReadonlyMap<string, SchedulingCrew>;
+    communities: ReadonlyMap<string, CommunityLabel>;
+    singleDay: boolean;
+  },
+): StaffAssignedVisit | undefined {
   const crewId = visit.crewAssignment?.crewId;
   const scheduledDate = staffWorkDate(visit, range);
   if (!crewId || !scheduledDate) return undefined;
   const clock = describeWindowClock(visit.visitWindowSnapshot);
   const serviceName = visit.serviceName?.trim();
+  const crew = context.crews.get(crewId);
+  const communityId = visit.communityId?.trim();
+  const communityLabel = communityId ? context.communities.get(communityId) : undefined;
+  const parkingBay = visit.parkingBay?.trim();
+  const statusAt = staffVisitStatusAt(visit);
+  const blockers: StaffVisitBlocker[] = visit.status === PACKAGE_VISIT_STATUS.BLOCKED && visit.blockReason?.trim()
+    ? [{ reason: visit.blockReason.trim() }]
+    : [];
+  const visitWindowId = visit.visitWindowId?.trim() || visit.visitWindowSnapshot?.visitWindowId?.trim();
   return {
     visitId: visit.visitId,
-    crewId,
+    planId: visit.planId,
     scheduledDate,
+    ...(context.singleDay ? { date: scheduledDate } : {}),
     ...(visit.scheduleStartDate ? { scheduleStartDate: visit.scheduleStartDate } : {}),
     ...(visit.scheduleEndDate ? { scheduleEndDate: visit.scheduleEndDate } : {}),
-    ...(visit.communityId ? { communityId: visit.communityId } : {}),
-    ...(visit.visitWindowId ? { visitWindowId: visit.visitWindowId } : {}),
-    ...(visit.visitWindowName ? { visitWindowName: visit.visitWindowName } : {}),
+    status: visit.status,
+    ...(statusAt ? { statusAt } : {}),
+    assignmentStatus: resolveAssignmentStatus(visit),
+    ...(communityId ? {
+      community: {
+        communityId,
+        ...(communityLabel?.name ? { name: communityLabel.name } : {}),
+        ...(communityLabel?.locality ? { locality: communityLabel.locality } : {}),
+        ...(communityLabel?.city ? { city: communityLabel.city } : {}),
+      },
+    } : {}),
+    ...(visitWindowId ? {
+      visitWindow: {
+        visitWindowId,
+        ...(visit.visitWindowName?.trim() ? { displayName: visit.visitWindowName.trim() } : {}),
+        ...(clock.windowStart ? { startTime: clock.windowStart } : {}),
+        ...(clock.windowEnd ? { endTime: clock.windowEnd } : {}),
+        ...(clock.windowTimezone ? { timezone: clock.windowTimezone } : {}),
+        ...(clock.allDay ? { allDay: true } : {}),
+        ...(clock.crossesMidnight ? { crossesMidnight: true } : {}),
+        windowTimeKnown: clock.windowTimeKnown,
+      },
+    } : {}),
+    crew: {
+      crewId,
+      ...(crew?.name?.trim() ? { name: crew.name.trim() } : {}),
+      ...(crew?.vanLabel !== undefined ? { vanLabel: crew.vanLabel } : {}),
+    },
+    vehicle: {
+      ...(visit.vehicleId ? { vehicleId: visit.vehicleId } : {}),
+      ...(visit.registrationNumber ? { registrationNumber: visit.registrationNumber } : {}),
+      ...(visit.vehicleDisplayName ? { displayName: visit.vehicleDisplayName } : {}),
+      ...(visit.vehicleType ? { vehicleType: visit.vehicleType } : {}),
+      ...(parkingBay ? { parkingBay } : {}),
+    },
+    service: {
+      serviceId: visit.serviceId,
+      ...(serviceName ? { name: serviceName } : {}),
+      ...(knownDuration(visit.durationMinutes) ? { estimatedMinutes: visit.durationMinutes } : {}),
+    },
+    blockers,
+    crewId,
+    ...(communityId ? { communityId } : {}),
+    ...(visitWindowId ? { visitWindowId } : {}),
+    ...(visit.visitWindowName?.trim() ? { visitWindowName: visit.visitWindowName.trim() } : {}),
     windowTimeKnown: clock.windowTimeKnown,
     ...(clock.allDay ? { allDay: true } : {}),
     ...(clock.crossesMidnight ? { crossesMidnight: true } : {}),
     ...(clock.windowStart ? { windowStart: clock.windowStart } : {}),
     ...(clock.windowEnd ? { windowEnd: clock.windowEnd } : {}),
     ...(clock.windowTimezone ? { windowTimezone: clock.windowTimezone } : {}),
-    vehicle: {
-      ...(visit.registrationNumber ? { registrationNumber: visit.registrationNumber } : {}),
-      ...(visit.vehicleDisplayName ? { displayName: visit.vehicleDisplayName } : {}),
-      ...(visit.vehicleType ? { vehicleType: visit.vehicleType } : {}),
-    },
     serviceId: visit.serviceId,
     ...(serviceName ? { serviceName } : {}),
     ...(knownDuration(visit.durationMinutes) ? { estimatedMinutes: visit.durationMinutes } : {}),
-    ...(visit.parkingBay?.trim() ? { parkingBay: visit.parkingBay.trim() } : {}),
-    status: visit.status,
+    ...(parkingBay ? { parkingBay } : {}),
     ...(visit.startedAt ? { startedAt: visit.startedAt } : {}),
     ...(visit.completedAt ? { completedAt: visit.completedAt } : {}),
     ...(visit.missedAt ? { missedAt: visit.missedAt } : {}),
@@ -386,22 +579,34 @@ export function pageStaffWork(input: {
   const ordered = [...filtered].sort((left, right) => compareAssignedVisits(left, right, input.query));
   const working = new Set(ordered.map((visit) => visit.crewAssignment?.crewId));
   const metrics = staffWorkMetrics(ordered);
+  const shift = staffShiftSummary(ordered);
+  const communityLabels = input.communities ?? [];
+  const communities = communityProgress(ordered, communityLabels);
   const page = ordered.slice(input.query.offset, input.query.offset + input.query.limit);
   const nextOffset = input.query.offset + input.query.limit;
+  const singleDay = input.query.fromDate === input.query.toDate;
+  const crewById = new Map(input.crews.map((crew) => [crew.crewId, crew]));
+  const communityById = new Map(communityLabels.map((label) => [label.communityId, label]));
   return {
     timezone: OPERATIONS_TIMEZONE,
+    ...(singleDay ? { date: input.query.fromDate } : {}),
     fromDate: input.query.fromDate,
     toDate: input.query.toDate,
     staffId: input.staff.staffId,
     staff: input.staff,
+    shift,
     crews: input.crews.filter((crew) => working.has(crew.crewId)).map(toStaffCrew),
-    communities: [...(input.communities ?? [])],
+    communities,
     ...(input.reason ? { reason: input.reason } : {}),
     complete: true,
-    ordering: 'list',
+    ordering: STAFF_WORK_ORDERING,
     metrics,
     items: page.flatMap((visit) => {
-      const item = toStaffAssignedVisit(visit, input.query);
+      const item = toStaffAssignedVisit(visit, input.query, {
+        crews: crewById,
+        communities: communityById,
+        singleDay,
+      });
       return item ? [item] : [];
     }),
     nextToken: nextOffset < ordered.length ? encodeStaffToken(nextOffset) : null,

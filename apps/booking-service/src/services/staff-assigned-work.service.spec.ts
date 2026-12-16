@@ -136,19 +136,24 @@ describe('StaffAssignedWorkService', () => {
     expect(page.items.map((item) => item.visitId)).toEqual(['cancelled', 'visit-1']);
     expect(page.metrics).toMatchObject({ assigned: 1, remaining: 1, cancelled: 1, completed: 0, inProgress: 0 });
     expect(page.items[1]).toMatchObject({
+      planId: 'plan-1',
+      date: '2026-10-29',
+      assignmentStatus: 'ASSIGNED',
       serviceName: 'Exterior Wash',
+      service: { serviceId: 'exterior', name: 'Exterior Wash', estimatedMinutes: 30 },
       vehicle: { registrationNumber: 'KL07AB1234', displayName: 'Hyundai i20' },
+      crew: { crewId: 'crew-1', name: 'Crew Alpha', vanLabel: 'Van 01' },
+      blockers: [],
     });
     expect(JSON.stringify(page)).not.toContain('customer-secret');
+    expect(JSON.stringify(page.crews)).not.toContain('staff-2');
     expect(page.crews).toEqual([{
       crewId: 'crew-1',
       name: 'Crew Alpha',
       vanLabel: 'Van 01',
-      staff: [
-        { staffId: 'staff-1', name: 'Arun' },
-        { staffId: 'staff-2', name: 'Rahul' },
-      ],
     }]);
+    expect(page.ordering).toBe('arrivalWindowThenParkingBay');
+    expect(page.shift).toMatchObject({ assignedVisitCount: 1 });
   });
 
   it('returns community visits that have a commitment date and no exact slot', async () => {
@@ -160,16 +165,44 @@ describe('StaffAssignedWorkService', () => {
     expect(page.items).toEqual([expect.objectContaining({
       visitId: 'visit-1',
       scheduledDate: '2026-10-29',
+      date: '2026-10-29',
       communityId: 'community-1',
+      community: {
+        communityId: 'community-1',
+        name: 'Asset Cyber Heights',
+        locality: 'Kakkanad',
+        city: 'Kochi',
+      },
       parkingBay: 'B-09',
+      vehicle: expect.objectContaining({ parkingBay: 'B-09' }),
+      visitWindow: expect.objectContaining({
+        visitWindowId: 'night',
+        startTime: '06:00',
+        endTime: '09:00',
+        windowTimeKnown: true,
+      }),
       windowStart: '06:00',
       windowEnd: '09:00',
       status: 'IN_PROGRESS',
+      statusAt: '2026-10-29T01:00:00.000Z',
       startedAt: '2026-10-29T01:00:00.000Z',
     })]);
     expect(page.communities).toEqual([
-      { communityId: 'community-1', name: 'Asset Cyber Heights', locality: 'Kakkanad', city: 'Kochi' },
+      {
+        communityId: 'community-1',
+        name: 'Asset Cyber Heights',
+        locality: 'Kakkanad',
+        city: 'Kochi',
+        assignedCount: 1,
+        completedCount: 0,
+      },
     ]);
+    expect(page.shift).toEqual({
+      assignedVisitCount: 1,
+      startTime: '06:00',
+      endTime: '09:00',
+      firstArrivalWindow: { startTime: '06:00', endTime: '09:00' },
+    });
   });
 
   it('lists an open range visit on the queried day and only once across a range', async () => {
@@ -209,7 +242,7 @@ describe('StaffAssignedWorkService', () => {
     expect((await service.list(request())).crews.map((item) => item.crewId)).toEqual(['crew-1']);
   });
 
-  it('orders by arrival window and then bay', async () => {
+  it('orders by arrival window and then bay with visitId as tie-breaker', async () => {
     plans.listVendorVisitsForDate.mockResolvedValue([
       communityVisit({ visitId: 'no-bay', parkingBay: undefined }),
       communityVisit({
@@ -219,9 +252,11 @@ describe('StaffAssignedWorkService', () => {
       }),
       communityVisit({ visitId: 'b14', parkingBay: 'B-14' }),
       communityVisit({ visitId: 'b9', parkingBay: 'B-9' }),
+      communityVisit({ visitId: 'b9-b', parkingBay: 'B-9' }),
     ]);
     const page = await service.list(request());
-    expect(page.items.map((item) => item.visitId)).toEqual(['b9', 'b14', 'no-bay', 'late']);
+    expect(page.items.map((item) => item.visitId)).toEqual(['b9', 'b9-b', 'b14', 'no-bay', 'late']);
+    expect(page.ordering).toBe('arrivalWindowThenParkingBay');
   });
 
   it('counts a blocked visit as assigned and returns its reason', async () => {
@@ -230,7 +265,11 @@ describe('StaffAssignedWorkService', () => {
     ]);
     const page = await service.list(request());
     expect(page.metrics).toMatchObject({ assigned: 1, blocked: 1, remaining: 0 });
-    expect(page.items[0]).toMatchObject({ status: 'BLOCKED', blockReason: 'Car boxed in' });
+    expect(page.items[0]).toMatchObject({
+      status: 'BLOCKED',
+      blockReason: 'Car boxed in',
+      blockers: [{ reason: 'Car boxed in' }],
+    });
   });
 
   it('still returns the work when community names cannot be read', async () => {
@@ -238,7 +277,13 @@ describe('StaffAssignedWorkService', () => {
     plans.listVendorVisitsForDate.mockResolvedValue([communityVisit()]);
     const page = await service.list(request());
     expect(page.items).toHaveLength(1);
-    expect(page.communities).toEqual([]);
+    expect(page.communities).toEqual([{
+      communityId: 'community-1',
+      name: 'community-1',
+      assignedCount: 1,
+      completedCount: 0,
+    }]);
+    expect(page.items[0].community).toEqual({ communityId: 'community-1' });
   });
 
   it('rejects an unauthenticated request before reading membership', async () => {

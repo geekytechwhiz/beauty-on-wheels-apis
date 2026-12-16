@@ -124,7 +124,35 @@ export class StaffAssignedWorkService {
       }
     }
     const crewIds = new Set(mine.map((crew) => crew.crewId));
-    const assigned = assignedToCrews([...loaded.values()], access.vendorId, crewIds, query);
+    const vendorDayVisits = [...loaded.values()];
+    const rosterCrewIds = new Set(roster.map((crew) => crew.crewId));
+    for (const visit of vendorDayVisits) {
+      const assignedCrewId = visit.crewAssignment?.crewId?.trim();
+      if (!assignedCrewId) continue;
+      if (!rosterCrewIds.has(assignedCrewId)) {
+        this.logger.warn({
+          event: 'staff_assigned_work_ambiguous_crew',
+          vendorId: access.vendorId,
+          staffId: access.staffId,
+          visitId: visit.visitId,
+          crewId: assignedCrewId,
+          reason: 'crewMissingFromVendorRoster',
+        });
+      }
+    }
+    const assigned = assignedToCrews(vendorDayVisits, access.vendorId, crewIds, query);
+    if (vendorDayVisits.length > 0 && assigned.length === 0) {
+      this.logger.info({
+        event: 'staff_assigned_work_empty',
+        vendorId: access.vendorId,
+        staffId: access.staffId,
+        reason: 'noMatchingCrewAssignment',
+        vendorVisitCount: vendorDayVisits.length,
+        eligibleCrewCount: mine.length,
+        fromDate: query.fromDate,
+        toDate: query.toDate,
+      });
+    }
     const enriched = await this.enrich(assigned);
     const page = pageStaffWork({
       staff,

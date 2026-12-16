@@ -1837,7 +1837,7 @@
     "/staff/me/package-visits": {
       "get": {
         "summary": "List the signed-in staff member's assigned package visits",
-        "description": "Authenticated staff only. The caller cannot send vendorId, staffId, or crewId. Identity userId is resolved to an active staff record and that staff member's active crews. Owners, inactive staff, and other vendors receive 403. No crew assignment returns 200 with reason noCrewAssignment and an empty list. Defaults to today in Asia/Kolkata. Metrics count the full filtered range, not the current page. ordering is list, not an optimized wash sequence. Missing visit-window clocks are omitted rather than inferred from a label or a slot time. Vehicle registration, display name, and type are returned when stored on the visit. communityId is returned when stored. Customer name, street address, coordinates, and community name are not on the package visit and are omitted.",
+        "description": "Authenticated staff only. The caller cannot send vendorId, staffId, or crewId. Identity userId is resolved to an active staff record and that staff member's active crews. Owners, inactive staff, and other vendors receive 403. No crew assignment returns 200 with reason noCrewAssignment and an empty list. Defaults to today in Asia/Kolkata. Community range commitments (scheduleStartDate/scheduleEndDate without an exact schedule.date) are included. Metrics and shift/community progress count the full filtered range, not the current page. ordering is arrivalWindowThenParkingBay. Items include nested community, visitWindow, crew, vehicle, service, and blockers for the shift check-in and active-queue screens. crews lists only crews with work in the range and omits the roster. Customer name, street address, and coordinates are omitted. siteDetails, suppliesPoint, and persisted shift check-in status are not available from current domain data.",
         "tags": [
           "Customer Plans"
         ],
@@ -1914,7 +1914,7 @@
     "/staff/me/package-visits/{visitId}/start": {
       "post": {
         "summary": "Start an assigned package visit",
-        "description": "Authenticated staff only. Resolves the caller from the authorizer user id. Ignores any staffId, vendorId, or timestamp in the body. The visit must be assigned to an active crew that includes this active staff member. SCHEDULED becomes IN_PROGRESS. An in-progress visit returns idempotent true without another write. Server startedAt and startedBy are stored. One-time bookings are not updated.",
+        "description": "Authenticated staff only. Resolves the caller from the authorizer user id. Ignores any staffId, vendorId, or timestamp in the body. The visit must be assigned to an active crew that includes this active staff member. SCHEDULED becomes IN_PROGRESS. crewId in the body is optional and defaults to the crew assigned to the visit; 400 when neither exists. An in-progress visit returns idempotent true without another write. Server startedAt and startedBy are stored. One-time bookings are not updated.",
         "tags": [
           "Customer Plans"
         ],
@@ -1955,7 +1955,7 @@
     "/staff/me/package-visits/{visitId}/complete": {
       "post": {
         "summary": "Complete an assigned package visit",
-        "description": "Authenticated staff only. Same identity rules as start. Requires Idempotency-Key. IN_PROGRESS becomes COMPLETED and consumes one package entitlement. A visit that is already COMPLETED with entitlementConsumed returns idempotent true and does not consume again. A client timestamp is ignored. One-time booking completion is a different route and is not called. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it.",
+        "description": "Authenticated staff only. Same identity and optional crewId rules as start. Requires Idempotency-Key. IN_PROGRESS becomes COMPLETED and consumes one package entitlement. A visit that is already COMPLETED with entitlementConsumed returns idempotent true and does not consume again. A client timestamp is ignored. One-time booking completion is a different route and is not called. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it.",
         "tags": [
           "Customer Plans"
         ],

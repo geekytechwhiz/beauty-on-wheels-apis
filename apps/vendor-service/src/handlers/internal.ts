@@ -384,13 +384,25 @@ export const lookupActiveCommunities = async (event: {
     }
     const communities = getCommunitiesRepository();
     const active: string[] = [];
+    const labels: Array<{ communityId: string; name: string; locality?: string; city?: string }> = [];
     for (const communityId of communityIds) {
       const item = await communities.getActiveCommunity(communityId);
       if (item) {
         active.push(communityId);
+        const name = item.name?.trim();
+        const locality = item.localityName?.trim();
+        const city = item.cityName?.trim();
+        if (name) {
+          labels.push({
+            communityId,
+            name,
+            ...(locality ? { locality } : {}),
+            ...(city ? { city } : {}),
+          });
+        }
       }
     }
-    return { data: { communityIds: active } };
+    return { data: { communityIds: active, communities: labels } };
   } catch (error) {
     return failure(error);
   }

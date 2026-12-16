@@ -2,6 +2,7 @@ import { LambdaRequest } from '@api-hub/utils';
 
 import { SchedulingCrew } from '../domain/crew-assignment';
 import { encodeStaffToken } from '../domain/staff-assigned-work';
+import { CommunityDirectoryGateway } from '../integrations/community-directory.client';
 import { OperationalAccessGateway } from '../integrations/vendor.client';
 import { SchedulingCrewGateway } from '../integrations/scheduling-crews.client';
 import { CustomerPlansRepository } from '../repositories/customer-plans.repository';
@@ -62,6 +63,19 @@ function visit(overrides: Partial<PackageVisitRecord> = {}): PackageVisitRecord 
   };
 }
 
+/** Shape written by plan materialization and by the manager schedule-and-assign action: no `schedule`. */
+function communityVisit(overrides: Partial<PackageVisitRecord> = {}): PackageVisitRecord {
+  return {
+    ...visit({ schedule: undefined }),
+    serviceDate: '2026-10-29',
+    scheduleStartDate: '2026-10-29',
+    scheduleEndDate: '2026-10-29',
+    parkingBay: 'B-09',
+    visitWindowSnapshot: { visitWindowId: 'night', startTime: '06:00', endTime: '09:00', timezone: 'Asia/Kolkata' },
+    ...overrides,
+  };
+}
+
 function request(query: Record<string, string> = {}, userId = 'user-1'): LambdaRequest {
   return {
     params: { ...query },
@@ -75,6 +89,7 @@ describe('StaffAssignedWorkService', () => {
   let plans: jest.Mocked<Pick<CustomerPlansRepository, 'listVendorVisitsForDate' | 'getPlan'>>;
   let vendors: jest.Mocked<OperationalAccessGateway>;
   let crews: jest.Mocked<SchedulingCrewGateway>;
+  let communities: jest.Mocked<CommunityDirectoryGateway>;
   let service: StaffAssignedWorkService;
 
   beforeEach(() => {
@@ -91,11 +106,18 @@ describe('StaffAssignedWorkService', () => {
       }),
     };
     crews = { listCrews: jest.fn().mockResolvedValue([crew()]) };
+    communities = {
+      listCommunities: jest.fn().mockResolvedValue([
+        { communityId: 'community-1', name: 'Asset Cyber Heights', locality: 'Kakkanad', city: 'Kochi' },
+      ]),
+    };
     service = new StaffAssignedWorkService(
       plans as unknown as CustomerPlansRepository,
       vendors,
       crews,
       () => NOW,
+      undefined,
+      communities,
     );
   });
 
@@ -127,6 +149,96 @@ describe('StaffAssignedWorkService', () => {
         { staffId: 'staff-2', name: 'Rahul' },
       ],
     }]);
+  });
+
+  it('returns community visits that have a commitment date and no exact slot', async () => {
+    plans.listVendorVisitsForDate.mockResolvedValue([
+      communityVisit({ status: 'IN_PROGRESS', startedAt: '2026-10-29T01:00:00.000Z' }),
+    ]);
+    const page = await service.list(request({ date: '2026-10-29', limit: '50' }));
+    expect(page.metrics).toMatchObject({ assigned: 1, inProgress: 1 });
+    expect(page.items).toEqual([expect.objectContaining({
+      visitId: 'visit-1',
+      scheduledDate: '2026-10-29',
+      communityId: 'community-1',
+      parkingBay: 'B-09',
+      windowStart: '06:00',
+      windowEnd: '09:00',
+      status: 'IN_PROGRESS',
+      startedAt: '2026-10-29T01:00:00.000Z',
+    })]);
+    expect(page.communities).toEqual([
+      { communityId: 'community-1', name: 'Asset Cyber Heights', locality: 'Kakkanad', city: 'Kochi' },
+    ]);
+  });
+
+  it('lists an open range visit on the queried day and only once across a range', async () => {
+    plans.listVendorVisitsForDate.mockResolvedValue([
+      communityVisit({ serviceDate: '2026-10-27', scheduleStartDate: '2026-10-27', scheduleEndDate: '2026-10-31' }),
+    ]);
+    const day = await service.list(request({ date: '2026-10-29' }));
+    expect(day.items.map((item) => item.scheduledDate)).toEqual(['2026-10-29']);
+    const range = await service.list(request({ fromDate: '2026-10-29', toDate: '2026-10-31' }));
+    expect(range.items).toHaveLength(1);
+    expect(range.metrics.assigned).toBe(1);
+  });
+
+  it('keeps a finished range visit on the IST day it was finished', async () => {
+    // 20:00Z on the 27th is the 28th in Asia/Kolkata.
+    const done = communityVisit({
+      status: 'COMPLETED',
+      completedAt: '2026-10-27T20:00:00.000Z',
+      scheduleStartDate: '2026-10-27',
+      scheduleEndDate: '2026-10-31',
+    });
+    plans.listVendorVisitsForDate.mockResolvedValue([done]);
+    expect((await service.list(request({ date: '2026-10-28' }))).metrics.completed).toBe(1);
+    const later = await service.list(request({ date: '2026-10-29' }));
+    expect(later.items).toEqual([]);
+    expect(later.metrics.assigned).toBe(0);
+  });
+
+  it('names the caller and leaves out crews without work', async () => {
+    crews.listCrews.mockResolvedValue([crew(), crew({ crewId: 'crew-2', name: 'Crew Beta' })]);
+    const empty = await service.list(request());
+    expect(empty.staff).toEqual({ staffId: 'staff-1', name: 'Arun' });
+    expect(empty.crews).toEqual([]);
+    expect(empty.communities).toEqual([]);
+    expect(communities.listCommunities).not.toHaveBeenCalled();
+    plans.listVendorVisitsForDate.mockResolvedValue([communityVisit()]);
+    expect((await service.list(request())).crews.map((item) => item.crewId)).toEqual(['crew-1']);
+  });
+
+  it('orders by arrival window and then bay', async () => {
+    plans.listVendorVisitsForDate.mockResolvedValue([
+      communityVisit({ visitId: 'no-bay', parkingBay: undefined }),
+      communityVisit({
+        visitId: 'late',
+        parkingBay: 'A-01',
+        visitWindowSnapshot: { visitWindowId: 'night', startTime: '08:00', endTime: '10:00' },
+      }),
+      communityVisit({ visitId: 'b14', parkingBay: 'B-14' }),
+      communityVisit({ visitId: 'b9', parkingBay: 'B-9' }),
+    ]);
+    const page = await service.list(request());
+    expect(page.items.map((item) => item.visitId)).toEqual(['b9', 'b14', 'no-bay', 'late']);
+  });
+
+  it('counts a blocked visit as assigned and returns its reason', async () => {
+    plans.listVendorVisitsForDate.mockResolvedValue([
+      communityVisit({ status: 'BLOCKED', blockReason: 'Car boxed in' }),
+    ]);
+    const page = await service.list(request());
+    expect(page.metrics).toMatchObject({ assigned: 1, blocked: 1, remaining: 0 });
+    expect(page.items[0]).toMatchObject({ status: 'BLOCKED', blockReason: 'Car boxed in' });
+  });
+
+  it('still returns the work when community names cannot be read', async () => {
+    communities.listCommunities.mockRejectedValue(new Error('down'));
+    plans.listVendorVisitsForDate.mockResolvedValue([communityVisit()]);
+    const page = await service.list(request());
+    expect(page.items).toHaveLength(1);
+    expect(page.communities).toEqual([]);
   });
 
   it('rejects an unauthenticated request before reading membership', async () => {
@@ -305,15 +417,56 @@ describe('StaffAssignedWorkService', () => {
     expect(result).not.toHaveProperty('customerId');
   });
 
-  it('requires crewId on start', async () => {
-    const visits = { applyStart: jest.fn() };
+  it.each([
+    ['no body', undefined],
+    ['a blank crewId', { crewId: '  ' }],
+  ])('starts as the crew assigned to the visit when the app sends %s', async (_case, body) => {
+    const visits = {
+      applyStart: jest.fn().mockResolvedValue({
+        response: { visitId: 'visit-1', status: 'IN_PROGRESS', entitlementConsumed: false },
+        idempotent: false,
+      }),
+    };
     const actions = actionService(visits);
     (plans as unknown as { getVisitById: jest.Mock }).getVisitById = jest.fn().mockResolvedValue(visit());
+    plans.getPlan.mockResolvedValue({ planId: 'plan-1', vendorId: 'vendor-1' } as CustomerPlanRecord);
+    await actions.start({ ...request(), pathParameters: { visitId: 'visit-1' }, body } as LambdaRequest);
+    expect(visits.applyStart).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), 'crew-1', NOW.toISOString(),
+    );
+  });
+
+  it('completes as the crew assigned to the visit when the app sends only a checklist', async () => {
+    const visits = {
+      applyComplete: jest.fn().mockResolvedValue({
+        response: { visitId: 'visit-1', status: 'COMPLETED', entitlementConsumed: true },
+        idempotent: false,
+      }),
+    };
+    const actions = actionService(visits);
+    (plans as unknown as { getVisitById: jest.Mock }).getVisitById = jest.fn().mockResolvedValue(visit({ status: 'IN_PROGRESS' }));
+    plans.getPlan.mockResolvedValue({ planId: 'plan-1', vendorId: 'vendor-1' } as CustomerPlanRecord);
+    const checklist = [{ itemId: 'wash', label: 'Exterior washed', done: true }];
+    await actions.complete({
+      ...request(),
+      pathParameters: { visitId: 'visit-1' },
+      event: { headers: { 'Idempotency-Key': 'complete-1' } },
+      body: { checklist },
+    } as LambdaRequest);
+    expect(visits.applyComplete).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), 'crew-1', NOW.toISOString(), { checklist }, expect.anything(),
+    );
+  });
+
+  it('refuses to start without a crewId when no crew is assigned', async () => {
+    const visits = { applyStart: jest.fn() };
+    const actions = actionService(visits);
+    (plans as unknown as { getVisitById: jest.Mock }).getVisitById = jest.fn()
+      .mockResolvedValue(visit({ crewAssignment: undefined }));
     plans.getPlan.mockResolvedValue({ planId: 'plan-1', vendorId: 'vendor-1' } as CustomerPlanRecord);
     await expect(actions.start({
       ...request(),
       pathParameters: { visitId: 'visit-1' },
-      body: { staffId: 'staff-1' },
     } as LambdaRequest)).rejects.toMatchObject({ statusCode: 400 });
     expect(visits.applyStart).not.toHaveBeenCalled();
   });
@@ -381,6 +534,7 @@ describe('StaffAssignedWorkService', () => {
       crews,
       () => NOW,
       visits as PackageVisitsService,
+      communities,
     );
   }
 });

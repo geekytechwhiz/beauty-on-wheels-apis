@@ -33,6 +33,7 @@ import {
   assertEvidenceKeysBelongToVisit,
   assertReplayMatches,
   buildCompletionEvidence,
+  completionPhotos,
 } from '../domain/visit-completion';
 import { windowElapsed } from '../domain/visit-window';
 import { BookingError } from '../errors';
@@ -141,7 +142,7 @@ export class PackageVisitsService {
     if (visit.validationStatus !== VISIT_VALIDATION_STATUS.APPROVED) {
       return { visitId: visit.visitId, validationStatus: visit.validationStatus ?? null, photos: [] };
     }
-    const photos = visit.completionEvidence.photos ?? [];
+    const photos = completionPhotos(visit.completionEvidence);
     if (photos.length === 0) throw new NotFoundError('Visit evidence not found');
     const storage = this.evidence();
     if (!storage.isConfigured()) throw storageNotConfigured();

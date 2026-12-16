@@ -27,6 +27,34 @@ export function evidencePrefix(vendorId: string, visitId: string): string {
   return `visit-evidence/${vendorId}/${visitId}/`;
 }
 
+type EvidencePhoto = NonNullable<VisitCompletionEvidence['photos']>[number];
+type EvidenceShot = Pick<EvidencePhoto, 'angle' | 'phase'>;
+
+const SHOT_KEY = /^(BEFORE|AFTER)-(FRONT|REAR|DASHBOARD|WHEELS)-/;
+
+/** Name of an uploaded photo. It carries the shot, so a completion that sends only object keys keeps it. */
+export function evidenceFileName(shot: EvidenceShot, id: string, extension: string): string {
+  return `${shot.phase}-${shot.angle}-${id}.${extension}`;
+}
+
+/**
+ * Photos to show for a completion. Callers that submit `evidenceObjectKeys` store no photo
+ * metadata, so it is read from the key. Keys issued before names carried the shot are shown as
+ * the post-wash front photo. PDFs are evidence but not photos.
+ */
+export function completionPhotos(evidence: VisitCompletionEvidence): EvidencePhoto[] {
+  if (evidence.photos?.length) return evidence.photos;
+  return evidence.evidenceKeys.filter((key) => !key.endsWith('.pdf')).map((objectKey) => {
+    const shot = SHOT_KEY.exec(objectKey.slice(objectKey.lastIndexOf('/') + 1));
+    return {
+      objectKey,
+      angle: (shot?.[2] as EvidencePhoto['angle'] | undefined) ?? 'FRONT',
+      phase: (shot?.[1] as EvidencePhoto['phase'] | undefined) ?? 'AFTER',
+      capturedAt: evidence.submittedAt,
+    };
+  });
+}
+
 export function assertEvidenceKeysBelongToVisit(
   keys: readonly string[],
   vendorId: string,

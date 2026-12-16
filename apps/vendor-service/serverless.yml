@@ -7845,6 +7845,44 @@ functions:
               required: true
             requestModels:
               application/json: CreateDocumentRequest
+  
+  getstaffbyuserid:
+    handler: src/handlers/staff-handler.handleGetStaffByUserId
+    events:
+      - http:
+          path: /vendors/staff/me
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Get staff by user id"
+          description: "Get staff by user id"
+          swaggerTags:
+            - Staff
+          responseData:
+            200:
+              description: "Staff retrieved successfully"
+              bodyType: Staff
+            responseModels:
+              - statusCode: "401"
+                responseBody:
+                  description: Get staff by user id
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Get staff by user id
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: userId
+                description: userId
+                schema:
+                  type: string
+            requestBody:
+              description: Get staff by user id
+              required: true
+            requestModels:
+              application/json: GetStaffByUserIdRequest
 
   getvendordocument:
     handler: src/handlers/documents-handler.handleGetvendordocument

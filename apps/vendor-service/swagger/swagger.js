@@ -3250,6 +3250,43 @@
         }
       }
     },
+    "/vendors/staff/me": {
+      "get": {
+        "summary": "Get staff by user id",
+        "description": "Get staff by user id",
+        "tags": [
+          "Staff"
+        ],
+        "operationId": "getstaffbyuserid.get./vendors/staff/me",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Staff retrieved successfully",
+            "schema": {
+              "$ref": "#/definitions/Staff"
+            }
+          },
+          "responseModels": {
+            "description": "responseModels response"
+          },
+          "pathParams": {
+            "description": "pathParams response"
+          },
+          "requestBody": {
+            "description": "Get staff by user id"
+          },
+          "requestModels": {
+            "description": "requestModels response"
+          }
+        }
+      }
+    },
     "/vendors/{vendorId}/documents/{documentId}": {
       "get": {
         "summary": "Get vendor document",

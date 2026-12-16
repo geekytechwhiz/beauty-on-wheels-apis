@@ -3,6 +3,12 @@ import { BaseError } from '@api-hub/utils';
 
 import { env } from '../configs/env.config';
 
+export interface CapacityCommitmentServiceWindow {
+  /** YYYY-MM-DD civil dates, inclusive. */
+  startDate: string;
+  endDate: string;
+}
+
 export interface CapacityCommitmentFact {
   commitmentId: string;
   vendorId: string;
@@ -17,6 +23,8 @@ export interface CapacityCommitmentFact {
     serviceScopeCode?: string;
     label: string;
   };
+  /** Service window from Vendor; sales enablement requires it still covers today. */
+  window: CapacityCommitmentServiceWindow;
 }
 
 export interface VendorCapacityCommitmentSource {
@@ -68,6 +76,10 @@ export function parseCapacityCommitmentFacts(
     if (typeof scope.label !== 'string' || !scope.label.trim()) {
       throw unavailable('Vendor Service omitted commitment scope label');
     }
+    const window = parseServiceWindow(row.window);
+    if (!window) {
+      throw unavailable('Vendor Service omitted commitment service window');
+    }
     seen.add(commitmentId);
     facts.push({
       commitmentId,
@@ -85,9 +97,23 @@ export function parseCapacityCommitmentFacts(
           ? { serviceScopeCode: scope.serviceScopeCode.trim() }
           : {}),
       },
+      window,
     });
   }
   return facts;
+}
+
+const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseServiceWindow(value: unknown): CapacityCommitmentServiceWindow | undefined {
+  const window = asRecord(value);
+  const startDate =
+    typeof window.startDate === 'string' ? window.startDate.trim() : '';
+  const endDate = typeof window.endDate === 'string' ? window.endDate.trim() : '';
+  if (!CIVIL_DATE.test(startDate) || !CIVIL_DATE.test(endDate) || endDate < startDate) {
+    return undefined;
+  }
+  return { startDate, endDate };
 }
 
 export class LambdaVendorCapacityCommitmentSource implements VendorCapacityCommitmentSource {

@@ -1,4 +1,4 @@
-import { LambdaRequest } from "@api-hub/utils";
+import { LambdaRequest, UnauthorizedError } from "@api-hub/utils";
 
 import {
     StaffService,
@@ -50,6 +50,16 @@ export class StaffController {
 
     }
 
+
+    async handleGetStaffByUserId(
+        request: LambdaRequest
+    ) {
+        const userId = request.context.authContext?.userId;
+        if (!userId) {
+            throw new UnauthorizedError('Unauthorized');
+        }
+        return this.service.getStaffByUserId(userId);
+    }
 
 
     async handleUpdatevendorstaff(

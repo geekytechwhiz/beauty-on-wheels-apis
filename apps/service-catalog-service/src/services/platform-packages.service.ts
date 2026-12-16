@@ -526,6 +526,12 @@ export class PlatformPackagesService {
           `Capacity commitment ${commitmentId} is scoped to package ${scopedOfferingId}, not ${packageId}`,
         );
       }
+      const today = businessDay(this.now());
+      if (fact.window.endDate < today) {
+        throw new ConflictError(
+          `Capacity commitment ${commitmentId} ended on ${fact.window.endDate} and cannot open sales`,
+        );
+      }
     }
     const linkedVendors = new Set(facts.map((fact) => fact.vendorId));
     for (const vendorId of fulfilmentVendors) {
@@ -635,6 +641,16 @@ function salesVendorId(
   }
   const first = control.fulfilmentVendorIds?.[0];
   return typeof first === 'string' && first.trim() ? first.trim() : undefined;
+}
+
+/** Civil YYYY-MM-DD in the product business timezone (Asia/Kolkata). */
+function businessDay(iso: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
 }
 function toResponse(
   row:

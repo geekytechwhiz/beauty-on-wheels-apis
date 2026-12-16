@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
 import { LambdaRequest } from '@api-hub/utils';
 import {
   ConflictError,
@@ -267,6 +268,18 @@ export class StaffService {
       });
       throw error;
     }
+  }
+ async getStaffByUserId(userId: string): Promise<any> {
+    const trimmed = userId.trim();
+    
+     
+    const memberships = await this.repository.listMembershipsByUserId(trimmed);
+    const membership:any = memberships.find((item) => item.status === 'ACTIVE') ?? memberships[0];
+    if (!memberships) {
+      throw new NotFoundError('Staff member not found');
+    }
+   const { PK: _pk, SK: _sk, ...staff } = membership;
+   return staff;
   }
 
   async updatevendorstaff(request: LambdaRequest): Promise<Staff> {

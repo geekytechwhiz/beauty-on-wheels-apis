@@ -1,10 +1,11 @@
 /**
  * Browser origins allowed when CORS_ALLOWED_ORIGINS / ALLOWED_ORIGIN are unset.
- * Includes the deployed Lustro Luxe web app plus Expo and Vite local development.
+ * Includes Lustro Luxe, Carish Admin (S3 website), Expo Web, and Vite local/preview.
  */
 export const DEFAULT_CORS_ALLOWED_ORIGINS = [
   'https://lustroluxe.com',
   'https://www.lustroluxe.com',
+  'http://dev.carish.s3-website.ap-south-1.amazonaws.com',
   'http://localhost:8081',
   'http://127.0.0.1:8081',
   'http://localhost:3000',

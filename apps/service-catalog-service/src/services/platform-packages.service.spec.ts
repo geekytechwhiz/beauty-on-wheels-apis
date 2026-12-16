@@ -262,6 +262,7 @@ describe('PlatformPackagesService', () => {
         quantity: 10,
         holdsCapacity: false,
         scope: { label: 'Exterior wash' },
+        window: { startDate: '2025-12-01', endDate: '2026-01-31' },
       },
     ]);
     await expect(
@@ -306,6 +307,7 @@ describe('PlatformPackagesService', () => {
         quantity: 30,
         holdsCapacity: true,
         scope: { serviceScopeCode: 'service:CAR_WASH', label: 'Exterior wash' },
+        window: { startDate: '2025-12-01', endDate: '2026-01-31' },
       },
     ]);
     await expect(
@@ -321,6 +323,96 @@ describe('PlatformPackagesService', () => {
         ),
       ),
     ).rejects.toThrow(/missing offeringId/);
+  });
+
+  it('refuses sales enablement when commitment offeringId does not match the package', async () => {
+    repository.getPackage.mockResolvedValue({
+      PK: 'PLATFORM_PACKAGE#pkg_1',
+      SK: 'META',
+      entityType: 'PlatformPackage',
+      packageId: 'pkg_1',
+      ...packageBody,
+      status: 'published',
+      version: 1,
+      publishedVersion: 1,
+      createdAt: 'x',
+      updatedAt: 'x',
+      createdBy: 'admin-1',
+      updatedBy: 'admin-1',
+    });
+    repository.getSalesControl.mockResolvedValue(null);
+    directory.activeCommunityIds.mockResolvedValue(['community-1']);
+    coverage.activeCommunityIds.mockResolvedValue(['community-1']);
+    commitments.lookup.mockResolvedValue([
+      {
+        commitmentId: 'cmt-other-pkg',
+        vendorId: 'vendor-1',
+        communityId: 'community-1',
+        status: 'ACTIVE',
+        quantity: 30,
+        holdsCapacity: true,
+        scope: { offeringId: 'pkg_other', label: 'Exterior wash' },
+        window: { startDate: '2025-12-01', endDate: '2026-01-31' },
+      },
+    ]);
+    await expect(
+      service.updateSalesControl(
+        actorRequest(
+          {
+            enabled: true,
+            reason: 'Wrong package commitment',
+            fulfilmentVendorIds: ['vendor-1'],
+            capacityCommitmentIds: ['cmt-other-pkg'],
+          },
+          { packageId: 'pkg_1', communityId: 'community-1' },
+        ),
+      ),
+    ).rejects.toThrow(/scoped to package pkg_other, not pkg_1/);
+  });
+
+  it('refuses sales enablement when the commitment service window has ended', async () => {
+    repository.getPackage.mockResolvedValue({
+      PK: 'PLATFORM_PACKAGE#pkg_1',
+      SK: 'META',
+      entityType: 'PlatformPackage',
+      packageId: 'pkg_1',
+      ...packageBody,
+      status: 'published',
+      version: 1,
+      publishedVersion: 1,
+      createdAt: 'x',
+      updatedAt: 'x',
+      createdBy: 'admin-1',
+      updatedBy: 'admin-1',
+    });
+    repository.getSalesControl.mockResolvedValue(null);
+    directory.activeCommunityIds.mockResolvedValue(['community-1']);
+    coverage.activeCommunityIds.mockResolvedValue(['community-1']);
+    commitments.lookup.mockResolvedValue([
+      {
+        commitmentId: 'cmt-expired',
+        vendorId: 'vendor-1',
+        communityId: 'community-1',
+        status: 'ACTIVE',
+        quantity: 30,
+        holdsCapacity: true,
+        scope: { offeringId: 'pkg_1', label: 'Exterior wash' },
+        window: { startDate: '2025-11-01', endDate: '2025-12-15' },
+      },
+    ]);
+    await expect(
+      service.updateSalesControl(
+        actorRequest(
+          {
+            enabled: true,
+            reason: 'Expired window should fail',
+            fulfilmentVendorIds: ['vendor-1'],
+            capacityCommitmentIds: ['cmt-expired'],
+          },
+          { packageId: 'pkg_1', communityId: 'community-1' },
+        ),
+      ),
+    ).rejects.toThrow(/ended on 2025-12-15 and cannot open sales/);
   });
 
   it('opens sales only when community, coverage, and holding commitments align', async () => {
@@ -350,6 +442,7 @@ describe('PlatformPackagesService', () => {
         quantity: 30,
         holdsCapacity: true,
         scope: { offeringId: 'pkg_1', label: 'Exterior wash' },
+        window: { startDate: '2025-12-01', endDate: '2026-01-31' },
       },
     ]);
     const result = await service.updateSalesControl(

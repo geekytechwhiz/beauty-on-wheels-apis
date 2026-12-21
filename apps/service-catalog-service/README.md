@@ -90,7 +90,11 @@ Example create body:
 
 ## Marketplace discovery
 
-`GET /offerings` requires `communityId` and lists active, approved community mappings on GSI3 (`COMMUNITY#<communityId>`). There is no fallback to global GSI2 (`DISCOVERY#ALL` / `DISCOVERY#CATEGORY#…`) when the community query returns no rows. Missing or invalid `communityId` returns `400`. Only published/active offerings with an indexed community mapping are returned. The list response is a discovery page (`items`, `hasMore`, optional `nextCursor`) — not the full PACKAGE detail. Use `GET /offerings/{id}` for `includedServices`, `visitWindows`, vehicle-specific pricing, billing period, currency, publication/active state, and `communities` eligibility. Package detail does not require `branchId`. Community marketplace listing prefers an operational branch when one exists, but does not hide a valid community offering solely because `branchId` is absent or `branchOperational` is false.
+`GET /offerings` requires `communityId` and lists active, approved community mappings on GSI3 (`COMMUNITY#<communityId>` / `SERVICE#…`). There is no fallback to global GSI2 (`DISCOVERY#ALL` / `DISCOVERY#CATEGORY#…`) when the community query returns no rows. Missing or invalid `communityId` returns `400`. Only **published** offerings with an indexed community mapping (`active` + `approved` + `serviceActive`) are returned. Creating an offering that is visible under `GET /vendors/me/offerings` does **not** imply community marketplace visibility — assign communities (and approve them in stg/prd) after publish.
+
+Carish platform packages use a separate path: `GET /packages?communityId=` reads sparse GSI3 `PLATFORM_PACKAGE#…` sales-control rows. Admin must `PUT /admin/packages/{packageId}/sales-controls/{communityId}` with `enabled=true` (plus coverage and capacity commitments). Publish alone does not open community sales.
+
+The offerings list response is a discovery page (`items`, `hasMore`, optional `nextCursor`) — not the full PACKAGE detail. Use `GET /offerings/{id}` for `includedServices`, `visitWindows`, vehicle-specific pricing, billing period, currency, publication/active state, and `communities` eligibility. Package detail does not require `branchId`. Community marketplace listing prefers an operational branch when one exists, but does not hide a valid community offering solely because `branchId` is absent or `branchOperational` is false.
 
 ## Removed HTTP surfaces
 

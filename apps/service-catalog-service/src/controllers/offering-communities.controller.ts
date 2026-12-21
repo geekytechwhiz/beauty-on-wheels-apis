@@ -9,6 +9,7 @@ import {
   OfferingCommunitiesService,
 } from '../services/offering-communities.service';
 import { approvalActor } from '../utils/helpers/catalog-admin';
+import { assertCatalogVendorManager } from '../utils/helpers/catalog-vendor-manager';
 
 export class OfferingCommunitiesController {
   constructor(
@@ -16,28 +17,21 @@ export class OfferingCommunitiesController {
   ) {}
 
   async add(request: LambdaRequest) {
-    const offeringRequest = request.body  
-    const vendorId = offeringRequest?.vendorId;
-    const offeringId = offeringRequest?.offeringId;
-    if (!vendorId || !offeringId) {
-      throw new ValidationError('vendorId and offeringId are required');
-    }
+    const offeringId = requireOfferingId(request);
+    const vendorId = requireVendorId(
+      request.params?.vendorId ?? request.query?.vendorId,
+    );
+    await assertCatalogVendorManager(request, vendorId);
     const service = await this.communities.requireOwnedService(offeringId, vendorId);
-    const communityIds = offeringRequest?.communityIds;
-    if (!communityIds) {
-      throw new ValidationError('communityIds are required');
-    }
-    if (!Array.isArray(communityIds)) {
-      throw new ValidationError('communityIds must be an array');
-    }
-    if (communityIds.some((id) => typeof id !== 'string')) {
-      throw new ValidationError('communityIds must be an array of strings');
-    }
+    const communityIds = readCommunityIds(request.body);
     return { communities: await this.communities.addCommunities(service, communityIds) };
   }
 
   async setStatus(request: LambdaRequest) {
-    const vendorId = requireVendorId(request.params?.vendorId);
+    const vendorId = requireVendorId(
+      request.params?.vendorId ?? request.query?.vendorId,
+    );
+    await assertCatalogVendorManager(request, vendorId);
     const offeringId = requireOfferingId(request);
     const communityId = requirePath(request, 'communityId');
     const service = await this.communities.requireOwnedService(offeringId, vendorId);
@@ -64,7 +58,10 @@ export class OfferingCommunitiesController {
   }
 
   async remove(request: LambdaRequest) {
-    const vendorId = requireVendorId(request.params?.vendorId);
+    const vendorId = requireVendorId(
+      request.params?.vendorId ?? request.query?.vendorId,
+    );
+    await assertCatalogVendorManager(request, vendorId);
     const offeringId = requireOfferingId(request);
     const communityId = requirePath(request, 'communityId');
     const service = await this.communities.requireOwnedService(offeringId, vendorId);

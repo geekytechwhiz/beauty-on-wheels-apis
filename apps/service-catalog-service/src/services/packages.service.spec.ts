@@ -10,7 +10,10 @@ function request(body: unknown): LambdaRequest {
   return {
     body,
     params: {},
-    context: { userContext: { userId: 'admin-1', roles: ['catalog_admin'] } },
+    context: {
+      userContext: { userId: 'admin-1', roles: ['ADMIN'] },
+      authContext: { identityId: 'admin-1', roles: ['ADMIN'] },
+    },
   } as unknown as LambdaRequest;
 }
 

@@ -245,6 +245,14 @@ describe('OfferingCommunitiesService', () => {
         return serviceId === 'svc-1' ? service() : null;
       },
     };
+    const offerings = {
+      async findById() {
+        return null;
+      },
+      async listByVendor() {
+        return { items: [] as unknown[] };
+      },
+    };
     const coverage = { async activeCommunityIds() { return covered; } };
     const directory = {
       async activeCommunityIds(ids: readonly string[]) {
@@ -256,11 +264,12 @@ describe('OfferingCommunitiesService', () => {
     const serviceLayer = new OfferingCommunitiesService(
       communities as never,
       services as never,
+      offerings as never,
       directory,
       coverage,
       () => `2026-10-0${(clock += 1)}T00:00:00.000Z`,
     );
-    return { table, serviceLayer, services, coverage };
+    return { table, serviceLayer, services, coverage, offerings };
   }
 
   it('adds a missing community and leaves an existing inactive mapping inactive', async () => {

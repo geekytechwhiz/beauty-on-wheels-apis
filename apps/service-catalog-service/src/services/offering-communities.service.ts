@@ -45,8 +45,8 @@ import {
   getCatalogOfferingsRepository,
   CatalogOfferingsRepository,
 } from '../repositories/catalog-offerings.repository';
-import { paiseToRupees } from '../domain/catalog-validation';
-import { CatalogKeyBuilder } from '../utils/constants/catalog-key-builder';
+import { offeringAsServiceProjection } from '../domain/offering-as-service';
+import { assertVendorOwner } from '../domain/vendor-scope';
 import {
   OFFERING_COMMUNITY_APPROVAL,
   OFFERING_COMMUNITY_STATUS,
@@ -83,6 +83,7 @@ export class OfferingCommunitiesService {
   constructor(
     private readonly communities: OfferingCommunitiesRepository = getOfferingCommunitiesRepository(),
     private readonly services: ServicesRepository = getServicesRepository(),
+    private readonly offerings: CatalogOfferingsRepository = getCatalogOfferingsRepository(),
     private readonly directory: CommunityDirectorySource = getCommunityDirectorySource(),
     private readonly coverage: VendorCoverageSource = getVendorCoverageSource(),
     private readonly now: () => string = () => new Date().toISOString(),
@@ -266,10 +267,7 @@ export class OfferingCommunitiesService {
     actor: string,
   ): Promise<OfferingCommunityView> {
     const id = normalizeCommunityIds([communityId])[0];
-    const service = await this.services.findByServiceId(serviceId, true);
-    if (!service) {
-      throw new NotFoundError(`Service not found: ${serviceId}`);
-    }
+    const service = await this.resolveOfferingOrService(serviceId);
     const current = await this.communities.getMapping(service.serviceId, id, true);
     if (!current || current.vendorId !== service.vendorId) {
       throw new NotFoundError(`Community mapping not found: ${id}`);
@@ -345,49 +343,81 @@ export class OfferingCommunitiesService {
     let mappingsSkipped = communityIds.length - eligible.length;
     let legacyMissingApproval = 0;
     let legacyMarkedPending = 0;
+
+    const processCatalogItem = async (service: ServiceEntity): Promise<void> => {
+      if (service.active) {
+        activeServices += 1;
+      } else {
+        inactiveServices += 1;
+      }
+      const existing = await this.communities.listByService(service.serviceId, true);
+      const legacy = await this.fillMissingApproval(existing, dryRun, legacyApproval);
+      legacyMissingApproval += legacy.missing;
+      legacyMarkedPending += legacy.marked;
+      const staleActive = existing.filter(
+        (mapping) => mapping.serviceActive !== service.active,
+      );
+      if (staleActive.length > 0 && !dryRun) {
+        const timestamp = this.now();
+        try {
+          await this.communities.commitWrites(
+            staleActive.map((mapping) =>
+              versionedPut(nextServiceActive(mapping, service.active, timestamp))),
+          );
+        } catch (error) {
+          if (!(error instanceof ConditionalWriteConflictError)) {
+            throw error;
+          }
+        }
+      }
+      const known = new Set(existing.map((mapping) => mapping.communityId));
+      const missing = eligible.filter((communityId) => !known.has(communityId));
+      mappingsSkipped += eligible.length - missing.length;
+      if (missing.length === 0) {
+        return;
+      }
+      const timestamp = this.now();
+      const approvalStatus = initialApprovalStatus();
+      const puts = missing.map((communityId) => ({
+        item: buildOfferingCommunity({
+          service,
+          communityId,
+          status: service.active
+            ? OFFERING_COMMUNITY_STATUS.ACTIVE
+            : OFFERING_COMMUNITY_STATUS.INACTIVE,
+          approvalStatus,
+          now: timestamp,
+        }) as unknown as Record<string, unknown>,
+        condition: 'absent' as const,
+      }));
+      if (!dryRun) {
+        try {
+          await this.communities.commitWrites(puts);
+        } catch (error) {
+          if (!(error instanceof ConditionalWriteConflictError)) {
+            throw error;
+          }
+          mappingsSkipped += missing.length;
+          return;
+        }
+      }
+      mappingsCreated += missing.length;
+    };
+
     let lastEvaluatedKey: Record<string, unknown> | undefined;
     do {
       const page = await this.services.listByVendor(vendorId, { limit: 25, lastEvaluatedKey });
       for (const service of page.items) {
-        if (service.active) {
-          activeServices += 1;
-        } else {
-          inactiveServices += 1;
-        }
-        const existing = await this.communities.listByService(service.serviceId, true);
-        const legacy = await this.fillMissingApproval(existing, dryRun, legacyApproval);
-        legacyMissingApproval += legacy.missing;
-        legacyMarkedPending += legacy.marked;
-        const known = new Set(existing.map((mapping) => mapping.communityId));
-        const missing = eligible.filter((communityId) => !known.has(communityId));
-        mappingsSkipped += eligible.length - missing.length;
-        if (missing.length === 0) {
-          continue;
-        }
-        const timestamp = this.now();
-        const approvalStatus = initialApprovalStatus();
-        const puts = missing.map((communityId) => ({
-          item: buildOfferingCommunity({
-            service,
-            communityId,
-            status: service.active ? OFFERING_COMMUNITY_STATUS.ACTIVE : OFFERING_COMMUNITY_STATUS.INACTIVE,
-            approvalStatus,
-            now: timestamp,
-          }) as unknown as Record<string, unknown>,
-          condition: 'absent' as const,
-        }));
-        if (!dryRun) {
-          try {
-            await this.communities.commitWrites(puts);
-          } catch (error) {
-            if (!(error instanceof ConditionalWriteConflictError)) {
-              throw error;
-            }
-            mappingsSkipped += missing.length;
-            continue;
-          }
-        }
-        mappingsCreated += missing.length;
+        await processCatalogItem(service);
+      }
+      lastEvaluatedKey = page.lastEvaluatedKey;
+    } while (lastEvaluatedKey);
+
+    lastEvaluatedKey = undefined;
+    do {
+      const page = await this.offerings.listByVendor(vendorId, { limit: 25, lastEvaluatedKey });
+      for (const offering of page.items) {
+        await processCatalogItem(offeringAsServiceProjection(offering));
       }
       lastEvaluatedKey = page.lastEvaluatedKey;
     } while (lastEvaluatedKey);
@@ -395,23 +425,34 @@ export class OfferingCommunitiesService {
     let activeMappings = 0;
     let inactiveMappings = 0;
     if (!dryRun) {
+      const countMappings = async (serviceId: string): Promise<void> => {
+        const mappings = await this.communities.listByService(serviceId, true);
+        for (const mapping of mappings) {
+          if (
+            mapping.status === OFFERING_COMMUNITY_STATUS.ACTIVE
+            && mapping.serviceActive
+            && effectiveApprovalStatus(mapping) === OFFERING_COMMUNITY_APPROVAL.APPROVED
+            && mapping.GSI3PK
+          ) {
+            activeMappings += 1;
+          } else {
+            inactiveMappings += 1;
+          }
+        }
+      };
       lastEvaluatedKey = undefined;
       do {
         const page = await this.services.listByVendor(vendorId, { limit: 25, lastEvaluatedKey });
         for (const service of page.items) {
-          const mappings = await this.communities.listByService(service.serviceId, true);
-          for (const mapping of mappings) {
-            if (
-              mapping.status === OFFERING_COMMUNITY_STATUS.ACTIVE
-              && mapping.serviceActive
-              && effectiveApprovalStatus(mapping) === OFFERING_COMMUNITY_APPROVAL.APPROVED
-              && mapping.GSI3PK
-            ) {
-              activeMappings += 1;
-            } else {
-              inactiveMappings += 1;
-            }
-          }
+          await countMappings(service.serviceId);
+        }
+        lastEvaluatedKey = page.lastEvaluatedKey;
+      } while (lastEvaluatedKey);
+      lastEvaluatedKey = undefined;
+      do {
+        const page = await this.offerings.listByVendor(vendorId, { limit: 25, lastEvaluatedKey });
+        for (const offering of page.items) {
+          await countMappings(offering.offeringId);
         }
         lastEvaluatedKey = page.lastEvaluatedKey;
       } while (lastEvaluatedKey);
@@ -467,9 +508,23 @@ export class OfferingCommunitiesService {
     serviceId: string,
     vendorId: string,
   ): Promise<ServiceEntity> {
-    const service = await this.services.findByServiceId(serviceId, true);
-    if (!service || service.vendorId !== vendorId) {
-      throw new NotFoundError(`Service not found: ${serviceId}`);
+    const service = await this.resolveOfferingOrService(serviceId);
+    assertVendorOwner(service.vendorId, vendorId, 'Service', serviceId);
+    return service;
+  }
+
+  /**
+   * Modern PACKAGE offerings live under OFFERING#…; legacy one-time services
+   * still use SERVICE_LOOKUP. Community APIs accept either id.
+   */
+  private async resolveOfferingOrService(id: string): Promise<ServiceEntity> {
+    const offering = await this.offerings.findById(id, true);
+    if (offering) {
+      return offeringAsServiceProjection(offering);
+    }
+    const service = await this.services.findByServiceId(id, true);
+    if (!service) {
+      throw new NotFoundError(`Service not found: ${id}`);
     }
     return service;
   }

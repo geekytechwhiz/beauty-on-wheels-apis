@@ -1,4 +1,12 @@
-import { ConflictError, EntityIdGenerator, LambdaRequest, NotFoundError, ValidationError } from '@api-hub/utils';
+import {
+  BaseError,
+  ConditionalWriteConflictError,
+  ConflictError,
+  EntityIdGenerator,
+  LambdaRequest,
+  NotFoundError,
+  ValidationError,
+} from '@api-hub/utils';
 import { createLogger } from '@api-hub/observability';
 
 import {
@@ -34,6 +42,7 @@ import {
   validatePlatformPackagePatch,
   validateSalesControl,
 } from '../schemas/platform-packages.schema';
+import { CatalogKeyBuilder } from '../utils/constants/catalog-key-builder';
 
 const salesLogger = createLogger({ service: 'platform-packages', redactPII: true });
 const SALES_PACKAGE_CAP = 200;
@@ -226,21 +235,17 @@ export class PlatformPackagesService {
   }
 
   async updateSalesControl(request: LambdaRequest) {
-    // assertCatalogAdmin(request);
+    assertCatalogAdmin(request);
     const packageId = id(request, 'packageId');
     const communityId = id(request, 'communityId');
     const input = validateSalesControl(request);
     const packageRow = await this.requirePackage(packageId);
     const actor = approvalActor(request);
     const current = await this.packages.getSalesControl(packageId, communityId);
-    // if (current && input.expectedVersion !== current.version)
-    //   throw new ConflictError(
-    //     'Sales-control version conflict. Refresh and retry.',
-    //   );
-    // if (!current && input.expectedVersion !== undefined)
-    //   throw new ConflictError(
-    //     'Sales-control version conflict. Refresh and retry.',
-    //   );
+    if (current && input.expectedVersion !== current.version)
+      throw salesVersionConflict();
+    if (!current && input.expectedVersion !== undefined)
+      throw salesVersionConflict();
     if (input.enabled) {
       await this.assertSalesPrerequisites(packageId, communityId, input);
     }
@@ -248,7 +253,7 @@ export class PlatformPackagesService {
     const vendorId = input.fulfilmentVendorIds[0];
     const sales: PlatformPackageSalesControl = {
       PK: packageRow.PK,
-      SK: `SALES#${communityId}`,
+      SK: CatalogKeyBuilder.platformPackageSalesSk(communityId),
       entityType: 'PlatformPackageSalesControl',
       packageId,
       categoryId: packageRow.categoryId,
@@ -267,12 +272,20 @@ export class PlatformPackagesService {
       updatedBy: actor,
       ...(input.enabled
         ? {
-            GSI3PK: `COMMUNITY#${communityId}`,
-            GSI3SK: `PLATFORM_PACKAGE#${packageRow.categoryId}#${packageId}`,
+            GSI3PK: CatalogKeyBuilder.communityGsi3Pk(communityId),
+            GSI3SK: CatalogKeyBuilder.platformPackageCommunityGsi3Sk(
+              packageRow.categoryId,
+              packageId,
+            ),
           }
         : {}),
     };
-    await this.packages.saveSalesControl(sales, current?.version);
+    try {
+      await this.packages.saveSalesControl(sales, current?.version);
+    } catch (error) {
+      if (error instanceof ConditionalWriteConflictError) throw salesVersionConflict();
+      throw error;
+    }
     return toSalesResponse(sales);
   }
 
@@ -368,7 +381,7 @@ export class PlatformPackagesService {
     const now = this.now();
     const rows = await Promise.all(
       controls
-        .filter((item) => effective(item, now))
+        .filter((item) => item.enabled === true && effective(item, now))
         .map(async (control) => {
           const vendorId = salesVendorId(control);
           if (!vendorId) return null;
@@ -482,12 +495,12 @@ export class PlatformPackagesService {
   ) {
     const active = await this.directory.activeCommunityIds([communityId]);
     if (!active.includes(communityId))
-      throw new ConflictError(`Community is not active: ${communityId}`);
+      throw salesPrerequisiteFailed(`Community is not active: ${communityId}`);
     const fulfilmentVendors = new Set(input.fulfilmentVendorIds);
     for (const vendorId of fulfilmentVendors) {
       const communities = await this.coverage.activeCommunityIds(vendorId);
       if (!communities.includes(communityId))
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Vendor ${vendorId} has no approved community coverage`,
         );
     }
@@ -496,39 +509,39 @@ export class PlatformPackagesService {
     for (const commitmentId of input.capacityCommitmentIds) {
       const fact = byId.get(commitmentId);
       if (!fact) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Capacity commitment not found: ${commitmentId}`,
         );
       }
       if (!fact.holdsCapacity) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Capacity commitment ${commitmentId} is ${fact.status} and cannot open sales`,
         );
       }
       if (fact.communityId !== communityId) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Capacity commitment ${commitmentId} covers community ${fact.communityId}, not ${communityId}`,
         );
       }
       if (!fulfilmentVendors.has(fact.vendorId)) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Capacity commitment ${commitmentId} belongs to vendor ${fact.vendorId}, which is not in fulfilmentVendorIds`,
         );
       }
       const scopedOfferingId = fact.scope.offeringId?.trim();
       if (!scopedOfferingId) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Capacity commitment ${commitmentId} is missing offeringId and cannot open sales until migrated`,
         );
       }
       if (scopedOfferingId !== packageId) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Capacity commitment ${commitmentId} is scoped to package ${scopedOfferingId}, not ${packageId}`,
         );
       }
       const today = businessDay(this.now());
       if (fact.window.endDate < today) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Capacity commitment ${commitmentId} ended on ${fact.window.endDate} and cannot open sales`,
         );
       }
@@ -536,7 +549,7 @@ export class PlatformPackagesService {
     const linkedVendors = new Set(facts.map((fact) => fact.vendorId));
     for (const vendorId of fulfilmentVendors) {
       if (!linkedVendors.has(vendorId)) {
-        throw new ConflictError(
+        throw salesPrerequisiteFailed(
           `Fulfilment vendor ${vendorId} has no linked capacity commitment for this sales control`,
         );
       }
@@ -724,6 +737,22 @@ function toResponse(
     includedServices,
     vehiclePricing,
   };
+}
+/** Stale expectedVersion only; clients reload and retry on this code. */
+function salesVersionConflict() {
+  return new BaseError(
+    'Sales-control version conflict. Refresh and retry.',
+    409,
+    'VERSION_CONFLICT',
+    undefined,
+    { retryable: false },
+  );
+}
+/** Business-rule rejection; reloading does not help, the operator must change the input. */
+function salesPrerequisiteFailed(message: string) {
+  return new BaseError(message, 409, 'SALES_PREREQUISITE_FAILED', undefined, {
+    retryable: false,
+  });
 }
 function toSalesResponse(row: PlatformPackageSalesControl) {
   const {

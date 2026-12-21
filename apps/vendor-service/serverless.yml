@@ -8380,7 +8380,15 @@ functions:
   lookupCapacityCommitments:
     handler: src/handlers/internal.lookupCapacityCommitments
     description: Internal IAM invoke for capacity commitment facts used by Catalog sales-control enablement. No HTTP route.
-
+    events:
+      - http:
+          path: /internal/capacity-commitments
+          method: post
+          cors: ${self:custom.httpCors}
+          # authorizer: ${self:custom.securedAuthorizer}
+          summary: "Lookup capacity commitments"
+          description: "Lookup capacity commitments"
+          swaggerTags:
   getPricingConfiguration:
     handler: src/handlers/internal.getPricingConfiguration
     description: Internal IAM invoke for vendor pricing configuration and versions. No HTTP route.

@@ -22,14 +22,13 @@ import {
   type OfferingLifecycleStatus,
 } from '../domain/offering-lifecycle';
 import { assertVendorOwner } from '../domain/vendor-scope';
-import { paiseToRupees } from '../domain/catalog-validation';
+import { offeringAsServiceProjection } from '../domain/offering-as-service';
 import { persistDiscoveryFacts } from '../discovery/persist-discovery-facts';
 import {
   getDiscoveryFactsSource,
   type DiscoveryFactsSource,
 } from '../integrations/vendor-discovery-facts';
 import { resolveCallerVendor } from '../integrations/vendor-self';
-import { assertCatalogAdmin } from '../utils/helpers/catalog-admin';
 import {
   CatalogOfferingsRepository,
   getCatalogOfferingsRepository,
@@ -147,13 +146,12 @@ export class CatalogOfferingsService {
   ) {}
 
   async create(request: LambdaRequest): Promise<OfferingApiResponse> {
-    assertCatalogAdmin(request);
     const caller = await resolveCallerVendor(request);
     const body = validateCreateOffering(request);
 
-    // if (body.vendorId !== caller.vendorId) { // TODO: Uncomment this when we have a way to authenticate the caller
-    //   throw new ForbiddenError('Not authorized to create offerings for this vendor');
-    // }
+    if (body.vendorId !== caller.vendorId) {
+      throw new ForbiddenError('Not authorized to create offerings for this vendor');
+    }
 
     await this.assertCategoryActive(body.categoryId);
     await this.assertCategories(body.includedServices);
@@ -199,7 +197,8 @@ export class CatalogOfferingsService {
       status: entity.status,
     });
 
-    return mapOffering(entity);
+    const communities = await this.communities.listViews(offeringId, true);
+    return mapOffering(entity, communities);
   }
 
   async getById(request: LambdaRequest): Promise<OfferingApiResponse> {
@@ -224,7 +223,6 @@ export class CatalogOfferingsService {
   }
 
   async patch(request: LambdaRequest): Promise<OfferingApiResponse> {
-    assertCatalogAdmin(request);
     const offeringId = requiredParam(request, 'offeringId');
     const caller = await resolveCallerVendor(request);
     const body = validatePatchOffering(request);
@@ -267,6 +265,9 @@ export class CatalogOfferingsService {
       throw error;
     }
 
+    if (existing.active !== updated.active) {
+      await this.communities.syncServiceActive(offeringAsServiceProjection(updated));
+    }
     await this.syncDiscovery(updated);
 
     this.logger.info({
@@ -277,11 +278,11 @@ export class CatalogOfferingsService {
       status: updated.status,
     });
 
-    return mapOffering(updated);
+    const communities = await this.communities.listViews(offeringId, true);
+    return mapOffering(updated, communities);
   }
 
   async archive(request: LambdaRequest): Promise<{ offeringId: string; status: string }> {
-    assertCatalogAdmin(request);
     const offeringId = requiredParam(request, 'offeringId');
     const caller = await resolveCallerVendor(request);
     const existing = await this.requireOwnedOffering(offeringId, caller.vendorId);
@@ -307,6 +308,9 @@ export class CatalogOfferingsService {
       throw error;
     }
 
+    if (existing.active !== archived.active) {
+      await this.communities.syncServiceActive(offeringAsServiceProjection(archived));
+    }
     await this.syncDiscovery(archived);
 
     this.logger.info({
@@ -336,7 +340,7 @@ export class CatalogOfferingsService {
       lastEvaluatedKey,
     });
 
-    const items = page.items.map(mapOffering);
+    const items = page.items.map((item) => mapOffering(item));
     return {
       items,
       total: items.length,
@@ -588,34 +592,6 @@ function mergeOffering(
     LSI2SK: CatalogKeyBuilder.lsi2sk(active),
     LSI5SK: CatalogKeyBuilder.lsi5sk(durationMinutes),
     updatedAt: now,
-  };
-}
-
-/** Discovery/pricing helpers expect ServiceEntity-shaped prices in major units. */
-function offeringAsServiceProjection(offering: OfferingEntity): ServiceEntity {
-  const vehiclePricing = offering.vehiclePricing.map((entry) => ({
-    vehicleType: entry.vehicleType,
-    price: paiseToRupees(entry.price),
-    durationMinutes: entry.durationMinutes,
-  }));
-  return {
-    PK: CatalogKeyBuilder.categoryPk(offering.categoryId),
-    SK: CatalogKeyBuilder.serviceSk(offering.offeringId),
-    entityType: 'SERVICE',
-    vendorId: offering.vendorId,
-    categoryId: offering.categoryId,
-    serviceId: offering.offeringId,
-    name: offering.name,
-    description: offering.description,
-    vehiclePricing,
-    durationMinutes: offering.durationMinutes,
-    vehicleTypes: [...offering.vehicleTypes],
-    basePrice: paiseToRupees(offering.basePrice),
-    displayOrder: offering.displayOrder,
-    active: offering.active,
-    version: offering.version,
-    createdAt: offering.createdAt,
-    updatedAt: offering.updatedAt,
   };
 }
 

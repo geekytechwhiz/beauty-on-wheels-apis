@@ -2,7 +2,7 @@ import { PlatformPackagesService } from './platform-packages.service';
 
 const actorRequest = (body: unknown, params: Record<string, string> = {}) => ({
   body, params,
-  context: { userContext: { userId: 'admin-1', roles: ['platform_admin'] }, authContext: { identityId: 'admin-1', roles: ['platform_admin'] } },
+  context: { userContext: { userId: 'admin-1', roles: ['ADMIN'] }, authContext: { identityId: 'admin-1', roles: ['ADMIN'] } },
 }) as any;
 
 const categoryId = 'fdd72eb1-2647-4b0a-b9df-347f96317e5d';
@@ -477,6 +477,68 @@ describe('PlatformPackagesService', () => {
       }),
       undefined,
     );
+  });
+
+  it('removes sparse GSI3 keys when sales is disabled for a community', async () => {
+    repository.getPackage.mockResolvedValue({
+      PK: 'PLATFORM_PACKAGE#pkg_1',
+      SK: 'META',
+      entityType: 'PlatformPackage',
+      packageId: 'pkg_1',
+      ...packageBody,
+      status: 'published',
+      version: 1,
+      publishedVersion: 1,
+      createdAt: 'x',
+      updatedAt: 'x',
+      createdBy: 'admin-1',
+      updatedBy: 'admin-1',
+    });
+    repository.getSalesControl.mockResolvedValue({
+      PK: 'PLATFORM_PACKAGE#pkg_1',
+      SK: 'SALES#community-1',
+      entityType: 'PlatformPackageSalesControl',
+      packageId: 'pkg_1',
+      categoryId,
+      communityId: 'community-1',
+      enabled: true,
+      reason: 'was open',
+      vendorId: 'vendor-1',
+      fulfilmentVendorIds: ['vendor-1'],
+      capacityCommitmentIds: ['cmt-1'],
+      version: 1,
+      createdAt: 'x',
+      createdBy: 'admin-1',
+      updatedAt: 'x',
+      updatedBy: 'admin-1',
+      GSI3PK: 'COMMUNITY#community-1',
+      GSI3SK: `PLATFORM_PACKAGE#${categoryId}#pkg_1`,
+    });
+
+    await service.updateSalesControl(
+      actorRequest(
+        {
+          enabled: false,
+          reason: 'Paused for the community',
+          fulfilmentVendorIds: ['vendor-1'],
+          capacityCommitmentIds: ['cmt-1'],
+          expectedVersion: 1,
+        },
+        { packageId: 'pkg_1', communityId: 'community-1' },
+      ),
+    );
+
+    expect(repository.saveSalesControl).toHaveBeenCalledWith(
+      expect.not.objectContaining({
+        GSI3PK: expect.anything(),
+        GSI3SK: expect.anything(),
+      }),
+      1,
+    );
+    const saved = repository.saveSalesControl.mock.calls[0][0];
+    expect(saved.enabled).toBe(false);
+    expect(saved.GSI3PK).toBeUndefined();
+    expect(saved.GSI3SK).toBeUndefined();
   });
 
   it('returns vendorId on community package discovery from the sales-control GSI3 row', async () => {

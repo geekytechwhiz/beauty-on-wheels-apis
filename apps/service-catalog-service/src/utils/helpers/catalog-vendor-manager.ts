@@ -19,6 +19,11 @@ export async function assertCatalogVendorManager(
 ): Promise<{ userId: string; vendorId: string }> {
   const requestedVendorId = vendorId.trim();
   const caller = await resolveCallerVendor(request);
-   
+  if (caller.vendorId !== requestedVendorId) {
+    throw new ForbiddenError('Not authorized for this vendor');
+  }
+  if (caller.role !== 'owner') {
+    throw new ForbiddenError('Vendor manager access is required');
+  }
   return { userId: actorId(request), vendorId: requestedVendorId };
 }

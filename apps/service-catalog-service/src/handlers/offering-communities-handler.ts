@@ -13,8 +13,7 @@ function assertAuthenticated(request: LambdaRequest): void {
     || request.context.userContext?.identityId
     || request.context.userContext?.userId;
   if (!identity) {
-    // throw new UnauthorizedError('Unauthorized');
-    return;
+    throw new UnauthorizedError('Unauthorized');
   }
 }
 

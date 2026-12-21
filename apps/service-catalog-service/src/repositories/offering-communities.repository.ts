@@ -76,16 +76,16 @@ export class OfferingCommunitiesRepository extends BaseRepository {
     exclusiveStartKey?: Record<string, unknown>;
     vendorId?: string;
   }): Promise<CommunityIndexPage> {
-    const names: Record<string, string> = { '#pk': 'GSI3PK' };
+    // Always bound GSI3SK to SERVICE# so PLATFORM_PACKAGE# sales-control rows
+    // on the same community partition never pad the offerings page.
+    const names: Record<string, string> = { '#pk': 'GSI3PK', '#sk': 'GSI3SK' };
     const values: Record<string, unknown> = {
       ':pk': CatalogKeyBuilder.communityGsi3Pk(input.communityId),
+      ':prefix': input.categoryId
+        ? CatalogKeyBuilder.communityGsi3CategoryPrefix(input.categoryId)
+        : CatalogKeyBuilder.vendorServicePrefix(),
     };
-    let keyCondition = '#pk = :pk';
-    if (input.categoryId) {
-      names['#sk'] = 'GSI3SK';
-      values[':prefix'] = CatalogKeyBuilder.communityGsi3CategoryPrefix(input.categoryId);
-      keyCondition += ' AND begins_with(#sk, :prefix)';
-    }
+    const keyCondition = '#pk = :pk AND begins_with(#sk, :prefix)';
     if (input.vendorId) {
       names['#vendorId'] = 'vendorId';
       values[':vendorId'] = input.vendorId;

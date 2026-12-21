@@ -46,13 +46,19 @@ const createBody = {
   status: 'draft',
 };
 
-function request(body: unknown, roles: string[] = ['catalog_admin']): LambdaRequest {
+function request(
+  body: unknown,
+  options: { roles?: string[]; params?: Record<string, string> } = {},
+): LambdaRequest {
+  const roles = options.roles ?? ['VENDOR'];
   return {
     body,
+    params: options.params ?? {},
     event: { headers: { Authorization: 'Bearer token' } },
     context: {
       correlationId: 'corr-1',
-      userContext: { userId: 'admin-1', roles },
+      userContext: { userId: 'vendor-user-1', roles },
+      authContext: { identityId: 'vendor-user-1', roles },
     },
   } as unknown as LambdaRequest;
 }
@@ -61,6 +67,8 @@ describe('CatalogOfferingsService.create', () => {
   const offerings = {
     createOffering: jest.fn(),
     findByName: jest.fn(),
+    findById: jest.fn(),
+    updateOffering: jest.fn(),
   };
   const categories = {
     findById: jest.fn(),
@@ -75,6 +83,8 @@ describe('CatalogOfferingsService.create', () => {
   const packages = {};
   const communities = {
     addCommunities: jest.fn(),
+    syncServiceActive: jest.fn(),
+    listViews: jest.fn().mockResolvedValue([]),
   };
 
   const service = new CatalogOfferingsService(
@@ -97,6 +107,7 @@ describe('CatalogOfferingsService.create', () => {
     services.getPriceDiscoveryState.mockResolvedValue(null);
     services.listDiscoveryPointers.mockResolvedValue([]);
     services.replaceDiscovery.mockResolvedValue(undefined);
+    communities.listViews.mockResolvedValue([]);
   });
 
   it('persists submitted vendorId and categoryId when the caller is authorized', async () => {
@@ -122,19 +133,92 @@ describe('CatalogOfferingsService.create', () => {
     ]);
   });
 
-  it('rejects vendor callers without catalog admin access', async () => {
-    resolveCaller.mockResolvedValue({ vendorId: 'vend_demo_001', role: 'owner' });
+  it('rejects creating an offering for another vendor', async () => {
+    resolveCaller.mockResolvedValue({ vendorId: 'other-vendor', role: 'owner' });
 
-    await expect(service.create(request(createBody, ['owner']))).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.create(request(createBody))).rejects.toBeInstanceOf(ForbiddenError);
     expect(offerings.createOffering).not.toHaveBeenCalled();
   });
 
   it('rejects unauthenticated catalog writes', async () => {
+    resolveCaller.mockRejectedValue(new UnauthorizedError('Unauthorized'));
     await expect(service.create({
       body: createBody,
       event: { headers: { Authorization: 'Bearer token' } },
       context: {},
     } as unknown as LambdaRequest)).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('assigns communities and indexes GSI3 keys when published with auto-approve', async () => {
+    const previous = process.env.COMMUNITY_OFFERING_AUTO_APPROVE;
+    process.env.COMMUNITY_OFFERING_AUTO_APPROVE = 'true';
+    communities.addCommunities.mockResolvedValue([
+      { communityId: 'community-1', status: 'active', approvalStatus: 'approved', version: 1 },
+    ]);
+
+    try {
+      await service.create(request({
+        ...createBody,
+        status: 'published',
+        communityIds: ['community-1'],
+      }));
+      expect(communities.addCommunities).toHaveBeenCalledWith(
+        expect.objectContaining({
+          serviceId: expect.any(String),
+          vendorId: 'vend_demo_001',
+          active: true,
+        }),
+        ['community-1'],
+      );
+    } finally {
+      if (previous === undefined) {
+        delete process.env.COMMUNITY_OFFERING_AUTO_APPROVE;
+      } else {
+        process.env.COMMUNITY_OFFERING_AUTO_APPROVE = previous;
+      }
+    }
+  });
+
+  it('syncs community index serviceActive when an offering is published', async () => {
+    const existing = {
+      PK: 'OFFERING#off_1',
+      SK: 'META',
+      entityType: 'OFFERING',
+      offeringId: 'off_1',
+      offeringType: 'PACKAGE',
+      vendorId: 'vend_demo_001',
+      categoryId: 'cat_wash',
+      name: 'Premium monthly wash',
+      billingPeriod: 'monthly',
+      currency: 'INR',
+      vehiclePricing: createBody.vehiclePricing,
+      vehicleTypes: ['HATCHBACK'],
+      basePrice: 149900,
+      durationMinutes: 45,
+      includedServices: createBody.includedServices,
+      visitWindows: createBody.visitWindows,
+      status: 'draft',
+      active: false,
+      version: 1,
+      displayOrder: 0,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    };
+    offerings.findById.mockResolvedValue(existing);
+    offerings.updateOffering.mockResolvedValue(undefined);
+    communities.syncServiceActive.mockResolvedValue(undefined);
+
+    await service.patch(request(
+      { status: 'published', expectedVersion: 1 },
+      { params: { offeringId: 'off_1' } },
+    ));
+
+    expect(communities.syncServiceActive).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serviceId: 'off_1',
+        active: true,
+      }),
+    );
   });
 
   it('rejects when the top-level categoryId does not exist', async () => {

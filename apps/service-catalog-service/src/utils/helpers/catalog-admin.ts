@@ -15,11 +15,11 @@ export function isCatalogAdmin(request: LambdaRequest): boolean {
 }
 
 export function assertCatalogAdmin(request: LambdaRequest): void {
-  // const caller = access(request);
-  // assertAuthenticated(caller);
-  // if (!isPlatformAdminRole(caller.roles)) {
-  //   throw new ForbiddenError('Catalog administrator access is required');
-  // }
+  const caller = access(request);
+  assertAuthenticated(caller);
+  if (!isPlatformAdminRole(caller.roles)) {
+    throw new ForbiddenError('Catalog administrator access is required');
+  }
 }
 
 /**
@@ -34,7 +34,11 @@ export function assertOfferingApprovalAdmin(request: LambdaRequest): void {
 }
 
 function values(value: unknown): string[] {
-  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === 'string' && item.trim()).map((item) => item.trim());
+  if (Array.isArray(value)) {
+    return value
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => item.trim());
+  }
   return typeof value === 'string' && value.trim() ? [value.trim()] : [];
 }
 

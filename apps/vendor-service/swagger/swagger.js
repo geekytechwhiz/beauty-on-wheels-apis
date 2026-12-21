@@ -3666,6 +3666,26 @@
         }
       }
     },
+    "/internal/capacity-commitments": {
+      "post": {
+        "summary": "Lookup capacity commitments",
+        "description": "Lookup capacity commitments",
+        "tags": null,
+        "operationId": "lookupCapacityCommitments.post./internal/capacity-commitments",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
     "/vendors/{vendorId}/capacity-change-requests": {
       "post": {
         "summary": "Request a capacity change",

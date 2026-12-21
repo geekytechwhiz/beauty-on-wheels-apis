@@ -48,7 +48,11 @@ function adminRequest(body: unknown): LambdaRequest {
     context: {
       userContext: {
         userId: 'admin-1',
-        roles: ['catalog_admin'],
+        roles: ['ADMIN'],
+      },
+      authContext: {
+        identityId: 'admin-1',
+        roles: ['ADMIN'],
       },
     },
   } as unknown as LambdaRequest;

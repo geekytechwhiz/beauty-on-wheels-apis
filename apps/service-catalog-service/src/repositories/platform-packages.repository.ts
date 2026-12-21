@@ -153,12 +153,31 @@ export class PlatformPackagesRepository extends BaseRepository {
     return this.queryAll<PlatformPackageSalesControl>({ TableName: TABLE(), KeyConditionExpression: '#pk = :pk AND begins_with(#sk, :prefix)', ExpressionAttributeNames: { '#pk': 'PK', '#sk': 'SK' }, ExpressionAttributeValues: { ':pk': CatalogKeyBuilder.platformPackagePk(packageId), ':prefix': CatalogKeyBuilder.platformPackageSalesPrefix() } });
   }
 
-  async listEnabledForCommunity(communityId: string, categoryId?: string): Promise<PlatformPackageSalesControl[]> {
-    return this.queryAll<PlatformPackageSalesControl>({
-      TableName: TABLE(), IndexName: 'GSI3', KeyConditionExpression: '#pk = :pk AND begins_with(#sk, :prefix)',
-      ExpressionAttributeNames: { '#pk': 'GSI3PK', '#sk': 'GSI3SK' },
-      ExpressionAttributeValues: { ':pk': CatalogKeyBuilder.communityGsi3Pk(communityId), ':prefix': CatalogKeyBuilder.platformPackageCommunityGsi3Prefix(categoryId) },
-    });
+  async listEnabledForCommunity(communityId: string, categoryId?: string | null): Promise<PlatformPackageSalesControl[]> {
+    const pk = CatalogKeyBuilder.communityGsi3Pk(communityId);
+    const items = await this.queryAll<PlatformPackageSalesControl>(
+      categoryId
+        ? {
+            TableName: TABLE(),
+            IndexName: 'GSI3',
+            KeyConditionExpression: '#pk = :pk AND begins_with(#sk, :prefix)',
+            ExpressionAttributeNames: { '#pk': 'GSI3PK', '#sk': 'GSI3SK' },
+            ExpressionAttributeValues: {
+              ':pk': pk,
+              ':prefix': CatalogKeyBuilder.platformPackageCommunityGsi3Prefix(categoryId),
+            },
+          }
+        : {
+            TableName: TABLE(),
+            IndexName: 'GSI3',
+            KeyConditionExpression: '#pk = :pk',
+            ExpressionAttributeNames: { '#pk': 'GSI3PK' },
+            ExpressionAttributeValues: { ':pk': pk },
+          },
+    );
+    return items.filter(
+      (item) => item.entityType === 'PlatformPackageSalesControl' && item.enabled === true,
+    );
   }
 
   async saveSalesControl(record: PlatformPackageSalesControl, expectedVersion?: number): Promise<void> {

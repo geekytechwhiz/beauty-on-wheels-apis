@@ -114,9 +114,10 @@ export class CommunitiesService {
     const userId = assertAdminAccess(request);
     const vendorId = getVendorId(request);
     const body = request.body as ReplaceVendorCommunitiesRequest;
-    const communities:any = body.communityIds?.map((id) => ( {values: {communityId: id, communityName: ''}})) ?? [];
-    const communityIds = uniqueCommunities(communities)?.map((item) => item.communityId) ?? [];
-    return this.writeAssignments(vendorId, userId, communityIds.map((id) => ({communityId: id, communityName: ''})), 'replace');
+    const communities = uniqueCommunities(
+      (body.communityIds ?? []).map((id) => ({ communityId: id, communityName: '' })),
+    );
+    return this.writeAssignments(vendorId, userId, communities, 'replace');
   }
 
   async addvendorcommunity(
@@ -130,8 +131,10 @@ export class CommunitiesService {
     if (existing.some((item) => item.communityId === communityId)) {
       return { data: existing.map((item) => CommunitiesMapper.toDomain(item)) };
     }
-    const communities = existing.map((item) => ({communityId: item.communityId, communityName: item.communityName}));
-   
+    const communities = [
+      ...existing.map((item) => ({ communityId: item.communityId, communityName: item.communityName ?? '' })),
+      { communityId, communityName: '' },
+    ];
     const uniqueCommunityObjects = uniqueCommunities(communities);
     return this.writeAssignments(
       vendorId,
@@ -220,10 +223,11 @@ export class CommunitiesService {
     if (!body.expectedUpdatedAt || body.expectedUpdatedAt !== vendor.updatedAt) {
       throw new ConflictError('Vendor community assignment conflict');
     }
-    const communities:any = body.communityIds?.map((id) => ( {values: {communityId: id, communityName: ''}})) ?? [];
-    const communityIds = uniqueCommunities(communities)?.map((item) => item.communityId) ?? [];
-    await this.assertActiveDirectoryCommunities(communityIds);
-    await this.writeAssignments(vendorId, userId, communityIds.map((id) => ({communityId: id, communityName:   ''})), 'replace', body.expectedUpdatedAt);
+    const communities = uniqueCommunities(
+      (body.communityIds ?? []).map((id) => ({ communityId: id, communityName: '' })),
+    );
+    await this.assertActiveDirectoryCommunities(communities.map((item) => item.communityId));
+    await this.writeAssignments(vendorId, userId, communities, 'replace', body.expectedUpdatedAt);
     const saved = await this.requireVendor(vendorId);
     return { data: await this.presentCoverage(saved) };
   }

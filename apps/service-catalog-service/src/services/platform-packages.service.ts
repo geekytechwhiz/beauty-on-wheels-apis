@@ -1,3 +1,5 @@
+/* eslint-disable mvrx/enforce-platform-logger */
+/* eslint-disable no-console */
 import {
   BaseError,
   ConditionalWriteConflictError,
@@ -381,11 +383,18 @@ export class PlatformPackagesService {
     const now = this.now();
     const rows = await Promise.all(
       controls
-        .filter((item) => item.enabled === true && effective(item, now))
+        .filter((item) => item.enabled === true )
+        // .filter((item) => item.enabled === true && effective(item, now))
         .map(async (control) => {
           const vendorId = salesVendorId(control);
           if (!vendorId) return null;
           const current = await this.packages.getPackage(control.packageId);
+                   console.log(
+                     'salesVendorId vendorId, current',  
+                     current,
+                   );
+
+ 
           if (
             !current ||
             current.status === 'archived' ||

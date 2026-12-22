@@ -794,6 +794,46 @@ describe('SoldCapacityService', () => {
       ).rejects.toMatchObject({ code: 'CAPACITY_UNAVAILABLE' });
     });
 
+    it('6b: rejection error names the failing criterion instead of a generic slots message', async () => {
+      repository.listCommitments.mockResolvedValue([weekendCommitment]);
+
+      const error = await service.holdPlanCapacity({
+        vendorId: 'vendor-1',
+        communityId: 'com-1',
+        offeringId: 'pkg_car_wash',
+        demandQuantity: 10,
+        planId: 'plan_weekday',
+        expiresAt: '2026-05-01T01:00:00.000Z',
+        preferredDays: ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY'],
+      }).catch((e: unknown) => e);
+
+      expect(error).toMatchObject({
+        code: 'CAPACITY_UNAVAILABLE',
+        statusCode: 409,
+        details: [{
+          code: 'preferred_days_not_covered',
+          field: 'cmt_weekend',
+          message: 'serves SATURDAY, SUNDAY but the plan visit window needs MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY',
+        }],
+      });
+      expect((error as Error).message).not.toContain('commitment: null');
+    });
+
+    it('6c: reports when the vendor has no commitment for the community and offering', async () => {
+      repository.listCommitments.mockResolvedValue([weekendCommitment]);
+
+      await expect(
+        service.holdPlanCapacity({
+          vendorId: 'vendor-1',
+          communityId: 'com-1',
+          offeringId: 'pkg_other',
+          demandQuantity: 1,
+          planId: 'plan_none',
+          expiresAt: '2026-05-01T01:00:00.000Z',
+        }),
+      ).rejects.toThrow(/no accepted capacity commitment for this community and offering/);
+    });
+
     it('7: existing claimed period quantity is subtracted from period supply', async () => {
       repository.listCommitments.mockResolvedValue([
         { ...weekendCommitment, claimedPeriodQuantity: 37 },

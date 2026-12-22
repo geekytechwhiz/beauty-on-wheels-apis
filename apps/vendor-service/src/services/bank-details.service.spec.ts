@@ -25,7 +25,6 @@ function vendorItem(overrides: Partial<VendorDdbItem> = {}): VendorDdbItem {
     phoneNumber: '+919876543210',
     status: 'PENDING_VERIFICATION',
     operationalStatus: 'OFFLINE',
-    onboardingStatus: 'IN_PROGRESS',
     currentSection: 'BANK_DETAILS',
     completedSections: ['BUSINESS_INFO'],
     createdAt: '2026-01-01T00:00:00.000Z',

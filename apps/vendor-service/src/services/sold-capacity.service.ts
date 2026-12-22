@@ -103,6 +103,22 @@ export interface ReleaseVisitCapacityInput {
   visitId: string;
 }
 
+interface PeriodCommitmentRejection {
+  commitmentId: string;
+  reason:
+    | 'status_not_capacity_holding'
+    | 'daily_window_no_overlap'
+    | 'preferred_days_not_covered'
+    | 'insufficient_period_capacity';
+  message: string;
+}
+
+interface PeriodCommitmentSelection {
+  commitment: CapacityCommitmentDdbItem | null;
+  /** Only commitments scoped to the requested community + offering. */
+  rejections: PeriodCommitmentRejection[];
+}
+
 /**
  * SALES CAPACITY — PERIOD ELIGIBILITY + DATED VISIT DEBITS
  * --------------------------------------------------------
@@ -392,7 +408,7 @@ export class SoldCapacityService {
       }
     }
 
-    const commitment = await this.selectCommitmentForPeriod({
+    const { commitment, rejections } = await this.selectCommitmentForPeriod({
       vendorId,
       communityId,
       offeringId,
@@ -401,11 +417,9 @@ export class SoldCapacityService {
       preferredDays: input.preferredDays,
     });
     if (!commitment) {
-      throw new BaseError(
-        `No accepted capacity commitment has enough remaining period visit-slots for this plan` +
-          ` (demand=${demandQuantity}, vendor=${vendorId}, community=${communityId}, offering=${offeringId}) commitment: ${JSON.stringify(commitment)}`,
-        409,
-        'CAPACITY_UNAVAILABLE',
+      throw periodCapacityUnavailableError(
+        { demandQuantity, vendorId, communityId, offeringId },
+        rejections,
       );
     }
 
@@ -497,7 +511,8 @@ export class SoldCapacityService {
     demandQuantity: number;
     dailyWindow?: DailyWindow;
     preferredDays?: DayOfWeek[];
-  }): Promise<CapacityCommitmentDdbItem | null> {
+  }): Promise<PeriodCommitmentSelection> {
+    const rejections: PeriodCommitmentRejection[] = [];
     this.logger.info({
       event: 'period_capacity_selection_started',
       vendorId: input.vendorId,
@@ -552,6 +567,16 @@ export class SoldCapacityService {
           commitmentId: item.commitmentId,
           reason: 'status_not_capacity_holding',
         });
+        if (
+          item.communityId === input.communityId
+          && packageScopeOfferingId(item.scope) === input.offeringId
+        ) {
+          rejections.push({
+            commitmentId: item.commitmentId,
+            reason: 'status_not_capacity_holding',
+            message: `status is ${item.status}, not an accepted/active status`,
+          });
+        }
         continue;
       }
 
@@ -607,6 +632,12 @@ export class SoldCapacityService {
           commitmentId: item.commitmentId,
           reason: 'daily_window_no_overlap',
         });
+        rejections.push({
+          commitmentId: item.commitmentId,
+          reason: 'daily_window_no_overlap',
+          message: `serves ${item.window.dailyWindow.startTime}-${item.window.dailyWindow.endTime}`
+            + ` but the plan visit window is ${input.dailyWindow?.startTime}-${input.dailyWindow?.endTime}`,
+        });
         continue;
       }
 
@@ -626,6 +657,12 @@ export class SoldCapacityService {
           event: 'period_capacity_commitment_rejected',
           commitmentId: item.commitmentId,
           reason: 'preferred_days_not_covered',
+        });
+        rejections.push({
+          commitmentId: item.commitmentId,
+          reason: 'preferred_days_not_covered',
+          message: `serves ${(item.window.daysOfWeek ?? []).join(', ')}`
+            + ` but the plan visit window needs ${(input.preferredDays ?? []).join(', ')}`,
         });
         continue;
       }
@@ -651,6 +688,12 @@ export class SoldCapacityService {
           commitmentId: item.commitmentId,
           reason: 'insufficient_period_capacity',
         });
+        rejections.push({
+          commitmentId: item.commitmentId,
+          reason: 'insufficient_period_capacity',
+          message: `has ${Math.max(remainingPeriodSupply, 0)} of ${periodSupply} period visit-slots left`
+            + ` but the plan needs ${input.demandQuantity}`,
+        });
         continue;
       }
 
@@ -662,7 +705,7 @@ export class SoldCapacityService {
         remainingPeriodSupply,
         demandQuantity: input.demandQuantity,
       });
-      return item;
+      return { commitment: item, rejections };
     }
 
     this.logger.warn({
@@ -675,8 +718,9 @@ export class SoldCapacityService {
       preferredDays: input.preferredDays,
       evaluatedCommitmentCount: commitments.length,
       reason: 'no_commitment_satisfied_all_period_capacity_criteria',
+      rejections,
     });
-    return null;
+    return { commitment: null, rejections };
   }
 
   private async selectCommitmentForVisit(input: {
@@ -708,6 +752,28 @@ export class SoldCapacityService {
     }
     return null;
   }
+}
+
+function periodCapacityUnavailableError(
+  context: { demandQuantity: number; vendorId: string; communityId: string; offeringId: string },
+  rejections: PeriodCommitmentRejection[],
+): BaseError {
+  const scope = `(demand=${context.demandQuantity}, vendor=${context.vendorId},`
+    + ` community=${context.communityId}, offering=${context.offeringId})`;
+  if (rejections.length === 0) {
+    return new BaseError(
+      `Vendor has no accepted capacity commitment for this community and offering ${scope}`,
+      409,
+      'CAPACITY_UNAVAILABLE',
+    );
+  }
+  const reasons = rejections.map((r) => `${r.commitmentId} ${r.message}`).join('; ');
+  return new BaseError(
+    `No accepted capacity commitment can serve this plan ${scope}: ${reasons}`,
+    409,
+    'CAPACITY_UNAVAILABLE',
+    rejections.map((r) => ({ code: r.reason, field: r.commitmentId, message: r.message })),
+  );
 }
 
 function toResult(commitment: CapacityCommitmentDdbItem) {

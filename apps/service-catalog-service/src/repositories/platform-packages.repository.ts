@@ -1,3 +1,4 @@
+/* eslint-disable mvrx/enforce-platform-logger */
 import { BaseRepository, ConditionalWriteConflictError } from '@api-hub/utils';
 
 import { env } from '../configs/env.config';
@@ -92,6 +93,7 @@ const TABLE = () => env.DYNAMODB_TABLE_NAME;
 
 export class PlatformPackagesRepository extends BaseRepository {
   async getPackage(packageId: string): Promise<PlatformPackageRecord | null> {
+    console.log('getPackage packageId', packageId);
     return super.get<PlatformPackageRecord>(TABLE(), { PK: CatalogKeyBuilder.platformPackagePk(packageId), SK: CatalogKeyBuilder.platformPackageSk() });
   }
 
@@ -175,9 +177,14 @@ export class PlatformPackagesRepository extends BaseRepository {
             ExpressionAttributeValues: { ':pk': pk },
           },
     );
-    return items.filter(
+    // eslint-disable-next-line no-console
+    // console.log('listEnabledForCommunity results', items);
+    const results = items.filter(
       (item) => item.entityType === 'PlatformPackageSalesControl' && item.enabled === true,
     );
+    // eslint-disable-next-line no-console
+    console.log('listEnabledForCommunity results after filtering', results);
+    return results;
   }
 
   async saveSalesControl(record: PlatformPackageSalesControl, expectedVersion?: number): Promise<void> {

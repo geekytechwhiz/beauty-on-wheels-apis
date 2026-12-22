@@ -250,4 +250,86 @@ describe('CustomerPlanPaymentsService', () => {
 
     expect(plans.createPayment).not.toHaveBeenCalled();
   });
+
+  describe('V2 capacity engine routing', () => {
+    const v2Plan: CustomerPlanRecord = { ...plan, capacityEngine: 'v2' };
+    const v2Attempt: PlanPaymentRecord = {
+      ...pendingPayment,
+      capacityEngine: 'v2',
+      checkoutState: 'paymentPending',
+      version: 3,
+      manifestId: 'man-1',
+      manifestChecksum: 'chk',
+      reservationId: 'res-1',
+      holdExpiresAt: '2099-01-01T00:00:00.000Z',
+      checkoutDueAt: '2099-01-01T00:00:00.000Z',
+      recoveryAttempts: 2,
+      lastErrorCode: 'X',
+    };
+    let v2: { initiate: jest.Mock; advance: jest.Mock; refresh: jest.Mock; recordCapture: jest.Mock; recordPaymentFailure: jest.Mock };
+
+    beforeEach(() => {
+      v2 = {
+        initiate: jest.fn().mockResolvedValue(v2Attempt),
+        advance: jest.fn().mockResolvedValue(v2Attempt),
+        refresh: jest.fn().mockResolvedValue(v2Attempt),
+        recordCapture: jest.fn().mockResolvedValue({ ...v2Attempt, status: 'PAID', checkoutState: 'completed' }),
+        recordPaymentFailure: jest.fn().mockResolvedValue({ ...v2Attempt, status: 'FAILED', checkoutState: 'failed' }),
+      };
+      service = new CustomerPlanPaymentsService(plans, bookings, vendors, undefined, () => v2 as never);
+    });
+
+    it('sends V2 plans to the capacity orchestrator and never touches the legacy Vendor commitment', async () => {
+      plans.getPlan.mockResolvedValue(v2Plan);
+      const result = await service.initiate(request());
+      expect(v2.initiate).toHaveBeenCalledWith(expect.objectContaining({ customerId: 'customer-1', idempotencyKey: 'pay-1' }));
+      expect(vendors.holdPlanCapacity).not.toHaveBeenCalled();
+      expect(plans.createPayment).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ paymentId: 'pay-id-1', status: 'PENDING' });
+    });
+
+    it('does not expose internal capacity and recovery fields to the customer', async () => {
+      plans.getPlan.mockResolvedValue(v2Plan);
+      const result = await service.initiate(request()) as unknown as Record<string, unknown>;
+      for (const field of ['manifestId', 'manifestChecksum', 'reservationId', 'version', 'checkoutDueAt', 'recoveryAttempts', 'lastErrorCode', 'capacityEngine']) {
+        expect(result).not.toHaveProperty(field);
+      }
+    });
+
+    it('replays a V2 attempt by Idempotency-Key through the orchestrator', async () => {
+      plans.getIdempotentPayment.mockResolvedValue(v2Attempt);
+      await service.initiate(request());
+      expect(v2.advance).toHaveBeenCalledWith(v2Attempt, 'customer');
+      expect(v2.initiate).not.toHaveBeenCalled();
+    });
+
+    it('legacy plans keep the legacy path', async () => {
+      await service.initiate(request());
+      expect(v2.initiate).not.toHaveBeenCalled();
+      expect(vendors.holdPlanCapacity).toHaveBeenCalled();
+    });
+
+    it('routes sandbox completion of a V2 attempt to recordCapture / recordPaymentFailure', async () => {
+      plans.getPayment.mockResolvedValue(v2Attempt);
+      await service.sandboxComplete(request({ paymentId: 'pay-id-1', body: { outcome: 'SUCCESS' } }));
+      expect(v2.recordCapture).toHaveBeenCalledWith({ planId: 'plan-1', paymentId: 'pay-id-1', providerPaymentId: 'sandbox_pay-id-1', source: 'sandbox' });
+      await service.sandboxComplete(request({ paymentId: 'pay-id-1', body: { outcome: 'CANCELLED' } }));
+      expect(v2.recordPaymentFailure).toHaveBeenCalledWith({ planId: 'plan-1', paymentId: 'pay-id-1', cancelled: true });
+      expect(vendors.confirmPlanCapacity).not.toHaveBeenCalled();
+      expect(vendors.releasePlanCapacity).not.toHaveBeenCalled();
+    });
+
+    it('refuses a forged Razorpay client signature before crediting anything', async () => {
+      plans.getPayment.mockResolvedValue({ ...v2Attempt, provider: 'RAZORPAY', providerOrderId: 'order_1' });
+      await expect(service.confirmProviderPayment(request({
+        paymentId: 'pay-id-1',
+        body: { razorpay_order_id: 'order_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'forged' },
+      }))).rejects.toMatchObject({ code: 'PAYMENT_SIGNATURE_INVALID', statusCode: 400 });
+      await expect(service.confirmProviderPayment(request({
+        paymentId: 'pay-id-1',
+        body: { razorpay_order_id: 'order_other', razorpay_payment_id: 'pay_1', razorpay_signature: 'forged' },
+      }))).rejects.toMatchObject({ statusCode: 422 });
+      expect(v2.recordCapture).not.toHaveBeenCalled();
+    });
+  });
 });

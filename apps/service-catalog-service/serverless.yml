@@ -1959,6 +1959,11 @@ functions:
     description: "Internal IAM invoke (Availability Service). Published package revision, per-visit durations, entitlements and visit window for capacity planning. No HTTP route."
     timeout: 10
 
+  getCatalogPackageStatus:
+    handler: src/handlers/internal.getCatalogPackageStatus
+    description: "Internal IAM invoke (Vendor Service). Existence and publication status of up to 50 package ids. No HTTP route."
+    timeout: 10
+
 
   getcategories:
     handler: src/handlers/categories-handler.handleGetcategories

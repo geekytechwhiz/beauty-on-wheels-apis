@@ -3,6 +3,9 @@ import {
   BOOKING_CONFIRMED_EVENT_TYPE,
   BOOKING_CONFIRMED_EVENT_VERSION,
   configureEventPlatform,
+  CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  CustomerPlanActivatedEvent,
   EventBridgeAdapter,
 } from '@api-hub/event-platform';
 
@@ -21,6 +24,9 @@ export function ensureBookingEventPlatform(): void {
     payloadSchemas: {
       [BOOKING_CONFIRMED_EVENT_TYPE]: {
         [BOOKING_CONFIRMED_EVENT_VERSION]: BookingConfirmedEvent,
+      },
+      [CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE]: {
+        [CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION]: CustomerPlanActivatedEvent,
       },
     },
   });

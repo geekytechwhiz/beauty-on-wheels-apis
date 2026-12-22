@@ -546,6 +546,73 @@ describe('SoldCapacityService', () => {
       });
       expect(repository.reserveVisitSoldCapacity).not.toHaveBeenCalled();
     });
+
+    function paidClaim(commitmentId: string, kind: 'sold' | 'hold' = 'sold') {
+      return {
+        PK: 'PLAN_SOLD_CAPACITY#plan_paid',
+        SK: 'RESERVE',
+        planId: 'plan_paid',
+        vendorId: 'vendor-1',
+        commitmentId,
+        quantity: 1,
+        idempotencyKey: 'plan_paid',
+        kind,
+        ...(kind === 'hold' ? { expiresAt: '2999-01-01T00:00:00.000Z' } : {}),
+        consumesDailySlots: false,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        entityType: 'PlanSoldCapacityReservation',
+      } as never;
+    }
+
+    const paidVisit = {
+      vendorId: 'vendor-1',
+      communityId: 'com-1',
+      offeringId: 'pkg_car_wash',
+      planId: 'plan_paid',
+      visitId: 'visit_paid',
+      date: '2026-11-01',
+      startTime: '09:00',
+      endTime: '09:30',
+      demandQuantity: 1,
+    };
+
+    it('P4-T06 fulfils a paid plan on its own sales-blocked commitment, ahead of other supply', async () => {
+      const blocked = commitment({ commitmentId: 'cmt_blocked', salesBlocked: true, quantity: 4 });
+      repository.listCommitments.mockResolvedValue([commitment({ commitmentId: 'cmt_open', quantity: 4 }), blocked]);
+      repository.getCommitment.mockResolvedValue(blocked);
+      repository.getSoldCapacityReservation.mockResolvedValue(paidClaim('cmt_blocked'));
+
+      await expect(service.reserveVisitCapacity(paidVisit)).resolves.toMatchObject({ commitmentId: 'cmt_blocked' });
+      expect(repository.reserveVisitSoldCapacity).toHaveBeenCalledWith(
+        expect.objectContaining({ commitmentId: 'cmt_blocked', planId: 'plan_paid', visitId: 'visit_paid' }),
+      );
+    });
+
+    it('P4-T07 keeps the block for other plans and for unpaid holds on the blocked commitment', async () => {
+      repository.listCommitments.mockResolvedValue([commitment({ commitmentId: 'cmt_blocked', salesBlocked: true, quantity: 4 })]);
+      repository.getSoldCapacityReservation.mockResolvedValue(paidClaim('cmt_blocked', 'hold'));
+      await expect(service.reserveVisitCapacity(paidVisit)).rejects.toMatchObject({ code: 'CAPACITY_UNAVAILABLE' });
+
+      repository.getSoldCapacityReservation.mockResolvedValue({ ...(paidClaim('cmt_other') as object), planId: 'plan_other' } as never);
+      await expect(service.reserveVisitCapacity({ ...paidVisit, planId: 'plan_other', visitId: 'v2' })).rejects.toMatchObject({
+        code: 'FULFILMENT_CONFLICT',
+      });
+      expect(repository.reserveVisitSoldCapacity).not.toHaveBeenCalled();
+    });
+
+    it('reports a structured fulfilment conflict when the paid commitment can no longer serve the visit', async () => {
+      repository.listCommitments.mockResolvedValue([
+        commitment({ commitmentId: 'cmt_blocked', salesBlocked: true, quantity: 4, window: oneDayWindow('2026-11-02') }),
+      ]);
+      repository.getSoldCapacityReservation.mockResolvedValue(paidClaim('cmt_blocked'));
+      await expect(service.reserveVisitCapacity(paidVisit)).rejects.toMatchObject({
+        statusCode: 409,
+        code: 'FULFILMENT_CONFLICT',
+        details: [expect.objectContaining({ field: 'cmt_blocked' })],
+      });
+      expect(repository.releaseSoldCapacity).not.toHaveBeenCalled();
+      expect(repository.reserveVisitSoldCapacity).not.toHaveBeenCalled();
+    });
   });
 
   describe('visit day ledger (schedule / reschedule / cancel)', () => {

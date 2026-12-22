@@ -1,4 +1,6 @@
+import type { CapacityEngine } from '../configs/capacity-v2.config';
 import { CustomerPaymentStatus, PaymentProvider } from './payment.types';
+import type { CheckoutState } from './plan-checkout.types';
 
 /**
  * Plan lifecycle (Booking wire convention: SCREAMING_SNAKE).
@@ -123,10 +125,23 @@ export interface CustomerPlanRecord {
   updatedAt: string;
   /** Payment completion time (plan still awaiting first job until job starts). */
   activatedAt?: string;
+  /** Capacity engine chosen at creation from server config. Absent means legacy. */
+  capacityEngine?: CapacityEngine;
+  /** V2: the single checkout attempt allowed to hold capacity for this plan. */
+  activeCheckoutAttemptId?: string;
+  /** V2: Availability reservation and manifest backing the visits. */
+  capacityReservationId?: string;
+  capacityManifestId?: string;
+  /** V2: billing cycles paid so far (1-based, consecutive). */
+  paidBillingCycles?: number[];
+  billingCycleCount?: number;
 }
 
 /** Public shape returned by the customer-plan routes. */
-export type CustomerPlanResponse = Omit<CustomerPlanRecord, 'customerId' | 'version'>;
+export type CustomerPlanResponse = Omit<
+  CustomerPlanRecord,
+  'customerId' | 'version' | 'activeCheckoutAttemptId' | 'capacityReservationId' | 'capacityManifestId'
+>;
 
 /** Admin shape includes customerId for ops cross-customer reads. */
 export type AdminCustomerPlanResponse = Omit<CustomerPlanRecord, 'version'>;
@@ -184,6 +199,22 @@ export interface PlanPaymentRecord {
   createdAt: string;
   updatedAt: string;
   completedAt?: string;
+  /** Present on V2 checkout attempts only; legacy payments omit every field below. */
+  capacityEngine?: CapacityEngine;
+  checkoutState?: CheckoutState;
+  /** Optimistic concurrency for V2 attempt transitions. */
+  version?: number;
+  manifestId?: string;
+  manifestChecksum?: string;
+  reservationId?: string;
+  holdExpiresAt?: string;
+  /** When recovery must next look at this attempt. Drives the sparse CHECKOUT_DUE index. */
+  checkoutDueAt?: string;
+  paymentOrderRequestedAt?: string;
+  capturedAt?: string;
+  captureSource?: string;
+  lastErrorCode?: string;
+  recoveryAttempts?: number;
 }
 
 export interface PlanPaymentDdbItem extends PlanPaymentRecord {
@@ -191,6 +222,9 @@ export interface PlanPaymentDdbItem extends PlanPaymentRecord {
   SK: string;
   GSI1PK: string;
   GSI1SK: string;
+  /** Sparse: set only while a V2 attempt awaits recovery. */
+  GSI2PK?: string;
+  GSI2SK?: string;
   entityType: 'CustomerPlanPayment';
 }
 

@@ -19,6 +19,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { LambdaRequest } from '@api-hub/utils';
 
+import { setVendorMembershipResolverForTests } from '../auth/vendor-membership.client';
 import { MemoryDynamo } from '../repositories/memory-dynamo.test-helper';
 import { AvailabilityService } from './availability.service';
 import { SlotsService } from './slots.service';
@@ -117,7 +118,14 @@ describe('reserveBooking capacity blocks', () => {
 
   beforeEach(() => {
     installMemory();
+    setVendorMembershipResolverForTests({
+      resolve: async (userId) => (userId === 'owner-1'
+        ? { role: 'owner', vendorId: 'vendor-1', active: true }
+        : { role: 'none', active: false }),
+    });
   });
+
+  afterAll(() => setVendorMembershipResolverForTests(undefined));
 
   async function openHours(closeTime = '12:00'): Promise<void> {
     await availability.putworkinghours(request({

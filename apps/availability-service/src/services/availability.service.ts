@@ -1,7 +1,7 @@
 import { LambdaRequest, NotFoundError, ValidationError } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
-import { assertCanManageSchedule, getAuthenticatedUserId } from '../auth/access';
+import { assertScheduleWriter, getAuthenticatedUserId } from '../auth/access';
 import { DAY_OF_WEEK, DayOfWeek, ENTITY_TYPE } from '../domain/constants';
 import { AvailabilityKeyBuilder } from '../domain/keys';
 import { assertTimeZone, isValidTime, timeToMinutes } from '../domain/time';
@@ -75,7 +75,7 @@ export class AvailabilityService {
     }
  
     const existing = await this.repository.getWorkingHours(vendorId, branchId);
-    const userId = assertCanManageSchedule(request, existing);
+    const userId = await assertScheduleWriter(request, vendorId, existing);
     const timezone = body.timezone?.trim() || existing?.timezone;
     if (!timezone) {
       throw new ValidationError('timezone is required');

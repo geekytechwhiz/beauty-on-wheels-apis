@@ -19,6 +19,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { LambdaRequest } from '@api-hub/utils';
 
+import { setVendorMembershipResolverForTests } from '../auth/vendor-membership.client';
 import { MemoryDynamo } from './memory-dynamo.test-helper';
 import { AvailabilityService } from '../services/availability.service';
 import { SlotsService } from '../services/slots.service';
@@ -109,6 +110,24 @@ describe('availability persistence', () => {
 
   beforeEach(() => {
     installMemory();
+    setVendorMembershipResolverForTests({
+      resolve: async (userId) => (userId === 'owner-1'
+        ? { role: 'owner', vendorId: 'vendor-1', active: true }
+        : { role: 'owner', vendorId: 'vendor-2', active: true }),
+    });
+  });
+
+  afterAll(() => setVendorMembershipResolverForTests(undefined));
+
+  it('P4-T05 refuses a first schedule for a vendor the caller does not own', async () => {
+    await expect(availability.putworkinghours(
+      request({
+        userId: 'owner-2',
+        vendorId: 'vendor-1',
+        body: { branchId: 'branch-1', timezone: 'Asia/Kolkata', hours: [{ dayOfWeek: 'MON', closed: false, openTime: '09:00', closeTime: '12:00' }] },
+      }),
+    )).rejects.toMatchObject({ statusCode: 403 });
+    expect(await schedules.getWorkingHours('vendor-1', 'branch-1')).toBeNull();
   });
 
   async function openMonday(): Promise<void> {

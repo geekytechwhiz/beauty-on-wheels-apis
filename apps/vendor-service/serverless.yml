@@ -65,6 +65,7 @@ provider:
           - /.well-known/jwks.json
     CATALOG_BASE_URL: ${env:CATALOG_BASE_URL, ''}
     CATALOG_BOOKING_READINESS_FUNCTION: ${self:custom.services.catalog}-${self:provider.stage}-getBookingReadinessFacts
+    CATALOG_PACKAGE_STATUS_FUNCTION: ${self:custom.services.catalog}-${self:provider.stage}-getCatalogPackageStatus
     AVAILABILITY_BOOKING_READINESS_FUNCTION: ${self:custom.services.availability}-${self:provider.stage}-getBookingReadinessFacts
 
   iam:
@@ -75,6 +76,7 @@ provider:
             - lambda:InvokeFunction
           Resource:
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.CATALOG_BOOKING_READINESS_FUNCTION}
+            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.CATALOG_PACKAGE_STATUS_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_BOOKING_READINESS_FUNCTION}
         - Effect: Allow
           Action:

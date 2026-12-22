@@ -30,6 +30,7 @@ import {
   toPlanResponse,
   totalVisits,
 } from '../domain/customer-plan';
+import { CAPACITY_ENGINE, engineForNewPlans } from '../configs/capacity-v2.config';
 import { BookingError } from '../errors';
 import { CatalogPackageGateway, getCatalogPackageGateway } from '../integrations/catalog.client';
 import { UserGateway, getUserGateway } from '../integrations/user.client';
@@ -158,6 +159,7 @@ export class CustomerPlansService {
       version: 1,
       createdAt: now,
       updatedAt: now,
+      ...(engineForNewPlans() === CAPACITY_ENGINE.V2 ? { capacityEngine: CAPACITY_ENGINE.V2 } : {}),
     };
 
     try {

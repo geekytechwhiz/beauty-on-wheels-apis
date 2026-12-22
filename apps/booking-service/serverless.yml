@@ -49,6 +49,23 @@
       AVAILABILITY_RESERVE_BOOKING_FUNCTION: aps1dev-availability-api-${self:provider.stage}-reserveBooking
       AVAILABILITY_CONSUME_HOLD_FUNCTION: aps1dev-availability-api-${self:provider.stage}-consumeHold
       AVAILABILITY_RELEASE_ALLOCATION_FUNCTION: aps1dev-availability-api-${self:provider.stage}-releaseAllocation
+      # Capacity engine for NEW plans. v2 is refused at startup on prod/production stages
+      # until Availability inventory is reconciled and authoritative.
+      CAPACITY_ENGINE: ${env:CAPACITY_ENGINE, 'legacy'}
+      AVAILABILITY_PREPARE_ALLOCATION_FUNCTION: aps1dev-availability-api-${self:provider.stage}-prepareCapacityAllocation
+      AVAILABILITY_GET_MANIFEST_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getCapacityAllocationManifest
+      AVAILABILITY_HOLD_PLAN_CAPACITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-holdPlanCapacity
+      AVAILABILITY_CONFIRM_PLAN_CAPACITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-confirmPlanCapacity
+      AVAILABILITY_RELEASE_PLAN_CAPACITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-releasePlanCapacity
+      AVAILABILITY_GET_RESERVATION_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getPlanCapacityReservation
+      AVAILABILITY_LIST_ALLOCATIONS_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getReservationAllocations
+      AVAILABILITY_CONFIRM_RENEWAL_CYCLE_FUNCTION: aps1dev-availability-api-${self:provider.stage}-confirmRenewalCycle
+      AVAILABILITY_RELEASE_RENEWAL_CYCLES_FUNCTION: aps1dev-availability-api-${self:provider.stage}-releaseRenewalCycles
+      CHECKOUT_MIN_HOLD_REMAINING_SECONDS: ${env:CHECKOUT_MIN_HOLD_REMAINING_SECONDS, '300'}
+      PAYMENT_PENDING_GRACE_SECONDS: ${env:PAYMENT_PENDING_GRACE_SECONDS, '1800'}
+      # manualReview until the business approves automatic refunds (refund also needs LATE_PAYMENT_REFUND_APPROVED=true).
+      LATE_PAYMENT_RECOVERY_POLICY: ${env:LATE_PAYMENT_RECOVERY_POLICY, 'manualReview'}
+      LATE_PAYMENT_REFUND_APPROVED: ${env:LATE_PAYMENT_REFUND_APPROVED, 'false'}
       # Turn on only after catalog GSI3 is ACTIVE, the backfill is verified, and catalog enforcement is on.
       COMMUNITY_OFFERING_ENFORCEMENT: 'false'
       # Sandbox payment completion for local/dev/staging. Set false when a real gateway owns confirmation.
@@ -109,6 +126,15 @@
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_RELEASE_CAPACITY_FUNCTION}
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_RESERVE_VISIT_CAPACITY_FUNCTION}
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_RELEASE_VISIT_CAPACITY_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_PREPARE_ALLOCATION_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_GET_MANIFEST_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_HOLD_PLAN_CAPACITY_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CONFIRM_PLAN_CAPACITY_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RELEASE_PLAN_CAPACITY_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_GET_RESERVATION_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_LIST_ALLOCATIONS_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CONFIRM_RENEWAL_CYCLE_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RELEASE_RENEWAL_CYCLES_FUNCTION}
           - Effect: Allow
             Action:
               - events:PutEvents
@@ -1940,6 +1966,38 @@
                   responseModels:
                     application/json: ErrorResponse
 
+    # Availability's hold-expiry worker asks this before releasing a checkout hold. IAM invoke only.
+    getPlanPaymentDisposition:
+      handler: src/handlers/plan-checkout-v2.getPlanPaymentDisposition
+      timeout: 10
+
+    confirmPlanRenewalCycle:
+      handler: src/handlers/plan-checkout-v2.confirmPlanRenewalCycle
+      timeout: 60
+
+    releasePlanRenewalCycles:
+      handler: src/handlers/plan-checkout-v2.releasePlanRenewalCycles
+      timeout: 60
+
+    recoverPlanCheckouts:
+      handler: src/handlers/plan-checkout-v2.recoverPlanCheckouts
+      timeout: 120
+      reservedConcurrency: 1
+      events:
+        - schedule:
+            rate: rate(1 minute)
+            enabled: true
+
+    # Unauthenticated by design: the HMAC over the raw body is the only trust anchor.
+    razorpayWebhook:
+      handler: src/handlers/plan-checkout-v2.handleRazorpayWebhook
+      timeout: 30
+      events:
+        - http:
+            path: /payments/razorpay/webhook
+            method: post
+            summary: "Razorpay webhook (signature-verified)"
+
     publishBookingConfirmedEvent:
       handler: src/handlers/booking-confirmed-event.handleBookingConfirmedEvent
       timeout: 30
@@ -1962,6 +2020,7 @@
                     entityType:
                       S:
                         - BookingConfirmationOutbox
+                        - CustomerPlanActivationOutbox
 
 
     postcheckin:

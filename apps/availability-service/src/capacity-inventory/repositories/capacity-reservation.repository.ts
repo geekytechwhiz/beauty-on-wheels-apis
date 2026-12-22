@@ -487,6 +487,61 @@ export class CapacityReservationRepository extends CapacityInventoryRepository {
     };
   }
 
+  /** Renewal-reserved → paid: sold minutes are unchanged; only the renewal share shrinks. */
+  bucketRenewalConfirmAction(ref: BucketRef, minutes: number, now: string): TransactAction {
+    return {
+      Update: {
+        TableName: this.getTableName(),
+        Key: this.bucketKeyOf(ref),
+        UpdateExpression: 'SET renewalReservedMinutes = renewalReservedMinutes - :minutes, #version = #version + :one, updatedAt = :now',
+        ConditionExpression: 'renewalReservedMinutes >= :minutes',
+        ExpressionAttributeNames: { '#version': 'version' },
+        ExpressionAttributeValues: { ':minutes': minutes, ':one': 1, ':now': now },
+      },
+    };
+  }
+
+  /**
+   * Renewal chunk guard: the reservation is still confirmed and this exact renewal
+   * operation still owns it. Moves counters in the same transaction as ownership.
+   */
+  renewalChunkGuardAction(
+    reservationId: string,
+    idempotencyKeyHash: string,
+    increments: Partial<Record<'confirmedMinutes' | 'confirmedAllocations' | 'renewalReservedMinutes' | 'renewalReservedAllocations' | 'releasedMinutes' | 'releasedAllocations', number>>,
+    leaseUntil: string,
+    now: string,
+  ): TransactAction {
+    const values: Record<string, unknown> = {
+      ':confirmed': 'confirmed',
+      ':key': idempotencyKeyHash,
+      ':one': 1,
+      ':now': now,
+      ':lease': leaseUntil,
+    };
+    const sets = [
+      'renewalAppliedChunks = renewalAppliedChunks + :one',
+      'renewalLeaseExpiresAt = :lease',
+      '#version = #version + :one',
+      'updatedAt = :now',
+    ];
+    for (const [field, value] of Object.entries(increments)) {
+      if (!value) continue;
+      sets.push(`${field} = ${field} + :${field}`);
+      values[`:${field}`] = value;
+    }
+    return {
+      Update: {
+        TableName: this.getTableName(),
+        Key: { PK: CapacityKeys.reservationPk(reservationId), SK: CapacityKeys.reservationMetaSk() },
+        UpdateExpression: `SET ${sets.join(', ')}`,
+        ConditionExpression: '#status = :confirmed AND renewalOperationKeyHash = :key',
+        ExpressionAttributeNames: { '#status': 'status', '#version': 'version' },
+        ExpressionAttributeValues: values,
+      },
+    };
+  }
+
   /** Read-modify-write bucket replacement for releases and migrations (recomputed balances). */
   bucketReplaceAction(bucket: CapacityBucket, expectedVersion: number): TransactAction {
     return this.conditionalPut(this.bucketItem(bucket), expectedVersion);

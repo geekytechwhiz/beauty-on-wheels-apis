@@ -6,6 +6,11 @@ import {
 import { ForbiddenError, LambdaRequest, UnauthorizedError, ValidationError } from '@api-hub/utils';
 
 import { WorkingHoursItem } from '../types/records';
+import {
+  VENDOR_MEMBERSHIP_ROLE,
+  getVendorMembershipResolver,
+  type VendorMembershipResolver,
+} from './vendor-membership.client';
 
 const ADMIN_ROLES = new Set([
   'admin',
@@ -81,14 +86,18 @@ export function getAuthenticatedUserId(request: LambdaRequest): string {
 }
 
 /**
- * Platform admins manage any schedule. Otherwise the caller needs a vendor role and,
- * when the schedule exists, must be its owner. A missing schedule (first write or a
- * vendor-wide holiday) needs only the vendor role.
+ * Write authorization for a vendor's schedules and holidays. Platform admins pass.
+ * An existing schedule is managed only by its recorded owner. Without a schedule
+ * (first write, vendor-wide holiday) Vendor Service must confirm the caller is the
+ * active owner of `vendorId`; a vendor role alone is not enough, and the check
+ * fails closed when Vendor cannot answer.
  */
-export function assertCanManageSchedule(
+export async function assertScheduleWriter(
   request: LambdaRequest,
+  vendorId: string,
   schedule: Pick<WorkingHoursItem, 'ownerUserId'> | null,
-): string {
+  memberships: VendorMembershipResolver = getVendorMembershipResolver(),
+): Promise<string> {
   const userId = getAuthenticatedUserId(request);
   if (isAdminCaller(request)) {
     return userId;
@@ -96,7 +105,18 @@ export function assertCanManageSchedule(
   if (!hasVendorRole(request)) {
     throw new ForbiddenError('Vendor access is required');
   }
-  if (schedule && schedule.ownerUserId !== userId) {
+  if (schedule) {
+    if (schedule.ownerUserId !== userId) {
+      throw new ForbiddenError('Not authorized to access this vendor');
+    }
+    return userId;
+  }
+  const membership = await memberships.resolve(userId);
+  if (
+    membership.role !== VENDOR_MEMBERSHIP_ROLE.OWNER
+    || !membership.active
+    || membership.vendorId !== vendorId
+  ) {
     throw new ForbiddenError('Not authorized to access this vendor');
   }
   return userId;

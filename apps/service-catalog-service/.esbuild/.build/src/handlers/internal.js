@@ -1978,9 +1978,9 @@ var init_command = __esm({
         this._middlewareFn = middlewareSupplier;
         return this;
       }
-      s(service2, operation3, smithyContext = {}) {
+      s(service3, operation3, smithyContext = {}) {
         this._smithyContext = {
-          service: service2,
+          service: service3,
           operation: operation3,
           ...smithyContext
         };
@@ -2539,14 +2539,14 @@ var init_serde_json = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/client/smithy-client/client-command-builder.js
-function makeBuilder(common, service2, name, ep) {
+function makeBuilder(common, service3, name, ep) {
   return function makeCommand(added, plugins, op3, $, smithyContext = {}) {
     const epMerged = Object.assign({}, common, added);
     return Command.classBuilder().ep(epMerged).m(function(CommandCtor, clientStack, config3, options) {
       const list3 = plugins.call(this, CommandCtor, clientStack, config3, options);
       list3.unshift(ep(config3, CommandCtor.getEndpointParameterInstructions()));
       return list3;
-    }).s(service2, op3, smithyContext).n(name, op3.charAt(0).toUpperCase() + op3.slice(1) + "Command").sc($).build();
+    }).s(service3, op3, smithyContext).n(name, op3.charAt(0).toUpperCase() + op3.slice(1) + "Command").sc($).build();
   };
 }
 var init_client_command_builder = __esm({
@@ -5030,9 +5030,9 @@ var init_s3 = __esm({
     DOTS_PATTERN = /\.\./;
     isDnsCompatibleBucketName = (bucketName) => DOMAIN_PATTERN.test(bucketName) && !IP_ADDRESS_PATTERN.test(bucketName) && !DOTS_PATTERN.test(bucketName);
     isArnBucketName = (bucketName) => {
-      const [arn, partition3, service2, , , bucket] = bucketName.split(":");
+      const [arn, partition3, service3, , , bucket] = bucketName.split(":");
       const isArn = arn === "arn" && bucketName.split(":").length >= 6;
-      const isValidArn = Boolean(isArn && partition3 && service2 && bucket);
+      const isValidArn = Boolean(isArn && partition3 && service3 && bucket);
       if (isArn && !isValidArn) {
         throw new Error(`Invalid ARN: ${bucketName} was an invalid ARN.`);
       }
@@ -12567,13 +12567,13 @@ var init_parseArn = __esm({
       const segments = value.split(ARN_DELIMITER);
       if (segments.length < 6)
         return null;
-      const [arn, partition3, service2, region2, accountId, ...resourcePath] = segments;
-      if (arn !== "arn" || partition3 === "" || service2 === "" || resourcePath.join(ARN_DELIMITER) === "")
+      const [arn, partition3, service3, region2, accountId, ...resourcePath] = segments;
+      if (arn !== "arn" || partition3 === "" || service3 === "" || resourcePath.join(ARN_DELIMITER) === "")
         return null;
       const resourceId = resourcePath.map((resource) => resource.split(RESOURCE_DELIMITER)).flat();
       return {
         partition: partition3,
-        service: service2,
+        service: service3,
         region: region2,
         accountId,
         resourceId
@@ -16995,9 +16995,9 @@ var init_command2 = __esm({
         this._middlewareFn = middlewareSupplier;
         return this;
       }
-      s(service2, operation3, smithyContext = {}) {
+      s(service3, operation3, smithyContext = {}) {
         this._smithyContext = {
-          service: service2,
+          service: service3,
           operation: operation3,
           ...smithyContext
         };
@@ -17542,14 +17542,14 @@ var init_serde_json2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/client/smithy-client/client-command-builder.js
-function makeBuilder2(common, service2, name, ep) {
+function makeBuilder2(common, service3, name, ep) {
   return function makeCommand(added, plugins, op3, $, smithyContext = {}) {
     const epMerged = Object.assign({}, common, added);
     return Command2.classBuilder().ep(epMerged).m(function(CommandCtor, clientStack, config3, options) {
       const list3 = plugins.call(this, CommandCtor, clientStack, config3, options);
       list3.unshift(ep(config3, CommandCtor.getEndpointParameterInstructions()));
       return list3;
-    }).s(service2, op3, smithyContext).n(name, op3.charAt(0).toUpperCase() + op3.slice(1) + "Command").sc($).build();
+    }).s(service3, op3, smithyContext).n(name, op3.charAt(0).toUpperCase() + op3.slice(1) + "Command").sc($).build();
   };
 }
 var init_client_command_builder2 = __esm({
@@ -18197,9 +18197,9 @@ var init_s32 = __esm({
     DOTS_PATTERN2 = /\.\./;
     isDnsCompatibleBucketName2 = (bucketName) => DOMAIN_PATTERN2.test(bucketName) && !IP_ADDRESS_PATTERN2.test(bucketName) && !DOTS_PATTERN2.test(bucketName);
     isArnBucketName2 = (bucketName) => {
-      const [arn, partition3, service2, , , bucket] = bucketName.split(":");
+      const [arn, partition3, service3, , , bucket] = bucketName.split(":");
       const isArn = arn === "arn" && bucketName.split(":").length >= 6;
-      const isValidArn = Boolean(isArn && partition3 && service2 && bucket);
+      const isValidArn = Boolean(isArn && partition3 && service3 && bucket);
       if (isArn && !isValidArn) {
         throw new Error(`Invalid ARN: ${bucketName} was an invalid ARN.`);
       }
@@ -25052,8 +25052,8 @@ var require_dist_cjs4 = __commonJS({
       sha256;
       uriEscapePath;
       applyChecksum;
-      constructor({ applyChecksum, credentials, region: region2, service: service2, sha256, uriEscapePath = true }) {
-        this.service = service2;
+      constructor({ applyChecksum, credentials, region: region2, service: service3, sha256, uriEscapePath = true }) {
+        this.service = service3;
         this.sha256 = sha256;
         this.uriEscapePath = uriEscapePath;
         this.applyChecksum = typeof applyChecksum === "boolean" ? applyChecksum : true;
@@ -25117,10 +25117,10 @@ ${toHex3(hashedRequest)}`;
     };
     var signingKeyCache = {};
     var cacheQueue = [];
-    var createScope = (shortDate, region2, service2) => `${shortDate}/${region2}/${service2}/${KEY_TYPE_IDENTIFIER}`;
-    var getSigningKey = async (sha256Constructor, credentials, shortDate, region2, service2) => {
+    var createScope = (shortDate, region2, service3) => `${shortDate}/${region2}/${service3}/${KEY_TYPE_IDENTIFIER}`;
+    var getSigningKey = async (sha256Constructor, credentials, shortDate, region2, service3) => {
       const credsHash = await hmac(sha256Constructor, credentials.secretAccessKey, credentials.accessKeyId);
-      const cacheKey = `${shortDate}:${region2}:${service2}:${toHex3(credsHash)}:${credentials.sessionToken}`;
+      const cacheKey = `${shortDate}:${region2}:${service3}:${toHex3(credsHash)}:${credentials.sessionToken}`;
       if (cacheKey in signingKeyCache) {
         return signingKeyCache[cacheKey];
       }
@@ -25129,7 +25129,7 @@ ${toHex3(hashedRequest)}`;
         delete signingKeyCache[cacheQueue.shift()];
       }
       let key = `AWS4${credentials.secretAccessKey}`;
-      for (const signable of [shortDate, region2, service2, KEY_TYPE_IDENTIFIER]) {
+      for (const signable of [shortDate, region2, service3, KEY_TYPE_IDENTIFIER]) {
         key = await hmac(sha256Constructor, key, signable);
       }
       return signingKeyCache[cacheKey] = key;
@@ -25211,12 +25211,12 @@ ${toHex3(hashedRequest)}`;
     };
     var SignatureV43 = class extends SignatureV4Base {
       headerFormatter = new HeaderFormatter();
-      constructor({ applyChecksum, credentials, region: region2, service: service2, sha256, uriEscapePath = true }) {
+      constructor({ applyChecksum, credentials, region: region2, service: service3, sha256, uriEscapePath = true }) {
         super({
           applyChecksum,
           credentials,
           region: region2,
-          service: service2,
+          service: service3,
           sha256,
           uriEscapePath
         });
@@ -25328,8 +25328,8 @@ ${toHex3(hashedRequest)}`;
         hash2.update(toUint8Array3(stringToSign));
         return toHex3(await hash2.digest());
       }
-      getSigningKey(credentials, region2, shortDate, service2) {
-        return getSigningKey(this.sha256, credentials, shortDate, region2, service2 || this.service);
+      getSigningKey(credentials, region2, shortDate, service3) {
+        return getSigningKey(this.sha256, credentials, shortDate, region2, service3 || this.service);
       }
     };
     var signatureV4aContainer = {
@@ -26564,13 +26564,13 @@ var init_parseArn2 = __esm({
       const segments = value.split(ARN_DELIMITER2);
       if (segments.length < 6)
         return null;
-      const [arn, partition3, service2, region2, accountId, ...resourcePath] = segments;
-      if (arn !== "arn" || partition3 === "" || service2 === "" || resourcePath.join(ARN_DELIMITER2) === "")
+      const [arn, partition3, service3, region2, accountId, ...resourcePath] = segments;
+      if (arn !== "arn" || partition3 === "" || service3 === "" || resourcePath.join(ARN_DELIMITER2) === "")
         return null;
       const resourceId = resourcePath.map((resource) => resource.split(RESOURCE_DELIMITER2)).flat();
       return {
         partition: partition3,
-        service: service2,
+        service: service3,
         region: region2,
         accountId,
         resourceId
@@ -28610,8 +28610,8 @@ var require_dist_cjs9 = __commonJS({
       sha256;
       uriEscapePath;
       applyChecksum;
-      constructor({ applyChecksum, credentials, region: region2, service: service2, sha256, uriEscapePath = true }) {
-        this.service = service2;
+      constructor({ applyChecksum, credentials, region: region2, service: service3, sha256, uriEscapePath = true }) {
+        this.service = service3;
         this.sha256 = sha256;
         this.uriEscapePath = uriEscapePath;
         this.applyChecksum = typeof applyChecksum === "boolean" ? applyChecksum : true;
@@ -28675,10 +28675,10 @@ ${toHex3(hashedRequest)}`;
     };
     var signingKeyCache = {};
     var cacheQueue = [];
-    var createScope = (shortDate, region2, service2) => `${shortDate}/${region2}/${service2}/${KEY_TYPE_IDENTIFIER}`;
-    var getSigningKey = async (sha256Constructor, credentials, shortDate, region2, service2) => {
+    var createScope = (shortDate, region2, service3) => `${shortDate}/${region2}/${service3}/${KEY_TYPE_IDENTIFIER}`;
+    var getSigningKey = async (sha256Constructor, credentials, shortDate, region2, service3) => {
       const credsHash = await hmac(sha256Constructor, credentials.secretAccessKey, credentials.accessKeyId);
-      const cacheKey = `${shortDate}:${region2}:${service2}:${toHex3(credsHash)}:${credentials.sessionToken}`;
+      const cacheKey = `${shortDate}:${region2}:${service3}:${toHex3(credsHash)}:${credentials.sessionToken}`;
       if (cacheKey in signingKeyCache) {
         return signingKeyCache[cacheKey];
       }
@@ -28687,7 +28687,7 @@ ${toHex3(hashedRequest)}`;
         delete signingKeyCache[cacheQueue.shift()];
       }
       let key = `AWS4${credentials.secretAccessKey}`;
-      for (const signable of [shortDate, region2, service2, KEY_TYPE_IDENTIFIER]) {
+      for (const signable of [shortDate, region2, service3, KEY_TYPE_IDENTIFIER]) {
         key = await hmac(sha256Constructor, key, signable);
       }
       return signingKeyCache[cacheKey] = key;
@@ -28777,12 +28777,12 @@ ${toHex3(hashedRequest)}`;
     };
     var SignatureV43 = class extends SignatureV4Base {
       headerFormatter = new HeaderFormatter();
-      constructor({ applyChecksum, credentials, region: region2, service: service2, sha256, uriEscapePath = true }) {
+      constructor({ applyChecksum, credentials, region: region2, service: service3, sha256, uriEscapePath = true }) {
         super({
           applyChecksum,
           credentials,
           region: region2,
-          service: service2,
+          service: service3,
           sha256,
           uriEscapePath
         });
@@ -28894,8 +28894,8 @@ ${toHex3(hashedRequest)}`;
         hash2.update(toUint8Array3(stringToSign));
         return toHex3(await hash2.digest());
       }
-      getSigningKey(credentials, region2, shortDate, service2) {
-        return getSigningKey(this.sha256, credentials, shortDate, region2, service2 || this.service);
+      getSigningKey(credentials, region2, shortDate, service3) {
+        return getSigningKey(this.sha256, credentials, shortDate, region2, service3 || this.service);
       }
     };
     var signatureV4aContainer = {
@@ -30706,8 +30706,8 @@ var init_SmithyRpcV2CborProtocol = __esm({
             request.headers["content-length"] = String(request.body.byteLength);
           }
         }
-        const { service: service2, operation: operation3 } = getSmithyContext(context);
-        const path = `/service/${service2}/operation/${operation3}`;
+        const { service: service3, operation: operation3 } = getSmithyContext(context);
+        const path = `/service/${service3}/operation/${operation3}`;
         if (request.path.endsWith("/")) {
           request.path += path.slice(1);
         } else {
@@ -68175,9 +68175,9 @@ var require_aws_p = __commonJS({
       }
       return awssdk;
     };
-    var captureAWSClient2 = function captureAWSClient3(service2) {
-      service2.customizeRequests(captureAWSRequest);
-      return service2;
+    var captureAWSClient2 = function captureAWSClient3(service3) {
+      service3.customizeRequests(captureAWSRequest);
+      return service3;
     };
     function captureAWSRequest(req) {
       var parent = contextUtils.resolveSegment(contextUtils.resolveManualSegmentParams(req.params));
@@ -68385,7 +68385,7 @@ var require_aws3_p = __commonJS({
     var { safeParseInt } = require_utils();
     var utils_1 = require_utils();
     var XRAY_PLUGIN_NAME = "XRaySDKInstrumentation";
-    var buildAttributesFromMetadata = async (service2, operation3, region2, commandInput, res, error53) => {
+    var buildAttributesFromMetadata = async (service3, operation3, region2, commandInput, res, error53) => {
       var _a4, _b, _c5;
       const { extendedRequestId, requestId, httpStatusCode: statusCode, attempts } = ((_a4 = res === null || res === void 0 ? void 0 : res.output) === null || _a4 === void 0 ? void 0 : _a4.$metadata) || (error53 === null || error53 === void 0 ? void 0 : error53.$metadata);
       const aws = new aws_1.default({
@@ -68401,7 +68401,7 @@ var require_aws3_p = __commonJS({
             statusCode
           }
         }
-      }, service2);
+      }, service3);
       const http4 = {};
       if (statusCode) {
         http4.response = {};
@@ -68436,9 +68436,9 @@ var require_aws3_p = __commonJS({
       const commandInput = (_a4 = args === null || args === void 0 ? void 0 : args.input) !== null && _a4 !== void 0 ? _a4 : {};
       const commandOperation = commandName.slice(0, -7);
       const operation3 = commandOperation.charAt(0).toLowerCase() + commandOperation.slice(1);
-      const service2 = clientName.slice(0, -6);
+      const service3 = clientName.slice(0, -6);
       if (!segment) {
-        const output = service2 + "." + operation3;
+        const output = service3 + "." + operation3;
         if (!contextUtils.isAutomaticMode()) {
           logger14.getLogger().info("Call " + output + " requires a segment object passed to captureAWSv3Client for tracing in manual mode. Ignoring.");
         } else {
@@ -68448,9 +68448,9 @@ var require_aws3_p = __commonJS({
       }
       let subsegment;
       if (segment.notTraced) {
-        subsegment = segment.addNewSubsegmentWithoutSampling(service2);
+        subsegment = segment.addNewSubsegmentWithoutSampling(service3);
       } else {
-        subsegment = segment.addNewSubsegment(service2);
+        subsegment = segment.addNewSubsegment(service3);
       }
       subsegment.addAttribute("namespace", "aws");
       const parent = segment instanceof subsegment_1.default ? segment.segment : segment;
@@ -68474,7 +68474,7 @@ var require_aws3_p = __commonJS({
         if (!res) {
           throw new Error("Failed to get response from instrumented AWS Client.");
         }
-        const [aws, http4] = await buildAttributesFromMetadata(service2, operation3, await config3.region(), commandInput, res, null);
+        const [aws, http4] = await buildAttributesFromMetadata(service3, operation3, await config3.region(), commandInput, res, null);
         subsegment.addAttribute("aws", aws);
         subsegment.addAttribute("http", http4);
         addFlags(http4, subsegment);
@@ -68482,7 +68482,7 @@ var require_aws3_p = __commonJS({
         return res;
       } catch (err2) {
         if (err2.$metadata) {
-          const [aws, http4] = await buildAttributesFromMetadata(service2, operation3, await config3.region(), commandInput, null, err2);
+          const [aws, http4] = await buildAttributesFromMetadata(service3, operation3, await config3.region(), commandInput, null, err2);
           subsegment.addAttribute("aws", aws);
           subsegment.addAttribute("http", http4);
           addFlags(http4, subsegment, err2);
@@ -84960,6 +84960,7 @@ var require_jsonwebtoken = __commonJS({
 var internal_exports = {};
 __export(internal_exports, {
   getBookingReadinessFacts: () => getBookingReadinessFacts,
+  getCatalogPackageStatus: () => getCatalogPackageStatus,
   getPackageAllocationRequirements: () => getPackageAllocationRequirements
 });
 module.exports = __toCommonJS(internal_exports);
@@ -107307,12 +107308,12 @@ var ProviderService = class {
    * @deprecated Use {@link captureAWSv3Client} instead.
    */
   /* v8 ignore next -- @preserve */
-  captureAWSClient(service2) {
-    return captureAWSClient(service2);
+  captureAWSClient(service3) {
+    return captureAWSClient(service3);
   }
-  captureAWSv3Client(service2) {
-    addUserAgentMiddleware(service2, "tracer");
-    return captureAWSv3Client(service2);
+  captureAWSv3Client(service3) {
+    addUserAgentMiddleware(service3, "tracer");
+    return captureAWSv3Client(service3);
   }
   captureAsyncFunc(name, fcn, _parent) {
     return captureAsyncFunc(name, fcn);
@@ -107631,15 +107632,15 @@ var Tracer = class extends Utility {
    * @param service - AWS SDK v2 client
    */
   /* v8 ignore next -- @preserve */
-  captureAWSClient(service2) {
+  captureAWSClient(service3) {
     if (!this.isTracingEnabled())
-      return service2;
+      return service3;
     try {
-      return this.provider.captureAWSClient(service2);
+      return this.provider.captureAWSClient(service3);
     } catch (error53) {
       try {
-        this.provider.captureAWSClient(service2.service);
-        return service2;
+        this.provider.captureAWSClient(service3.service);
+        return service3;
       } catch {
         throw error53;
       }
@@ -107668,10 +107669,10 @@ var Tracer = class extends Utility {
    *
    * @param service - AWS SDK v3 client
    */
-  captureAWSv3Client(service2) {
+  captureAWSv3Client(service3) {
     if (!this.isTracingEnabled())
-      return service2;
-    return this.provider.captureAWSv3Client(service2);
+      return service3;
+    return this.provider.captureAWSv3Client(service3);
   }
   /**
    * A decorator automating capture of metadata and annotations on segments or subsegments for a Lambda Handler.
@@ -110371,8 +110372,8 @@ var ServicesRepository = class extends BaseRepository {
     if (!lookup?.categoryId) {
       return null;
     }
-    const service2 = await this.findById(lookup.categoryId, serviceId, consistent);
-    return service2?.entityType === "SERVICE" ? service2 : null;
+    const service3 = await this.findById(lookup.categoryId, serviceId, consistent);
+    return service3?.entityType === "SERVICE" ? service3 : null;
   }
   /**
    * Every service owned by one vendor. Category narrows the GSI2 sort key.
@@ -110525,7 +110526,7 @@ var ServicesRepository = class extends BaseRepository {
       links.map((link) => this.findById(categoryId, link.serviceId))
     );
     return services.filter(
-      (service2) => service2?.entityType === "SERVICE"
+      (service3) => service3?.entityType === "SERVICE"
     );
   }
   /**
@@ -110979,7 +110980,7 @@ function ensureCatalogEventPlatform() {
 
 // src/events/publish-booking-readiness.ts
 function activeBookableServiceCount(services) {
-  return services.filter((service2) => service2.active === true && !service2.deletedAt).length;
+  return services.filter((service3) => service3.active === true && !service3.deletedAt).length;
 }
 var outbox;
 function catalogOutbox() {
@@ -110999,7 +111000,7 @@ async function listVendorServices(vendorId) {
 }
 async function publishCatalogBookingReadiness(input) {
   const services = await listVendorServices(input.vendorId);
-  const byId = new Map(services.map((service2) => [service2.serviceId, service2]));
+  const byId = new Map(services.map((service3) => [service3.serviceId, service3]));
   if (input.changed?.deleted)
     byId.delete(input.changed.serviceId);
   else if (input.changed) {
@@ -111227,20 +111228,20 @@ var AllocationRequirementsService = class {
         422
       );
     }
-    const services = revision.includedServices.map((service2) => {
-      if (!Number.isInteger(service2.durationMinutes) || service2.durationMinutes <= 0 || !Number.isInteger(service2.visitsPerPeriod) || service2.visitsPerPeriod <= 0) {
+    const services = revision.includedServices.map((service3) => {
+      if (!Number.isInteger(service3.durationMinutes) || service3.durationMinutes <= 0 || !Number.isInteger(service3.visitsPerPeriod) || service3.visitsPerPeriod <= 0) {
         throw new AllocationRequirementsError(
           ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
-          `Service ${service2.serviceKey || service2.name} has no valid per-visit duration or entitlement`,
+          `Service ${service3.serviceKey || service3.name} has no valid per-visit duration or entitlement`,
           422
         );
       }
       return {
-        serviceId: service2.serviceKey,
-        name: service2.name,
-        categoryId: service2.categoryId,
-        visitsPerPeriod: service2.visitsPerPeriod,
-        durationMinutes: service2.durationMinutes
+        serviceId: service3.serviceKey,
+        name: service3.name,
+        categoryId: service3.categoryId,
+        visitsPerPeriod: service3.visitsPerPeriod,
+        durationMinutes: service3.durationMinutes
       };
     });
     if (services.length === 0) {
@@ -111283,6 +111284,49 @@ function getAllocationRequirementsService() {
   return service;
 }
 
+// src/services/package-status.service.ts
+var PACKAGE_STATUS_LOOKUP_MAX_IDS = 50;
+var PACKAGE_ID = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/;
+var PackageStatusLookupError = class extends Error {
+  code = "VALIDATION_ERROR";
+  statusCode = 400;
+  constructor(message) {
+    super(message);
+    this.name = "PackageStatusLookupError";
+  }
+};
+var PackageStatusService = class {
+  constructor(repository3 = getPlatformPackagesRepository()) {
+    this.repository = repository3;
+  }
+  async lookup(input) {
+    if (!Array.isArray(input.packageIds) || input.packageIds.length === 0) {
+      throw new PackageStatusLookupError("packageIds must be a non-empty array");
+    }
+    if (input.packageIds.length > PACKAGE_STATUS_LOOKUP_MAX_IDS) {
+      throw new PackageStatusLookupError(`At most ${PACKAGE_STATUS_LOOKUP_MAX_IDS} packageIds may be checked at once`);
+    }
+    const ids = [...new Set(input.packageIds.map((id) => typeof id === "string" ? id.trim() : ""))];
+    if (ids.some((id) => !PACKAGE_ID.test(id))) {
+      throw new PackageStatusLookupError("packageIds must be catalog package ids");
+    }
+    const packages = await Promise.all(
+      ids.map(async (packageId) => {
+        const record2 = await this.repository.getPackage(packageId);
+        if (!record2)
+          return { packageId, exists: false, published: false };
+        return { packageId, exists: true, status: record2.status, published: record2.status === "published" };
+      })
+    );
+    return { packages };
+  }
+};
+var service2;
+function getPackageStatusService() {
+  service2 ??= new PackageStatusService();
+  return service2;
+}
+
 // src/handlers/internal.ts
 function isHttpEvent(event) {
   if (!event || typeof event !== "object")
@@ -111303,6 +111347,19 @@ var getPackageAllocationRequirements = async (event) => {
     return { error: { code: "DEPENDENCY_UNAVAILABLE", message: "Catalog is temporarily unavailable", statusCode: 503 } };
   }
 };
+var getCatalogPackageStatus = async (event) => {
+  if (isHttpEvent(event)) {
+    return { error: { code: "FORBIDDEN", message: "Internal catalog API is not HTTP-accessible", statusCode: 403 } };
+  }
+  try {
+    return { data: await getPackageStatusService().lookup(event ?? {}) };
+  } catch (error53) {
+    if (error53 instanceof PackageStatusLookupError) {
+      return { error: { code: error53.code, message: error53.message, statusCode: error53.statusCode } };
+    }
+    return { error: { code: "DEPENDENCY_UNAVAILABLE", message: "Catalog is temporarily unavailable", statusCode: 503 } };
+  }
+};
 var getBookingReadinessFacts = async (event) => {
   const vendorId = typeof event?.vendorId === "string" ? event.vendorId.trim() : "";
   if (!vendorId)
@@ -111313,6 +111370,7 @@ var getBookingReadinessFacts = async (event) => {
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   getBookingReadinessFacts,
+  getCatalogPackageStatus,
   getPackageAllocationRequirements
 });
 /*! Bundled license information:

@@ -240,6 +240,11 @@ export class PaymentsService {
     const payload = typeof request.body === 'string'
       ? JSON.parse(request.body) as Record<string, unknown>
       : (request.body ?? {}) as Record<string, unknown>;
+    return this.processVerifiedRazorpayWebhook(payload);
+  }
+
+  /** Booking-payment webhook effects. The caller has already verified the signature over the raw body. */
+  async processVerifiedRazorpayWebhook(payload: Record<string, unknown>): Promise<{ received: true }> {
     const event = typeof payload?.event === 'string' ? payload?.event : '';
     const entity = nested(payload, ['payload', 'payment', 'entity'])
       ?? nested(payload, ['payload', 'order', 'entity']);

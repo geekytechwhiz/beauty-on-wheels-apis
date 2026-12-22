@@ -1,7 +1,7 @@
 import { LambdaRequest, ValidationError } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
-import { assertCanManageSchedule, getAuthenticatedUserId } from '../auth/access';
+import { assertScheduleWriter, getAuthenticatedUserId } from '../auth/access';
 import { ENTITY_TYPE } from '../domain/constants';
 import { newHolidayId } from '../domain/ids';
 import { AvailabilityKeyBuilder } from '../domain/keys';
@@ -136,12 +136,8 @@ export class HolidaysService {
     vendorId: string,
     branchId?: string,
   ): Promise<void> {
-    if (!branchId) {
-      assertCanManageSchedule(request, null);
-      return;
-    }
-    const schedule = await this.schedules.getWorkingHours(vendorId, branchId);
-    assertCanManageSchedule(request, schedule);
+    const schedule = branchId ? await this.schedules.getWorkingHours(vendorId, branchId) : null;
+    await assertScheduleWriter(request, vendorId, schedule);
   }
 
   private async requireLookup(vendorId: string, holidayId: string): Promise<HolidayLookupItem> {

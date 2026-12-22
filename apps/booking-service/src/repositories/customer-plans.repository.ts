@@ -451,12 +451,16 @@ export class CustomerPlansRepository extends BaseRepository {
   async createVisitsIfAbsent(visits: PackageVisitRecord[]): Promise<PackageVisitRecord[]> {
     if (visits.length === 0) return visits;
     const existing = await this.listVisits(visits[0].planId);
-    if (existing.length > 0) return existing;
+    // Ordinals are deterministic per plan; visit IDs are not. Fill only missing
+    // ordinals so an interrupted earlier write is completed instead of accepted.
+    const present = new Set(existing.map((visit) => visit.ordinal));
+    const missing = visits.filter((visit) => !present.has(visit.ordinal));
+    if (missing.length === 0) return existing;
 
     // Each visit Put + history Put = 2 items; stay under DynamoDB's 25-item cap.
     const pairChunkSize = 12;
-    for (let i = 0; i < visits.length; i += pairChunkSize) {
-      const chunk = visits.slice(i, i + pairChunkSize);
+    for (let i = 0; i < missing.length; i += pairChunkSize) {
+      const chunk = missing.slice(i, i + pairChunkSize);
       const transactItems = chunk.flatMap((visit) => {
         const history = buildInitializedAssignmentHistory(visit);
         return [
@@ -478,7 +482,7 @@ export class CustomerPlansRepository extends BaseRepository {
       });
       await this.transactWrite({ TransactItems: transactItems });
     }
-    return visits;
+    return [...existing, ...missing].sort((a, b) => a.ordinal - b.ordinal);
   }
 
   async listAssignmentHistory(visitId: string): Promise<PackageVisitAssignmentHistoryRecord[]> {
@@ -754,6 +758,14 @@ function planKey(planId: string) {
 
 function paymentKey(planId: string, paymentId: string) {
   return { PK: `CUSTOMER_PLAN#${planId}`, SK: `PAYMENT#${paymentId}` };
+}
+
+export function toPlanItemForCheckout(record: CustomerPlanRecord): CustomerPlanDdbItem {
+  return toPlanItem(record);
+}
+
+export function toVisitItemForCheckout(record: PackageVisitRecord): PackageVisitDdbItem {
+  return toVisitItem(record);
 }
 
 function toPlanItem(record: CustomerPlanRecord): CustomerPlanDdbItem {

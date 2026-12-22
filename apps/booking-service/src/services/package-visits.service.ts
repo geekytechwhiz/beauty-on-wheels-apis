@@ -11,6 +11,11 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { headerValue } from '../auth/access';
 import {
+  assertV2CommitmentUnchanged,
+  assertVisitDeliverable,
+  entitledVisits,
+} from '../domain/v2-visit-rules';
+import {
   VisitActor,
   assertCustomerOrVendorForPlan,
   assertVendorManager,
@@ -179,6 +184,7 @@ export class PackageVisitsService {
     assertSchedulePayload(schedule);
 
     const visit = await this.requireVisit(planId, visitId);
+    assertV2CommitmentUnchanged(visit, 'schedule');
     if (visit.status === PACKAGE_VISIT_STATUS.SCHEDULED && visit.schedule) {
       if (sameSchedule(visit.schedule, schedule)) return toVisitResponse(visit);
       throw new BookingError('VISIT_ALREADY_SCHEDULED', 'Visit is already scheduled; use reschedule', 409, 'visitId', false);
@@ -290,6 +296,7 @@ export class PackageVisitsService {
     assertSchedulePayload(schedule);
 
     const visit = await this.requireVisit(plan.planId, visitId);
+    assertV2CommitmentUnchanged(visit, 'reschedule');
     if (visit.status !== PACKAGE_VISIT_STATUS.SCHEDULED || !visit.schedule) {
       throw new BookingError('VISIT_NOT_SCHEDULED', 'Only scheduled visits can be rescheduled', 409, 'visitId', false);
     }
@@ -401,6 +408,7 @@ export class PackageVisitsService {
     const reason = typeof body.reason === 'string' ? body.reason.trim() : undefined;
 
     const visit = await this.requireVisit(plan.planId, visitId);
+    if (visit.status !== PACKAGE_VISIT_STATUS.CANCELLED) assertV2CommitmentUnchanged(visit, 'cancel');
     if (visit.status === PACKAGE_VISIT_STATUS.CANCELLED) return toVisitResponse(visit);
     assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.CANCELLED);
 
@@ -578,6 +586,7 @@ export class PackageVisitsService {
     if (visit.status === PACKAGE_VISIT_STATUS.IN_PROGRESS) {
       return { response: toVisitResponse(visit), idempotent: true };
     }
+    assertVisitDeliverable(visit);
     assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.IN_PROGRESS);
 
     const next: PackageVisitRecord = {
@@ -662,6 +671,7 @@ export class PackageVisitsService {
       return { response: toVisitResponse(visit), idempotent: true };
     }
     assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.COMPLETED);
+    assertVisitDeliverable(visit);
     await this.assertNoBlockingIssues(visit.visitId);
     const evidenceKeys = input.evidenceObjectKeys ?? input.photos?.map((photo) => photo.objectKey) ?? [];
     await this.assertEvidenceUploaded(visit, evidenceKeys);
@@ -681,7 +691,7 @@ export class PackageVisitsService {
 
     const allVisits = await this.plans.listVisits(plan.planId);
     const merged = allVisits.map((row) => (row.visitId === visit.visitId ? completed : row));
-    const progress = computeVisitProgress(merged);
+    const progress = computeVisitProgress(entitledVisits(merged));
     const nextPlan: CustomerPlanRecord = {
       ...plan,
       remainingVisits: progress.remainingVisits,
@@ -917,7 +927,7 @@ export class PackageVisitsService {
     const plan = await this.plans.getPlan(planId);
     if (!plan) return computeVisitProgress([]);
     const visits = await this.plans.listVisits(planId);
-    const progress = computeVisitProgress(visits);
+    const progress = computeVisitProgress(entitledVisits(visits));
     const now = new Date().toISOString();
     try {
       await this.plans.savePlan(

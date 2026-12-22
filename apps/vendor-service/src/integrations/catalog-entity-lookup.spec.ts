@@ -1,80 +1,80 @@
+import { InvokeCommand } from '@aws-sdk/client-lambda';
 import { ValidationError } from '@api-hub/utils';
 
 import { env } from '../configs/env.config';
-import { CatalogUnavailableError, HttpCatalogEntityLookup } from './catalog-entity-lookup';
+import {
+  CatalogEntityLookupClient,
+  CatalogMisconfiguredError,
+  CatalogUnavailableError,
+} from './catalog-entity-lookup';
 
-function jsonResponse(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  });
+function payload(body: unknown) {
+  return { Payload: Buffer.from(JSON.stringify(body)) };
 }
 
-describe('HttpCatalogEntityLookup.assertPackagesExist', () => {
-  const lookup = new HttpCatalogEntityLookup();
-  const previousBase = env.CATALOG_BASE_URL;
-  let fetchMock: jest.SpyInstance;
+describe('CatalogEntityLookupClient.assertPackagesExist', () => {
+  const previous = env.CATALOG_PACKAGE_STATUS_FUNCTION;
+  let send: jest.Mock;
+  let lookup: CatalogEntityLookupClient;
 
   beforeEach(() => {
-    env.CATALOG_BASE_URL = 'https://catalog.example.test/dev/';
-    fetchMock = jest.spyOn(globalThis, 'fetch');
+    env.CATALOG_PACKAGE_STATUS_FUNCTION = 'catalog-dev-getCatalogPackageStatus';
+    send = jest.fn();
+    lookup = new CatalogEntityLookupClient({ send } as never);
   });
 
   afterEach(() => {
-    fetchMock.mockRestore();
-    env.CATALOG_BASE_URL = previousBase;
+    env.CATALOG_PACKAGE_STATUS_FUNCTION = previous;
   });
 
-  it('accepts a published package and forwards the caller authorization', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { data: { packageId: 'pkg-1', status: 'published' } }));
+  it('accepts published packages through an IAM invoke and never forwards the caller token', async () => {
+    send.mockResolvedValue(payload({ data: { packages: [{ packageId: 'pkg-1', exists: true, status: 'published', published: true }] } }));
     await expect(
-      lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }], 'Bearer admin'),
+      lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }], 'Bearer vendor-token'),
     ).resolves.toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://catalog.example.test/dev/admin/packages/pkg-1',
-      expect.objectContaining({ method: 'GET', headers: { Authorization: 'Bearer admin' } }),
-    );
+    const command = send.mock.calls[0][0] as InvokeCommand;
+    expect(command.input.FunctionName).toBe('catalog-dev-getCatalogPackageStatus');
+    expect(JSON.parse(Buffer.from(command.input.Payload as Uint8Array).toString('utf8'))).toEqual({ packageIds: ['pkg-1'] });
+    expect(JSON.stringify(command.input)).not.toContain('vendor-token');
   });
 
-  it('rejects an unknown package with a validation error', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(404, { error: { message: 'not found' } }));
-    await expect(
-      lookup.assertPackagesExist([{ packageId: 'pkg-missing', enabled: true }]),
-    ).rejects.toBeInstanceOf(ValidationError);
+  it('rejects an unknown package as a validation error', async () => {
+    send.mockResolvedValue(payload({ data: { packages: [{ packageId: 'pkg-x', exists: false, published: false }] } }));
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-x', enabled: true }])).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it.each(['draft', 'paused', 'archived'])('rejects an enabled %s package', async (status) => {
-    fetchMock.mockResolvedValue(jsonResponse(200, { data: { packageId: 'pkg-1', status } }));
-    await expect(
-      lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }]),
-    ).rejects.toBeInstanceOf(ValidationError);
+  it('rejects an enabled unpublished package but allows a disabled reference to it', async () => {
+    send.mockResolvedValue(payload({ data: { packages: [{ packageId: 'pkg-1', exists: true, status: 'paused', published: false }] } }));
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }])).rejects.toBeInstanceOf(ValidationError);
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: false }])).resolves.toBeUndefined();
   });
 
-  it('fails closed when Catalog is unreachable, refuses the caller, or returns no status', async () => {
-    fetchMock.mockRejectedValueOnce(new Error('ECONNRESET'));
-    await expect(
-      lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }]),
-    ).rejects.toBeInstanceOf(CatalogUnavailableError);
-    fetchMock.mockResolvedValueOnce(jsonResponse(403, { error: { message: 'forbidden' } }));
-    await expect(
-      lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }]),
-    ).rejects.toMatchObject({ statusCode: 502 });
-    fetchMock.mockResolvedValueOnce(jsonResponse(200, { data: { packageId: 'pkg-1' } }));
-    await expect(
-      lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }]),
-    ).rejects.toBeInstanceOf(CatalogUnavailableError);
+  it('reports a Catalog outage as a retryable 503, not a 502', async () => {
+    send.mockRejectedValueOnce(Object.assign(new Error('throttled'), { name: 'TooManyRequestsException' }));
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }])).rejects.toMatchObject({
+      statusCode: 503,
+      code: 'CATALOG_UNAVAILABLE',
+    });
+    send.mockResolvedValueOnce({ FunctionError: 'Unhandled', Payload: Buffer.from('{}') });
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }])).rejects.toBeInstanceOf(CatalogUnavailableError);
+    send.mockResolvedValueOnce(payload({ error: { code: 'DEPENDENCY_UNAVAILABLE', message: 'down', statusCode: 503 } }));
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }])).rejects.toBeInstanceOf(CatalogUnavailableError);
   });
 
-  it('fails closed when CATALOG_BASE_URL is not configured', async () => {
-    env.CATALOG_BASE_URL = '';
-    await expect(
-      lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }]),
-    ).rejects.toBeInstanceOf(CatalogUnavailableError);
-    expect(fetchMock).not.toHaveBeenCalled();
+  it('reports missing configuration or IAM as a non-retryable configuration error', async () => {
+    env.CATALOG_PACKAGE_STATUS_FUNCTION = '';
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }])).rejects.toBeInstanceOf(CatalogMisconfiguredError);
+    expect(send).not.toHaveBeenCalled();
+    env.CATALOG_PACKAGE_STATUS_FUNCTION = 'catalog-dev-getCatalogPackageStatus';
+    send.mockRejectedValueOnce(Object.assign(new Error('denied'), { name: 'AccessDeniedException' }));
+    await expect(lookup.assertPackagesExist([{ packageId: 'pkg-1', enabled: true }])).rejects.toMatchObject({
+      statusCode: 500,
+      code: 'DEPENDENCY_MISCONFIGURED',
+    });
   });
 
   it('does not call Catalog for an empty package list', async () => {
     await expect(lookup.assertPackagesExist([])).resolves.toBeUndefined();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });

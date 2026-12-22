@@ -6,6 +6,7 @@ import { getAllocationMigrationService } from '../services/allocation-migration.
 import { getAllocationPlanningService, requiredText } from '../services/allocation-planning.service';
 import { CapacityConflictRecorder } from '../services/capacity-conflicts';
 import { getCapacityReservationService } from '../services/capacity-reservation.service';
+import { getRenewalCapacityService } from '../services/renewal-capacity.service';
 import { getReservationAuditService } from '../services/reservation-audit.service';
 import { getSupplyFenceService } from '../services/supply-fence.service';
 import { capacityInventoryConfig } from '../config';
@@ -31,6 +32,12 @@ export const holdPlanCapacity = internal('holdPlanCapacity', (input) => getCapac
 export const confirmPlanCapacity = internal('confirmPlanCapacity', (input) => getCapacityReservationService().confirm(input));
 
 export const releasePlanCapacity = internal('releasePlanCapacity', (input) => getCapacityReservationService().release(input));
+
+/** Phase 4: a paid renewal turns the next renewal-reserved cycle into confirmed capacity. */
+export const confirmRenewalCycle = internal('confirmRenewalCycle', (input) => getRenewalCapacityService().confirmCycle(input));
+
+/** Phase 4: gives back renewal-reserved capacity from a billing cycle onwards (lapse, cancellation). */
+export const releaseRenewalCycles = internal('releaseRenewalCycles', (input) => getRenewalCapacityService().releaseCycles(input));
 
 export const getPlanCapacityReservation = internal<{ reservationId?: unknown; paymentAttemptId?: unknown }>(
   'getPlanCapacityReservation',

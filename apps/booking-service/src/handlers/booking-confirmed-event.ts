@@ -2,9 +2,12 @@ import type { DynamoDBStreamEvent } from 'aws-lambda';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import {
   BookingConfirmedEvent,
+  CustomerPlanActivatedEvent,
   publishEvent,
   type BookingConfirmedPayload,
 } from '@api-hub/event-platform';
+
+import type { CustomerPlanActivationOutboxRecord } from '../types/plan-checkout.types';
 
 import { ensureBookingEventPlatform } from '../events/configure-booking-event-platform';
 
@@ -17,15 +20,24 @@ type ConfirmationOutboxRecord = {
 };
 
 /**
- * Publishes only atomic confirmation-outbox inserts. Throwing on failure lets
+ * Publishes atomic outbox inserts (booking confirmed, customer plan activated). Throwing on failure lets
  * DynamoDB Streams retry; consumers deduplicate using the stable event key.
  */
 export async function handleBookingConfirmedEvent(event: DynamoDBStreamEvent): Promise<void> {
   ensureBookingEventPlatform();
   for (const record of event.Records) {
     if (record.eventName !== 'INSERT' || !record.dynamodb?.NewImage) continue;
-    const outbox = unmarshall(record.dynamodb.NewImage as any) as ConfirmationOutboxRecord;
-    if (outbox.entityType !== 'BookingConfirmationOutbox') continue;
+    const image = unmarshall(record.dynamodb.NewImage as any) as ConfirmationOutboxRecord | CustomerPlanActivationOutboxRecord;
+    if (image.entityType === 'CustomerPlanActivationOutbox') {
+      await publishEvent(CustomerPlanActivatedEvent, image.payload, {
+        eventId: image.eventId,
+        idempotencyKey: image.idempotencyKey,
+        meta: { correlationId: image.correlationId },
+      });
+      continue;
+    }
+    if (image.entityType !== 'BookingConfirmationOutbox') continue;
+    const outbox = image;
     await publishEvent(BookingConfirmedEvent, outbox.payload, {
       eventId: outbox.eventId,
       idempotencyKey: outbox.idempotencyKey,

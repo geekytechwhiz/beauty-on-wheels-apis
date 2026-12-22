@@ -101,6 +101,22 @@ export const CALLER_RELEASE_REASONS: readonly ReleaseReason[] = [
   RELEASE_REASON.OPERATIONAL,
 ];
 
+/** Renewal-reserved cycle operations on a confirmed reservation. */
+export const RENEWAL_OPERATION = {
+  CONFIRM_CYCLE: 'confirmCycle',
+  RELEASE_CYCLES: 'releaseCycles',
+} as const;
+export type RenewalOperationKind = (typeof RENEWAL_OPERATION)[keyof typeof RENEWAL_OPERATION];
+
+/** Why unpaid future cycles give their renewal-reserved capacity back. */
+export const RENEWAL_RELEASE_REASON = {
+  RENEWAL_NOT_PAID: 'renewalNotPaid',
+  AUTO_RENEW_DISABLED: 'autoRenewDisabled',
+  PLAN_CANCELLED: 'planCancelled',
+  OPERATIONAL: 'operational',
+} as const;
+export type RenewalReleaseReason = (typeof RENEWAL_RELEASE_REASON)[keyof typeof RENEWAL_RELEASE_REASON];
+
 /**
  * Whether money may be in flight for a hold. `none` holds (non-payment test
  * workflows) may be expired freely; `checkout` holds need a verified payment

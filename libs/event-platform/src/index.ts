@@ -307,6 +307,16 @@ export {
   type BookingConfirmedPayload,
 } from './core/contracts/booking.events';
 export {
+  CustomerPlanActivatedEvent,
+  CustomerPlanActivatedPayloadSchema,
+  CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
+  customerPlanActivatedIdempotencyKey,
+  type CustomerPlanActivatedPayload,
+} from './core/contracts/customer-plan.events';
+export * from './core/contracts/capacity-reservation.contract';
+export {
   BookingReadinessOutboxRepository,
   publishAuthoritativeFact,
 } from './booking-readiness/outbox';

@@ -36,6 +36,7 @@ provider:
     VENDOR_CAPACITY_SUPPLY_FUNCTION: ${self:custom.capacityInventory.vendorSupplyFunction}
     VENDOR_CAPACITY_SUPPLY_TIMEOUT_MS: "5000"
     VENDOR_CAPACITY_SUPPLY_MAX_ATTEMPTS: "3"
+    VENDOR_OPERATIONAL_ACCESS_FUNCTION: ${self:custom.capacityInventory.vendorOperationalAccessFunction}
     CAPACITY_DEPLOYMENT_STAGE: ${self:provider.stage}
     CAPACITY_RESERVATION_MODE: ${self:custom.capacityInventory.reservationMode}
     CAPACITY_RESERVATION_HOLD_SECONDS: "900"
@@ -46,6 +47,8 @@ provider:
     CATALOG_ALLOCATION_REQUIREMENTS_FUNCTION: ${self:custom.capacityInventory.catalogRequirementsFunction}
     CATALOG_ALLOCATION_REQUIREMENTS_TIMEOUT_MS: "5000"
     CATALOG_ALLOCATION_REQUIREMENTS_MAX_ATTEMPTS: "3"
+    # Checkout holds expire only on a verified disposition; unanswered lookups defer expiry.
+    BOOKING_PAYMENT_DISPOSITION_FUNCTION: ${self:custom.capacityInventory.bookingPaymentDispositionFunction}
     EVENT_BUS_NAME:
       Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
   iam:
@@ -86,6 +89,8 @@ provider:
           Resource:
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorSupplyFunction}
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.catalogRequirementsFunction}
+            - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorOperationalAccessFunction}
+            - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.bookingPaymentDispositionFunction}
         - Effect: Allow
           Action:
             - events:PutEvents
@@ -110,10 +115,13 @@ custom:
   capacityInventory:
     mode: ${param:capacityInventoryMode, 'shadow'}
     vendorSupplyFunction: aps1dev-carish-vendor-${self:provider.stage}-getCapacityCommitmentSupply
+    # Verifies vendor ownership before a first schedule or vendor-wide holiday exists.
+    vendorOperationalAccessFunction: aps1dev-carish-vendor-${self:provider.stage}-getOperationalAccess
     # Phase 3 reservation engine: `disabled` unless explicitly set to `nonProduction`,
     # which the runtime refuses on any production stage. There is no live mode yet.
     reservationMode: ${param:capacityReservationMode, 'disabled'}
     catalogRequirementsFunction: aps1dev-catalog-service-${self:provider.stage}-getPackageAllocationRequirements
+    bookingPaymentDispositionFunction: booking-service-${self:provider.stage}-getPlanPaymentDisposition
   esbuild:
     bundle: true
     minify: false
@@ -1123,6 +1131,18 @@ functions:
   releasePlanCapacity:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.releasePlanCapacity
     description: "Internal IAM invoke. Releases a held reservation."
+    timeout: 60
+    memorySize: 1024
+
+  confirmRenewalCycle:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.confirmRenewalCycle
+    description: "Internal IAM invoke (Booking). Converts the next renewal-reserved billing cycle to paid capacity."
+    timeout: 60
+    memorySize: 1024
+
+  releaseRenewalCycles:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.releaseRenewalCycles
+    description: "Internal IAM invoke (Booking). Gives back renewal-reserved capacity from a billing cycle onwards."
     timeout: 60
     memorySize: 1024
 

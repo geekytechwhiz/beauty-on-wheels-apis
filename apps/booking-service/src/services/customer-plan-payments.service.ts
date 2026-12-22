@@ -14,6 +14,7 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 import { headerValue, requireCustomerId } from '../auth/access';
 import { assertProviderAmountMatches, toProviderMinor } from '../domain/money';
 import { resolveVisitWindow } from '../domain/customer-plan';
+import { buildFirstJobBooking } from '../domain/package-first-job';
 import {
   computeVisitProgress,
   materializePackageVisits,
@@ -26,6 +27,10 @@ import {
   getCatalogPackageGateway,
 } from '../integrations/catalog.client';
 import { getRazorpayGateway } from '../integrations/razorpay.client';
+import { CAPACITY_ENGINE } from '../configs/capacity-v2.config';
+import { CHECKOUT_METRIC, recordCheckoutMetric } from './checkout-metrics';
+import { getPlanCheckoutV2Service, PlanCheckoutV2Service } from './plan-checkout-v2.service';
+import { PAYMENT_CAPTURE_SOURCE } from '../types/plan-checkout.types';
 import { getVendorGateway, VendorGateway } from '../integrations/vendor.client';
 import {
   BookingsRepository,
@@ -35,14 +40,29 @@ import {
   CustomerPlansRepository,
   getCustomerPlansRepository,
 } from '../repositories/customer-plans.repository';
-import { Booking } from '../types/api-types';
 import { CustomerPlanRecord, PlanPaymentRecord } from '../types/customer-plan.types';
 import { pathId, resolveProvider, sandboxEnabled } from './payments.service';
 
 const baseLogger = createLogger({ service: 'customer-plan-payments-service', redactPII: true });
 const PAYMENT_TTL_MS = 15 * 60 * 1000;
 
-export type CustomerPlanPaymentResponse = Omit<PlanPaymentRecord, 'customerId' | 'idempotencyKey' | 'providerPaymentId'> & {
+/** Internal V2 attempt bookkeeping that never leaves the service. */
+type InternalAttemptField =
+  | 'customerId'
+  | 'idempotencyKey'
+  | 'providerPaymentId'
+  | 'version'
+  | 'manifestId'
+  | 'manifestChecksum'
+  | 'reservationId'
+  | 'checkoutDueAt'
+  | 'paymentOrderRequestedAt'
+  | 'captureSource'
+  | 'lastErrorCode'
+  | 'recoveryAttempts'
+  | 'capacityEngine';
+
+export type CustomerPlanPaymentResponse = Omit<PlanPaymentRecord, InternalAttemptField> & {
   sandboxEnabled: boolean;
 };
 
@@ -62,7 +82,12 @@ export class CustomerPlanPaymentsService {
     private readonly bookings: BookingsRepository = getBookingsRepository(),
     private readonly vendors: VendorGateway = getVendorGateway(),
     private readonly packages: CatalogPackageGateway = getCatalogPackageGateway(),
+    private readonly v2Factory: () => PlanCheckoutV2Service = () => getPlanCheckoutV2Service(this.plans),
   ) {}
+
+  private get v2(): PlanCheckoutV2Service {
+    return this.v2Factory();
+  }
 
   async initiate(request: LambdaRequest): Promise<CustomerPlanPaymentResponse> {
     const customerId = requireCustomerId(request);
@@ -73,6 +98,7 @@ export class CustomerPlanPaymentsService {
     }
 
     const replay = await this.plans.getIdempotentPayment(customerId, planId, idempotencyKey);
+    if (replay?.capacityEngine === CAPACITY_ENGINE.V2) return toResponse(await this.v2.advance(replay, 'customer'));
     if (replay) return toResponse(await this.reconcileExpiry(replay));
 
     const plan = await this.requireOwnedPlan(planId, customerId, 'Not authorized to pay for this plan');
@@ -81,6 +107,10 @@ export class CustomerPlanPaymentsService {
     }
     if (plan.status !== 'PENDING_PAYMENT') {
       throw new BusinessRuleError(`Plan ${planId} is not awaiting payment`);
+    }
+    if (plan.capacityEngine === CAPACITY_ENGINE.V2) {
+      // The engine was fixed at plan creation; legacy Vendor holds never apply to V2 plans.
+      return toResponse(await this.v2.initiate({ plan, customerId, idempotencyKey, provider: resolveProvider() }));
     }
 
     // A plan has one capacity pointer, keyed by planId. Reuse a live payment attempt
@@ -159,6 +189,7 @@ export class CustomerPlanPaymentsService {
     const planId = pathId(request, 'planId');
     const paymentId = pathId(request, 'paymentId');
     const payment = await this.requireOwnedPayment(planId, paymentId, customerId, 'Not authorized to view this payment');
+    if (payment.capacityEngine === CAPACITY_ENGINE.V2) return toResponse(await this.v2.refresh(payment));
     return toResponse(await this.reconcileExpiry(payment));
   }
 
@@ -178,6 +209,12 @@ export class CustomerPlanPaymentsService {
     }
 
     let payment = await this.requireOwnedPayment(planId, paymentId, customerId, 'Not authorized to complete this payment');
+    if (payment.capacityEngine === CAPACITY_ENGINE.V2) {
+      if (payment.provider !== 'SANDBOX') throw new BusinessRuleError('Payment is not a sandbox checkout');
+      return toResponse(outcome === 'SUCCESS'
+        ? await this.v2.recordCapture({ planId, paymentId, providerPaymentId: `sandbox_${paymentId}`, source: PAYMENT_CAPTURE_SOURCE.SANDBOX })
+        : await this.v2.recordPaymentFailure({ planId, paymentId, cancelled: outcome === 'CANCELLED' }));
+    }
     payment = await this.reconcileExpiry(payment);
     if (payment.status === 'PAID') return toResponse(payment);
     if (payment.status !== 'PENDING') {
@@ -216,6 +253,22 @@ export class CustomerPlanPaymentsService {
     }
 
     let payment = await this.requireOwnedPayment(planId, paymentId, customerId, 'Not authorized to complete this payment');
+    if (payment.capacityEngine === CAPACITY_ENGINE.V2) {
+      if (payment.provider !== 'RAZORPAY') throw new BusinessRuleError('Payment is not a Razorpay checkout');
+      if (payment.providerOrderId && payment.providerOrderId !== orderId) {
+        throw new BusinessRuleError('Razorpay order does not match this payment');
+      }
+      if (!getRazorpayGateway().verifyPaymentSignature({ orderId, paymentId: providerPaymentId, signature })) {
+        recordCheckoutMetric(CHECKOUT_METRIC.PAYMENT_SIGNATURE_INVALID);
+        throw new BookingError('PAYMENT_SIGNATURE_INVALID', 'Razorpay payment signature verification failed', 400);
+      }
+      return toResponse(await this.v2.recordCapture({
+        planId,
+        paymentId,
+        providerPaymentId,
+        source: PAYMENT_CAPTURE_SOURCE.CLIENT_CONFIRM,
+      }));
+    }
     payment = await this.reconcileExpiry(payment);
     if (payment.status === 'PAID') return toResponse(payment);
     if (payment.status !== 'PENDING') throw new BusinessRuleError(`Payment ${paymentId} is ${payment.status}`);
@@ -461,71 +514,26 @@ export class CustomerPlanPaymentsService {
 }
 
 function toResponse(record: PlanPaymentRecord): CustomerPlanPaymentResponse {
-  const { customerId: _customerId, idempotencyKey: _key, providerPaymentId: _providerPaymentId, ...rest } = record;
+  const {
+    customerId: _customerId,
+    idempotencyKey: _key,
+    providerPaymentId: _providerPaymentId,
+    version: _version,
+    manifestId: _manifestId,
+    manifestChecksum: _checksum,
+    reservationId: _reservationId,
+    checkoutDueAt: _due,
+    paymentOrderRequestedAt: _orderRequested,
+    captureSource: _source,
+    lastErrorCode: _lastError,
+    recoveryAttempts: _recoveryAttempts,
+    capacityEngine: _engine,
+    ...rest
+  } = record;
   return {
     ...rest,
     providerAmountMinor: record.providerAmountMinor,
     sandboxEnabled: sandboxEnabled(),
-  };
-}
-
-/**
- * First package job commerce linkage: paid/confirmed, no Availability slot yet.
- * bookingDate is the service start date (earliest confirmed slot). Leave it unset
- * until PackageVisit rows are scheduled — do not invent one from payment/activation
- * time. createdAt remains the confirmation instant. GSI1 uses BOOKING#UNSCHEDULED#{id}
- * while planId is set and schedule is absent (see bookingWorkGsi1Sk).
- */
-function buildFirstJobBooking(plan: CustomerPlanRecord, bookingId: string, now: string): Booking {
-  const offeringId = plan.offeringId || plan.packageId;
-  const totalAmount = plan.pricingSnapshot.totalAmount;
-  return {
-    id: bookingId,
-    reference: `BOW-PKG-${bookingId.slice(0, 8).toUpperCase()}`,
-    customerId: plan.customerId,
-    vendorId: plan.vendorId,
-    ...(plan.branchId ? { branchId: plan.branchId } : {}),
-    vehicleId: plan.vehicleId,
-    vehicleDetails: {
-      bodyCategory: plan.vehicleType,
-      type: plan.vehicleType,
-    },
-    // Package jobs are not on-demand bookings: no serviceIds or Availability slotId.
-    serviceIds: [],
-    offeringId,
-    offeringVersion: plan.pricingSnapshot.packageVersion,
-    planId: plan.planId,
-    packageId: plan.packageId,
-    service: {
-      serviceId: offeringId,
-      name: plan.packageName || offeringId,
-      offeringId,
-      durationMinutes: plan.pricingSnapshot.durationMinutes
-        ?? ((plan.includedServices ?? []).reduce(
-          (sum, entry) => sum + entry.durationMinutes * entry.visitsPerPeriod,
-          0,
-        ) || 1),
-    },
-    slotId: '',
-    location: plan.location,
-    notes: `Package plan first job (visit preference: ${plan.visitWindow.label})`,
-    pricingSnapshot: {
-      offeringId,
-      offeringVersion: plan.pricingSnapshot.packageVersion ?? 1,
-      catalogVersion: plan.pricingSnapshot.packageVersion ?? 1,
-      vendorPricingVersion: 0,
-      baseAmount: totalAmount,
-      discountAmount: 0,
-      taxAmount: 0,
-      totalAmount,
-      totalMinor: plan.pricingSnapshot.totalMinor,
-      currency: plan.pricingSnapshot.currency,
-    },
-    totalAmount,
-    paymentStatus: 'PAID',
-    bookingStatus: 'CONFIRMED',
-    createdAt: now,
-    updatedAt: now,
   };
 }
 

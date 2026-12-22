@@ -6,6 +6,8 @@ import type {
   PaymentAssociation,
   PaymentDisposition,
   ReleaseReason,
+  RenewalOperationKind,
+  RenewalReleaseReason,
   ReservationExecutionMode,
   ReservationStatus,
   SupplyFenceStatus,
@@ -168,9 +170,30 @@ export interface PlanCapacityReservation extends ReservationCounters {
   failureReason?: string;
   failedAt?: string;
   reconciliationReason?: string;
+  /** In-flight renewal cycle operation; one at a time per reservation. */
+  renewalOperation?: RenewalOperation;
+  /** Guard copy of `renewalOperation.idempotencyKeyHash`, checked by every renewal chunk. */
+  renewalOperationKeyHash?: string;
+  renewalLeaseExpiresAt?: string;
+  renewalAppliedChunks?: number;
+  /** Renewal cycles converted to paid, keyed by billing cycle. */
+  renewalConfirmations?: Record<string, { confirmationReference: string; idempotencyKeyHash: string; confirmedAt: string }>;
+  /** First billing cycle whose renewal-reserved capacity was given back; later cycles can no longer be confirmed. */
+  renewalReleasedFromCycle?: number;
+  renewalReleaseReason?: RenewalReleaseReason;
+  renewalReleaseIdempotencyKeyHash?: string;
   version: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RenewalOperation {
+  kind: RenewalOperationKind;
+  billingCycle: number;
+  idempotencyKeyHash: string;
+  confirmationReference?: string;
+  reason?: RenewalReleaseReason;
+  startedAt: string;
 }
 
 /**

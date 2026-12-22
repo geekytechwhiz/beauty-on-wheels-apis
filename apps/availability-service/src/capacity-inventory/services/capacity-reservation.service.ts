@@ -38,6 +38,7 @@ import {
   type CapacityReservationRepository,
 } from '../repositories/capacity-reservation.repository';
 import type { Page, TransactAction } from '../repositories/capacity-inventory.repository';
+import { paymentDispositionProviderFromEnv } from '../integrations/payment-disposition.client';
 import { IDEMPOTENCY_SCOPE, assertReservationsEnabled, optionalText, requiredText } from './allocation-planning.service';
 import { systemClock, type Clock } from './capacity-generation.service';
 import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
@@ -1168,6 +1169,11 @@ export class CapacityReservationService {
 let service: CapacityReservationService | undefined;
 
 export function getCapacityReservationService(): CapacityReservationService {
-  service ??= new CapacityReservationService();
+  service ??= new CapacityReservationService(
+    undefined,
+    undefined,
+    undefined,
+    paymentDispositionProviderFromEnv() ?? unverifiedPaymentDispositions,
+  );
   return service;
 }

@@ -289,6 +289,12 @@ export class SoldCapacityService {
       );
     }
 
+    const planClaim = await this.repository.getSoldCapacityReservation(planId);
+    const fulfilmentCommitmentId = planClaim
+      && planClaim.vendorId === vendorId
+      && reservationKindOf(planClaim) === CAPACITY_RESERVATION_KIND.SOLD
+      ? planClaim.commitmentId
+      : undefined;
     const { commitment, salesBlockedIds } = await this.selectCommitmentForVisit({
       vendorId,
       communityId,
@@ -297,7 +303,18 @@ export class SoldCapacityService {
       startTime,
       endTime,
       demandQuantity,
+      fulfilmentCommitmentId,
     });
+    if (!commitment && fulfilmentCommitmentId) {
+      // A paid obligation is never cancelled here; operations must resolve it.
+      throw new BaseError(
+        `Paid plan capacity cannot be fulfilled on ${date}: its commitment no longer serves this visit`
+          + ' and no other commitment has room',
+        409,
+        'FULFILMENT_CONFLICT',
+        [{ code: 'fulfilment_commitment', field: fulfilmentCommitmentId, message: 'paid claim commitment cannot serve this visit' }],
+      );
+    }
     if (!commitment) {
       throw new BaseError(
         `No accepted capacity commitment has enough remaining visit-slots for this visit`
@@ -750,6 +767,11 @@ export class SoldCapacityService {
     return { commitment: null, rejections };
   }
 
+  /**
+   * Picks the commitment that serves a visit. A sales block stops new sales only:
+   * the commitment a plan's paid (SOLD) claim already sits on keeps serving that
+   * plan's visits, and is tried first so fulfilment stays on the purchased supply.
+   */
   private async selectCommitmentForVisit(input: {
     vendorId: string;
     communityId: string;
@@ -758,14 +780,21 @@ export class SoldCapacityService {
     startTime: string;
     endTime: string;
     demandQuantity: number;
+    fulfilmentCommitmentId?: string;
   }): Promise<{ commitment: CapacityCommitmentDdbItem | null; salesBlockedIds: string[] }> {
-    const commitments = await this.repository.listCommitments(input.vendorId);
+    const listed = await this.repository.listCommitments(input.vendorId);
+    const commitments = input.fulfilmentCommitmentId
+      ? [
+        ...listed.filter((item) => item.commitmentId === input.fulfilmentCommitmentId),
+        ...listed.filter((item) => item.commitmentId !== input.fulfilmentCommitmentId),
+      ]
+      : listed;
     const salesBlockedIds: string[] = [];
     for (const item of commitments) {
       if (!CAPACITY_HOLDING_STATUSES.includes(item.status)) continue;
       if (item.communityId !== input.communityId) continue;
       if (packageScopeOfferingId(item.scope) !== input.offeringId) continue;
-      if (item.salesBlocked === true) {
+      if (item.salesBlocked === true && item.commitmentId !== input.fulfilmentCommitmentId) {
         salesBlockedIds.push(item.commitmentId);
         continue;
       }

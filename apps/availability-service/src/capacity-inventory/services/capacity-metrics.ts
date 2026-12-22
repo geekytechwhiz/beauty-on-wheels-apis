@@ -46,6 +46,9 @@ export const CAPACITY_METRIC = {
   SUPPLY_FENCE_ACQUIRED: 'CapacitySupplyFenceAcquired',
   SUPPLY_FENCE_STUCK: 'CapacitySupplyFenceStuck',
   MIGRATION_COMPLETED: 'CapacityAllocationMigrationCompleted',
+  RENEWAL_CYCLE_CONFIRMED: 'CapacityRenewalCycleConfirmed',
+  RENEWAL_CYCLES_RELEASED: 'CapacityRenewalCyclesReleased',
+  PAYMENT_DISPOSITION_UNAVAILABLE: 'CapacityPaymentDispositionUnavailable',
   MIGRATION_REJECTED: 'CapacityAllocationMigrationRejected',
 } as const;
 export type CapacityMetricName = (typeof CAPACITY_METRIC)[keyof typeof CAPACITY_METRIC];

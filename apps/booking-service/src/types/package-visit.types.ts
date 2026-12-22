@@ -1,3 +1,6 @@
+import type { CapacityEngine } from '../configs/capacity-v2.config';
+import type { VisitEntitlementStatus } from './plan-checkout.types';
+
 /**
  * Package visit lifecycle (Booking SCREAMING_SNAKE convention, matching plans/bookings).
  *
@@ -275,6 +278,18 @@ export interface PackageVisitRecord {
   reviewedBy?: string;
   /** Internal admin note. Never returned in visit responses. */
   reviewNote?: string;
+  /** V2 capacity provenance. Absent on legacy visits. */
+  capacityEngine?: CapacityEngine;
+  manifestId?: string;
+  occurrenceId?: string;
+  allocationLineId?: string;
+  reservationId?: string;
+  billingCycle?: number;
+  /** V2: only `paid` visits may start or complete. */
+  entitlementStatus?: VisitEntitlementStatus;
+  /** V2: crew whose minutes Availability sold for this visit. */
+  allocatedCrewId?: string;
+  capacityPoolId?: string;
 }
 
 /**

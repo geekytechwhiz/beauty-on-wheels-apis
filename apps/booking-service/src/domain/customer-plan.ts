@@ -221,7 +221,14 @@ export function planRequestFingerprint(command: CreateCustomerPlanCommand): stri
 
 export function toPlanResponse(record: CustomerPlanRecord): CustomerPlanResponse {
   // Owner identity and the optimistic-lock counter stay server-side.
-  const { customerId: _customerId, version: _version, ...response } = record;
+  const {
+    customerId: _customerId,
+    version: _version,
+    activeCheckoutAttemptId: _attempt,
+    capacityReservationId: _reservation,
+    capacityManifestId: _manifest,
+    ...response
+  } = record;
   return response;
 }
 

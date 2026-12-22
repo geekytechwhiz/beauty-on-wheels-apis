@@ -1,4 +1,5 @@
-import { ValidationError } from '@api-hub/utils';
+import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
+import { BaseError, ValidationError } from '@api-hub/utils';
 
 import { env } from '../configs/env.config';
 
@@ -18,27 +19,45 @@ export interface CatalogEntityLookup {
     services: readonly CatalogServiceCheck[],
     authorizationHeader?: string,
   ): Promise<void>;
+  /**
+   * Package references are validated service-to-service (IAM invoke); the caller's
+   * token is never forwarded, so vendor users need no Catalog admin access.
+   */
   assertPackagesExist(
     packages: readonly CatalogPackageCheck[],
     authorizationHeader?: string,
   ): Promise<void>;
 }
 
-export class CatalogUnavailableError extends Error {
-  readonly statusCode = 502;
-  readonly code = 'BAD_GATEWAY';
-  readonly retryable = true;
-
+/** Catalog could not answer (outage, throttling, invocation failure). Safe to retry. */
+export class CatalogUnavailableError extends BaseError {
   constructor(message = 'Catalog service could not validate the mapping') {
-    super(message);
+    super(message, 503, 'CATALOG_UNAVAILABLE', undefined, { retryable: true });
     this.name = 'CatalogUnavailableError';
   }
+}
+
+/** This deployment cannot reach Catalog as configured. Retrying will not help. */
+export class CatalogMisconfiguredError extends BaseError {
+  constructor(message: string) {
+    super(message, 500, 'DEPENDENCY_MISCONFIGURED', undefined, { retryable: false });
+    this.name = 'CatalogMisconfiguredError';
+  }
+}
+
+const PACKAGE_STATUS_BATCH = 50;
+
+interface PackageStatusEntry {
+  packageId: string;
+  exists: boolean;
+  status?: string;
+  published: boolean;
 }
 
 function catalogBaseUrl(): string {
   const base = env.CATALOG_BASE_URL.trim().replace(/\/$/, '');
   if (!base) {
-    throw new CatalogUnavailableError(
+    throw new CatalogMisconfiguredError(
       'CATALOG_BASE_URL is not configured; catalog mappings cannot be validated',
     );
   }
@@ -71,45 +90,9 @@ async function readActiveFlag(response: Response): Promise<boolean | undefined> 
   }
 }
 
-async function assertExists(input: {
-  url: string;
-  authorizationHeader?: string;
-  unknownMessage: string;
-  inactiveMessage: string;
-  enabled: boolean;
-  requireActiveFlag?: boolean;
-}): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetch(input.url, {
-      method: 'GET',
-      headers: input.authorizationHeader
-        ? { Authorization: input.authorizationHeader }
-        : undefined,
-      signal: AbortSignal.timeout(4000),
-    });
-  } catch {
-    throw new CatalogUnavailableError();
-  }
+export class CatalogEntityLookupClient implements CatalogEntityLookup {
+  constructor(private readonly lambda: Pick<LambdaClient, 'send'> = new LambdaClient({})) {}
 
-  if (response.status === 404) {
-    throw new ValidationError(input.unknownMessage);
-  }
-
-  if (!response.ok) {
-    throw new CatalogUnavailableError();
-  }
-
-  const active = await readActiveFlag(response);
-  if (input.enabled && active === false) {
-    throw new ValidationError(input.inactiveMessage);
-  }
-  if (input.requireActiveFlag && active === undefined) {
-    throw new CatalogUnavailableError();
-  }
-}
-
-export class HttpCatalogEntityLookup implements CatalogEntityLookup {
   async assertServicesExist(
     services: readonly CatalogServiceCheck[],
     authorizationHeader?: string,
@@ -119,43 +102,97 @@ export class HttpCatalogEntityLookup implements CatalogEntityLookup {
     }
     const base = catalogBaseUrl();
     await Promise.all(
-      services.map((service) => {
-        const url = new URL(
-          `${base}/offerings/${encodeURIComponent(service.serviceId)}`,
-        );
-        return assertExists({
-          url: url.toString(),
-          authorizationHeader,
-          enabled: service.enabled,
-          unknownMessage: `Unknown catalog service: ${service.serviceId}`,
-          inactiveMessage: `Catalog service is not active: ${service.serviceId}`,
-        });
+      services.map(async (service) => {
+        let response: Response;
+        try {
+          response = await fetch(`${base}/offerings/${encodeURIComponent(service.serviceId)}`, {
+            method: 'GET',
+            headers: authorizationHeader ? { Authorization: authorizationHeader } : undefined,
+            signal: AbortSignal.timeout(4000),
+          });
+        } catch {
+          throw new CatalogUnavailableError();
+        }
+        if (response.status === 404) {
+          throw new ValidationError(`Unknown catalog service: ${service.serviceId}`);
+        }
+        if (!response.ok) {
+          throw new CatalogUnavailableError();
+        }
+        if (service.enabled && (await readActiveFlag(response)) === false) {
+          throw new ValidationError(`Catalog service is not active: ${service.serviceId}`);
+        }
       }),
     );
   }
 
-  async assertPackagesExist(
-    packages: readonly CatalogPackageCheck[],
-    authorizationHeader?: string,
-  ): Promise<void> {
+  async assertPackagesExist(packages: readonly CatalogPackageCheck[]): Promise<void> {
     if (packages.length === 0) {
       return;
     }
-    const base = catalogBaseUrl();
-    // GET /packages/{id} requires communityId and an effective sales control, which
-    // capacity proposals precede; the admin read resolves any package by id.
-    await Promise.all(
-      packages.map((pkg) =>
-        assertExists({
-          url: `${base}/admin/packages/${encodeURIComponent(pkg.packageId)}`,
-          authorizationHeader,
-          enabled: pkg.enabled,
-          unknownMessage: `Unknown catalog package: ${pkg.packageId}`,
-          inactiveMessage: `Catalog package is not published: ${pkg.packageId}`,
-          requireActiveFlag: true,
-        }),
-      ),
-    );
+    const functionName = env.CATALOG_PACKAGE_STATUS_FUNCTION.trim();
+    if (!functionName) {
+      throw new CatalogMisconfiguredError(
+        'CATALOG_PACKAGE_STATUS_FUNCTION is not configured; package references cannot be validated',
+      );
+    }
+    const ids = [...new Set(packages.map((pkg) => pkg.packageId))];
+    const statuses = new Map<string, PackageStatusEntry>();
+    for (let index = 0; index < ids.length; index += PACKAGE_STATUS_BATCH) {
+      for (const entry of await this.invoke(functionName, ids.slice(index, index + PACKAGE_STATUS_BATCH))) {
+        statuses.set(entry.packageId, entry);
+      }
+    }
+    for (const pkg of packages) {
+      const entry = statuses.get(pkg.packageId);
+      if (!entry) {
+        throw new CatalogUnavailableError('Catalog did not report every requested package');
+      }
+      if (!entry.exists) {
+        throw new ValidationError(`Unknown catalog package: ${pkg.packageId}`);
+      }
+      if (pkg.enabled && !entry.published) {
+        throw new ValidationError(`Catalog package is not published: ${pkg.packageId}`);
+      }
+    }
+  }
+
+  private async invoke(functionName: string, packageIds: string[]): Promise<PackageStatusEntry[]> {
+    let output;
+    try {
+      // Lambda invoke, not DynamoDB. The shared lint rule treats every client.send() call as a table access.
+      // eslint-disable-next-line mvrx/no-direct-dynamodb
+      output = await this.lambda.send(new InvokeCommand({
+        FunctionName: functionName,
+        InvocationType: 'RequestResponse',
+        Payload: Buffer.from(JSON.stringify({ packageIds })),
+      }));
+    } catch (error) {
+      const name = (error as { name?: string })?.name ?? '';
+      if (name === 'ResourceNotFoundException' || name === 'AccessDeniedException') {
+        throw new CatalogMisconfiguredError(`Catalog package status function cannot be invoked (${name})`);
+      }
+      throw new CatalogUnavailableError();
+    }
+    if (output.FunctionError) {
+      throw new CatalogUnavailableError();
+    }
+    let decoded: { data?: { packages?: unknown }; error?: { code?: string; message?: string } };
+    try {
+      decoded = output.Payload ? JSON.parse(Buffer.from(output.Payload).toString('utf8')) : {};
+    } catch {
+      throw new CatalogUnavailableError();
+    }
+    if (decoded.error) {
+      if (decoded.error.code === 'VALIDATION_ERROR') {
+        throw new ValidationError(decoded.error.message ?? 'Invalid catalog package reference');
+      }
+      throw new CatalogUnavailableError();
+    }
+    if (!Array.isArray(decoded.data?.packages)) {
+      throw new CatalogUnavailableError();
+    }
+    return decoded.data.packages as PackageStatusEntry[];
   }
 }
 
@@ -163,7 +200,7 @@ let lookup: CatalogEntityLookup | undefined;
 
 export function getCatalogEntityLookup(): CatalogEntityLookup {
   if (!lookup) {
-    lookup = new HttpCatalogEntityLookup();
+    lookup = new CatalogEntityLookupClient();
   }
   return lookup;
 }

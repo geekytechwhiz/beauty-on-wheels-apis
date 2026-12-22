@@ -31,6 +31,7 @@ import {
   withoutCrewAssignment,
 } from '../domain/package-visit';
 import { SUMMARY_VISIT_CAP, addCalendarDays } from '../domain/vendor-package-visits';
+import { assertV2AssignmentAllowed, entitledVisits } from '../domain/v2-visit-rules';
 import { BookingError } from '../errors';
 import { requireIdempotencyKey } from '../http/idempotency';
 import { SchedulingCrewGateway, getSchedulingCrewGateway } from '../integrations/scheduling-crews.client';
@@ -105,6 +106,7 @@ export class CrewAssignmentsService {
 
     for (const visit of enriched) {
       visitEligible(visit, command, vendorId);
+      assertV2AssignmentAllowed(visit, command);
       const plan = plans.get(visit.planId);
       if (!plan || plan.paymentStatus !== 'PAID') {
         throw new BookingError(
@@ -356,7 +358,7 @@ export class CrewAssignmentsService {
       const plan = await this.plans.getPlan(planId);
       if (!plan) return;
       const visits = await this.plans.listVisits(planId);
-      const progress = computeVisitProgress(visits);
+      const progress = computeVisitProgress(entitledVisits(visits));
       await this.plans.savePlan({
         ...plan,
         visitProgress: progress,

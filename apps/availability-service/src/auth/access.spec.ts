@@ -1,12 +1,13 @@
 import { ForbiddenError, LambdaRequest, UnauthorizedError } from '@api-hub/utils';
 
 import {
-  assertCanManageSchedule,
+  assertScheduleWriter,
   assertHoldOwnerOrManager,
   hasVendorRole,
   isAdminCaller,
   isScheduleManager,
 } from './access';
+import { VendorMembershipUnavailableError, type VendorMembership } from './vendor-membership.client';
 
 function caller(userId: string | undefined, roles: string[]): LambdaRequest {
   return {
@@ -40,31 +41,60 @@ describe('availability access', () => {
     });
   });
 
-  describe('assertCanManageSchedule', () => {
-    it('allows the schedule owner with a vendor role', () => {
-      expect(assertCanManageSchedule(caller('owner-1', ['VENDOR']), schedule)).toBe('owner-1');
+  describe('assertScheduleWriter', () => {
+    const memberships = (membership: VendorMembership | Error) => ({
+      resolve: jest.fn(async () => {
+        if (membership instanceof Error) throw membership;
+        return membership;
+      }),
+    });
+    const owner = (vendorId: string, active = true): VendorMembership => ({ role: 'owner', vendorId, active });
+
+    it('allows the schedule owner with a vendor role without consulting Vendor', async () => {
+      const resolver = memberships(new Error('not called'));
+      await expect(assertScheduleWriter(caller('owner-1', ['VENDOR']), 'vendor-1', schedule, resolver)).resolves.toBe('owner-1');
+      expect(resolver.resolve).not.toHaveBeenCalled();
     });
 
-    it('allows a platform admin on any schedule, including a missing one', () => {
-      expect(assertCanManageSchedule(caller('admin-1', ['ADMIN']), schedule)).toBe('admin-1');
-      expect(assertCanManageSchedule(caller('root-1', ['ROOT']), null)).toBe('root-1');
+    it('allows a platform admin on any schedule, including a missing one', async () => {
+      await expect(assertScheduleWriter(caller('admin-1', ['ADMIN']), 'vendor-1', schedule, memberships(owner('x')))).resolves.toBe('admin-1');
+      await expect(assertScheduleWriter(caller('root-1', ['ROOT']), 'vendor-1', null, memberships(owner('x')))).resolves.toBe('root-1');
     });
 
-    it('rejects another vendor on an existing schedule', () => {
-      expect(() => assertCanManageSchedule(caller('owner-2', ['VENDOR']), schedule)).toThrow(ForbiddenError);
+    it('rejects another vendor on an existing schedule', async () => {
+      await expect(assertScheduleWriter(caller('owner-2', ['VENDOR']), 'vendor-1', schedule, memberships(owner('vendor-1')))).rejects.toBeInstanceOf(ForbiddenError);
     });
 
-    it('rejects a customer even when the customer id matches the owner id', () => {
-      expect(() => assertCanManageSchedule(caller('owner-1', ['CUSTOMER']), schedule)).toThrow(ForbiddenError);
-      expect(() => assertCanManageSchedule(caller('cust-1', ['CUSTOMER']), null)).toThrow(ForbiddenError);
+    it('rejects a customer even when the customer id matches the owner id', async () => {
+      await expect(assertScheduleWriter(caller('owner-1', ['CUSTOMER']), 'vendor-1', schedule, memberships(owner('vendor-1')))).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(assertScheduleWriter(caller('cust-1', ['CUSTOMER']), 'vendor-1', null, memberships(owner('vendor-1')))).rejects.toBeInstanceOf(ForbiddenError);
     });
 
-    it('lets a vendor create a schedule that does not exist yet', () => {
-      expect(assertCanManageSchedule(caller('owner-1', ['VENDOR']), null)).toBe('owner-1');
+    it('P4-T04 lets the verified active owner create the first schedule', async () => {
+      const resolver = memberships(owner('vendor-1'));
+      await expect(assertScheduleWriter(caller('owner-1', ['VENDOR']), 'vendor-1', null, resolver)).resolves.toBe('owner-1');
+      expect(resolver.resolve).toHaveBeenCalledWith('owner-1');
     });
 
-    it('rejects unauthenticated callers', () => {
-      expect(() => assertCanManageSchedule(caller(undefined, []), schedule)).toThrow(UnauthorizedError);
+    it('P4-T05 rejects a vendor creating the first schedule of another vendor', async () => {
+      await expect(assertScheduleWriter(caller('owner-2', ['VENDOR']), 'vendor-1', null, memberships(owner('vendor-2')))).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it('rejects staff, inactive owners and users without membership on a missing schedule', async () => {
+      const request = caller('user-1', ['VENDOR']);
+      await expect(assertScheduleWriter(request, 'vendor-1', null, memberships({ role: 'staff', vendorId: 'vendor-1', active: true }))).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(assertScheduleWriter(request, 'vendor-1', null, memberships(owner('vendor-1', false)))).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(assertScheduleWriter(request, 'vendor-1', null, memberships({ role: 'none', active: false }))).rejects.toBeInstanceOf(ForbiddenError);
+    });
+
+    it('fails closed when Vendor cannot confirm membership', async () => {
+      await expect(
+        assertScheduleWriter(caller('owner-1', ['VENDOR']), 'vendor-1', null, memberships(new VendorMembershipUnavailableError())),
+      ).rejects.toMatchObject({ statusCode: 503 });
+    });
+
+    it('rejects unauthenticated callers', async () => {
+      await expect(assertScheduleWriter(caller(undefined, []), 'vendor-1', schedule, memberships(owner('vendor-1')))).rejects.toBeInstanceOf(UnauthorizedError);
     });
   });
 

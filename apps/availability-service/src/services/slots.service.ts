@@ -2,7 +2,7 @@ import { ConditionalWriteConflictError, LambdaRequest, ValidationError } from '@
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import {
-  assertCanManageSchedule,
+  assertScheduleWriter,
   getAuthenticatedUserId,
   isScheduleManager,
 } from '../auth/access';
@@ -246,7 +246,7 @@ export class SlotsService {
     }
     pathSafe(branchId, 'branchId');
     const schedule = await this.schedules.getWorkingHours(vendorId, branchId);
-    assertCanManageSchedule(request, schedule);
+    await assertScheduleWriter(request, vendorId, schedule);
     if (!schedule) {
       throw AvailabilityErrors.vendorNotAvailable(
         'Working hours are not configured for this branch',
@@ -333,7 +333,7 @@ export class SlotsService {
   private async changeBlock(request: LambdaRequest, blocked: boolean): Promise<SlotView> {
     const slot = await this.requireSlot(pathParam(request, 'slotId'));
     const schedule = await this.schedules.getWorkingHours(slot.vendorId, slot.branchId);
-    assertCanManageSchedule(request, schedule);
+    await assertScheduleWriter(request, slot.vendorId, schedule);
     if (!schedule || schedule.ownerUserId !== getAuthenticatedUserId(request)) {
       if (!isScheduleManager(request, schedule)) {
         throw AvailabilityErrors.vendorNotAvailable('Working hours are not configured for this branch');

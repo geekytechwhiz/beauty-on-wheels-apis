@@ -77,7 +77,7 @@ export function coerceDynamoStreamBatchResponse(
     return { batchItemFailures: [] };
   }
 
-  const itemIdentifier = event.Records?.[0]?.eventID ?? 'unknown';
+  const itemIdentifier = event.Records?.[0]?.dynamodb?.SequenceNumber ?? 'unknown';
   if (isAckedWithoutBatchFailure(single.outcome)) {
     return { batchItemFailures: [] };
   }

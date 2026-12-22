@@ -1,5 +1,11 @@
 import { createHash } from 'crypto';
 
+import {
+  isSupportedCommitmentTimezone,
+  productiveCrewDayMinutes,
+  resolveCrewDaySchedules,
+  zonedTimeToUtcMs as sharedZonedTimeToUtcMs,
+} from '@api-hub/event-platform';
 import { ConflictError, ValidationError } from '@api-hub/utils';
 
 import { DayOfWeek } from '../types/api-types';
@@ -157,7 +163,6 @@ interface IntervalMinutes {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DAY_MS = 86_400_000;
-const MINUTE_MS = 60_000;
 
 function invalid(code: string, field: string, message: string): ValidationError {
   return new ValidationError(message, [{ code, field, message }]);
@@ -211,58 +216,17 @@ function addDays(date: string, days: number): string {
 }
 
 // ---------------------------------------------------------------------------
-// Timezone
+// Timezone (shared with Availability through the supply contract library)
 // ---------------------------------------------------------------------------
 
-const formatters = new Map<string, Intl.DateTimeFormat>();
-
-function formatterFor(timezone: string): Intl.DateTimeFormat {
-  let formatter = formatters.get(timezone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-    formatters.set(timezone, formatter);
-  }
-  return formatter;
-}
-
 export function isSupportedTimezone(timezone: unknown): timezone is string {
-  if (typeof timezone !== 'string' || !timezone.trim()) {
-    return false;
-  }
-  try {
-    formatterFor(timezone);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function offsetMs(utcMs: number, timezone: string): number {
-  const parts = Object.fromEntries(
-    formatterFor(timezone)
-      .formatToParts(new Date(utcMs))
-      .filter((part) => part.type !== 'literal')
-      .map((part) => [part.type, Number(part.value)]),
-  ) as Record<string, number>;
-  const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
-  return asUtc - Math.floor(utcMs / 1000) * 1000;
+  return isSupportedCommitmentTimezone(timezone);
 }
 
 /** UTC instant of a local wall-clock time on a civil date in `timezone`. */
 export function zonedTimeToUtcMs(date: string, minutesOfDay: number, timezone: string): number {
-  const naive = parseCivilDate(date, 'date') + minutesOfDay * MINUTE_MS;
-  const first = naive - offsetMs(naive, timezone);
-  const second = naive - offsetMs(first, timezone);
-  return second;
+  parseCivilDate(date, 'date');
+  return sharedZonedTimeToUtcMs(date, minutesOfDay, timezone);
 }
 
 // ---------------------------------------------------------------------------
@@ -596,37 +560,8 @@ function calculationCrewIds(terms: CrewCapacityTerms): string[] {
 
 /** Resolved working and break intervals for every crew on one civil date. */
 export function schedulesForDate(terms: CrewCapacityTerms, date: string): CrewDaySchedule[] {
-  const weekday = weekdayOf(date);
-  return calculationCrewIds(terms).map((crewId) => {
-    const exception = terms.exceptions?.find(
-      (item) => item.date === date && (!item.crewIds || item.crewIds.includes(crewId)),
-    );
-    if (exception) {
-      return {
-        crewId,
-        working: intervalsToMinutes(exception.workingIntervals),
-        breaks: intervalsToMinutes(exception.breakIntervals ?? []),
-      };
-    }
-    const override = terms.crewSchedules?.find((item) => item.crewId === crewId);
-    const days = override?.workingDays ?? terms.workingDays;
-    if (!days.includes(weekday)) {
-      return { crewId, working: [], breaks: [] };
-    }
-    return {
-      crewId,
-      working: intervalsToMinutes(override?.workingIntervals ?? terms.workingIntervals),
-      breaks: intervalsToMinutes(override?.breakIntervals ?? terms.breakIntervals),
-    };
-  });
-}
-
-function elapsedMinutes(date: string, intervals: readonly IntervalMinutes[], timezone: string): number {
-  return intervals.reduce((total, interval) => {
-    const start = zonedTimeToUtcMs(date, interval.start, timezone);
-    const end = zonedTimeToUtcMs(date, interval.end, timezone);
-    return total + Math.max(0, Math.round((end - start) / MINUTE_MS));
-  }, 0);
+  parseCivilDate(date, 'date');
+  return resolveCrewDaySchedules(terms, calculationCrewIds(terms), date);
 }
 
 /** Productive crew minutes for one crew-day: elapsed working time minus elapsed breaks. */
@@ -635,10 +570,7 @@ export function productiveMinutesForCrewDay(
   date: string,
   timezone: string,
 ): number {
-  return Math.max(
-    0,
-    elapsedMinutes(date, schedule.working, timezone) - elapsedMinutes(date, schedule.breaks, timezone),
-  );
+  return productiveCrewDayMinutes(schedule, date, timezone);
 }
 
 /** Productive crew minutes per crew for one date (DST and exceptions applied). */

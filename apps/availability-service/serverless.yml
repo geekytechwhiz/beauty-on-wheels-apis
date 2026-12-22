@@ -25,6 +25,17 @@ provider:
     DYNAMODB_TABLE_NAME: availability-table-${self:provider.stage}
     SLOT_HOLD_TTL_SECONDS: "600"
     EXPIRY_LOOKBACK_HOURS: "48"
+    CAPACITY_INVENTORY_MODE: ${self:custom.capacityInventory.mode}
+    CAPACITY_HORIZON_MONTHS: "6"
+    CAPACITY_MAX_FUTURE_START_DAYS: "7"
+    CAPACITY_GENERATION_LEASE_SECONDS: "120"
+    CAPACITY_GENERATION_MAX_ATTEMPTS: "8"
+    CAPACITY_GENERATE_INLINE: "false"
+    CAPACITY_STUCK_JOB_MINUTES: "30"
+    CAPACITY_MAX_QUERY_DAYS: "93"
+    VENDOR_CAPACITY_SUPPLY_FUNCTION: ${self:custom.capacityInventory.vendorSupplyFunction}
+    VENDOR_CAPACITY_SUPPLY_TIMEOUT_MS: "5000"
+    VENDOR_CAPACITY_SUPPLY_MAX_ATTEMPTS: "3"
     EVENT_BUS_NAME:
       Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
   iam:
@@ -57,6 +68,12 @@ provider:
             - sqs:SendMessage
           Resource:
             - !GetAtt AvailabilityBookingReadinessStreamDlq.Arn
+            - !GetAtt CapacityCommitmentEventsDlq.Arn
+        - Effect: Allow
+          Action:
+            - lambda:InvokeFunction
+          Resource:
+            - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorSupplyFunction}
         - Effect: Allow
           Action:
             - events:PutEvents
@@ -76,6 +93,11 @@ custom:
   httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
   corsAllowedOrigins: ${file(../../infra/serverless/config/cors-allowed-origins.yml):value}
   securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
+  # Phase 2 runs commitment-driven inventory in shadow mode only. `authoritative`
+  # is rejected at runtime until the Phase 3 activation gates pass.
+  capacityInventory:
+    mode: ${param:capacityInventoryMode, 'shadow'}
+    vendorSupplyFunction: aps1dev-carish-vendor-${self:provider.stage}-getCapacityCommitmentSupply
   esbuild:
     bundle: true
     minify: false
@@ -966,6 +988,97 @@ functions:
     handler: src/handlers/service-visit-projection.handler
     description: "Applies ServiceVisit lifecycle events onto the availability read model."
 
+  onVendorCapacityCommitment:
+    handler: src/capacity-inventory/handlers/capacity-commitment-events.handler
+    description: "Consumes VendorCommitmentActivated/Updated/Cancelled v1.0.0 and generates shadow capacity inventory."
+    timeout: 60
+    memorySize: 1024
+    environment:
+      CAPACITY_GENERATE_INLINE: "true"
+      CAPACITY_GENERATION_TIME_BUDGET_MS: "40000"
+      DLQ_QUEUE_URL: !Ref CapacityCommitmentEventsDlq
+    events:
+      - sqs:
+          arn: !GetAtt CapacityCommitmentEventsQueue.Arn
+          batchSize: 5
+          maximumBatchingWindow: 2
+          functionResponseType: ReportBatchItemFailures
+
+  runCapacityGenerationWorker:
+    handler: src/capacity-inventory/handlers/capacity-workers.runCapacityGenerationWorker
+    description: "Resumes due capacity generation jobs (pending, yielded, retryable, expired lease)."
+    timeout: 300
+    memorySize: 1024
+    reservedConcurrency: 2
+    environment:
+      CAPACITY_GENERATION_TIME_BUDGET_MS: "240000"
+      CAPACITY_WORKER_BATCH_SIZE: "10"
+    events:
+      - schedule:
+          rate: rate(2 minutes)
+          enabled: true
+
+  extendCapacityHorizon:
+    handler: src/capacity-inventory/handlers/capacity-workers.extendCapacityHorizon
+    description: "Requests horizon extension for ready pools whose local day rolled over."
+    timeout: 120
+    reservedConcurrency: 1
+    events:
+      - schedule:
+          rate: rate(1 hour)
+          enabled: true
+
+  reconcileCapacityInventorySweep:
+    handler: src/capacity-inventory/handlers/capacity-workers.reconcileCapacityInventorySweep
+    description: "Reconciles pending commitment states and stuck jobs against Vendor Service supply."
+    timeout: 300
+    reservedConcurrency: 1
+    events:
+      - schedule:
+          rate: rate(30 minutes)
+          enabled: true
+
+  getCommunityCapacityPools:
+    handler: src/capacity-inventory/handlers/capacity-internal.getCommunityCapacityPools
+    description: "Internal IAM invoke. Capacity pools serving a community. No HTTP route."
+
+  getCapacityPoolInventory:
+    handler: src/capacity-inventory/handlers/capacity-internal.getCapacityPoolInventory
+    description: "Internal IAM invoke. Crew-level capacity buckets for one pool and date range. No HTTP route."
+    timeout: 15
+    memorySize: 512
+
+  getCommunityCapacityInventory:
+    handler: src/capacity-inventory/handlers/capacity-internal.getCommunityCapacityInventory
+    description: "Internal IAM invoke. Aggregated capacity inventory across a community's pools. No HTTP route."
+    timeout: 20
+    memorySize: 1024
+
+  getVendorCapacityUtilization:
+    handler: src/capacity-inventory/handlers/capacity-internal.getVendorCapacityUtilization
+    description: "Internal IAM invoke. Supply, held, sold and deficit minutes for a vendor. No HTTP route."
+    timeout: 20
+    memorySize: 512
+
+  getCapacityGenerationStatus:
+    handler: src/capacity-inventory/handlers/capacity-internal.getCapacityGenerationStatus
+    description: "Internal IAM invoke. Generation revision, job and coverage status for a pool. No HTTP route."
+
+  assessCapacitySupplyChange:
+    handler: src/capacity-inventory/handlers/capacity-internal.assessCapacitySupplyChange
+    description: "Internal IAM invoke. Advisory impact of a proposed supply change. Does not replace legacyObligationValidator."
+    timeout: 20
+    memorySize: 1024
+
+  reconcileCapacityInventory:
+    handler: src/capacity-inventory/handlers/capacity-internal.reconcileCapacityInventory
+    description: "Internal IAM invoke. Reconciles one pool against Vendor Service supply. No HTTP route."
+    timeout: 60
+
+  getCapacityInventoryConflicts:
+    handler: src/capacity-inventory/handlers/capacity-internal.getCapacityInventoryConflicts
+    description: "Internal IAM invoke. Open capacity conflicts by pool or platform-wide. No HTTP route."
+
   getworkinghours:
     handler: src/handlers/availability.handleGetworkinghours
     events:
@@ -1194,6 +1307,106 @@ resources:
         Action: lambda:InvokeFunction
         Principal: events.amazonaws.com
         SourceArn: !GetAtt ServiceVisitProjectionRule.Arn
+
+    CapacityCommitmentEventsDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-availability-capacity-commitment-dlq
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+
+    CapacityCommitmentEventsQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-availability-capacity-commitment
+        # At least 6x the consumer timeout so in-flight messages are not redelivered mid-run.
+        VisibilityTimeout: 360
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt CapacityCommitmentEventsDlq.Arn
+          maxReceiveCount: 8
+
+    CapacityCommitmentEventsQueuePolicy:
+      Type: AWS::SQS::QueuePolicy
+      Properties:
+        Queues:
+          - !Ref CapacityCommitmentEventsQueue
+          - !Ref CapacityCommitmentEventsDlq
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: events.amazonaws.com
+              Action: sqs:SendMessage
+              Resource:
+                - !GetAtt CapacityCommitmentEventsQueue.Arn
+                - !GetAtt CapacityCommitmentEventsDlq.Arn
+              Condition:
+                ArnEquals:
+                  aws:SourceArn: !GetAtt CapacityCommitmentEventsRule.Arn
+
+    CapacityCommitmentEventsRule:
+      Type: AWS::Events::Rule
+      Properties:
+        Name: ${self:service}-${self:provider.stage}-capacity-commitment
+        Description: Routes Vendor Service capacity commitment lifecycle events to capacity inventory generation
+        EventBusName:
+          Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
+        EventPattern:
+          source:
+            - vendor-service
+          detail-type:
+            - VendorCommitmentActivated
+            - VendorCommitmentUpdated
+            - VendorCommitmentCancelled
+          detail:
+            eventVersion:
+              - "1.0.0"
+        State: ENABLED
+        Targets:
+          - Id: AvailabilityCapacityCommitmentQueue
+            Arn: !GetAtt CapacityCommitmentEventsQueue.Arn
+            DeadLetterConfig:
+              Arn: !GetAtt CapacityCommitmentEventsDlq.Arn
+            RetryPolicy:
+              MaximumRetryAttempts: 185
+              MaximumEventAgeInSeconds: 86400
+
+    CapacityCommitmentEventsDlqDepthAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-commitment-dlq-depth
+        AlarmDescription: Capacity commitment events were dead-lettered; supply is not reflected in inventory until replayed or reconciled.
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt CapacityCommitmentEventsDlq.QueueName
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityGenerationWorkerErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-generation-worker-errors
+        AlarmDescription: The capacity generation worker is failing; generation jobs are not progressing.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref RunCapacityGenerationWorkerLambdaFunction
+        Statistic: Sum
+        Period: 600
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
 
     AvailabilityBookingReadinessStreamDlq:
       Type: AWS::SQS::Queue

@@ -21,7 +21,8 @@ export async function handler(event: DynamoDBStreamEvent): Promise<{ batchItemFa
         trigger,
       });
     } catch {
-      if (record.eventID) batchItemFailures.push({ itemIdentifier: record.eventID });
+      const sequenceNumber = record.dynamodb?.SequenceNumber;
+      if (sequenceNumber) batchItemFailures.push({ itemIdentifier: sequenceNumber });
     }
   }
   return { batchItemFailures };

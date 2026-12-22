@@ -4,14 +4,19 @@ import type { ProcessSingleResult } from './process-outcomes';
 import { isAckedWithoutBatchFailure } from './process-outcomes';
 import { runFifoAwareSqsBatchProcess } from './sqs-fifo-group-scheduler';
 
-function itemIdentifier(record: unknown): string {
+/**
+ * Partial-batch identifier per event source: SQS `messageId`, DynamoDB Streams
+ * `dynamodb.SequenceNumber`, Kinesis `kinesis.sequenceNumber`. Lambda treats any
+ * other value (such as a stream `eventID`) as invalid and retries the whole batch.
+ */
+export function batchItemIdentifier(record: unknown): string {
   if (record && typeof record === 'object') {
     const r = record as {
       messageId?: string;
-      eventID?: string;
-      sequenceNumber?: string;
+      dynamodb?: { SequenceNumber?: string };
+      kinesis?: { sequenceNumber?: string };
     };
-    return r.messageId ?? r.eventID ?? r.sequenceNumber ?? 'unknown';
+    return r.messageId ?? r.dynamodb?.SequenceNumber ?? r.kinesis?.sequenceNumber ?? 'unknown';
   }
   return 'unknown';
 }
@@ -91,7 +96,7 @@ export async function processBatch(
       (res.status === 'fulfilled' && !isAckedWithoutBatchFailure(res.value.outcome))
     ) {
       batchItemFailures.push({
-        itemIdentifier: itemIdentifier(records[i]),
+        itemIdentifier: batchItemIdentifier(records[i]),
       });
     }
   });

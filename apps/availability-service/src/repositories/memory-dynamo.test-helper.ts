@@ -245,9 +245,16 @@ function applyUpdate(item: Item, action: Record<string, unknown>): Item {
   return next;
 }
 
+export interface MemoryDynamoOptions {
+  /** Sort keys by code unit like DynamoDB (binary) instead of localeCompare. */
+  binaryOrder?: boolean;
+}
+
 export class MemoryDynamo {
   private items = new Map<string, Item>();
   private queue: Promise<void> = Promise.resolve();
+
+  constructor(private readonly options: MemoryDynamoOptions = {}) {}
 
   reset(): void {
     this.items.clear();
@@ -335,6 +342,8 @@ export class MemoryDynamo {
             this.update(action);
           } else if (operation === 'Delete') {
             this.delete(action);
+          } else if (operation === 'ConditionCheck') {
+            this.conditionCheck(action);
           } else {
             throw new Error(`Unsupported ${operation}`);
           }
@@ -361,11 +370,37 @@ export class MemoryDynamo {
     }
   }
 
-  query(input: Record<string, unknown>): { Items: Item[] } {
+  conditionCheck(action: Record<string, unknown>): void {
+    const key = action.Key as { PK: string; SK: string };
+    const existing = this.items.get(itemKey(key.PK, key.SK));
+    if (
+      !conditionPasses(
+        action.ConditionExpression as string | undefined,
+        existing,
+        (action.ExpressionAttributeNames ?? {}) as Names,
+        (action.ExpressionAttributeValues ?? {}) as Values,
+      )
+    ) {
+      throw conditionalFailure();
+    }
+  }
+
+  batchGet(input: { RequestItems?: Record<string, { Keys: Array<{ PK: string; SK: string }> }> }): {
+    Responses: Record<string, Item[]>;
+  } {
+    const responses: Record<string, Item[]> = {};
+    for (const [table, request] of Object.entries(input.RequestItems ?? {})) {
+      responses[table] = request.Keys.map((key) => this.get(key)).filter((item): item is Item => Boolean(item));
+    }
+    return { Responses: responses };
+  }
+
+  query(input: Record<string, unknown>): { Items: Item[]; LastEvaluatedKey?: Record<string, unknown> } {
     const values = (input.ExpressionAttributeValues ?? {}) as Values;
     const names = (input.ExpressionAttributeNames ?? {}) as Names;
     const expression = String(input.KeyConditionExpression ?? '');
     const indexName = input.IndexName as string | undefined;
+    const skName = indexName === 'GSI1' ? 'GSI1SK' : 'SK';
     const matches = [...this.items.values()].filter((item) => {
       if (indexName === 'GSI1') {
         return matchesKey(expression, item, 'GSI1PK', 'GSI1SK', values);
@@ -375,13 +410,37 @@ export class MemoryDynamo {
       conditionPasses(input.FilterExpression as string | undefined, item, names, values),
     );
     const sorted = [...matches].sort((left, right) => {
-      const skName = indexName === 'GSI1' ? 'GSI1SK' : 'SK';
-      return String(left[skName]).localeCompare(String(right[skName]));
+      const a = String(left[skName]);
+      const b = String(right[skName]);
+      if (this.options.binaryOrder) {
+        return a < b ? -1 : a > b ? 1 : 0;
+      }
+      return a.localeCompare(b);
     });
     if (input.ScanIndexForward === false) {
       sorted.reverse();
     }
-    return { Items: sorted.map((item) => ({ ...item })) };
+    let start = 0;
+    const exclusive = input.ExclusiveStartKey as Item | undefined;
+    if (exclusive) {
+      start = sorted.findIndex((item) => item.PK === exclusive.PK && item.SK === exclusive.SK) + 1;
+    }
+    const limit = typeof input.Limit === 'number' ? input.Limit : undefined;
+    const page = limit === undefined ? sorted.slice(start) : sorted.slice(start, start + limit);
+    const last = page[page.length - 1];
+    const more = limit !== undefined && start + limit < sorted.length;
+    return {
+      Items: page.map((item) => ({ ...item })),
+      ...(more && last
+        ? {
+            LastEvaluatedKey: {
+              PK: last.PK,
+              SK: last.SK,
+              ...(indexName === 'GSI1' ? { GSI1PK: last.GSI1PK, GSI1SK: last.GSI1SK } : {}),
+            },
+          }
+        : {}),
+    };
   }
 }
 
@@ -405,6 +464,9 @@ function matchesKey(
   if (expression.includes('BETWEEN')) {
     const sk = String(item[skName] ?? '');
     return sk >= String(values[':from']) && sk <= String(values[':to']);
+  }
+  if (expression.includes(`${skName} <= :to`)) {
+    return item[skName] !== undefined && String(item[skName]) <= String(values[':to']);
   }
   return item[pkName] === values[':pk'];
 }

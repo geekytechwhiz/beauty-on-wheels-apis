@@ -57,6 +57,7 @@ function vendorImage(
 
 function streamRecord(overrides: {
   eventID?: string;
+  sequenceNumber?: string;
   eventName?: DynamoDBRecord['eventName'];
   oldImage?: Record<string, AttributeValue>;
   newImage?: Record<string, AttributeValue>;
@@ -73,7 +74,7 @@ function streamRecord(overrides: {
       Keys: { PK: attrString('VENDOR#vendor-1'), SK: attrString('PROFILE') },
       OldImage: overrides.oldImage,
       NewImage: overrides.newImage ?? vendorImage(),
-      SequenceNumber: '111',
+      SequenceNumber: overrides.sequenceNumber ?? '111',
       SizeBytes: 10,
       StreamViewType: 'NEW_AND_OLD_IMAGES',
     },
@@ -261,12 +262,13 @@ describe('vendor profile stream handler', () => {
     const publishEmail = jest.fn();
     const handler = handlerWithDeps({ publishProvisioning, publishEmail });
 
-    const failingId = 'eid-fail-1';
+    const failingId = '4100000000001';
     const out = await handler(
       {
         Records: [
           streamRecord({
-            eventID: failingId,
+            eventID: 'eid-fail-1',
+            sequenceNumber: failingId,
             eventName: 'INSERT',
             newImage: vendorImage({
               emailVerificationDispatchPending: { BOOL: false },
@@ -295,6 +297,7 @@ describe('vendor profile stream handler', () => {
         Records: [
           streamRecord({
             eventID: 'eid-email-fail',
+            sequenceNumber: '4100000000002',
             eventName: 'INSERT',
             newImage: vendorImage(),
           }),
@@ -306,7 +309,7 @@ describe('vendor profile stream handler', () => {
     expect(publishProvisioning).toHaveBeenCalledTimes(1);
     expect(publishEmail).toHaveBeenCalledTimes(1);
     expect(out.batchItemFailures).toEqual([
-      { itemIdentifier: 'eid-email-fail' },
+      { itemIdentifier: '4100000000002' },
     ]);
   });
 

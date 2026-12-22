@@ -79,7 +79,7 @@ function coerceDynamoStreamBatchResponse(
     return { batchItemFailures: [] };
   }
 
-  const itemIdentifier = event.Records?.[0]?.eventID ?? 'unknown';
+  const itemIdentifier = event.Records?.[0]?.dynamodb?.SequenceNumber ?? 'unknown';
   if (isAckedWithoutBatchFailure(single.outcome)) {
     return { batchItemFailures: [] };
   }
@@ -91,7 +91,7 @@ function coerceDynamoStreamBatchResponse(
  * Lambda handler factory for **DynamoDB Streams** with the same pipeline as SQS:
  * {@link consumeEvent} → {@link processBatch} / {@link processSingle} →
  * {@link orchestratePreparedConsumerEvent}, middleware from {@link buildEventExecutionPipeline},
- * per-record ALS, typed partial batch failures (`eventID` identifiers).
+ * per-record ALS, typed partial batch failures (`dynamodb.SequenceNumber` identifiers).
  */
 export function createDynamoStreamHandler<
   TContext extends LambdaInvocationContext = LambdaInvocationContext,

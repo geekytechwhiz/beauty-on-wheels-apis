@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{docOwnerUploadUrl}}"
+method: PUT
+headers:
+  Content-Type: application/pdf
+body:
+  type: text
+  content: |
+    %PDF-1.4
+    %test
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: pm.test('uploaded', () => pm.expect([200, 204]).to.include(pm.response.code));
+    language: text/javascript
+order: 10000

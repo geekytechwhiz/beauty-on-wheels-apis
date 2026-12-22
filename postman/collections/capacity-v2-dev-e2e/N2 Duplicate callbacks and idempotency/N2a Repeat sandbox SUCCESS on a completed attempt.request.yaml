@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}/payments/{{paymentId}}/sandbox-complete"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "outcome": "SUCCESS"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: beforeRequest
+    code: "if (pm.environment.get('paymentProvider') === 'RAZORPAY') { console.log('Skipped: provider is RAZORPAY'); pm.execution.skipRequest(); }"
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('no second capture (idempotent or refused, never 5xx)', () => pm.expect(sc).to.be.below(500));
+    language: text/javascript
+order: 1000

@@ -1,24 +1,15 @@
 import { randomUUID } from 'node:crypto';
 
-import { civilDateInTimezone } from '@api-hub/event-platform';
 import { createLogger } from '@api-hub/observability';
 import { ConditionalWriteConflictError } from '@api-hub/utils';
 
 import { capacityInventoryConfig, type CapacityInventoryConfig } from '../config';
-import { addDays, eachMonth, isCivilDateString } from '../domain/calendar';
-import { INVENTORY_MODE } from '../domain/constants';
-import type { CapacityBucket } from '../domain/capacity-bucket';
+import { isCivilDateString } from '../domain/calendar';
 import type { CapacityPool } from '../domain/records';
 import { planAllocations, type AllocationPlanResult, type PlannedOccurrence } from '../domain/allocation-planner';
 import { checksumOf, manifestChecksum, occurrenceIdFor, sha256 } from '../domain/manifest';
-import { planRecurrence, type RecurrencePlan } from '../domain/recurrence';
-import {
-  MANIFEST_SCHEMA_VERSION,
-  MANIFEST_STATUS,
-  MAX_CANDIDATE_POOLS,
-  MAX_MANIFEST_OCCURRENCES,
-  RESERVATION_EXECUTION_MODE,
-} from '../domain/reservation-constants';
+import type { RecurrencePlan } from '../domain/recurrence';
+import { MANIFEST_SCHEMA_VERSION, MANIFEST_STATUS, RESERVATION_EXECUTION_MODE } from '../domain/reservation-constants';
 import { CAPACITY_ERROR, CapacityReservationError, capacityError, type CapacityErrorCode } from '../domain/reservation-errors';
 import type { AllocationManifest, AllocationManifestLine } from '../domain/reservation-records';
 import {
@@ -30,6 +21,7 @@ import {
   getCapacityReservationRepository,
   type CapacityReservationRepository,
 } from '../repositories/capacity-reservation.repository';
+import { buildPoolRecurrence, loadPoolBuckets, selectCandidatePools } from './allocation-candidates';
 import { systemClock, type Clock } from './capacity-generation.service';
 import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
 
@@ -69,16 +61,21 @@ export function optionalText(value: unknown, field: string, max = 200): string |
 }
 
 export function assertReservationsEnabled(config: CapacityInventoryConfig): void {
-  if (config.reservationMode !== RESERVATION_EXECUTION_MODE.NON_PRODUCTION) {
+  if (config.reservationMode !== RESERVATION_EXECUTION_MODE.NON_PRODUCTION && config.reservationMode !== RESERVATION_EXECUTION_MODE.SCOPED) {
     throw capacityError(CAPACITY_ERROR.RESERVATIONS_DISABLED, 'Capacity reservations are disabled in this environment');
   }
 }
 
-interface PoolCandidateFailure {
-  capacityPoolId: string;
-  code: CapacityErrorCode;
-  message: string;
-  details?: Record<string, unknown>;
+/** Capacity rejections that discovery may have advertised as feasible. */
+const CAPACITY_REJECTIONS: ReadonlySet<CapacityErrorCode> = new Set<CapacityErrorCode>([
+  CAPACITY_ERROR.CAPACITY_UNAVAILABLE,
+  CAPACITY_ERROR.CAPACITY_HORIZON_INSUFFICIENT,
+  CAPACITY_ERROR.ALLOCATION_SEARCH_EXHAUSTED,
+]);
+
+/** Best-effort feedback from checkout to discovery; never affects the checkout outcome. */
+export interface CheckoutRejectionObserver {
+  recordCheckoutRejection(requirements: CatalogAllocationRequirements, planningStartDate: string, autoRenew: boolean, code: string): Promise<unknown>;
 }
 
 const FAILURE_PRIORITY: readonly CapacityErrorCode[] = [
@@ -101,6 +98,7 @@ export class AllocationPlanningService {
     private readonly config: CapacityInventoryConfig = capacityInventoryConfig(),
     private readonly clock: Clock = systemClock,
     private readonly newId: () => string = randomUUID,
+    private readonly rejectionObserver?: CheckoutRejectionObserver,
   ) {}
 
   async prepare(input: PrepareAllocationInput): Promise<AllocationManifest> {
@@ -134,6 +132,7 @@ export class AllocationPlanningService {
     const replay = await this.replay(keyHash, requestChecksum);
     if (replay) return replay;
 
+    let resolved: CatalogAllocationRequirements | undefined;
     try {
       const requirements = await this.catalog.resolve(
         {
@@ -145,6 +144,7 @@ export class AllocationPlanningService {
         },
         correlationId,
       );
+      resolved = requirements;
       const chosen = await this.choosePool(requirements, request.planningStartDate, request.autoRenew);
       const manifest = this.buildManifest({
         request: { ...request, autoRenew: request.autoRenew },
@@ -183,6 +183,16 @@ export class AllocationPlanningService {
       if (error instanceof CapacityReservationError) {
         recordCapacityMetric(CAPACITY_METRIC.ALLOCATION_REJECTED);
         logger.info({ event: 'allocation_rejected', planId: request.planId, code: error.reservationCode, correlationId });
+        if (resolved && this.rejectionObserver && CAPACITY_REJECTIONS.has(error.reservationCode)) {
+          await this.rejectionObserver
+            .recordCheckoutRejection(resolved, request.planningStartDate, request.autoRenew, error.reservationCode)
+            .catch((observerError: unknown) =>
+              logger.warn({
+                event: 'allocation_rejection_feedback_failed',
+                error: observerError instanceof Error ? observerError.message : String(observerError),
+              }),
+            );
+        }
       }
       throw error;
     }
@@ -207,81 +217,16 @@ export class AllocationPlanningService {
     return manifest;
   }
 
-  private async candidatePools(requirements: CatalogAllocationRequirements): Promise<{ pools: CapacityPool[]; failures: PoolCandidateFailure[] }> {
-    const ids: string[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await this.repository.listPoolIdsForCommunity(requirements.sales.communityId, 50, cursor);
-      ids.push(...page.items);
-      cursor = page.nextCursor;
-    } while (cursor && ids.length < 200);
-    const vendors = new Set([...requirements.sales.fulfilmentVendorIds, ...(requirements.sales.vendorId ? [requirements.sales.vendorId] : [])]);
-    const now = this.clock.now().toISOString();
-    const failures: PoolCandidateFailure[] = [];
-    const pools = (await this.repository.batchGetPools(ids)).filter((pool) => {
-      if (vendors.size > 0 && !vendors.has(pool.vendorId)) return false;
-      if (pool.inventoryMode !== INVENTORY_MODE.SHADOW) {
-        failures.push({ capacityPoolId: pool.capacityPoolId, code: CAPACITY_ERROR.INVENTORY_NOT_READY, message: 'Pool is not a shadow inventory pool' });
-        return false;
-      }
-      if (pool.activeInventoryRevision === 0) {
-        failures.push({ capacityPoolId: pool.capacityPoolId, code: CAPACITY_ERROR.INVENTORY_NOT_READY, message: 'Pool has no published inventory' });
-        return false;
-      }
-      if (pool.activeInventoryRevision !== pool.desiredInventoryRevision) {
-        failures.push({
-          capacityPoolId: pool.capacityPoolId,
-          code: CAPACITY_ERROR.INVENTORY_GENERATION_IN_PROGRESS,
-          message: 'Pool inventory is being regenerated',
-        });
-        return false;
-      }
-      if (pool.supplyFenceId && pool.supplyFenceExpiresAt && pool.supplyFenceExpiresAt >= now) {
-        failures.push({ capacityPoolId: pool.capacityPoolId, code: CAPACITY_ERROR.SUPPLY_CHANGE_IN_PROGRESS, message: 'Supply change in progress' });
-        return false;
-      }
-      return true;
-    });
-    return { pools: pools.slice(0, MAX_CANDIDATE_POOLS), failures };
-  }
-
-  private async poolBuckets(pool: CapacityPool, from: string, toInclusive: string, commitmentIds: readonly string[]): Promise<CapacityBucket[]> {
-    const buckets: CapacityBucket[] = [];
-    for (const month of eachMonth(from, toInclusive)) {
-      buckets.push(...(await this.repository.listBuckets(pool.capacityPoolId, month, from, toInclusive)));
-    }
-    if (commitmentIds.length === 0) return buckets;
-    const allowed = new Set(commitmentIds);
-    return buckets.filter((bucket) => allowed.has(bucket.commitmentId));
-  }
-
   private async choosePool(
     requirements: CatalogAllocationRequirements,
     planningStartDate: string,
     autoRenew: boolean,
   ): Promise<{ pool: CapacityPool; recurrence: RecurrencePlan; plan: Extract<AllocationPlanResult, { ok: true }> }> {
-    const { pools, failures } = await this.candidatePools(requirements);
+    const { pools, failures } = await selectCandidatePools(this.repository, requirements, this.clock.now().toISOString());
     const successes: Array<{ pool: CapacityPool; recurrence: RecurrencePlan; plan: Extract<AllocationPlanResult, { ok: true }> }> = [];
     for (const pool of pools) {
-      const recurrence = planRecurrence({
-        billingPeriod: requirements.billingPeriod,
-        autoRenew,
-        planningStartDate,
-        today: civilDateInTimezone(this.clock.now(), pool.timezone),
-        maxFutureStartDays: this.config.maxFutureStartDays,
-        horizonMonths: this.config.horizonMonths,
-        services: requirements.services,
-        preferredDays: requirements.visitWindow.preferredDays,
-      });
-      if (recurrence.totalServiceOccurrences > MAX_MANIFEST_OCCURRENCES) {
-        throw capacityError(CAPACITY_ERROR.UNSUPPORTED_PACKAGE_CONFIGURATION, 'Plan exceeds the maximum number of reservable occurrences');
-      }
-      const buckets = await this.poolBuckets(
-        pool,
-        planningStartDate,
-        addDays(recurrence.planningEndDateExclusive, -1),
-        requirements.sales.capacityCommitmentIds,
-      );
+      const recurrence = buildPoolRecurrence(requirements, pool, planningStartDate, autoRenew, this.clock.now(), this.config);
+      const buckets = await loadPoolBuckets(this.repository, pool.capacityPoolId, recurrence, requirements.sales.capacityCommitmentIds);
       const plan = planAllocations({
         capacityPoolId: pool.capacityPoolId,
         offeringId: requirements.packageId,

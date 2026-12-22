@@ -49,7 +49,7 @@ describe('ManagerHomeService', () => {
   it('uses the backend blocker timestamp and computes dated crew availability from capacity and workload', async () => {
     const source = overview();
     source.issues[0] = { ...source.issues[0]!, blockingStartedAt: '2026-11-13T05:00:00.000Z' };
-    source.days[1]!?.visits = [{
+    source.days[1]!.visits = [{
       ...source.days[0]!?.visits[0]!,
       visitId: 'visit-2',
       date: '2026-11-14',
@@ -98,7 +98,7 @@ describe('ManagerHomeService', () => {
     const source = overview();
     const today = source.days[0]!;
     const visit = today?.visits[0]!;
-    today?.visits = [
+    today.visits = [
       visit,
       { ...visit, visitId: 'visit-2', status: 'IN_PROGRESS' },
       { ...visit, visitId: 'visit-3', status: 'COMPLETED' },
@@ -115,7 +115,7 @@ describe('ManagerHomeService', () => {
     const source = overview();
     const today = source.days[0]!;
     const visit = { ...today?.visits[0]!, window: { startTime: '11:00', endTime: '14:00' } };
-    today?.visits = [
+    today.visits = [
       visit,
       { ...visit, visitId: 'visit-2', communityId: 'community-2', status: 'IN_PROGRESS' as const },
       { ...visit, visitId: 'visit-3', status: 'COMPLETED' as const },
@@ -143,7 +143,7 @@ describe('ManagerHomeService', () => {
   it('reports the next window as upcoming when none is in progress', async () => {
     const source = overview();
     const today = source.days[0]!;
-    today?.visits = [{ ...today?.visits[0]!, window: { startTime: '16:00', endTime: '19:00' } }];
+    today.visits = [{ ...today?.visits[0]!, window: { startTime: '16:00', endTime: '19:00' } }];
     const stub = client();
     (stub.readBooking as jest.Mock).mockResolvedValue(source);
     const result = await new ManagerHomeService(stub, () => now).get(actor);

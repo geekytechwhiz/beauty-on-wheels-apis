@@ -49,7 +49,7 @@ interface WorkingBucket {
   spanOut: boolean;
 }
 
-function windowContains(window: PlannerVisitWindow, bucket: CapacityBucket): boolean {
+export function windowContains(window: PlannerVisitWindow, bucket: CapacityBucket): boolean {
   if (window.allDay) return true;
   if (!window.startTime || !window.endTime) return false;
   return (
@@ -58,7 +58,7 @@ function windowContains(window: PlannerVisitWindow, bucket: CapacityBucket): boo
   );
 }
 
-function sellableFor(bucket: CapacityBucket, offeringId: string, window: PlannerVisitWindow): boolean {
+export function sellableFor(bucket: CapacityBucket, offeringId: string, window: PlannerVisitWindow): boolean {
   return (
     bucket.status === BUCKET_STATUS.ACTIVE &&
     !bucket.retired &&

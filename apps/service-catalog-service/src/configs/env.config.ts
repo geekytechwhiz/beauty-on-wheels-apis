@@ -43,4 +43,18 @@ export const env = {
    * Empty fails closed when enabling customer sales against linked commitments.
    */
   VENDOR_CAPACITY_COMMITMENT_FUNCTION: process.env.VENDOR_CAPACITY_COMMITMENT_FUNCTION || '',
+  /**
+   * Availability Lambda that returns advisory package availability (Phase 5).
+   * Empty, or any failure, reports availability as unknown; listing still works.
+   */
+  PACKAGE_AVAILABILITY_FUNCTION: process.env.PACKAGE_AVAILABILITY_FUNCTION || '',
+  PACKAGE_AVAILABILITY_TIMEOUT_MS: process.env.PACKAGE_AVAILABILITY_TIMEOUT_MS || '2500',
+  /** off | shadow | diagnostic | authoritative; resolved by resolvePackageAvailabilityMode. */
+  PACKAGE_AVAILABILITY_MODE: process.env.PACKAGE_AVAILABILITY_MODE || 'off',
+  /**
+   * include (deprecated default) | omit. Customer package reads stop exposing
+   * vendorId/fulfilmentVendorIds once clients no longer depend on them.
+   */
+  CUSTOMER_PACKAGE_VENDOR_FIELDS: process.env.CUSTOMER_PACKAGE_VENDOR_FIELDS || 'include',
+  STAGE: process.env.STAGE || process.env.AWS_STAGE || '',
 };

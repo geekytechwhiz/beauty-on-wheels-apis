@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{vendorBaseUrl}}/vendors/{{vendorId}}/capacity-proposals/{{proposalId}}/accept"
+method: POST
+headers:
+  Content-Type: application/json
+  Idempotency-Key: "{{idem}}"
+body:
+  type: json
+  content: |-
+    {
+      "crewIds": [
+        "{{crewId}}"
+      ]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{vendorToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      pm.test('ACCEPTED with ACTIVE commitment', () => { pm.expect(d.status).to.eql('ACCEPTED'); pm.expect(d.commitment.status).to.eql('ACTIVE'); pm.expect(d.commitment.commitmentVersion).to.eql(1); });
+      if (d.commitmentId !== undefined && d.commitmentId !== null) pm.environment.set('commitmentId', d.commitmentId);
+      if (d.commitment && d.commitment.capacityPoolId !== undefined && d.commitment && d.commitment.capacityPoolId !== null) pm.environment.set('capacityPoolId', d.commitment && d.commitment.capacityPoolId);
+    language: text/javascript
+order: 3000

@@ -1,5 +1,3 @@
-/* eslint-disable mvrx/enforce-platform-logger */
-/* eslint-disable no-console */
 import {
   BaseError,
   ConditionalWriteConflictError,
@@ -11,6 +9,7 @@ import {
 } from '@api-hub/utils';
 import { createLogger } from '@api-hub/observability';
 
+import { env } from '../configs/env.config';
 import {
   CategoriesRepository,
   getCategoriesRepository,
@@ -45,6 +44,12 @@ import {
   validateSalesControl,
 } from '../schemas/platform-packages.schema';
 import { CatalogKeyBuilder } from '../utils/constants/catalog-key-builder';
+import {
+  type AvailabilityQuery,
+  type CustomerPackageAvailabilityView,
+  getPackageAvailabilityAdvisor,
+  PackageAvailabilityAdvisor,
+} from './package-availability-advisor';
 
 const salesLogger = createLogger({ service: 'platform-packages', redactPII: true });
 const SALES_PACKAGE_CAP = 200;
@@ -67,6 +72,7 @@ export class PlatformPackagesService {
     private readonly coverage: VendorCoverageSource = getVendorCoverageSource(),
     private readonly commitments: VendorCapacityCommitmentSource = getVendorCapacityCommitmentSource(),
     private readonly now: () => string = () => new Date().toISOString(),
+    private readonly availability: PackageAvailabilityAdvisor = getPackageAvailabilityAdvisor(),
   ) {}
 
   async listAdmin(request: LambdaRequest) {
@@ -376,6 +382,7 @@ export class PlatformPackagesService {
       typeof query.categoryId === 'string'
         ? query.categoryId.trim()
         : undefined;
+    const availabilityQuery = parseAvailabilityQuery(request, query, communityId, this.now());
     const controls = await this.packages.listEnabledForCommunity(
       communityId,
       categoryId,
@@ -383,18 +390,11 @@ export class PlatformPackagesService {
     const now = this.now();
     const rows = await Promise.all(
       controls
-        .filter((item) => item.enabled === true )
-        // .filter((item) => item.enabled === true && effective(item, now))
+        .filter((item) => item.enabled === true && effective(item, now))
         .map(async (control) => {
           const vendorId = salesVendorId(control);
           if (!vendorId) return null;
           const current = await this.packages.getPackage(control.packageId);
-                   console.log(
-                     'salesVendorId vendorId, current',  
-                     current,
-                   );
-
- 
           if (
             !current ||
             current.status === 'archived' ||
@@ -409,18 +409,23 @@ export class PlatformPackagesService {
           if (!published || published.status !== 'published') return null;
           return {
             package: published,
+            packageRevision: current.publishedVersion,
+            control,
             vendorId,
             fulfilmentVendorIds: control.fulfilmentVendorIds,
           };
         }),
     );
-    const items = rows
-      .filter((row): row is NonNullable<typeof row> => row !== null)
-      .map((row) => ({
-        ...toCustomerResponse(row.package),
-        vendorId: row.vendorId,
-        fulfilmentVendorIds: row.fulfilmentVendorIds,
-      }));
+    const listed = rows.filter((row): row is NonNullable<typeof row> => row !== null);
+    const availability = await this.availability.annotate(
+      availabilityQuery,
+      listed.map((row) => ({ packageId: row.package.packageId, packageRevision: row.packageRevision, revision: row.package, control: row.control })),
+    );
+    const items = listed.map((row) => ({
+      ...toCustomerResponse(row.package),
+      ...customerVendorFields(row.vendorId, row.fulfilmentVendorIds),
+      ...withAvailability(availability, row.package.packageId),
+    }));
     return { items, total: items.length };
   }
 
@@ -431,6 +436,7 @@ export class PlatformPackagesService {
     const communityId =
       typeof query.communityId === 'string' ? query.communityId.trim() : '';
     if (!communityId) throw new NotFoundError('communityId is required');
+    const availabilityQuery = parseAvailabilityQuery(request, query, communityId, this.now());
     const [current, control] = await Promise.all([
       this.requirePackage(packageId),
       this.packages.getSalesControl(packageId, communityId),
@@ -452,10 +458,13 @@ export class PlatformPackagesService {
     const vendorId = salesVendorId(control);
     if (!vendorId)
       throw new NotFoundError(`Package not available: ${packageId}`);
+    const availability = await this.availability.annotate(availabilityQuery, [
+      { packageId, packageRevision: current.publishedVersion, revision: published, control },
+    ]);
     return {
       ...toCustomerResponse(published),
-      vendorId,
-      fulfilmentVendorIds: control.fulfilmentVendorIds,
+      ...customerVendorFields(vendorId, control.fulfilmentVendorIds),
+      ...withAvailability(availability, packageId),
     };
   }
 
@@ -654,6 +663,51 @@ function effective(control: PlatformPackageSalesControl, now: string) {
   );
 }
 
+const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+/** Matches Availability's CAPACITY_MAX_FUTURE_START_DAYS; bounds distinct projections a caller can create. */
+const MAX_FUTURE_START_DAYS = 7;
+
+/**
+ * Optional discovery inputs for advisory availability. Durations and counts
+ * never come from the caller; startDate is limited to the bookable window.
+ */
+function parseAvailabilityQuery(
+  request: LambdaRequest,
+  query: Record<string, unknown>,
+  communityId: string,
+  now: string,
+): AvailabilityQuery {
+  const vehicleType = text(query.vehicleType);
+  const startDate = text(query.startDate);
+  if (startDate) {
+    const today = businessDay(now);
+    const latest = businessDay(new Date(Date.parse(now) + MAX_FUTURE_START_DAYS * 86_400_000).toISOString());
+    if (!CIVIL_DATE.test(startDate) || startDate < today || startDate > latest) {
+      throw new ValidationError(`startDate must be a YYYY-MM-DD date from ${today} to ${latest}`);
+    }
+  }
+  const autoRenew = text(query.autoRenew);
+  if (autoRenew !== undefined && autoRenew !== 'true' && autoRenew !== 'false') {
+    throw new ValidationError('autoRenew must be true or false');
+  }
+  const correlationId = (request.context as { correlationId?: string } | undefined)?.correlationId;
+  return {
+    communityId,
+    ...(vehicleType ? { vehicleType } : {}),
+    ...(startDate ? { startDate } : {}),
+    autoRenew: autoRenew !== 'false',
+    ...(correlationId ? { correlationId } : {}),
+  };
+}
+
+function withAvailability(
+  views: Map<string, CustomerPackageAvailabilityView> | undefined,
+  packageId: string,
+): { availability?: CustomerPackageAvailabilityView } {
+  const view = views?.get(packageId);
+  return view ? { availability: view } : {};
+}
+
 /** Primary fulfilment vendor on a sales-control GSI3 row (legacy rows may only have the array). */
 function salesVendorId(
   control: Pick<PlatformPackageSalesControl, 'vendorId' | 'fulfilmentVendorIds'>,
@@ -795,4 +849,10 @@ let service: PlatformPackagesService | undefined;
 export function getPlatformPackagesService() {
   if (!service) service = new PlatformPackagesService();
   return service;
+}
+
+/** Deprecated customer fields; checkout resolves fulfilment server-side, so clients must not need them. */
+function customerVendorFields(vendorId: string, fulfilmentVendorIds: readonly string[] | undefined) {
+  if (env.CUSTOMER_PACKAGE_VENDOR_FIELDS === 'omit') return {};
+  return { vendorId, fulfilmentVendorIds };
 }

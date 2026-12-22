@@ -1,0 +1,3 @@
+$kind: collection
+description: DEV fixed OTP (`FIXED_OTP_ENABLED`). The admin phone must already be bootstrapped (`scripts/bootstrap-first-admin.mjs`).
+order: 1000

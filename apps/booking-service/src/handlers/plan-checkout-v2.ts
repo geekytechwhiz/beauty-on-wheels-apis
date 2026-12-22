@@ -3,6 +3,7 @@ import type { CapacityRenewalReleaseReason } from '@api-hub/event-platform';
 
 import { BookingError } from '../errors';
 import { getCustomerPlansRepository } from '../repositories/customer-plans.repository';
+import { getCapacityScopeObligationsService } from '../services/capacity-scope-obligations.service';
 import { getPlanCheckoutV2Service } from '../services/plan-checkout-v2.service';
 import { getRazorpayWebhookService, type RawWebhookRequest } from '../services/razorpay-webhook.service';
 
@@ -49,6 +50,11 @@ function cycle(input: Record<string, unknown>, field: string): number {
   }
   return value as number;
 }
+
+/** Availability proves a fresh-init activation scope holds no legacy obligations. Read-only. */
+export const getCapacityScopeObligations = internal('getCapacityScopeObligations', (input) =>
+  getCapacityScopeObligationsService().summarize(input),
+);
 
 /** Availability asks whether money may still arrive before it expires a hold. */
 export const getPlanPaymentDisposition = internal('getPlanPaymentDisposition', (input) =>

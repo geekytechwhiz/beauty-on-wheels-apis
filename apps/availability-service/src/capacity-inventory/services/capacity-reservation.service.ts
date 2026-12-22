@@ -14,6 +14,7 @@ import {
   PAYMENT_ASSOCIATION,
   PAYMENT_DISPOSITION,
   RELEASE_REASON,
+  RESERVATION_EXECUTION_MODE,
   RESERVATION_SCHEMA_VERSION,
   RESERVATION_STATUS,
   WORKFLOW_OPERATION,
@@ -240,12 +241,14 @@ export class CapacityReservationService {
 
     const pool = await this.repository.getPool(manifest.capacityPoolId);
     this.assertPoolAcceptsHolds(pool, manifest.capacityPoolId);
+    const activation = await this.activationFor(manifest.capacityPoolId);
 
     const now = this.nowIso();
     const reservation: PlanCapacityReservation = {
       reservationId: this.newId(),
       schemaVersion: RESERVATION_SCHEMA_VERSION,
       executionMode: this.config.reservationMode,
+      ...activation,
       manifestId: manifest.manifestId,
       manifestVersion: manifest.manifestVersion,
       manifestChecksum: manifest.checksum,
@@ -348,6 +351,30 @@ export class CapacityReservationService {
     }
   }
 
+  /**
+   * Enrolled pools follow their activation scope: holds need V2 to own sales at
+   * a pinned activation version, re-checked inside every chunk. Unenrolled pools
+   * are only holdable in non-production shadow testing.
+   */
+  private async activationFor(capacityPoolId: string): Promise<{ activationScopeId?: string; activationVersion?: number }> {
+    const fence = await this.repository.getPoolFence(capacityPoolId);
+    if (!fence) {
+      if (this.config.reservationMode === RESERVATION_EXECUTION_MODE.SCOPED) {
+        recordCapacityMetric(CAPACITY_METRIC.AVAILABILITY_ROUTING_REJECTED);
+        throw capacityError(CAPACITY_ERROR.CAPACITY_SALES_CLOSED, 'Pool is not enrolled in an authoritative activation scope');
+      }
+      return {};
+    }
+    if (!fence.salesOpen) {
+      recordCapacityMetric(CAPACITY_METRIC.AVAILABILITY_ROUTING_REJECTED);
+      throw capacityError(CAPACITY_ERROR.CAPACITY_SALES_CLOSED, `V2 sales are closed for this pool (scope state ${fence.state})`, {
+        scopeId: fence.scopeId,
+        state: fence.state,
+      });
+    }
+    return { activationScopeId: fence.scopeId, activationVersion: fence.activationVersion };
+  }
+
   private holdWork(manifestId: string, lines: readonly AllocationManifestLine[]): WorkItem[] {
     void manifestId;
     return lines.flatMap((line) =>
@@ -423,6 +450,10 @@ export class CapacityReservationService {
         crewMinutes: minutes,
         appliedAt: now,
       }),
+      this.repository.poolActivationGuardAction(reservation.capacityPoolId, {
+        requireAuthoritative: reservation.activationScopeId !== undefined,
+        activationVersion: reservation.activationVersion,
+      }),
     ];
     const bucketStart = actions.length;
     for (const group of groups) {
@@ -481,6 +512,10 @@ export class CapacityReservationService {
         const failed = failedIndexes(error);
         if (failed.includes(0) || failed.includes(2)) throw new LeaseLostError();
         if (failed.includes(1)) throw await this.poolRejection(reservation.capacityPoolId);
+        if (failed.includes(3)) {
+          recordCapacityMetric(CAPACITY_METRIC.AVAILABILITY_ROUTING_REJECTED);
+          throw new HoldRejectedError(CAPACITY_ERROR.CAPACITY_SALES_CLOSED, 'Activation state changed during the hold');
+        }
         const bucketIndex = failed.find((index) => index >= bucketStart && index < bucketStart + groups.length);
         if (bucketIndex !== undefined) throw await this.bucketRejection(groups[bucketIndex - bucketStart]);
         throw new HoldRejectedError(CAPACITY_ERROR.RESERVATION_STATE_CONFLICT, 'Allocation ownership already exists');
@@ -547,6 +582,7 @@ export class CapacityReservationService {
       updatedAt: now,
     });
     await this.save(next, current.version);
+    if (current.activationScopeId) await this.repository.markFirstV2Sale(current.activationScopeId, now);
     recordCapacityMetric(CAPACITY_METRIC.HOLD_SUCCEEDED);
     logger.info({
       event: 'capacity_hold_succeeded',

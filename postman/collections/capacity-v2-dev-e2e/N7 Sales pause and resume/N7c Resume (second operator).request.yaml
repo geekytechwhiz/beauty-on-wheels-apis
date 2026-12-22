@@ -1,0 +1,35 @@
+$kind: http-request
+description: IAM-invoked Lambda `transitionCapacityActivationScope` (no HTTP route). SigV4 with the DEV operator credentials in the environment.
+url: "{{lambdaBaseUrl}}/{{availabilityFn}}-transitionCapacityActivationScope/invocations"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "scopeId": "{{scopeId}}",
+      "toState": "authoritative",
+      "actor": "{{operatorA}}",
+      "reason": "Capacity V2 DEV run",
+      "approvedBy": "{{operatorB}}"
+    }
+auth:
+  type: awsv4
+  credentials:
+    accessKey: "{{awsAccessKeyId}}"
+    secretKey: "{{awsSecretAccessKey}}"
+    sessionToken: "{{awsSessionToken}}"
+    region: "{{awsRegion}}"
+    service: lambda
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const fnErr = pm.response.headers.get('X-Amz-Function-Error');
+      const d = b && b.data; const e = b && b.error;
+      pm.test('Lambda invoked (HTTP 200)', () => pm.response.to.have.status(200));
+      pm.test('no function error and no {error}', () => { pm.expect(fnErr, JSON.stringify(b)).to.be.oneOf([undefined, null]); pm.expect(e, JSON.stringify(e)).to.be.oneOf([undefined, null]); });
+      pm.test('state authoritative', () => pm.expect(d.state).to.eql('authoritative'));
+    language: text/javascript
+order: 3000

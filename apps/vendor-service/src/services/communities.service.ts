@@ -205,7 +205,7 @@ export class CommunitiesService {
   async getPartnerCommunityCoverage(request: LambdaRequest): Promise<{ data: PartnerCommunityCoverage }> {
     const vendorId = getVendorId(request);
     const vendor = await this.requireVendor(vendorId);
-    // await this.requireDirectoryAccess(request, vendor, 'browse');
+    await this.requireDirectoryAccess(request, vendor, 'browse');
     return { data: await this.presentCoverage(vendor) };
   }
 
@@ -217,8 +217,7 @@ export class CommunitiesService {
   async replacePartnerCommunityCoverage(request: LambdaRequest): Promise<{ data: PartnerCommunityCoverage }> {
     const vendorId = getVendorId(request);
     const vendor = await this.requireVendor(vendorId);
-    // const userId = await this.requireDirectoryAccess(request, vendor, 'manage');
-    const userId = request.context.userContext?.userId ?? request.context.userContext?.identityId ?? '';
+    const userId = await this.requireDirectoryAccess(request, vendor, 'manage');
     const body = request.body as { communityIds?: string[]; expectedUpdatedAt?: string };
     if (!body.expectedUpdatedAt || body.expectedUpdatedAt !== vendor.updatedAt) {
       throw new ConflictError('Vendor community assignment conflict');

@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{vendorBaseUrl}}/vendors/{{vendorId}}/staff/{{staffId1}}"
+method: GET
+headers:
+  Content-Type: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{vendorToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      const done = Boolean(d && d.provisioningStatus === 'COMPLETED');
+      const key = '_poll_' + pm.info.requestName.replace(/\W/g, '');
+      const n = Number(pm.environment.get(key) || 0);
+      if (!done && n < 30) { pm.environment.set(key, n + 1); console.log(pm.info.requestName + ' not ready, retry ' + (n + 1)); setTimeout(() => {}, 5000); pm.execution.setNextRequest(pm.info.requestName); return; }
+      pm.environment.unset(key);
+      pm.test('provisioned', () => pm.expect(d.provisioningStatus).to.eql('COMPLETED'));
+    language: text/javascript
+order: 16000

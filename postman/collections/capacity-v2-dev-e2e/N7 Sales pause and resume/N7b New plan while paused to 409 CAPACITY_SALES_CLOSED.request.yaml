@@ -1,0 +1,31 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans"
+method: POST
+headers:
+  Content-Type: application/json
+  Idempotency-Key: "{{idem}}"
+body:
+  type: json
+  content: |-
+    {
+      "offeringId": "{{packageId}}",
+      "vehicleId": "{{vehicle2Id}}",
+      "location": { "fulfilmentType": "community", "communityId": "{{communityId}}" },
+      "visitWindowId": "{{visitWindowId}}",
+      "autoRenew": true,
+      "expectedPrice": { "totalMinor": {{expectedTotalMinor}}, "currency": "INR" }
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer2Token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('CAPACITY_SALES_CLOSED (retryable), no legacy fallback', () => { pm.expect(sc).to.eql(409); pm.expect(errCode).to.eql('CAPACITY_SALES_CLOSED'); });
+    language: text/javascript
+order: 2000

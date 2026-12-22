@@ -1,0 +1,3 @@
+$kind: collection
+description: Discovery reads Availability package-availability projections; the projection worker may lag a few minutes, so S18 polls.
+order: 6000

@@ -13,6 +13,7 @@ import {
   type UpdateCommandOutput,
   type DeleteCommandOutput,
   type QueryCommandOutput,
+  type BatchGetCommandInput,
   type BatchGetCommandOutput,
   type TransactWriteCommandInput,
   type TransactWriteCommandOutput,
@@ -21,7 +22,10 @@ import {
 import { ddbDocClient } from '../configs/db.config';
 import { sendDoc } from '../configs/dynamodb-send';
 import { createLogger, createChildLogger } from '@api-hub/observability';
-import { ConditionalWriteConflictError } from '../errors/app.error';
+import {
+  BatchGetIncompleteError,
+  ConditionalWriteConflictError,
+} from '../errors/app.error';
 import {
   getTransactCancellationReasons,
   hasTransactConditionalFailure,
@@ -200,10 +204,10 @@ export abstract class BaseRepository {
       ddbDocClient,
       new QueryCommand(params),
     );
-    this.logger.info({
+    this.logger.debug({
       event: 'dynamodb_query_page_result',
-      items: result.Items?.[0],
-      lastEvaluatedKey: result.LastEvaluatedKey,
+      itemCount: result.Items?.length ?? 0,
+      hasMore: result.LastEvaluatedKey !== undefined,
     });
 
     return {
@@ -226,8 +230,6 @@ export abstract class BaseRepository {
           ExclusiveStartKey: lastKey as any,
         }),
       );
- 
-      console.log('result items length: ', result.Items?.length);
 
       if (result.Items) {
         items.push(...(result.Items as T[]));
@@ -248,14 +250,68 @@ export abstract class BaseRepository {
     return items.length ? items[0] : null;
   }
 
-  protected async batchGet<T>(params: any): Promise<T[]> {
-    const result = await sendDoc<BatchGetCommandOutput>(
+  /** Issues one BatchGetItem call; overridable so tests can inject throttling. */
+  protected async sendBatchGetRequest(
+    requestItems: BatchGetCommandInput['RequestItems'],
+  ): Promise<BatchGetCommandOutput> {
+    return sendDoc<BatchGetCommandOutput>(
       ddbDocClient,
-      new BatchGetCommand(params),
+      new BatchGetCommand({ RequestItems: requestItems }),
     );
-
-    return result.Responses
-      ? (Object.values(result.Responses).flat() as T[])
-      : [];
   }
+
+  /**
+   * BatchGet that retries `UnprocessedKeys` with bounded, jittered exponential
+   * backoff and throws {@link BatchGetIncompleteError} rather than returning a
+   * partial result. Callers stay responsible for the 100-key request limit.
+   */
+  protected async batchGet<T>(params: {
+    RequestItems: BatchGetCommandInput['RequestItems'];
+  }): Promise<T[]> {
+    const items: T[] = [];
+    let pending = params.RequestItems;
+    for (let attempt = 1; ; attempt += 1) {
+      const result = await this.sendBatchGetRequest(pending);
+      for (const responses of Object.values(result.Responses ?? {})) {
+        items.push(...(responses as T[]));
+      }
+      const unprocessed = result.UnprocessedKeys ?? {};
+      const remaining = Object.values(unprocessed).reduce(
+        (total, request) => total + (request?.Keys?.length ?? 0),
+        0,
+      );
+      if (remaining === 0) return items;
+      if (attempt >= BATCH_GET_MAX_ATTEMPTS) {
+        this.logger.error({
+          event: 'dynamodb_batch_get_incomplete',
+          unprocessedKeys: remaining,
+          attempts: attempt,
+        });
+        throw new BatchGetIncompleteError(remaining, attempt);
+      }
+      this.logger.warn({
+        event: 'dynamodb_batch_get_retry',
+        unprocessedKeys: remaining,
+        attempt,
+      });
+      await sleep(batchGetBackoffMs(attempt));
+      pending = unprocessed;
+    }
+  }
+}
+
+const BATCH_GET_MAX_ATTEMPTS = 6;
+const BATCH_GET_BASE_DELAY_MS = 25;
+const BATCH_GET_MAX_DELAY_MS = 800;
+
+function batchGetBackoffMs(attempt: number): number {
+  const ceiling = Math.min(
+    BATCH_GET_BASE_DELAY_MS * 2 ** (attempt - 1),
+    BATCH_GET_MAX_DELAY_MS,
+  );
+  return Math.floor(ceiling / 2 + Math.random() * (ceiling / 2));
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

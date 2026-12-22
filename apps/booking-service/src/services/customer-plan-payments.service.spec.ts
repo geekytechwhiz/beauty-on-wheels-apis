@@ -6,6 +6,9 @@ import { BookingsRepository } from '../repositories/bookings.repository';
 import { CustomerPlansRepository } from '../repositories/customer-plans.repository';
 import { CustomerPlanRecord, PlanPaymentRecord } from '../types/customer-plan.types';
 import { CustomerPlanPaymentsService } from './customer-plan-payments.service';
+import type { CapacityEngineRoute } from '@api-hub/event-platform';
+import { CAPACITY_ENGINE_SETTING, loadCapacityV2Config, resetCapacityV2ConfigForTests } from '../configs/capacity-v2.config';
+import type { CapacityReservationGateway } from '../integrations/capacity-reservation.client';
 
 function request(options: { customerId?: string; key?: string | null; body?: unknown; paymentId?: string } = {}): LambdaRequest {
   const key = options.key === undefined ? 'pay-1' : options.key;
@@ -134,6 +137,34 @@ describe('CustomerPlanPaymentsService', () => {
       expiresAt: expect.any(String),
       dailyWindow: { startTime: '09:00', endTime: '12:00' },
     }));
+  });
+
+  describe('legacy plan under scoped routing', () => {
+    afterEach(() => resetCapacityV2ConfigForTests());
+
+    function scopedService(route: CapacityEngineRoute) {
+      resetCapacityV2ConfigForTests({ ...loadCapacityV2Config({ STAGE: 'dev' }), engine: CAPACITY_ENGINE_SETTING.SCOPED });
+      const resolveEngine = jest.fn().mockResolvedValue(route);
+      const gateway = { resolveEngine } as unknown as CapacityReservationGateway;
+      return { resolveEngine, svc: new CustomerPlanPaymentsService(plans, bookings, vendors, undefined, undefined, () => gateway) };
+    }
+
+    it('holds legacy Vendor capacity only while the community and vendor still sell legacy', async () => {
+      const { svc, resolveEngine } = scopedService({ engine: 'legacy' });
+      await svc.initiate(request());
+      expect(resolveEngine).toHaveBeenCalledWith({ communityId: 'comm_1', vendorId: 'vendor_1' });
+      expect(vendors.holdPlanCapacity).toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ engine: 'closed', scopeId: 'scope-1' } as CapacityEngineRoute, true],
+      [{ engine: 'v2', scopeId: 'scope-1' } as CapacityEngineRoute, false],
+    ])('refuses before taking capacity when routing says %j', async (route, retryable) => {
+      const { svc } = scopedService(route);
+      await expect(svc.initiate(request())).rejects.toMatchObject({ code: 'CAPACITY_SALES_CLOSED', statusCode: 409, retryable });
+      expect(vendors.holdPlanCapacity).not.toHaveBeenCalled();
+      expect(plans.createPayment).not.toHaveBeenCalled();
+    });
   });
 
   it('requires an Idempotency-Key and replays an existing payment', async () => {

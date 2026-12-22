@@ -1,0 +1,3 @@
+$kind: collection
+description: True multi-customer races use the parallel script in the runbook; Postman runs requests sequentially.
+order: 11000

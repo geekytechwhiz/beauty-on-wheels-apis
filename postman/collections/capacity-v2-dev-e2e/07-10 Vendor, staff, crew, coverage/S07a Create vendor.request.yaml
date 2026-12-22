@@ -1,0 +1,44 @@
+$kind: http-request
+url: "{{vendorBaseUrl}}/vendors"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "businessInfo": {
+        "businessType": "BUSINESS",
+        "businessName": "QA Partner {{runId}}",
+        "contactName": "QA Owner",
+        "phoneNumber": "{{vendorPhone}}",
+        "email": "qa-partner-{{runId}}@example.com"
+      },
+      "ownerDetails": {
+        "fullName": "QA Owner",
+        "phoneNumber": "{{vendorPhone}}"
+      },
+      "communityCoverage": {
+        "communityIds": [
+          "{{communityId}}"
+        ]
+      }
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      pm.test('vendorId', () => pm.expect(d.vendorId).to.be.a('string'));
+      pm.test('pending verification', () => pm.expect(d.status).to.eql('PENDING_VERIFICATION'));
+      if (d.vendorId !== undefined && d.vendorId !== null) pm.environment.set('vendorId', d.vendorId);
+      if (d.revision !== undefined && d.revision !== null) pm.environment.set('vendorRevision', d.revision);
+    language: text/javascript
+order: 1000

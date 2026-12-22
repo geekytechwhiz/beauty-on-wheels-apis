@@ -1,0 +1,34 @@
+$kind: http-request
+url: "{{vendorBaseUrl}}/vendors/{{vendorId}}/capabilities"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "vehicleTypes": [],
+      "washMethods": [],
+      "serviceTypes": [],
+      "services": [],
+      "packages": [
+        {
+          "packageId": "{{packageId}}",
+          "enabled": true
+        }
+      ]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{vendorToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+    language: text/javascript
+order: 1000

@@ -1,0 +1,38 @@
+$kind: http-request
+url: "{{userBaseUrl}}/communities"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Capacity V2 {{runId}}",
+      "accessType": "GATED_COMMUNITY",
+      "city": "Bengaluru",
+      "locality": "Whitefield",
+      "postalCode": "560066",
+      "contactPersonName": "QA Secretary",
+      "contactPersonTitle": "Association Secretary",
+      "contactPhone": "+919876543210",
+      "totalResidentialUnits": 400,
+      "estimatedVehicleCount": 300,
+      "leadSource": "FIELD_SCOUTING"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      pm.test('communityId', () => pm.expect(d.communityId).to.be.a('string'));
+      pm.test('active', () => pm.expect(d.status).to.eql('active'));
+      if (d.communityId !== undefined && d.communityId !== null) pm.environment.set('communityId', d.communityId);
+    language: text/javascript
+order: 1000

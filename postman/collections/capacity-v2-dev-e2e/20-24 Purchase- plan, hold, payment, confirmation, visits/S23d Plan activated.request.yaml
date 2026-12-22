@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}"
+method: GET
+headers:
+  Content-Type: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200', () => pm.expect([200]).to.include(sc));
+      pm.test('AWAITING_FIRST_JOB, PAID, v2', () => { pm.expect(d.status).to.eql('AWAITING_FIRST_JOB'); pm.expect(d.paymentStatus).to.eql('PAID'); pm.expect(d.capacityEngine).to.eql('v2'); });
+    language: text/javascript
+order: 9000

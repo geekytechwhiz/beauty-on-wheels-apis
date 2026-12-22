@@ -471,5 +471,8 @@ function matchesKey(
   if (expression.includes(`${skName} <= :to`)) {
     return item[skName] !== undefined && String(item[skName]) <= String(values[':to']);
   }
+  if (expression.includes(`${skName} > :after`)) {
+    return item[skName] !== undefined && String(item[skName]) > String(values[':after']);
+  }
   return item[pkName] === values[':pk'];
 }

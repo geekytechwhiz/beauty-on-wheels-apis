@@ -37,6 +37,20 @@ export class ConditionalWriteConflictError extends Error {
   }
 }
 
+/**
+ * BatchGet still had unprocessed keys after the bounded retries. Callers must
+ * not treat the missing keys as absent items.
+ */
+export class BatchGetIncompleteError extends Error {
+  readonly unprocessedKeyCount: number;
+
+  constructor(unprocessedKeyCount: number, attempts: number) {
+    super(`BatchGet left ${unprocessedKeyCount} keys unprocessed after ${attempts} attempts`);
+    this.name = "BatchGetIncompleteError";
+    this.unprocessedKeyCount = unprocessedKeyCount;
+  }
+}
+
 export class ValidationError extends BaseError {
   constructor(message: string, details?: any[], options?: BaseErrorOptions) {
     super(message, 400, "VALIDATION_ERROR", details, options);

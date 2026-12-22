@@ -12,6 +12,7 @@ import {
 import { authorizationHeader, headerValue, requireCustomerId } from '../auth/access';
 import { assertAdmin } from '../auth/admin';
 import {
+  assertExpectedPrice,
   assertOfferingCommunity,
   assertVehicleOwnership,
   assertVendorEligible,
@@ -30,8 +31,9 @@ import {
   toPlanResponse,
   totalVisits,
 } from '../domain/customer-plan';
-import { CAPACITY_ENGINE, engineForNewPlans } from '../configs/capacity-v2.config';
+import { CAPACITY_ENGINE, CAPACITY_ENGINE_SETTING, engineForNewPlans } from '../configs/capacity-v2.config';
 import { BookingError } from '../errors';
+import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
 import { CatalogPackageGateway, getCatalogPackageGateway } from '../integrations/catalog.client';
 import { UserGateway, getUserGateway } from '../integrations/user.client';
 import { VehicleGateway, getVehicleGateway } from '../integrations/vehicle.client';
@@ -60,7 +62,29 @@ export class CustomerPlansService {
     private readonly vendors: VendorGateway = getVendorGateway(),
     private readonly users: UserGateway = getUserGateway(),
     private readonly packages: CatalogPackageGateway = getCatalogPackageGateway(),
+    private readonly capacity: () => CapacityReservationGateway = getCapacityReservationGateway,
   ) {}
+
+  /**
+   * Engine pinned on a new plan. Scoped routing asks Availability's activation
+   * registry; a closed scope (migrating, reconciling, paused) refuses the sale,
+   * and a routing failure surfaces as a dependency error, never a legacy fallback.
+   */
+  private async engineFields(communityId: string, vendorId: string): Promise<Pick<CustomerPlanRecord, 'capacityEngine' | 'capacityActivationScopeId' | 'capacityActivationVersion'>> {
+    const setting = engineForNewPlans();
+    if (setting === CAPACITY_ENGINE_SETTING.V2) return { capacityEngine: CAPACITY_ENGINE.V2 };
+    if (setting !== CAPACITY_ENGINE_SETTING.SCOPED) return {};
+    const route = await this.capacity().resolveEngine({ communityId, vendorId });
+    if (route.engine === 'closed') {
+      throw new BookingError('CAPACITY_SALES_CLOSED', 'New subscriptions are temporarily paused in this community', 409, undefined, true);
+    }
+    if (route.engine === CAPACITY_ENGINE.LEGACY) return {};
+    return {
+      capacityEngine: CAPACITY_ENGINE.V2,
+      ...(route.scopeId ? { capacityActivationScopeId: route.scopeId } : {}),
+      ...(route.activationVersion !== undefined ? { capacityActivationVersion: route.activationVersion } : {}),
+    };
+  }
 
   /**
    * Creates a PENDING_PAYMENT package plan. Does not reserve Availability slots
@@ -111,7 +135,7 @@ export class CustomerPlansService {
     });
     const visitWindow = resolveVisitWindow(catalogPackage, command.visitWindowId);
     const pricingSnapshot = buildPlanPricingSnapshot(catalogPackage, vehicle.vehicleType);
-    // assertPlanExpectedPrice(command.expectedPrice, pricingSnapshot);
+    assertExpectedPrice(command.expectedPrice, pricingSnapshot);
 
     const entitlements = resolvePlanEntitlements(catalogPackage);
     const now = new Date().toISOString();
@@ -159,7 +183,7 @@ export class CustomerPlansService {
       version: 1,
       createdAt: now,
       updatedAt: now,
-      ...(engineForNewPlans() === CAPACITY_ENGINE.V2 ? { capacityEngine: CAPACITY_ENGINE.V2 } : {}),
+      ...(await this.engineFields(command.location.communityId, vendorId)),
     };
 
     try {

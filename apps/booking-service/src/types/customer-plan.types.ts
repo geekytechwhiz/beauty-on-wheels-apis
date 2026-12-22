@@ -127,6 +127,9 @@ export interface CustomerPlanRecord {
   activatedAt?: string;
   /** Capacity engine chosen at creation from server config. Absent means legacy. */
   capacityEngine?: CapacityEngine;
+  /** Phase 6: activation scope and version the engine was routed under (scoped routing only). */
+  capacityActivationScopeId?: string;
+  capacityActivationVersion?: number;
   /** V2: the single checkout attempt allowed to hold capacity for this plan. */
   activeCheckoutAttemptId?: string;
   /** V2: Availability reservation and manifest backing the visits. */

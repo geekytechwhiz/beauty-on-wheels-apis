@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/payments/razorpay/webhook"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: "{}"
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: |-
+      if (!pm.environment.get('razorpayWebhookSecret')) { console.log('Skipped: razorpayWebhookSecret not set'); pm.execution.skipRequest(); }
+      const body = JSON.stringify({ entity: 'event', event: 'payment.captured', payload: { payment: { entity: { id: pm.environment.get('razorpayPaymentId') || 'pay_dev_dup', order_id: pm.environment.get('providerOrderId'), status: 'captured', amount: Number(pm.environment.get('expectedTotalMinor')) * 100, currency: 'INR', notes: { planId: pm.environment.get('planId'), paymentId: pm.environment.get('paymentId'), capacityEngine: 'v2' } } } } });
+      pm.request.body.raw = body;
+      pm.request.headers.upsert({ key: 'X-Razorpay-Signature', value: CryptoJS.HmacSHA256(body, pm.environment.get('razorpayWebhookSecret')).toString(CryptoJS.enc.Hex) });
+      pm.request.headers.upsert({ key: 'X-Razorpay-Event-Id', value: 'evt_dup_' + pm.environment.get('runId') });
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      const b = pm.response.json();
+      pm.test('acknowledged', () => pm.expect(b.received).to.eql(true));
+      const n = Number(pm.environment.get('_webhookDup') || 0);
+      if (n === 0) { pm.environment.set('_webhookDup', 1); pm.execution.setNextRequest(pm.info.requestName); return; }
+      pm.environment.unset('_webhookDup');
+      pm.test('second delivery is a duplicate', () => pm.expect(b.duplicate).to.eql(true));
+    language: text/javascript
+order: 4000

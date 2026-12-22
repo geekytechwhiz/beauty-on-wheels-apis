@@ -3,6 +3,7 @@ import { ConflictError, ForbiddenError, LambdaRequest, ValidationError } from '@
 import { visitIdFor } from '../domain/community-visits';
 import { MemoryCommunityVisitStore } from '../repositories/community-visits.repository';
 import { CommunityVisitsService, VISIT_PERMISSION, VisitActor } from './community-visits.service';
+import { LegacyCapacityClosedError } from '../capacity-inventory/services/legacy-sales-guard';
 
 const vendorId = 'vendor-1';
 const communityId = 'community-ivy';
@@ -181,6 +182,23 @@ describe('community visit service', () => {
       vendorId: 'vendor-other',
     });
     expect(otherVendor.items).toEqual([]);
+  });
+
+  it('refuses legacy community-visit holds and reservations once the scope leaves legacy, without consuming capacity', async () => {
+    const store = new MemoryCommunityVisitStore();
+    const open = { assertLegacySalesOpen: jest.fn().mockResolvedValue(undefined) };
+    const publisher = new CommunityVisitsService(store, { resolve: async () => actor() }, () => now, emptyHolidays as never, 600, open);
+    await publisher.publish(request(), vendorId, morning);
+    const visit = (await publisher.listVisits(request(), vendorId, { limit: 1 })).items[0];
+    const closed = { assertLegacySalesOpen: jest.fn().mockRejectedValue(new LegacyCapacityClosedError('closed', { scopeId: 'scope-1' })) };
+    const service = new CommunityVisitsService(store, { resolve: async () => actor() }, () => now, emptyHolidays as never, 600, closed);
+    await expect(service.createHold(customerRequest(), { vendorId, visitId: visit.visitId, units: 1, idempotencyKey: 'hold-closed' }))
+      .rejects.toMatchObject({ code: 'LEGACY_CAPACITY_CLOSED', statusCode: 409 });
+    await expect(service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-closed', units: 1, idempotencyKey: 'reserve-closed' }))
+      .rejects.toMatchObject({ code: 'LEGACY_CAPACITY_CLOSED' });
+    expect(closed.assertLegacySalesOpen).toHaveBeenCalledWith({ vendorId, communityId });
+    const after = await store.getVisit(vendorId, visit.visitId);
+    expect(after).toMatchObject({ bookedCount: 0, heldCount: 0 });
   });
 
   it('holds capacity idempotently, rejects oversell, expires, releases, and confirms', async () => {

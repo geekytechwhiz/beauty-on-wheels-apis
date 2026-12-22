@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{vendorBaseUrl}}/vendors/{{vendorId}}/staff"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Crew Member 2",
+      "phoneNumber": "{{staff2Phone}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{vendorToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      pm.test('BUDDY', () => pm.expect(d.role).to.eql('BUDDY'));
+      if (d.staffId !== undefined && d.staffId !== null) pm.environment.set('staffId2', d.staffId);
+    language: text/javascript
+order: 17000

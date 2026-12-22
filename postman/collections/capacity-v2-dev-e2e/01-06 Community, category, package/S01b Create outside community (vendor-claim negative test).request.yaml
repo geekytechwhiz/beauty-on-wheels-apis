@@ -1,0 +1,36 @@
+$kind: http-request
+url: "{{userBaseUrl}}/communities"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Outside {{runId}}",
+      "accessType": "APARTMENT_COMPLEX",
+      "city": "Bengaluru",
+      "locality": "Bellandur",
+      "postalCode": "560103",
+      "contactPersonName": "QA Outside",
+      "contactPersonTitle": "Manager",
+      "contactPhone": "+919876543211",
+      "totalResidentialUnits": 100,
+      "estimatedVehicleCount": 80,
+      "leadSource": "OTHER"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      if (d.communityId !== undefined && d.communityId !== null) pm.environment.set('communityOutsideId', d.communityId);
+    language: text/javascript
+order: 2000

@@ -96,7 +96,17 @@ export const CAPACITY_CONTRACT_ERROR = {
   RENEWAL_CYCLE_NOT_RESERVED: 'RENEWAL_CYCLE_NOT_RESERVED',
   RENEWAL_CYCLE_RELEASED: 'RENEWAL_CYCLE_RELEASED',
   DEPENDENCY_UNAVAILABLE: 'DEPENDENCY_UNAVAILABLE',
+  /** Phase 6: the community's activation scope is not selling through V2 right now (migrating, paused). */
+  CAPACITY_SALES_CLOSED: 'CAPACITY_SALES_CLOSED',
 } as const;
+
+/** Phase 6 engine routing answered by Availability's activation registry. */
+export interface CapacityEngineRoute {
+  engine: 'legacy' | 'v2' | 'closed';
+  scopeId?: string;
+  state?: string;
+  activationVersion?: number;
+}
 
 export interface CapacityInternalError {
   code: string;

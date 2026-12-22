@@ -132,77 +132,95 @@ export class AllocationRequirementsService {
       );
     }
     const revision: PlatformPackageRevision | null = await this.packages.getRevision(packageId, current.publishedVersion);
-    if (!revision || revision.status !== 'published') {
-      throw new AllocationRequirementsError(
-        ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_SELLABLE,
-        `Package ${packageId} has no published revision`,
-        409,
-      );
-    }
-    if (!revision.vehiclePricing.some((row) => row.vehicleType === vehicleType)) {
-      throw new AllocationRequirementsError(
-        ALLOCATION_REQUIREMENTS_ERROR.VEHICLE_TYPE_NOT_SUPPORTED,
-        `Package ${packageId} does not support vehicle type ${vehicleType}`,
-        422,
-      );
-    }
-    const window = (revision.visitWindows ?? []).find((item) => item.visitWindowId === visitWindowId);
-    if (!window || !window.preferredDays?.length || (!window.allDay && (!window.startTime || !window.endTime))) {
-      throw new AllocationRequirementsError(
-        ALLOCATION_REQUIREMENTS_ERROR.VISIT_WINDOW_NOT_SUPPORTED,
-        `Visit window ${visitWindowId} is not offered by package ${packageId}`,
-        422,
-      );
-    }
-    const services = revision.includedServices.map((service) => {
-      if (!Number.isInteger(service.durationMinutes) || service.durationMinutes <= 0 || !Number.isInteger(service.visitsPerPeriod) || service.visitsPerPeriod <= 0) {
-        throw new AllocationRequirementsError(
-          ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
-          `Service ${service.serviceKey || service.name} has no valid per-visit duration or entitlement`,
-          422,
-        );
-      }
-      return {
-        serviceId: service.serviceKey,
-        name: service.name,
-        categoryId: service.categoryId,
-        visitsPerPeriod: service.visitsPerPeriod,
-        durationMinutes: service.durationMinutes,
-      };
-    });
-    if (services.length === 0) {
+    return buildAllocationRequirements(
+      { packageId, packageRevision: current.publishedVersion, communityId, vehicleType, visitWindowId },
+      revision,
+      control,
+    );
+  }
+}
+
+/**
+ * Pure derivation of the planning view from an already loaded published
+ * revision and open sales control. Shared by checkout resolution and package
+ * discovery so both describe the same profile.
+ */
+export function buildAllocationRequirements(
+  input: { packageId: string; packageRevision: number; communityId: string; vehicleType: string; visitWindowId: string },
+  revision: PlatformPackageRevision | null,
+  control: PlatformPackageSalesControl,
+): AllocationRequirements {
+  const { packageId, packageRevision, communityId, vehicleType, visitWindowId } = input;
+  if (!revision || revision.status !== 'published') {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_SELLABLE,
+      `Package ${packageId} has no published revision`,
+      409,
+    );
+  }
+  if (!revision.vehiclePricing.some((row) => row.vehicleType === vehicleType)) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.VEHICLE_TYPE_NOT_SUPPORTED,
+      `Package ${packageId} does not support vehicle type ${vehicleType}`,
+      422,
+    );
+  }
+  const window = (revision.visitWindows ?? []).find((item) => item.visitWindowId === visitWindowId);
+  if (!window || !window.preferredDays?.length || (!window.allDay && (!window.startTime || !window.endTime))) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.VISIT_WINDOW_NOT_SUPPORTED,
+      `Visit window ${visitWindowId} is not offered by package ${packageId}`,
+      422,
+    );
+  }
+  const services = revision.includedServices.map((service) => {
+    if (!Number.isInteger(service.durationMinutes) || service.durationMinutes <= 0 || !Number.isInteger(service.visitsPerPeriod) || service.visitsPerPeriod <= 0) {
       throw new AllocationRequirementsError(
         ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
-        `Package ${packageId} has no included services`,
+        `Service ${service.serviceKey || service.name} has no valid per-visit duration or entitlement`,
         422,
       );
     }
     return {
-      schemaVersion: ALLOCATION_REQUIREMENTS_SCHEMA_VERSION,
-      packageId,
-      packageRevision: current.publishedVersion,
-      name: revision.name,
-      categoryId: revision.categoryId,
-      billingPeriod: revision.billingPeriod,
-      vehicleType,
-      visitWindow: {
-        visitWindowId: window.visitWindowId,
-        label: window.label,
-        allDay: window.allDay === true,
-        ...(window.startTime ? { startTime: window.startTime } : {}),
-        ...(window.endTime ? { endTime: window.endTime } : {}),
-        preferredDays: [...window.preferredDays],
-        ...(window.timezone ? { timezone: window.timezone } : {}),
-      },
-      services,
-      sales: {
-        communityId,
-        ...(control.vendorId ? { vendorId: control.vendorId } : {}),
-        fulfilmentVendorIds: [...(control.fulfilmentVendorIds ?? [])],
-        capacityCommitmentIds: [...(control.capacityCommitmentIds ?? [])],
-      },
+      serviceId: service.serviceKey,
+      name: service.name,
+      categoryId: service.categoryId,
+      visitsPerPeriod: service.visitsPerPeriod,
+      durationMinutes: service.durationMinutes,
     };
+  });
+  if (services.length === 0) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
+      `Package ${packageId} has no included services`,
+      422,
+    );
   }
+  return {
+    schemaVersion: ALLOCATION_REQUIREMENTS_SCHEMA_VERSION,
+    packageId,
+    packageRevision,
+    name: revision.name,
+    categoryId: revision.categoryId,
+    billingPeriod: revision.billingPeriod,
+    vehicleType,
+    visitWindow: {
+      visitWindowId: window.visitWindowId,
+      label: window.label,
+      allDay: window.allDay === true,
+      ...(window.startTime ? { startTime: window.startTime } : {}),
+      ...(window.endTime ? { endTime: window.endTime } : {}),
+      preferredDays: [...window.preferredDays],
+      ...(window.timezone ? { timezone: window.timezone } : {}),
+    },
+    services,
+    sales: {
+      communityId,
+      ...(control.vendorId ? { vendorId: control.vendorId } : {}),
+      fulfilmentVendorIds: [...(control.fulfilmentVendorIds ?? [])],
+      capacityCommitmentIds: [...(control.capacityCommitmentIds ?? [])],
+    },
+  };
 }
 
 let service: AllocationRequirementsService | undefined;

@@ -64,7 +64,15 @@ export async function resolvePartnerActor(
     throw new ForbiddenError('Partner manager access is required');
   }
 
-  
+  if (!isPlatformAdmin) {
+    const membership = await client.resolveOperationalAccess(auth.userId.trim());
+    if (!membership.active || membership.role === 'none' || !membership.vendorId) {
+      throw new ForbiddenError('An active vendor membership is required');
+    }
+    if (membership.vendorId !== vendorId) {
+      throw new ForbiddenError('The requested vendor is outside the caller membership');
+    }
+  }
 
   return {
     userId: auth.userId.trim(),

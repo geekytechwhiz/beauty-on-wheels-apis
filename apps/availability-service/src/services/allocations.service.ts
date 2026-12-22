@@ -22,6 +22,7 @@ import {
 import { addMinutes } from '../domain/time';
 import { AllocationItem, AllocationLookupItem, CoveredSlotRef, SlotItem } from '../types/records';
 import { VisitSlotsService, getVisitSlotsService } from './visit-slots.service';
+import { getLegacySalesGuard, type LegacySalesGuard } from '../capacity-inventory/services/legacy-sales-guard';
 
 const baseLogger = createLogger({
   service: 'allocations-service',
@@ -42,6 +43,7 @@ export class AllocationsService {
     schedules: AvailabilityRepository = getAvailabilityRepository(),
     holidays: HolidaysRepository = getHolidaysRepository(),
     private readonly visitSlots: VisitSlotsService | null = null,
+    private readonly legacySales: LegacySalesGuard | null = null,
   ) {
     void schedules;
     void holidays;
@@ -155,6 +157,7 @@ export class AllocationsService {
       }
       return this.viewFromExisting(existing, request.durationMinutes);
     }
+    await this.legacySales?.assertLegacySalesOpen({ vendorId: request.vendorId, communityId: request.communityId });
     const visitReservation = this.visitSlots ? await this.visitSlots.prepareReservation(request) : null;
     if (visitReservation && !visitReservation.ok) {
       this.rejectVisit(visitReservation.reason);
@@ -503,6 +506,7 @@ export function getAllocationsService(): AllocationsService {
       getAvailabilityRepository(),
       getHolidaysRepository(),
       getVisitSlotsService(),
+      getLegacySalesGuard(),
     );
   }
   return service;

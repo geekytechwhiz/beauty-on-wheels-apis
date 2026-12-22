@@ -27,7 +27,8 @@ import {
   getCatalogPackageGateway,
 } from '../integrations/catalog.client';
 import { getRazorpayGateway } from '../integrations/razorpay.client';
-import { CAPACITY_ENGINE } from '../configs/capacity-v2.config';
+import { CAPACITY_ENGINE, CAPACITY_ENGINE_SETTING, engineForNewPlans } from '../configs/capacity-v2.config';
+import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
 import { CHECKOUT_METRIC, recordCheckoutMetric } from './checkout-metrics';
 import { getPlanCheckoutV2Service, PlanCheckoutV2Service } from './plan-checkout-v2.service';
 import { PAYMENT_CAPTURE_SOURCE } from '../types/plan-checkout.types';
@@ -83,6 +84,7 @@ export class CustomerPlanPaymentsService {
     private readonly vendors: VendorGateway = getVendorGateway(),
     private readonly packages: CatalogPackageGateway = getCatalogPackageGateway(),
     private readonly v2Factory: () => PlanCheckoutV2Service = () => getPlanCheckoutV2Service(this.plans),
+    private readonly capacity: () => CapacityReservationGateway = getCapacityReservationGateway,
   ) {}
 
   private get v2(): PlanCheckoutV2Service {
@@ -133,6 +135,7 @@ export class CustomerPlanPaymentsService {
     // Capacity is held before a provider checkout is created. This prevents a payment
     // from succeeding only to be rejected during activation because another checkout
     // consumed the final capacity in the meantime.
+    await this.assertLegacyCapacityOpen(plan);
     await this.holdCapacity(plan, paymentId, expiresAt);
 
     let checkoutToken = `sandbox_${randomUUID()}`;
@@ -437,6 +440,26 @@ export class CustomerPlanPaymentsService {
     await this.vendors.releasePlanCapacity(payment.planId);
     const now = new Date().toISOString();
     return this.plans.savePayment({ ...payment, status: 'EXPIRED', updatedAt: now, completedAt: now });
+  }
+
+  /**
+   * A legacy plan created before its community or vendor joined an activation
+   * scope must not take legacy Vendor capacity once that scope stops selling legacy.
+   */
+  private async assertLegacyCapacityOpen(plan: CustomerPlanRecord): Promise<void> {
+    if (engineForNewPlans() !== CAPACITY_ENGINE_SETTING.SCOPED) return;
+    const route = await this.capacity().resolveEngine({ communityId: this.capacityCommunityId(plan), vendorId: plan.vendorId });
+    if (route.engine === CAPACITY_ENGINE.LEGACY) return;
+    const closed = route.engine === 'closed';
+    throw new BookingError(
+      'CAPACITY_SALES_CLOSED',
+      closed
+        ? 'New subscriptions are temporarily paused in this community'
+        : 'This plan was created before subscription capacity opened here; create a new plan to continue',
+      409,
+      undefined,
+      closed,
+    );
   }
 
   private async holdCapacity(plan: CustomerPlanRecord, paymentId: string, expiresAt: string): Promise<void> {

@@ -1,0 +1,4 @@
+$kind: collection
+name: "20-24 Purchase: plan, hold, payment, confirmation, visits"
+description: Sandbox payment is the default on DEV. For a Razorpay test-mode pass set `paymentProvider=RAZORPAY`, pay through Razorpay Checkout, then fill `razorpayPaymentId` and `razorpaySignature`.
+order: 7000

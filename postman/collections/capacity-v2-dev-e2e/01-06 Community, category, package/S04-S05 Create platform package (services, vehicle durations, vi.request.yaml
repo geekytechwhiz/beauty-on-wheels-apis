@@ -1,0 +1,72 @@
+$kind: http-request
+name: S04-S05 Create platform package (services, vehicle durations, visit window)
+url: "{{catalogBaseUrl}}/admin/packages"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "QA Exterior Care {{runId}}",
+      "categoryId": "{{categoryId}}",
+      "billingPeriod": "monthly",
+      "includedServices": [
+        {
+          "name": "Exterior Foam Wash",
+          "serviceKey": "exterior-wash",
+          "categoryId": "{{categoryId}}",
+          "visitsPerPeriod": 4,
+          "durationMinutes": 30
+        }
+      ],
+      "vehiclePricing": [
+        {
+          "vehicleType": "SEDAN",
+          "price": 1199,
+          "durationMinutes": 120
+        },
+        {
+          "vehicleType": "SUV",
+          "price": 1499,
+          "durationMinutes": 160
+        }
+      ],
+      "visitWindows": [
+        {
+          "visitWindowId": "morning",
+          "label": "Morning",
+          "startTime": "06:00",
+          "endTime": "10:00",
+          "preferredDays": [
+            "MON",
+            "TUE",
+            "WED",
+            "THU",
+            "FRI",
+            "SAT",
+            "SUN"
+          ],
+          "timezone": "Asia/Kolkata"
+        }
+      ]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      pm.test('draft v1', () => { pm.expect(d.packageId).to.be.a('string'); pm.expect(d.version).to.eql(1); });
+      if (d.packageId !== undefined && d.packageId !== null) pm.environment.set('packageId', d.packageId);
+      if (d.version !== undefined && d.version !== null) pm.environment.set('packageVersion', d.version);
+      pm.environment.set('visitWindowId', 'morning');
+      pm.environment.set('vehicleType', 'SEDAN');
+    language: text/javascript
+order: 4000

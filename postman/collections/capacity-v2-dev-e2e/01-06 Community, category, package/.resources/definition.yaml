@@ -1,0 +1,5 @@
+$kind: collection
+description: |-
+  Step 3 (service) has no endpoint: services are `includedServices[]` on the package. Step 4 (vehicle duration and price) is `vehiclePricing[]`.
+  Step 6 (package → community) for platform packages is the sales-control in folder 15; offering-communities do not apply to platform packages.
+order: 2000

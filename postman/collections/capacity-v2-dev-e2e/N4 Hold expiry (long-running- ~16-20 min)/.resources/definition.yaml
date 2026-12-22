@@ -1,0 +1,4 @@
+$kind: collection
+name: "N4 Hold expiry (long-running: ~16-20 min)"
+description: Run on its own. Hold TTL is CAPACITY_RESERVATION_HOLD_SECONDS=900; Booking checkout recovery runs every minute.
+order: 12000

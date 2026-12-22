@@ -403,14 +403,14 @@ var init_MiddlewareStack = __esm({
             identifyOnResolve = toggle;
           return identifyOnResolve;
         },
-        resolve: (handler, context) => {
+        resolve: (handler2, context) => {
           for (const middleware of getMiddlewareList().map((entry) => entry.middleware).reverse()) {
-            handler = middleware(handler, context);
+            handler2 = middleware(handler2, context);
           }
           if (identifyOnResolve) {
             console.log(stack.identify());
           }
-          return handler;
+          return handler2;
         }
       };
       return stack;
@@ -853,7 +853,7 @@ var init_poller = __esm({
     init_circularReplacer();
     init_sleep();
     init_waiter();
-    runPolling = async ({ minDelay, maxDelay, maxWaitTime, abortController, client, abortSignal }, input, acceptorChecks) => {
+    runPolling = async ({ minDelay, maxDelay, maxWaitTime, abortController, client: client2, abortSignal }, input, acceptorChecks) => {
       const observedResponses = {};
       const [minDelayMs, maxDelayMs] = [minDelay * 1e3, maxDelay * 1e3];
       let currentAttempt = 0;
@@ -874,7 +874,7 @@ var init_poller = __esm({
           }
           await sleep(delayMs / 1e3);
         }
-        const { state: state3, reason } = await acceptorChecks(client, input);
+        const { state: state3, reason } = await acceptorChecks(client2, input);
         if (reason) {
           const message = createMessageFromResponse(reason);
           observedResponses[message] |= 0;
@@ -885,12 +885,12 @@ var init_poller = __esm({
         }
         currentAttempt += 1;
         if (!didWarn403 && Date.now() >= warn403Time) {
-          checkWarn403(observedResponses, client);
+          checkWarn403(observedResponses, client2);
           didWarn403 = true;
         }
       }
     };
-    checkWarn403 = (observedResponses = {}, client) => {
+    checkWarn403 = (observedResponses = {}, client2) => {
       const orderedErrors = Object.keys(observedResponses);
       let maxCount = 0;
       let count403 = 0;
@@ -901,7 +901,7 @@ var init_poller = __esm({
           count403 += n3;
         }
       }
-      const clientLogger = client?.config?.logger;
+      const clientLogger = client2?.config?.logger;
       const warningLogger = typeof clientLogger?.warn === "function" && !clientLogger.constructor?.name?.includes?.("NoOpLogger") ? clientLogger : console;
       if (count403 >= 3 || orderedErrors[orderedErrors.length - 1]?.startsWith("403:")) {
         warningLogger.warn(`@smithy/util-waiter WARN - 403 status code encountered during waiter polling.`);
@@ -1035,27 +1035,27 @@ var init_client = __esm({
         const options = typeof optionsOrCb !== "function" ? optionsOrCb : void 0;
         const callback = typeof optionsOrCb === "function" ? optionsOrCb : cb;
         const useHandlerCache = options === void 0 && this.config.cacheMiddleware === true;
-        let handler;
+        let handler2;
         if (useHandlerCache) {
           if (!this.handlers) {
             this.handlers = /* @__PURE__ */ new WeakMap();
           }
           const handlers = this.handlers;
           if (handlers.has(command5.constructor)) {
-            handler = handlers.get(command5.constructor);
+            handler2 = handlers.get(command5.constructor);
           } else {
-            handler = command5.resolveMiddleware(this.middlewareStack, this.config, options);
-            handlers.set(command5.constructor, handler);
+            handler2 = command5.resolveMiddleware(this.middlewareStack, this.config, options);
+            handlers.set(command5.constructor, handler2);
           }
         } else {
           delete this.handlers;
-          handler = command5.resolveMiddleware(this.middlewareStack, this.config, options);
+          handler2 = command5.resolveMiddleware(this.middlewareStack, this.config, options);
         }
         if (callback) {
-          handler(command5).then((result) => callback(null, result.output), (err2) => callback(err2)).catch(() => {
+          handler2(command5).then((result) => callback(null, result.output), (err2) => callback(err2)).catch(() => {
           });
         } else {
-          return handler(command5).then((result) => result.output);
+          return handler2(command5).then((result) => result.output);
         }
       }
       destroy() {
@@ -1785,8 +1785,8 @@ var init_TypeRegistry = __esm({
         if (this.exceptions.has($error)) {
           return this.exceptions.get($error);
         }
-        const registry2 = _TypeRegistry.for($error[1]);
-        return registry2.exceptions.get($error);
+        const registry3 = _TypeRegistry.for($error[1]);
+        return registry3.exceptions.get($error);
       }
       getBaseException() {
         for (const exceptionKey of this.exceptions.keys()) {
@@ -1929,9 +1929,9 @@ var init_command = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger6 } = configuration;
+        const { logger: logger15 } = configuration;
         const handlerExecutionContext = {
-          logger: logger6,
+          logger: logger15,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -2430,12 +2430,12 @@ var init_object_mapping = __esm({
       }
       return output;
     };
-    take = (source4, instructions) => {
+    take = (source5, instructions) => {
       const out = {};
       for (const key in instructions) {
         if (!hasOwn(instructions, key))
           continue;
-        applyInstruction(out, source4, instructions, key);
+        applyInstruction(out, source5, instructions, key);
       }
       return out;
     };
@@ -2453,15 +2453,15 @@ var init_object_mapping = __esm({
         return _instructions;
       }, {}));
     };
-    applyInstruction = (target, source4, instructions, targetKey) => {
-      if (source4 !== null) {
+    applyInstruction = (target, source5, instructions, targetKey) => {
+      if (source5 !== null) {
         let instruction = instructions[targetKey];
         if (typeof instruction === "function") {
           instruction = [, instruction];
         }
         const [filter3 = nonNullish, valueFn = pass, sourceKey = targetKey] = instruction;
-        if (typeof filter3 === "function" && filter3(source4[sourceKey]) || typeof filter3 !== "function" && !!filter3) {
-          target[targetKey] = valueFn(source4[sourceKey]);
+        if (typeof filter3 === "function" && filter3(source5[sourceKey]) || typeof filter3 !== "function" && !!filter3) {
+          target[targetKey] = valueFn(source5[sourceKey]);
         }
         return;
       }
@@ -2505,7 +2505,7 @@ var init_ser_utils = __esm({
           return value;
       }
     };
-    serializeDateTime = (date7) => date7.toISOString().replace(".000Z", "Z");
+    serializeDateTime = (date9) => date9.toISOString().replace(".000Z", "Z");
   }
 });
 
@@ -2872,18 +2872,18 @@ var init_toBase64 = __esm({
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/blob/Uint8ArrayBlobAdapter.js
 function bindUint8ArrayBlobAdapter(toUtf85, fromUtf85, toBase645, fromBase643) {
   return class Uint8ArrayBlobAdapter3 extends Uint8Array {
-    static fromString(source4, encoding = "utf-8") {
-      if (typeof source4 === "string") {
+    static fromString(source5, encoding = "utf-8") {
+      if (typeof source5 === "string") {
         if (encoding === "base64") {
-          return Uint8ArrayBlobAdapter3.mutate(fromBase643(source4));
+          return Uint8ArrayBlobAdapter3.mutate(fromBase643(source5));
         }
-        return Uint8ArrayBlobAdapter3.mutate(fromUtf85(source4));
+        return Uint8ArrayBlobAdapter3.mutate(fromUtf85(source5));
       }
-      throw new Error(`Unsupported conversion from ${typeof source4} to Uint8ArrayBlobAdapter.`);
+      throw new Error(`Unsupported conversion from ${typeof source5} to Uint8ArrayBlobAdapter.`);
     }
-    static mutate(source4) {
-      Object.setPrototypeOf(source4, Uint8ArrayBlobAdapter3.prototype);
-      return source4;
+    static mutate(source5) {
+      Object.setPrototypeOf(source5, Uint8ArrayBlobAdapter3.prototype);
+      return source5;
     }
     transformToString(encoding = "utf-8") {
       if (encoding === "base64") {
@@ -2939,7 +2939,7 @@ var init_v4 = __esm({
 var copyDocumentWithTransform;
 var init_copyDocumentWithTransform = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/copyDocumentWithTransform.js"() {
-    copyDocumentWithTransform = (source4, _schemaRef, _transform2 = (_) => _) => source4;
+    copyDocumentWithTransform = (source5, _schemaRef, _transform2 = (_) => _) => source5;
   }
 });
 
@@ -3183,19 +3183,19 @@ var init_parse_utils = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/date-utils.js
-function dateToUtcString(date7) {
-  const year3 = date7.getUTCFullYear();
-  const month = date7.getUTCMonth();
-  const dayOfWeek = date7.getUTCDay();
-  const dayOfMonthInt = date7.getUTCDate();
-  const hoursInt = date7.getUTCHours();
-  const minutesInt = date7.getUTCMinutes();
-  const secondsInt = date7.getUTCSeconds();
+function dateToUtcString(date9) {
+  const year3 = date9.getUTCFullYear();
+  const month = date9.getUTCMonth();
+  const dayOfWeek2 = date9.getUTCDay();
+  const dayOfMonthInt = date9.getUTCDate();
+  const hoursInt = date9.getUTCHours();
+  const minutesInt = date9.getUTCMinutes();
+  const secondsInt = date9.getUTCSeconds();
   const dayOfMonthString = dayOfMonthInt < 10 ? `0${dayOfMonthInt}` : `${dayOfMonthInt}`;
   const hoursString = hoursInt < 10 ? `0${hoursInt}` : `${hoursInt}`;
   const minutesString = minutesInt < 10 ? `0${minutesInt}` : `${minutesInt}`;
   const secondsString = secondsInt < 10 ? `0${secondsInt}` : `${secondsInt}`;
-  return `${DAYS[dayOfWeek]}, ${dayOfMonthString} ${MONTHS[month]} ${year3} ${hoursString}:${minutesString}:${secondsString} GMT`;
+  return `${DAYS[dayOfWeek2]}, ${dayOfMonthString} ${MONTHS[month]} ${year3} ${hoursString}:${minutesString}:${secondsString} GMT`;
 }
 var DAYS, MONTHS, RFC3339, parseRfc3339DateTime, RFC3339_WITH_OFFSET, parseRfc3339DateTimeWithOffset, IMF_FIXDATE, RFC_850_DATE, ASC_TIME, parseRfc7231DateTime, parseEpochTimestamp, buildDate, parseTwoDigitYear, FIFTY_YEARS_IN_MILLIS, adjustRfc850Year, parseMonthByShortName, DAYS_IN_MONTH, validateDayOfMonth, isLeapYear, parseDateValue, parseMilliseconds, parseOffsetToMilliseconds, stripLeadingZeroes;
 var init_date_utils = __esm({
@@ -3237,11 +3237,11 @@ var init_date_utils = __esm({
       const year3 = strictParseShort(stripLeadingZeroes(yearStr));
       const month = parseDateValue(monthStr, "month", 1, 12);
       const day = parseDateValue(dayStr, "day", 1, 31);
-      const date7 = buildDate(year3, month, day, { hours, minutes, seconds, fractionalMilliseconds });
+      const date9 = buildDate(year3, month, day, { hours, minutes, seconds, fractionalMilliseconds });
       if (offsetStr.toUpperCase() != "Z") {
-        date7.setTime(date7.getTime() - parseOffsetToMilliseconds(offsetStr));
+        date9.setTime(date9.getTime() - parseOffsetToMilliseconds(offsetStr));
       }
-      return date7;
+      return date9;
     };
     IMF_FIXDATE = new RegExp(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
     RFC_850_DATE = new RegExp(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
@@ -3294,10 +3294,10 @@ var init_date_utils = __esm({
       }
       return new Date(Math.round(valueAsDouble * 1e3));
     };
-    buildDate = (year3, month, day, time6) => {
+    buildDate = (year3, month, day, time8) => {
       const adjustedMonth = month - 1;
       validateDayOfMonth(year3, adjustedMonth, day);
-      return new Date(Date.UTC(year3, adjustedMonth, day, parseDateValue(time6.hours, "hour", 0, 23), parseDateValue(time6.minutes, "minute", 0, 59), parseDateValue(time6.seconds, "seconds", 0, 60), parseMilliseconds(time6.fractionalMilliseconds)));
+      return new Date(Date.UTC(year3, adjustedMonth, day, parseDateValue(time8.hours, "hour", 0, 23), parseDateValue(time8.minutes, "minute", 0, 59), parseDateValue(time8.seconds, "seconds", 0, 60), parseMilliseconds(time8.fractionalMilliseconds)));
     };
     parseTwoDigitYear = (value) => {
       const thisYear = (/* @__PURE__ */ new Date()).getUTCFullYear();
@@ -3473,14 +3473,14 @@ var init_schema_date_utils = __esm({
       range(hours, 0, 23);
       range(minutes, 0, 59);
       range(seconds, 0, 60);
-      const date7 = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr), Number(hours), Number(minutes), Number(seconds), Number(ms) ? Math.round(parseFloat(`0.${ms}`) * 1e3) : 0));
-      date7.setUTCFullYear(Number(yearStr));
+      const date9 = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr), Number(hours), Number(minutes), Number(seconds), Number(ms) ? Math.round(parseFloat(`0.${ms}`) * 1e3) : 0));
+      date9.setUTCFullYear(Number(yearStr));
       if (offsetStr.toUpperCase() != "Z") {
         const [, sign2, offsetH, offsetM] = /([+-])(\d\d):(\d\d)/.exec(offsetStr) || [void 0, "+", 0, 0];
         const scalar = sign2 === "-" ? 1 : -1;
-        date7.setTime(date7.getTime() + scalar * (Number(offsetH) * 60 * 60 * 1e3 + Number(offsetM) * 60 * 1e3));
+        date9.setTime(date9.getTime() + scalar * (Number(offsetH) * 60 * 60 * 1e3 + Number(offsetM) * 60 * 1e3));
       }
-      return date7;
+      return date9;
     };
     _parseRfc7231DateTime = (value) => {
       if (value == null) {
@@ -3511,9 +3511,9 @@ var init_schema_date_utils = __esm({
         range(hour, 0, 23);
         range(minute, 0, 59);
         range(second, 0, 60);
-        const date7 = new Date(timestamp);
-        date7.setUTCFullYear(Number(year3));
-        return date7;
+        const date9 = new Date(timestamp);
+        date9.setUTCFullYear(Number(year3));
+        return date9;
       }
       throw new TypeError(`Invalid RFC7231 date-time value ${value}.`);
     };
@@ -3806,19 +3806,19 @@ var init_ProviderError = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger6;
+        let logger15;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger6 = void 0;
+          logger15 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger6 = options.logger;
+          logger15 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger6?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger15?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -4391,8 +4391,8 @@ var init_configLoader = __esm({
     init_fromSharedConfigFiles();
     init_fromStatic();
     loadConfig = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger6 } = configuration;
-      const envOptions = { signingName, logger: logger6 };
+      const { signingName, logger: logger15 } = configuration;
+      const envOptions = { signingName, logger: logger15 };
       return memoize(chain(fromEnv(environmentVariableSelector, envOptions), fromSharedConfigFiles(configFileSelector, configuration), fromStatic(defaultValue)));
     };
   }
@@ -6092,7 +6092,7 @@ var init_resolveEndpoint = __esm({
     init_types2();
     init_utils();
     resolveEndpoint = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger6 } = options;
+      const { endpointParams, logger: logger15 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId} Initial EndpointParams: ${toDebugString(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -6108,7 +6108,7 @@ var init_resolveEndpoint = __esm({
           throw new EndpointError(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules(rules, { endpointParams, logger: logger6, referenceRecord: {} });
+      const endpoint = evaluateRules(rules, { endpointParams, logger: logger15, referenceRecord: {} });
       options.logger?.debug?.(`${debugId} Resolved endpoint: ${toDebugString(endpoint)}`);
       return endpoint;
     };
@@ -6243,12 +6243,12 @@ var init_ChecksumStream = __esm({
       checksum;
       source;
       base64Encoder;
-      constructor({ expectedChecksum, checksum, source: source4, checksumSourceLocation, base64Encoder }) {
+      constructor({ expectedChecksum, checksum, source: source5, checksumSourceLocation, base64Encoder }) {
         super();
-        if (typeof source4.pipe !== "function") {
-          throw new Error(`@smithy/util-stream: unsupported source type ${source4?.constructor?.name ?? source4} in ChecksumStream.`);
+        if (typeof source5.pipe !== "function") {
+          throw new Error(`@smithy/util-stream: unsupported source type ${source5?.constructor?.name ?? source5} in ChecksumStream.`);
         }
-        this.source = source4;
+        this.source = source5;
         this.base64Encoder = base64Encoder ?? toBase64;
         this.expectedChecksum = expectedChecksum;
         this.checksum = checksum;
@@ -6404,9 +6404,9 @@ var init_createChecksumStream_browser = __esm({
     init_toBase64_browser();
     init_stream_type_check();
     init_ChecksumStream_browser();
-    createChecksumStream = ({ expectedChecksum, checksum, source: source4, checksumSourceLocation, base64Encoder }) => {
-      if (!isReadableStream(source4)) {
-        throw new Error(`@smithy/util-stream: unsupported source type ${source4?.constructor?.name ?? source4} in ChecksumStream.`);
+    createChecksumStream = ({ expectedChecksum, checksum, source: source5, checksumSourceLocation, base64Encoder }) => {
+      if (!isReadableStream(source5)) {
+        throw new Error(`@smithy/util-stream: unsupported source type ${source5?.constructor?.name ?? source5} in ChecksumStream.`);
       }
       const encoder2 = base64Encoder ?? toBase642;
       if (typeof TransformStream !== "function") {
@@ -6430,7 +6430,7 @@ var init_createChecksumStream_browser = __esm({
           }
         }
       });
-      source4.pipeThrough(transform2);
+      source5.pipeThrough(transform2);
       const readable = transform2.readable;
       Object.setPrototypeOf(readable, ChecksumStream2.prototype);
       return readable;
@@ -6493,7 +6493,7 @@ var init_ByteArrayCollector = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream(upstream, size, logger6) {
+function createBufferedReadableStream(upstream, size, logger15) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -6531,7 +6531,7 @@ function createBufferedReadableStream(upstream, size, logger6) {
         const newSize = merge(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger6?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger15?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush(buffers, mode));
@@ -6590,9 +6590,9 @@ var init_createBufferedReadable_browser = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable(upstream, size, logger6) {
+function createBufferedReadable(upstream, size, logger15) {
   if (isReadableStream(upstream)) {
-    return createBufferedReadableStream(upstream, size, logger6);
+    return createBufferedReadableStream(upstream, size, logger15);
   }
   const downstream = new import_node_stream3.Readable({ read() {
   } });
@@ -6625,7 +6625,7 @@ function createBufferedReadable(upstream, size, logger6) {
       const newSize = merge(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger6?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger15?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush(buffers, mode));
@@ -8052,7 +8052,7 @@ var init_SmithyMessageEncoderStream = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/event-streams/eventstream-serde-universal/getChunkedStream.js
-function getChunkedStream(source4) {
+function getChunkedStream(source5) {
   let currentMessageTotalLength = 0;
   let currentMessagePendingLength = 0;
   let currentMessage = null;
@@ -8068,7 +8068,7 @@ function getChunkedStream(source4) {
     currentMessageView.setUint32(0, size, false);
   };
   const iterator2 = async function* () {
-    const sourceIterator = source4[Symbol.asyncIterator]();
+    const sourceIterator = source5[Symbol.asyncIterator]();
     while (true) {
       const { value, done } = await sourceIterator.next();
       if (done) {
@@ -8122,11 +8122,11 @@ var init_getChunkedStream = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/event-streams/eventstream-serde-universal/getUnmarshalledStream.js
-function getUnmarshalledStream(source4, options) {
+function getUnmarshalledStream(source5, options) {
   const messageUnmarshaller = getMessageUnmarshaller(options.deserializer, options.toUtf8);
   return {
     [Symbol.asyncIterator]: async function* () {
-      for await (const chunk of source4) {
+      for await (const chunk of source5) {
         const message = options.eventStreamCodec.decode(chunk);
         const type = await messageUnmarshaller(message);
         if (type === void 0)
@@ -9600,8 +9600,8 @@ var init_httpExtensionConfiguration = __esm({
         runtimeConfig.requestHandler?.updateHttpClientConfig?.(Symbol.for("logger"), runtimeConfig.logger);
       }
       return {
-        setHttpHandler(handler) {
-          runtimeConfig.requestHandler = handler;
+        setHttpHandler(handler2) {
+          runtimeConfig.requestHandler = handler2;
         },
         httpHandler() {
           return runtimeConfig.requestHandler;
@@ -9852,7 +9852,7 @@ var init_constants5 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader(response, logger6) {
+function parseRetryAfterHeader(response, logger15) {
   if (!HttpResponse.isInstance(response)) {
     return;
   }
@@ -9865,11 +9865,11 @@ function parseRetryAfterHeader(response, logger6) {
       let retryAfterSeconds = NaN;
       if (retryAfter.endsWith("GMT")) {
         try {
-          const date7 = parseRfc7231DateTime(retryAfter);
-          retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
+          const date9 = parseRfc7231DateTime(retryAfter);
+          retryAfterSeconds = (date9.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger6?.trace?.("Failed to parse retry-after header");
-          logger6?.trace?.(e5);
+          logger15?.trace?.("Failed to parse retry-after header");
+          logger15?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -9886,7 +9886,7 @@ function parseRetryAfterHeader(response, logger6) {
       const v = response.headers[header];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger6?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger15?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
@@ -9997,12 +9997,12 @@ var init_retryMiddleware = __esm({
     init_util();
     cooldown = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV2 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo = (error53, logger6) => {
+    getRetryErrorInfo = (error53, logger15) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger6);
+      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger15);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -10538,12 +10538,12 @@ var init_loggerMiddleware = __esm({
     loggerMiddleware = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger6, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger15, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger6?.info?.({
+        logger15?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10552,10 +10552,10 @@ var init_loggerMiddleware = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger6, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger15, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger6?.error?.({
+        logger15?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10989,11 +10989,11 @@ function resolveUserAgentConfig(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId(appId)) {
-        const logger6 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger15 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger6?.warn("userAgentAppId must be a string or undefined.");
+          logger15?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger6?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger15?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -13377,8 +13377,8 @@ var require_dist_cjs3 = __commonJS({
           Operation: commandName.slice(0, -7),
           Identifiers: identifiers
         });
-        const handler = command5.resolveMiddleware(options.clientStack, config3, options.options);
-        handler(command5).then((result) => {
+        const handler2 = command5.resolveMiddleware(options.clientStack, config3, options.options);
+        handler2(command5).then((result) => {
           endpointCache.set(cacheKey, result.output.Endpoints);
           if (requestQueue[cacheKey]) {
             requestQueue[cacheKey].forEach(({ resolve: resolve2 }) => {
@@ -13930,18 +13930,18 @@ var init_toBase642 = __esm({
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/blob/Uint8ArrayBlobAdapter.js
 function bindUint8ArrayBlobAdapter2(toUtf85, fromUtf85, toBase645, fromBase643) {
   return class Uint8ArrayBlobAdapter3 extends Uint8Array {
-    static fromString(source4, encoding = "utf-8") {
-      if (typeof source4 === "string") {
+    static fromString(source5, encoding = "utf-8") {
+      if (typeof source5 === "string") {
         if (encoding === "base64") {
-          return Uint8ArrayBlobAdapter3.mutate(fromBase643(source4));
+          return Uint8ArrayBlobAdapter3.mutate(fromBase643(source5));
         }
-        return Uint8ArrayBlobAdapter3.mutate(fromUtf85(source4));
+        return Uint8ArrayBlobAdapter3.mutate(fromUtf85(source5));
       }
-      throw new Error(`Unsupported conversion from ${typeof source4} to Uint8ArrayBlobAdapter.`);
+      throw new Error(`Unsupported conversion from ${typeof source5} to Uint8ArrayBlobAdapter.`);
     }
-    static mutate(source4) {
-      Object.setPrototypeOf(source4, Uint8ArrayBlobAdapter3.prototype);
-      return source4;
+    static mutate(source5) {
+      Object.setPrototypeOf(source5, Uint8ArrayBlobAdapter3.prototype);
+      return source5;
     }
     transformToString(encoding = "utf-8") {
       if (encoding === "base64") {
@@ -13997,7 +13997,7 @@ var init_v42 = __esm({
 var copyDocumentWithTransform2;
 var init_copyDocumentWithTransform2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/copyDocumentWithTransform.js"() {
-    copyDocumentWithTransform2 = (source4, schemaRef, transform2 = (_) => _) => source4;
+    copyDocumentWithTransform2 = (source5, schemaRef, transform2 = (_) => _) => source5;
   }
 });
 
@@ -14238,19 +14238,19 @@ var init_parse_utils2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/date-utils.js
-function dateToUtcString2(date7) {
-  const year3 = date7.getUTCFullYear();
-  const month = date7.getUTCMonth();
-  const dayOfWeek = date7.getUTCDay();
-  const dayOfMonthInt = date7.getUTCDate();
-  const hoursInt = date7.getUTCHours();
-  const minutesInt = date7.getUTCMinutes();
-  const secondsInt = date7.getUTCSeconds();
+function dateToUtcString2(date9) {
+  const year3 = date9.getUTCFullYear();
+  const month = date9.getUTCMonth();
+  const dayOfWeek2 = date9.getUTCDay();
+  const dayOfMonthInt = date9.getUTCDate();
+  const hoursInt = date9.getUTCHours();
+  const minutesInt = date9.getUTCMinutes();
+  const secondsInt = date9.getUTCSeconds();
   const dayOfMonthString = dayOfMonthInt < 10 ? `0${dayOfMonthInt}` : `${dayOfMonthInt}`;
   const hoursString = hoursInt < 10 ? `0${hoursInt}` : `${hoursInt}`;
   const minutesString = minutesInt < 10 ? `0${minutesInt}` : `${minutesInt}`;
   const secondsString = secondsInt < 10 ? `0${secondsInt}` : `${secondsInt}`;
-  return `${DAYS2[dayOfWeek]}, ${dayOfMonthString} ${MONTHS2[month]} ${year3} ${hoursString}:${minutesString}:${secondsString} GMT`;
+  return `${DAYS2[dayOfWeek2]}, ${dayOfMonthString} ${MONTHS2[month]} ${year3} ${hoursString}:${minutesString}:${secondsString} GMT`;
 }
 var DAYS2, MONTHS2, RFC33392, parseRfc3339DateTime2, RFC3339_WITH_OFFSET3, parseRfc3339DateTimeWithOffset2, IMF_FIXDATE3, RFC_850_DATE3, ASC_TIME3, parseRfc7231DateTime2, parseEpochTimestamp2, buildDate2, parseTwoDigitYear2, FIFTY_YEARS_IN_MILLIS2, adjustRfc850Year2, parseMonthByShortName2, DAYS_IN_MONTH2, validateDayOfMonth2, isLeapYear2, parseDateValue2, parseMilliseconds2, parseOffsetToMilliseconds2, stripLeadingZeroes2;
 var init_date_utils2 = __esm({
@@ -14292,11 +14292,11 @@ var init_date_utils2 = __esm({
       const year3 = strictParseShort2(stripLeadingZeroes2(yearStr));
       const month = parseDateValue2(monthStr, "month", 1, 12);
       const day = parseDateValue2(dayStr, "day", 1, 31);
-      const date7 = buildDate2(year3, month, day, { hours, minutes, seconds, fractionalMilliseconds });
+      const date9 = buildDate2(year3, month, day, { hours, minutes, seconds, fractionalMilliseconds });
       if (offsetStr.toUpperCase() != "Z") {
-        date7.setTime(date7.getTime() - parseOffsetToMilliseconds2(offsetStr));
+        date9.setTime(date9.getTime() - parseOffsetToMilliseconds2(offsetStr));
       }
-      return date7;
+      return date9;
     };
     IMF_FIXDATE3 = new RegExp(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (\d{2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
     RFC_850_DATE3 = new RegExp(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)-(\d{2}) (\d{1,2}):(\d{2}):(\d{2})(?:\.(\d+))? GMT$/);
@@ -14349,10 +14349,10 @@ var init_date_utils2 = __esm({
       }
       return new Date(Math.round(valueAsDouble * 1e3));
     };
-    buildDate2 = (year3, month, day, time6) => {
+    buildDate2 = (year3, month, day, time8) => {
       const adjustedMonth = month - 1;
       validateDayOfMonth2(year3, adjustedMonth, day);
-      return new Date(Date.UTC(year3, adjustedMonth, day, parseDateValue2(time6.hours, "hour", 0, 23), parseDateValue2(time6.minutes, "minute", 0, 59), parseDateValue2(time6.seconds, "seconds", 0, 60), parseMilliseconds2(time6.fractionalMilliseconds)));
+      return new Date(Date.UTC(year3, adjustedMonth, day, parseDateValue2(time8.hours, "hour", 0, 23), parseDateValue2(time8.minutes, "minute", 0, 59), parseDateValue2(time8.seconds, "seconds", 0, 60), parseMilliseconds2(time8.fractionalMilliseconds)));
     };
     parseTwoDigitYear2 = (value) => {
       const thisYear = (/* @__PURE__ */ new Date()).getUTCFullYear();
@@ -14528,14 +14528,14 @@ var init_schema_date_utils2 = __esm({
       range2(hours, 0, 23);
       range2(minutes, 0, 59);
       range2(seconds, 0, 60);
-      const date7 = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr), Number(hours), Number(minutes), Number(seconds), Number(ms) ? Math.round(parseFloat(`0.${ms}`) * 1e3) : 0));
-      date7.setUTCFullYear(Number(yearStr));
+      const date9 = new Date(Date.UTC(Number(yearStr), Number(monthStr) - 1, Number(dayStr), Number(hours), Number(minutes), Number(seconds), Number(ms) ? Math.round(parseFloat(`0.${ms}`) * 1e3) : 0));
+      date9.setUTCFullYear(Number(yearStr));
       if (offsetStr.toUpperCase() != "Z") {
         const [, sign2, offsetH, offsetM] = /([+-])(\d\d):(\d\d)/.exec(offsetStr) || [void 0, "+", 0, 0];
         const scalar = sign2 === "-" ? 1 : -1;
-        date7.setTime(date7.getTime() + scalar * (Number(offsetH) * 60 * 60 * 1e3 + Number(offsetM) * 60 * 1e3));
+        date9.setTime(date9.getTime() + scalar * (Number(offsetH) * 60 * 60 * 1e3 + Number(offsetM) * 60 * 1e3));
       }
-      return date7;
+      return date9;
     };
     _parseRfc7231DateTime2 = (value) => {
       if (value == null) {
@@ -14566,9 +14566,9 @@ var init_schema_date_utils2 = __esm({
         range2(hour, 0, 23);
         range2(minute, 0, 59);
         range2(second, 0, 60);
-        const date7 = new Date(timestamp);
-        date7.setUTCFullYear(Number(year3));
-        return date7;
+        const date9 = new Date(timestamp);
+        date9.setUTCFullYear(Number(year3));
+        return date9;
       }
       throw new TypeError(`Invalid RFC7231 date-time value ${value}.`);
     };
@@ -14861,19 +14861,19 @@ var init_ProviderError2 = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger6;
+        let logger15;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger6 = void 0;
+          logger15 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger6 = options.logger;
+          logger15 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger6?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger15?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -15446,8 +15446,8 @@ var init_configLoader2 = __esm({
     init_fromSharedConfigFiles2();
     init_fromStatic2();
     loadConfig2 = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger6 } = configuration;
-      const envOptions = { signingName, logger: logger6 };
+      const { signingName, logger: logger15 } = configuration;
+      const envOptions = { signingName, logger: logger15 };
       return memoize2(chain2(fromEnv2(environmentVariableSelector, envOptions), fromSharedConfigFiles2(configFileSelector, configuration), fromStatic2(defaultValue)));
     };
   }
@@ -15740,14 +15740,14 @@ var init_MiddlewareStack2 = __esm({
             identifyOnResolve = toggle;
           return identifyOnResolve;
         },
-        resolve: (handler, context) => {
+        resolve: (handler2, context) => {
           for (const middleware of getMiddlewareList().map((entry) => entry.middleware).reverse()) {
-            handler = middleware(handler, context);
+            handler2 = middleware(handler2, context);
           }
           if (identifyOnResolve) {
             console.log(stack.identify());
           }
-          return handler;
+          return handler2;
         }
       };
       return stack;
@@ -15860,7 +15860,7 @@ var init_poller2 = __esm({
     init_circularReplacer2();
     init_sleep2();
     init_waiter2();
-    runPolling2 = async ({ minDelay, maxDelay, maxWaitTime, abortController, client, abortSignal }, input, acceptorChecks) => {
+    runPolling2 = async ({ minDelay, maxDelay, maxWaitTime, abortController, client: client2, abortSignal }, input, acceptorChecks) => {
       const observedResponses = {};
       const [minDelayMs, maxDelayMs] = [minDelay * 1e3, maxDelay * 1e3];
       let currentAttempt = 0;
@@ -15881,7 +15881,7 @@ var init_poller2 = __esm({
           }
           await sleep2(delayMs / 1e3);
         }
-        const { state: state3, reason } = await acceptorChecks(client, input);
+        const { state: state3, reason } = await acceptorChecks(client2, input);
         if (reason) {
           const message = createMessageFromResponse2(reason);
           observedResponses[message] |= 0;
@@ -15892,12 +15892,12 @@ var init_poller2 = __esm({
         }
         currentAttempt += 1;
         if (!didWarn403 && Date.now() >= warn403Time) {
-          checkWarn4032(observedResponses, client);
+          checkWarn4032(observedResponses, client2);
           didWarn403 = true;
         }
       }
     };
-    checkWarn4032 = (observedResponses = {}, client) => {
+    checkWarn4032 = (observedResponses = {}, client2) => {
       const orderedErrors = Object.keys(observedResponses);
       let maxCount = 0;
       let count403 = 0;
@@ -15908,7 +15908,7 @@ var init_poller2 = __esm({
           count403 += n3;
         }
       }
-      const clientLogger = client?.config?.logger;
+      const clientLogger = client2?.config?.logger;
       const warningLogger = typeof clientLogger?.warn === "function" && !clientLogger.constructor?.name?.includes?.("NoOpLogger") ? clientLogger : console;
       if (count403 >= 3 || orderedErrors[orderedErrors.length - 1]?.startsWith("403:")) {
         warningLogger.warn(`@smithy/util-waiter WARN - 403 status code encountered during waiter polling.`);
@@ -16042,27 +16042,27 @@ var init_client4 = __esm({
         const options = typeof optionsOrCb !== "function" ? optionsOrCb : void 0;
         const callback = typeof optionsOrCb === "function" ? optionsOrCb : cb;
         const useHandlerCache = options === void 0 && this.config.cacheMiddleware === true;
-        let handler;
+        let handler2;
         if (useHandlerCache) {
           if (!this.handlers) {
             this.handlers = /* @__PURE__ */ new WeakMap();
           }
           const handlers = this.handlers;
           if (handlers.has(command5.constructor)) {
-            handler = handlers.get(command5.constructor);
+            handler2 = handlers.get(command5.constructor);
           } else {
-            handler = command5.resolveMiddleware(this.middlewareStack, this.config, options);
-            handlers.set(command5.constructor, handler);
+            handler2 = command5.resolveMiddleware(this.middlewareStack, this.config, options);
+            handlers.set(command5.constructor, handler2);
           }
         } else {
           delete this.handlers;
-          handler = command5.resolveMiddleware(this.middlewareStack, this.config, options);
+          handler2 = command5.resolveMiddleware(this.middlewareStack, this.config, options);
         }
         if (callback) {
-          handler(command5).then((result) => callback(null, result.output), (err2) => callback(err2)).catch(() => {
+          handler2(command5).then((result) => callback(null, result.output), (err2) => callback(err2)).catch(() => {
           });
         } else {
-          return handler(command5).then((result) => result.output);
+          return handler2(command5).then((result) => result.output);
         }
       }
       destroy() {
@@ -16802,8 +16802,8 @@ var init_TypeRegistry2 = __esm({
         if (this.exceptions.has($error)) {
           return this.exceptions.get($error);
         }
-        const registry2 = _TypeRegistry.for($error[1]);
-        return registry2.exceptions.get($error);
+        const registry3 = _TypeRegistry.for($error[1]);
+        return registry3.exceptions.get($error);
       }
       getBaseException() {
         for (const exceptionKey of this.exceptions.keys()) {
@@ -16946,9 +16946,9 @@ var init_command2 = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger6 } = configuration;
+        const { logger: logger15 } = configuration;
         const handlerExecutionContext = {
-          logger: logger6,
+          logger: logger15,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -17438,10 +17438,10 @@ var init_object_mapping2 = __esm({
       }
       return output;
     };
-    take2 = (source4, instructions) => {
+    take2 = (source5, instructions) => {
       const out = {};
       for (const key in instructions) {
-        applyInstruction2(out, source4, instructions, key);
+        applyInstruction2(out, source5, instructions, key);
       }
       return out;
     };
@@ -17459,15 +17459,15 @@ var init_object_mapping2 = __esm({
         return _instructions;
       }, {}));
     };
-    applyInstruction2 = (target, source4, instructions, targetKey) => {
-      if (source4 !== null) {
+    applyInstruction2 = (target, source5, instructions, targetKey) => {
+      if (source5 !== null) {
         let instruction = instructions[targetKey];
         if (typeof instruction === "function") {
           instruction = [, instruction];
         }
         const [filter3 = nonNullish2, valueFn = pass2, sourceKey = targetKey] = instruction;
-        if (typeof filter3 === "function" && filter3(source4[sourceKey]) || typeof filter3 !== "function" && !!filter3) {
-          target[targetKey] = valueFn(source4[sourceKey]);
+        if (typeof filter3 === "function" && filter3(source5[sourceKey]) || typeof filter3 !== "function" && !!filter3) {
+          target[targetKey] = valueFn(source5[sourceKey]);
         }
         return;
       }
@@ -17511,7 +17511,7 @@ var init_ser_utils2 = __esm({
           return value;
       }
     };
-    serializeDateTime2 = (date7) => date7.toISOString().replace(".000Z", "Z");
+    serializeDateTime2 = (date9) => date9.toISOString().replace(".000Z", "Z");
   }
 });
 
@@ -19256,7 +19256,7 @@ var init_resolveEndpoint3 = __esm({
     init_types4();
     init_utils3();
     resolveEndpoint2 = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger6 } = options;
+      const { endpointParams, logger: logger15 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId2} Initial EndpointParams: ${toDebugString2(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -19270,7 +19270,7 @@ var init_resolveEndpoint3 = __esm({
           throw new EndpointError2(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger6, referenceRecord: {} });
+      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger15, referenceRecord: {} });
       options.logger?.debug?.(`${debugId2} Resolved endpoint: ${toDebugString2(endpoint)}`);
       return endpoint;
     };
@@ -19444,12 +19444,12 @@ var init_ChecksumStream2 = __esm({
       checksum;
       source;
       base64Encoder;
-      constructor({ expectedChecksum, checksum, source: source4, checksumSourceLocation, base64Encoder }) {
+      constructor({ expectedChecksum, checksum, source: source5, checksumSourceLocation, base64Encoder }) {
         super();
-        if (typeof source4.pipe !== "function") {
-          throw new Error(`@smithy/util-stream: unsupported source type ${source4?.constructor?.name ?? source4} in ChecksumStream.`);
+        if (typeof source5.pipe !== "function") {
+          throw new Error(`@smithy/util-stream: unsupported source type ${source5?.constructor?.name ?? source5} in ChecksumStream.`);
         }
-        this.source = source4;
+        this.source = source5;
         this.base64Encoder = base64Encoder ?? toBase643;
         this.expectedChecksum = expectedChecksum;
         this.checksum = checksum;
@@ -19595,9 +19595,9 @@ var init_createChecksumStream_browser2 = __esm({
     init_toBase64_browser2();
     init_stream_type_check2();
     init_ChecksumStream_browser2();
-    createChecksumStream3 = ({ expectedChecksum, checksum, source: source4, checksumSourceLocation, base64Encoder }) => {
-      if (!isReadableStream2(source4)) {
-        throw new Error(`@smithy/util-stream: unsupported source type ${source4?.constructor?.name ?? source4} in ChecksumStream.`);
+    createChecksumStream3 = ({ expectedChecksum, checksum, source: source5, checksumSourceLocation, base64Encoder }) => {
+      if (!isReadableStream2(source5)) {
+        throw new Error(`@smithy/util-stream: unsupported source type ${source5?.constructor?.name ?? source5} in ChecksumStream.`);
       }
       const encoder2 = base64Encoder ?? toBase644;
       if (typeof TransformStream !== "function") {
@@ -19621,7 +19621,7 @@ var init_createChecksumStream_browser2 = __esm({
           }
         }
       });
-      source4.pipeThrough(transform2);
+      source5.pipeThrough(transform2);
       const readable = transform2.readable;
       Object.setPrototypeOf(readable, ChecksumStream4.prototype);
       return readable;
@@ -19684,7 +19684,7 @@ var init_ByteArrayCollector2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream2(upstream, size, logger6) {
+function createBufferedReadableStream2(upstream, size, logger15) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -19722,7 +19722,7 @@ function createBufferedReadableStream2(upstream, size, logger6) {
         const newSize = merge2(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger6?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger15?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush2(buffers, mode));
@@ -19781,9 +19781,9 @@ var init_createBufferedReadable_browser2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable2(upstream, size, logger6) {
+function createBufferedReadable2(upstream, size, logger15) {
   if (isReadableStream2(upstream)) {
-    return createBufferedReadableStream2(upstream, size, logger6);
+    return createBufferedReadableStream2(upstream, size, logger15);
   }
   const downstream = new import_node_stream11.Readable({ read() {
   } });
@@ -19816,7 +19816,7 @@ function createBufferedReadable2(upstream, size, logger6) {
       const newSize = merge2(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger6?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger15?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush2(buffers, mode));
@@ -21582,7 +21582,7 @@ var init_SmithyMessageEncoderStream2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/event-streams/eventstream-serde-universal/getChunkedStream.js
-function getChunkedStream2(source4) {
+function getChunkedStream2(source5) {
   let currentMessageTotalLength = 0;
   let currentMessagePendingLength = 0;
   let currentMessage = null;
@@ -21598,7 +21598,7 @@ function getChunkedStream2(source4) {
     currentMessageView.setUint32(0, size, false);
   };
   const iterator2 = async function* () {
-    const sourceIterator = source4[Symbol.asyncIterator]();
+    const sourceIterator = source5[Symbol.asyncIterator]();
     while (true) {
       const { value, done } = await sourceIterator.next();
       if (done) {
@@ -21652,11 +21652,11 @@ var init_getChunkedStream2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/event-streams/eventstream-serde-universal/getUnmarshalledStream.js
-function getUnmarshalledStream2(source4, options) {
+function getUnmarshalledStream2(source5, options) {
   const messageUnmarshaller = getMessageUnmarshaller2(options.deserializer, options.toUtf8);
   return {
     [Symbol.asyncIterator]: async function* () {
-      for await (const chunk of source4) {
+      for await (const chunk of source5) {
         const message = options.eventStreamCodec.decode(chunk);
         const type = await messageUnmarshaller(message);
         if (type === void 0)
@@ -23084,8 +23084,8 @@ var init_httpExtensionConfiguration2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/protocols/protocol-http/extensions/httpExtensionConfiguration.js"() {
     getHttpHandlerExtensionConfiguration2 = (runtimeConfig) => {
       return {
-        setHttpHandler(handler) {
-          runtimeConfig.httpHandler = handler;
+        setHttpHandler(handler2) {
+          runtimeConfig.httpHandler = handler2;
         },
         httpHandler() {
           return runtimeConfig.httpHandler;
@@ -23357,10 +23357,10 @@ function createPaginator(ClientCtor, CommandCtor, inputTokenName, outputTokenNam
 var makePagedClientRequest, get;
 var init_createPaginator = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/legacy-root-exports/pagination/createPaginator.js"() {
-    makePagedClientRequest = async (CommandCtor, client, input, withCommand = (_) => _, ...args) => {
+    makePagedClientRequest = async (CommandCtor, client2, input, withCommand = (_) => _, ...args) => {
       let command5 = new CommandCtor(input);
       command5 = withCommand(command5) ?? command5;
-      return await client.send(command5, ...args);
+      return await client2.send(command5, ...args);
     };
     get = (fromObject, path) => {
       let cursor2 = fromObject;
@@ -23696,7 +23696,7 @@ var init_constants11 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader2(response, logger6) {
+function parseRetryAfterHeader2(response, logger15) {
   if (!HttpResponse2.isInstance(response)) {
     return;
   }
@@ -23707,11 +23707,11 @@ function parseRetryAfterHeader2(response, logger6) {
       let retryAfterSeconds = NaN;
       if (retryAfter.endsWith("GMT")) {
         try {
-          const date7 = parseRfc7231DateTime2(retryAfter);
-          retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
+          const date9 = parseRfc7231DateTime2(retryAfter);
+          retryAfterSeconds = (date9.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger6?.trace?.("Failed to parse retry-after header");
-          logger6?.trace?.(e5);
+          logger15?.trace?.("Failed to parse retry-after header");
+          logger15?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -23728,15 +23728,15 @@ function parseRetryAfterHeader2(response, logger6) {
       const v = response.headers[header];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger6?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger15?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
     }
   }
 }
-function getRetryAfterHint(response, logger6) {
-  return parseRetryAfterHeader2(response, logger6);
+function getRetryAfterHint(response, logger15) {
+  return parseRetryAfterHeader2(response, logger15);
 }
 var init_parseRetryAfterHeader2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js"() {
@@ -23841,12 +23841,12 @@ var init_retryMiddleware2 = __esm({
     init_util2();
     cooldown2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV22 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo2 = (error53, logger6) => {
+    getRetryErrorInfo2 = (error53, logger15) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType2(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger6);
+      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger15);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -25032,18 +25032,18 @@ var require_dist_cjs4 = __commonJS({
       }
       return keys.sort().map((key) => serialized[key]).filter((serialized2) => serialized2).join("&");
     };
-    var iso8601 = (time6) => toDate(time6).toISOString().replace(/\.\d{3}Z$/, "Z");
-    var toDate = (time6) => {
-      if (typeof time6 === "number") {
-        return new Date(time6 * 1e3);
+    var iso8601 = (time8) => toDate(time8).toISOString().replace(/\.\d{3}Z$/, "Z");
+    var toDate = (time8) => {
+      if (typeof time8 === "number") {
+        return new Date(time8 * 1e3);
       }
-      if (typeof time6 === "string") {
-        if (Number(time6)) {
-          return new Date(Number(time6) * 1e3);
+      if (typeof time8 === "string") {
+        if (Number(time8)) {
+          return new Date(Number(time8) * 1e3);
         }
-        return new Date(time6);
+        return new Date(time8);
       }
-      return time6;
+      return time8;
     };
     var SignatureV4Base = class {
       service;
@@ -25690,12 +25690,12 @@ var init_loggerMiddleware2 = __esm({
     loggerMiddleware2 = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger6, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger15, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger6?.info?.({
+        logger15?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25704,10 +25704,10 @@ var init_loggerMiddleware2 = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger6, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger15, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger6?.error?.({
+        logger15?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25838,11 +25838,11 @@ function resolveUserAgentConfig2(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId2(appId)) {
-        const logger6 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger15 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger6?.warn("userAgentAppId must be a string or undefined.");
+          logger15?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger6?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger15?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -26906,7 +26906,7 @@ var require_dist_cjs6 = __commonJS({
     var CMDS_IP = "169.254.170.2";
     var GREENGRASS_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1"]);
     var GREENGRASS_PROTOCOLS = /* @__PURE__ */ new Set(["http:", "https:"]);
-    var getCmdsUri = async ({ logger: logger6 }) => {
+    var getCmdsUri = async ({ logger: logger15 }) => {
       if (process.env[ENV_CMDS_RELATIVE_URI]) {
         return {
           hostname: CMDS_IP,
@@ -26918,18 +26918,18 @@ var require_dist_cjs6 = __commonJS({
         try {
           parsed = new URL(process.env[ENV_CMDS_FULL_URI]);
         } catch {
-          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger6 });
+          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger15 });
         }
         if (!parsed.hostname || !GREENGRASS_HOSTS.has(parsed.hostname)) {
           throw new CredentialsProviderError3(`${parsed.hostname} is not a valid container metadata service hostname`, {
             tryNextLink: false,
-            logger: logger6
+            logger: logger15
           });
         }
         if (!parsed.protocol || !GREENGRASS_PROTOCOLS.has(parsed.protocol)) {
           throw new CredentialsProviderError3(`${parsed.protocol} is not a valid container metadata service protocol`, {
             tryNextLink: false,
-            logger: logger6
+            logger: logger15
           });
         }
         return {
@@ -26941,7 +26941,7 @@ var require_dist_cjs6 = __commonJS({
       }
       throw new CredentialsProviderError3(`The container metadata credential provider cannot be used unless the ${ENV_CMDS_RELATIVE_URI} or ${ENV_CMDS_FULL_URI} environment variable is set`, {
         tryNextLink: false,
-        logger: logger6
+        logger: logger15
       });
     };
     var InstanceMetadataV1FallbackError = class _InstanceMetadataV1FallbackError extends CredentialsProviderError3 {
@@ -26993,10 +26993,10 @@ var require_dist_cjs6 = __commonJS({
     var STATIC_STABILITY_REFRESH_INTERVAL_SECONDS = 5 * 60;
     var STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS = 5 * 60;
     var STATIC_STABILITY_DOC_URL = "https://docs.aws.amazon.com/sdkref/latest/guide/feature-static-credentials.html";
-    var getExtendedInstanceMetadataCredentials = (credentials, logger6) => {
+    var getExtendedInstanceMetadataCredentials = (credentials, logger15) => {
       const refreshInterval = STATIC_STABILITY_REFRESH_INTERVAL_SECONDS + Math.floor(Math.random() * STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS);
       const newExpiration = new Date(Date.now() + refreshInterval * 1e3);
-      logger6.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
+      logger15.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
 For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       const originalExpiration = credentials.originalExpiration ?? credentials.expiration;
       return {
@@ -27006,19 +27006,19 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       };
     };
     var staticStabilityProvider = (provider, options = {}) => {
-      const logger6 = options?.logger || console;
+      const logger15 = options?.logger || console;
       let pastCredentials;
       return async () => {
         let credentials;
         try {
           credentials = await provider();
           if (credentials.expiration && credentials.expiration.getTime() < Date.now()) {
-            credentials = getExtendedInstanceMetadataCredentials(credentials, logger6);
+            credentials = getExtendedInstanceMetadataCredentials(credentials, logger15);
           }
         } catch (e5) {
           if (pastCredentials) {
-            logger6.warn("Credential renew failed: ", e5);
-            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger6);
+            logger15.warn("Credential renew failed: ", e5);
+            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger15);
           } else {
             throw e5;
           }
@@ -27035,7 +27035,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
     var fromInstanceMetadata = (init = {}) => staticStabilityProvider(getInstanceMetadataProvider(init), { logger: init.logger });
     var getInstanceMetadataProvider = (init = {}) => {
       let disableFetchToken = false;
-      const { logger: logger6, profile } = init;
+      const { logger: logger15, profile } = init;
       const { timeout, maxRetries } = providerConfigFromInit(init);
       const getCredentials = async (maxRetries2, options) => {
         const isImdsV1Fallback = disableFetchToken || options.headers?.[X_AWS_EC2_METADATA_TOKEN3] == null;
@@ -27099,7 +27099,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       return async () => {
         const endpoint = await getInstanceMetadataEndpoint();
         if (disableFetchToken) {
-          logger6?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
+          logger15?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
           return getCredentials(maxRetries, { ...endpoint, timeout });
         } else {
           let token;
@@ -27113,7 +27113,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
             } else if (error53.message === "TimeoutError" || [403, 404, 405].includes(error53.statusCode)) {
               disableFetchToken = true;
             }
-            logger6?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
+            logger15?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
             return getCredentials(maxRetries, { ...endpoint, timeout });
           }
           return getCredentials(maxRetries, {
@@ -27236,7 +27236,7 @@ var require_dist_cjs7 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger6) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger15) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -27249,7 +27249,7 @@ var require_dist_cjs7 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger6?.warn?.(msg);
+            logger15?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -27368,13 +27368,13 @@ var require_dist_cjs7 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger6 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger15 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
         }
-        const interval = 15e3;
-        if (Date.now() - interval < socketWarningTimestamp) {
+        const interval2 = 15e3;
+        if (Date.now() - interval2 < socketWarningTimestamp) {
           return socketWarningTimestamp;
         }
         if (sockets && requests) {
@@ -27384,7 +27384,7 @@ var require_dist_cjs7 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger6?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger15?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -27413,7 +27413,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           this.config = await this.configProvider;
         }
         const config3 = this.config;
-        const logger6 = config3.logger;
+        const logger15 = config3.logger;
         const isSSL = request.protocol === "https:";
         if (!isSSL && !this.config.httpAgent) {
           this.config.httpAgent = await this.config.httpAgentProvider();
@@ -27457,7 +27457,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             });
           }
           socketWarningTimeoutId = timing.setTimeout(() => {
-            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger6);
+            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger15);
           }, config3.socketAcquisitionWarningTimeout ?? (config3.requestTimeout ?? 2e3) + (config3.connectionTimeout ?? 1e3));
           const queryString = request.query ? buildQueryString3(request.query) : "";
           let auth = void 0;
@@ -27521,7 +27521,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           }
           const effectiveRequestTimeout = requestTimeout ?? config3.requestTimeout;
           connectionTimeoutId = setConnectionTimeout(req, reject, config3.connectionTimeout);
-          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger6 ?? console);
+          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger15 ?? console);
           socketTimeoutId = setSocketTimeout(req, reject, config3.socketTimeout);
           const httpAgent = nodeHttpsOptions.agent;
           if (typeof httpAgent === "object" && "keepAlive" in httpAgent) {
@@ -27555,7 +27555,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger6 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger15 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -27582,7 +27582,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger6
+          logger: logger15
         };
       }
     };
@@ -27995,7 +27995,7 @@ var require_dist_cjs8 = __commonJS({
     var ECS_CONTAINER_HOST = "169.254.170.2";
     var EKS_CONTAINER_HOST_IPv4 = "169.254.170.23";
     var EKS_CONTAINER_HOST_IPv6 = "[fd00:ec2::23]";
-    var checkUrl = (url3, logger6) => {
+    var checkUrl = (url3, logger15) => {
       if (url3.protocol === "https:") {
         return;
       }
@@ -28022,7 +28022,7 @@ var require_dist_cjs8 = __commonJS({
       throw new CredentialsProviderError3(`URL not accepted. It must either be HTTPS or match one of the following:
   - loopback CIDR 127.0.0.0/8 or [::1/128]
   - ECS container host 169.254.170.2
-  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger6 });
+  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger15 });
     };
     function createGetRequest(url3) {
       return new HttpRequest3({
@@ -28037,13 +28037,13 @@ var require_dist_cjs8 = __commonJS({
         fragment: url3.hash
       });
     }
-    async function getCredentials(response, logger6) {
+    async function getCredentials(response, logger15) {
       const stream4 = sdkStreamMixin5(response.body);
       const str = await stream4.transformToString();
       if (response.statusCode === 200) {
         const parsed = JSON.parse(str);
         if (typeof parsed.AccessKeyId !== "string" || typeof parsed.SecretAccessKey !== "string" || typeof parsed.Token !== "string" || typeof parsed.Expiration !== "string") {
-          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger6 });
+          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger15 });
         }
         return {
           accessKeyId: parsed.AccessKeyId,
@@ -28058,12 +28058,12 @@ var require_dist_cjs8 = __commonJS({
           parsedBody = JSON.parse(str);
         } catch (e5) {
         }
-        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger6 }), {
+        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger15 }), {
           Code: parsedBody.Code,
           Message: parsedBody.Message
         });
       }
-      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger6 });
+      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger15 });
     }
     var retryWrapper = (toRetry, maxRetries, delayMs) => {
       return async () => {
@@ -28590,18 +28590,18 @@ var require_dist_cjs9 = __commonJS({
       }
       return keys.sort().map((key) => serialized[key]).filter((serialized2) => serialized2).join("&");
     };
-    var iso8601 = (time6) => toDate(time6).toISOString().replace(/\.\d{3}Z$/, "Z");
-    var toDate = (time6) => {
-      if (typeof time6 === "number") {
-        return new Date(time6 * 1e3);
+    var iso8601 = (time8) => toDate(time8).toISOString().replace(/\.\d{3}Z$/, "Z");
+    var toDate = (time8) => {
+      if (typeof time8 === "number") {
+        return new Date(time8 * 1e3);
       }
-      if (typeof time6 === "string") {
-        if (Number(time6)) {
-          return new Date(Number(time6) * 1e3);
+      if (typeof time8 === "string") {
+        if (Number(time8)) {
+          return new Date(Number(time8) * 1e3);
         }
-        return new Date(time6);
+        return new Date(time8);
       }
-      return time6;
+      return time8;
     };
     var SignatureV4Base = class {
       service;
@@ -29959,10 +29959,10 @@ function writeNumericValue(nv3) {
   }
   writeBigInt(mantissa);
 }
-function writeTimestamp(date7) {
+function writeTimestamp(date9) {
   ensure(18);
   encodeHeader(majorTag, 1);
-  const epochSecs = date7.getTime() / 1e3;
+  const epochSecs = date9.getTime() / 1e3;
   if (Number.isInteger(epochSecs)) {
     writeInteger(epochSecs);
   } else {
@@ -30728,27 +30728,27 @@ var init_SmithyRpcV2CborProtocol = __esm({
         if (errorName.includes("#")) {
           [namespace] = errorName.split("#");
         }
-        const registry2 = this.compositeErrorRegistry;
+        const registry3 = this.compositeErrorRegistry;
         const nsRegistry = TypeRegistry.for(namespace);
-        registry2.copyFrom(nsRegistry);
+        registry3.copyFrom(nsRegistry);
         let errorSchema;
         try {
-          errorSchema = registry2.getSchema(errorName);
+          errorSchema = registry3.getSchema(errorName);
         } catch (ignored) {
           if (dataObject.Message) {
             dataObject.message = dataObject.Message;
           }
           const syntheticRegistry = TypeRegistry.for("smithy.ts.sdk.synthetic." + namespace);
-          registry2.copyFrom(syntheticRegistry);
-          const baseExceptionSchema = registry2.getBaseException();
+          registry3.copyFrom(syntheticRegistry);
+          const baseExceptionSchema = registry3.getBaseException();
           if (baseExceptionSchema) {
-            const ErrorCtor2 = registry2.getErrorCtor(baseExceptionSchema);
+            const ErrorCtor2 = registry3.getErrorCtor(baseExceptionSchema);
             throw Object.assign(new ErrorCtor2({ name: errorName }), errorMetadata, dataObject);
           }
           throw Object.assign(new Error(errorName), errorMetadata, dataObject);
         }
         const ns = NormalizedSchema.of(errorSchema);
-        const ErrorCtor = registry2.getErrorCtor(errorSchema);
+        const ErrorCtor = registry3.getErrorCtor(errorSchema);
         const message = dataObject.message ?? dataObject.Message ?? "Unknown";
         const exception = new ErrorCtor({});
         const output = {};
@@ -30905,11 +30905,11 @@ var init_ProtocolLib = __esm({
           errorData.Code = queryCompatErrorData.Code;
         }
       }
-      findQueryCompatibleError(registry2, errorName) {
+      findQueryCompatibleError(registry3, errorName) {
         try {
-          return registry2.getSchema(errorName);
+          return registry3.getSchema(errorName);
         } catch (e5) {
-          return registry2.find((schema) => NormalizedSchema.of(schema).getMergedTraits().awsQueryError?.[0] === errorName);
+          return registry3.find((schema) => NormalizedSchema.of(schema).getMergedTraits().awsQueryError?.[0] === errorName);
         }
       }
     };
@@ -33266,11 +33266,11 @@ var init_XmlShapeDeserializer = __esm({
             const listValue = ns.getValueSchema();
             const buffer2 = [];
             const sourceKey = listValue.getMergedTraits().xmlName ?? "member";
-            const source4 = flat ? value : (value[0] ?? value)[sourceKey];
-            if (source4 == null) {
+            const source5 = flat ? value : (value[0] ?? value)[sourceKey];
+            if (source5 == null) {
               return buffer2;
             }
-            const sourceArray = Array.isArray(source4) ? source4 : [source4];
+            const sourceArray = Array.isArray(source5) ? source5 : [source5];
             for (const v of sourceArray) {
               buffer2.push(this.readSchema(listValue, v));
             }
@@ -35148,14 +35148,14 @@ var require_dist_cjs11 = __commonJS({
     var { getBearerTokenEnvKey: getBearerTokenEnvKey3 } = (init_httpAuthSchemes4(), __toCommonJS(httpAuthSchemes_exports2));
     var { TokenProviderError: TokenProviderError3, getSSOTokenFilepath: getSSOTokenFilepath3, parseKnownFiles: parseKnownFiles3, getProfileName: getProfileName3, loadSsoSessionData: loadSsoSessionData3, getSSOTokenFromFile: getSSOTokenFromFile3, memoize: memoize3, chain: chain3 } = (init_config2(), __toCommonJS(config_exports));
     var { promises } = require("node:fs");
-    var fromEnvSigningName = ({ logger: logger6, signingName } = {}) => async () => {
-      logger6?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
+    var fromEnvSigningName = ({ logger: logger15, signingName } = {}) => async () => {
+      logger15?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
       if (!signingName) {
-        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger6 });
+        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger15 });
       }
       const bearerTokenKey = getBearerTokenEnvKey3(signingName);
       if (!(bearerTokenKey in process.env)) {
-        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger6 });
+        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger15 });
       }
       const token = { token: process.env[bearerTokenKey] };
       setTokenFeature3(token, "BEARER_SERVICE_ENV_VARS", "3");
@@ -35269,8 +35269,8 @@ var require_dist_cjs11 = __commonJS({
         return existingToken;
       }
     };
-    var fromStatic3 = ({ token, logger: logger6 }) => async () => {
-      logger6?.debug("@aws-sdk/token-providers - fromStatic");
+    var fromStatic3 = ({ token, logger: logger15 }) => async () => {
+      logger15?.debug("@aws-sdk/token-providers - fromStatic");
       if (!token || !token.token) {
         throw new TokenProviderError3(`Please pass a valid token to fromStatic`, false);
       }
@@ -35987,7 +35987,7 @@ var require_dist_cjs12 = __commonJS({
     var { fromSso } = require_dist_cjs11();
     var isSsoProfile = (arg) => arg && (typeof arg.sso_start_url === "string" || typeof arg.sso_account_id === "string" || typeof arg.sso_session === "string" || typeof arg.sso_region === "string" || typeof arg.sso_role_name === "string");
     var SHOULD_FAIL_CREDENTIAL_CHAIN = false;
-    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger6 }) => {
+    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger15 }) => {
       let token;
       const refreshMessage = `To refresh this SSO session run aws sso login with the corresponding profile.`;
       if (ssoSession) {
@@ -35999,7 +35999,7 @@ var require_dist_cjs12 = __commonJS({
             ignoreCache,
             clientConfig,
             parentClientConfig,
-            logger: logger6
+            logger: logger15
           })({ callerClientConfig });
           token = {
             accessToken: _token.token,
@@ -36008,7 +36008,7 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(e5.message, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger6
+            logger: logger15
           });
         }
       } else {
@@ -36017,14 +36017,14 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(`The SSO session associated with this profile is invalid. ${refreshMessage}`, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger6
+            logger: logger15
           });
         }
       }
       if (new Date(token.expiresAt).getTime() - Date.now() <= 0) {
         throw new CredentialsProviderError3(`The SSO session associated with this profile has expired. ${refreshMessage}`, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger6
+          logger: logger15
         });
       }
       const { accessToken } = token;
@@ -36044,14 +36044,14 @@ var require_dist_cjs12 = __commonJS({
       } catch (e5) {
         throw new CredentialsProviderError3(e5, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger6
+          logger: logger15
         });
       }
       const { roleCredentials: { accessKeyId, secretAccessKey, sessionToken, expiration, credentialScope, accountId } = {} } = ssoResp;
       if (!accessKeyId || !secretAccessKey || !sessionToken || !expiration) {
         throw new CredentialsProviderError3("SSO returns an invalid temporary credential.", {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger6
+          logger: logger15
         });
       }
       const credentials = {
@@ -36069,11 +36069,11 @@ var require_dist_cjs12 = __commonJS({
       }
       return credentials;
     };
-    var validateSsoProfile = (profile, logger6) => {
+    var validateSsoProfile = (profile, logger15) => {
       const { sso_start_url, sso_account_id, sso_region, sso_role_name } = profile;
       if (!sso_start_url || !sso_account_id || !sso_region || !sso_role_name) {
         throw new CredentialsProviderError3(`Profile is configured with invalid SSO credentials. Required parameters "sso_account_id", "sso_region", "sso_role_name", "sso_start_url". Got ${Object.keys(profile).join(", ")}
-Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger6 });
+Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger15 });
       }
       return profile;
     };
@@ -37341,9 +37341,9 @@ var init_defaultStsRoleAssumers = __esm({
       return async (sourceCreds, params) => {
         closureSourceCreds = sourceCreds;
         if (!stsClient) {
-          const { logger: logger6 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger15 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger6,
+            logger: logger15,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37354,7 +37354,7 @@ var init_defaultStsRoleAssumers = __esm({
             credentialDefaultProvider: () => async () => closureSourceCreds,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger6
+            logger: logger15
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleCommand(params));
@@ -37378,9 +37378,9 @@ var init_defaultStsRoleAssumers = __esm({
       let stsClient;
       return async (params) => {
         if (!stsClient) {
-          const { logger: logger6 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger15 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger6,
+            logger: logger15,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37390,7 +37390,7 @@ var init_defaultStsRoleAssumers = __esm({
             profile,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger6
+            logger: logger15
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleWithWebIdentityCommand(params));
@@ -38377,24 +38377,24 @@ var require_dist_cjs14 = __commonJS({
       }
       async refresh(token) {
         const { SigninClient: SigninClient2, CreateOAuth2TokenCommand: CreateOAuth2TokenCommand2 } = (init_signin(), __toCommonJS(signin_exports));
-        const { logger: logger6, userAgentAppId } = this.callerClientConfig ?? {};
+        const { logger: logger15, userAgentAppId } = this.callerClientConfig ?? {};
         const isH22 = (requestHandler2) => {
           return requestHandler2?.metadata?.handlerProtocol === "h2";
         };
         const requestHandler = isH22(this.callerClientConfig?.requestHandler) ? void 0 : this.callerClientConfig?.requestHandler;
         const region2 = this.profileData.region ?? await this.callerClientConfig?.region?.() ?? process.env.AWS_REGION;
-        const client = new SigninClient2({
+        const client2 = new SigninClient2({
           credentials: {
             accessKeyId: "",
             secretAccessKey: ""
           },
           region: region2,
           requestHandler,
-          logger: logger6,
+          logger: logger15,
           userAgentAppId,
           ...this.init?.clientConfig
         });
-        this.createDPoPInterceptor(client.middlewareStack);
+        this.createDPoPInterceptor(client2.middlewareStack);
         const commandInput = {
           tokenInput: {
             clientId: token.clientId,
@@ -38403,7 +38403,7 @@ var require_dist_cjs14 = __commonJS({
           }
         };
         try {
-          const response = await client.send(new CreateOAuth2TokenCommand2(commandInput));
+          const response = await client2.send(new CreateOAuth2TokenCommand2(commandInput));
           const { accessKeyId, secretAccessKey, sessionToken } = response.tokenOutput?.accessToken ?? {};
           const { refreshToken, expiresIn } = response.tokenOutput ?? {};
           if (!accessKeyId || !secretAccessKey || !sessionToken || !refreshToken) {
@@ -38642,7 +38642,7 @@ var require_dist_cjs15 = __commonJS({
       setCredentialFeature3(credentials, "CREDENTIALS_PROCESS", "w");
       return credentials;
     };
-    var resolveProcessCredentials = async (profileName, profiles, logger6) => {
+    var resolveProcessCredentials = async (profileName, profiles, logger15) => {
       const profile = profiles[profileName];
       if (profiles[profileName]) {
         const credentialProcess = profile["credential_process"];
@@ -38658,14 +38658,14 @@ var require_dist_cjs15 = __commonJS({
             }
             return getValidatedProcessCredentials(profileName, data, profiles);
           } catch (error53) {
-            throw new CredentialsProviderError3(error53.message, { logger: logger6 });
+            throw new CredentialsProviderError3(error53.message, { logger: logger15 });
           }
         } else {
-          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger6 });
+          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger15 });
         }
       } else {
         throw new CredentialsProviderError3(`Profile ${profileName} could not be found in shared credentials file.`, {
-          logger: logger6
+          logger: logger15
         });
       }
     };
@@ -38745,21 +38745,21 @@ var require_dist_cjs17 = __commonJS({
   "../../node_modules/.pnpm/@aws-sdk+credential-provider-ini@3.973.1/node_modules/@aws-sdk/credential-provider-ini/dist-cjs/index.js"(exports2) {
     var { CredentialsProviderError: CredentialsProviderError3, chain: chain3, getProfileName: getProfileName3, parseKnownFiles: parseKnownFiles3 } = (init_config2(), __toCommonJS(config_exports));
     var { setCredentialFeature: setCredentialFeature3 } = (init_client6(), __toCommonJS(client_exports4));
-    var resolveCredentialSource = (credentialSource, profileName, logger6) => {
+    var resolveCredentialSource = (credentialSource, profileName, logger15) => {
       const sourceProvidersMap = {
         EcsContainer: async (options) => {
           const { fromHttp } = require_dist_cjs8();
           const { fromContainerMetadata } = require_dist_cjs6();
-          logger6?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
+          logger15?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
           return async () => chain3(fromHttp(options ?? {}), fromContainerMetadata(options))().then(setNamedProvider);
         },
         Ec2InstanceMetadata: async (options) => {
-          logger6?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
+          logger15?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
           const { fromInstanceMetadata } = require_dist_cjs6();
           return async () => fromInstanceMetadata(options)().then(setNamedProvider);
         },
         Environment: async (options) => {
-          logger6?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
+          logger15?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
           const { fromEnv: fromEnv3 } = require_dist_cjs5();
           return async () => fromEnv3(options)().then(setNamedProvider);
         }
@@ -38767,24 +38767,24 @@ var require_dist_cjs17 = __commonJS({
       if (credentialSource in sourceProvidersMap) {
         return sourceProvidersMap[credentialSource];
       } else {
-        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger6 });
+        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger15 });
       }
     };
     var setNamedProvider = (creds) => setCredentialFeature3(creds, "CREDENTIALS_PROFILE_NAMED_PROVIDER", "p");
-    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger6 } = {}) => {
-      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger6 }) || isCredentialSourceProfile(arg, { profile, logger: logger6 }));
+    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger15 } = {}) => {
+      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger15 }) || isCredentialSourceProfile(arg, { profile, logger: logger15 }));
     };
-    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger6 }) => {
+    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger15 }) => {
       const withSourceProfile = typeof arg.source_profile === "string" && typeof arg.credential_source === "undefined";
       if (withSourceProfile) {
-        logger6?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
+        logger15?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
       }
       return withSourceProfile;
     };
-    var isCredentialSourceProfile = (arg, { profile, logger: logger6 }) => {
+    var isCredentialSourceProfile = (arg, { profile, logger: logger15 }) => {
       const withProviderProfile = typeof arg.credential_source === "string" && typeof arg.source_profile === "undefined";
       if (withProviderProfile) {
-        logger6?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
+        logger15?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
       }
       return withProviderProfile;
     };
@@ -39164,7 +39164,7 @@ var require_dist_cjs19 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger6) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger15) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -39177,7 +39177,7 @@ var require_dist_cjs19 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger6?.warn?.(msg);
+            logger15?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -39296,13 +39296,13 @@ var require_dist_cjs19 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger6 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger15 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
         }
-        const interval = 15e3;
-        if (Date.now() - interval < socketWarningTimestamp) {
+        const interval2 = 15e3;
+        if (Date.now() - interval2 < socketWarningTimestamp) {
           return socketWarningTimestamp;
         }
         if (sockets && requests) {
@@ -39310,7 +39310,7 @@ var require_dist_cjs19 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger6?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger15?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -39474,7 +39474,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger6 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger15 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -39501,7 +39501,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger6
+          logger: logger15
         };
       }
     };
@@ -40026,11 +40026,11 @@ var init_ProtocolLib2 = __esm({
           errorData.Code = queryCompatErrorData.Code;
         }
       }
-      findQueryCompatibleError(registry2, errorName) {
+      findQueryCompatibleError(registry3, errorName) {
         try {
-          return registry2.getSchema(errorName);
+          return registry3.getSchema(errorName);
         } catch (e5) {
-          return registry2.find((schema) => NormalizedSchema.of(schema).getMergedTraits().awsQueryError?.[0] === errorName);
+          return registry3.find((schema) => NormalizedSchema.of(schema).getMergedTraits().awsQueryError?.[0] === errorName);
         }
       }
     };
@@ -41388,11 +41388,11 @@ var init_XmlShapeDeserializer2 = __esm({
             const listValue = ns.getValueSchema();
             const buffer2 = [];
             const sourceKey = listValue.getMergedTraits().xmlName ?? "member";
-            const source4 = flat ? value : (value[0] ?? value)[sourceKey];
-            if (source4 == null) {
+            const source5 = flat ? value : (value[0] ?? value)[sourceKey];
+            if (source5 == null) {
               return buffer2;
             }
-            const sourceArray = Array.isArray(source4) ? source4 : [source4];
+            const sourceArray = Array.isArray(source5) ? source5 : [source5];
             for (const v of sourceArray) {
               buffer2.push(this.readSchema(listValue, v));
             }
@@ -47270,7 +47270,7 @@ var require_dist_cjs22 = __commonJS({
       extensions.forEach((extension) => extension.configure(extensionConfiguration));
       return Object.assign(runtimeConfig, resolveAwsRegionExtensionConfiguration3(extensionConfiguration), resolveDefaultRuntimeConfig3(extensionConfiguration), resolveHttpHandlerRuntimeConfig3(extensionConfiguration), resolveHttpAuthRuntimeConfig5(extensionConfiguration));
     };
-    var DynamoDBClient2 = class extends Client3 {
+    var DynamoDBClient3 = class extends Client3 {
       config;
       constructor(...[configuration]) {
         const _config_0 = getRuntimeConfig9(configuration || {});
@@ -47360,7 +47360,7 @@ var require_dist_cjs22 = __commonJS({
     };
     var ExportTableToPointInTimeCommand = class extends command5(_ep8, _mw05, "ExportTableToPointInTime", ExportTableToPointInTime$) {
     };
-    var GetItemCommand = class extends command5(_ep2, _mw05, "GetItem", GetItem$) {
+    var GetItemCommand2 = class extends command5(_ep2, _mw05, "GetItem", GetItem$) {
     };
     var GetResourcePolicyCommand = class extends command5(_ep5, _mw05, "GetResourcePolicy", GetResourcePolicy$) {
     };
@@ -47380,7 +47380,7 @@ var require_dist_cjs22 = __commonJS({
     };
     var ListTagsOfResourceCommand = class extends command5(_ep5, _mw05, "ListTagsOfResource", ListTagsOfResource$) {
     };
-    var PutItemCommand = class extends command5(_ep2, _mw05, "PutItem", PutItem$) {
+    var PutItemCommand2 = class extends command5(_ep2, _mw05, "PutItem", PutItem$) {
     };
     var PutResourcePolicyCommand = class extends command5(_ep5, _mw05, "PutResourcePolicy", PutResourcePolicy$) {
     };
@@ -47408,7 +47408,7 @@ var require_dist_cjs22 = __commonJS({
     };
     var UpdateGlobalTableSettingsCommand = class extends command5(_ep3, _mw05, "UpdateGlobalTableSettings", UpdateGlobalTableSettings$) {
     };
-    var UpdateItemCommand = class extends command5(_ep2, _mw05, "UpdateItem", UpdateItem$) {
+    var UpdateItemCommand2 = class extends command5(_ep2, _mw05, "UpdateItem", UpdateItem$) {
     };
     var UpdateKinesisStreamingDestinationCommand = class extends command5(_ep2, _mw05, "UpdateKinesisStreamingDestination", UpdateKinesisStreamingDestination$) {
     };
@@ -47418,16 +47418,16 @@ var require_dist_cjs22 = __commonJS({
     };
     var UpdateTimeToLiveCommand = class extends command5(_ep2, _mw05, "UpdateTimeToLive", UpdateTimeToLive$) {
     };
-    var paginateListContributorInsights = createPaginator2(DynamoDBClient2, ListContributorInsightsCommand, "NextToken", "NextToken", "MaxResults");
-    var paginateListExports = createPaginator2(DynamoDBClient2, ListExportsCommand, "NextToken", "NextToken", "MaxResults");
-    var paginateListImports = createPaginator2(DynamoDBClient2, ListImportsCommand, "NextToken", "NextToken", "PageSize");
-    var paginateListTables = createPaginator2(DynamoDBClient2, ListTablesCommand, "ExclusiveStartTableName", "LastEvaluatedTableName", "Limit");
-    var paginateQuery = createPaginator2(DynamoDBClient2, QueryCommand3, "ExclusiveStartKey", "LastEvaluatedKey", "Limit");
-    var paginateScan = createPaginator2(DynamoDBClient2, ScanCommand, "ExclusiveStartKey", "LastEvaluatedKey", "Limit");
-    var checkState$5 = async (client, input) => {
+    var paginateListContributorInsights = createPaginator2(DynamoDBClient3, ListContributorInsightsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateListExports = createPaginator2(DynamoDBClient3, ListExportsCommand, "NextToken", "NextToken", "MaxResults");
+    var paginateListImports = createPaginator2(DynamoDBClient3, ListImportsCommand, "NextToken", "NextToken", "PageSize");
+    var paginateListTables = createPaginator2(DynamoDBClient3, ListTablesCommand, "ExclusiveStartTableName", "LastEvaluatedTableName", "Limit");
+    var paginateQuery = createPaginator2(DynamoDBClient3, QueryCommand3, "ExclusiveStartKey", "LastEvaluatedKey", "Limit");
+    var paginateScan = createPaginator2(DynamoDBClient3, ScanCommand, "ExclusiveStartKey", "LastEvaluatedKey", "Limit");
+    var checkState$5 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new DescribeContributorInsightsCommand(input));
+        let result = await client2.send(new DescribeContributorInsightsCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -47461,10 +47461,10 @@ var require_dist_cjs22 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$5);
       return checkExceptions3(result);
     };
-    var checkState$4 = async (client, input) => {
+    var checkState$4 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new DescribeExportCommand(input));
+        let result = await client2.send(new DescribeExportCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -47498,10 +47498,10 @@ var require_dist_cjs22 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$4);
       return checkExceptions3(result);
     };
-    var checkState$3 = async (client, input) => {
+    var checkState$3 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new DescribeImportCommand(input));
+        let result = await client2.send(new DescribeImportCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -47544,10 +47544,10 @@ var require_dist_cjs22 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$3);
       return checkExceptions3(result);
     };
-    var checkState$2 = async (client, input) => {
+    var checkState$2 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new DescribeKinesisStreamingDestinationCommand(input));
+        let result = await client2.send(new DescribeKinesisStreamingDestinationCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -47590,10 +47590,10 @@ var require_dist_cjs22 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$2);
       return checkExceptions3(result);
     };
-    var checkState$1 = async (client, input) => {
+    var checkState$1 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new DescribeTableCommand(input));
+        let result = await client2.send(new DescribeTableCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -47621,10 +47621,10 @@ var require_dist_cjs22 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$1);
       return checkExceptions3(result);
     };
-    var checkState = async (client, input) => {
+    var checkState = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new DescribeTableCommand(input));
+        let result = await client2.send(new DescribeTableCommand(input));
         reason = result;
       } catch (exception) {
         reason = exception;
@@ -47672,7 +47672,7 @@ var require_dist_cjs22 = __commonJS({
       ExecuteStatementCommand,
       ExecuteTransactionCommand,
       ExportTableToPointInTimeCommand,
-      GetItemCommand,
+      GetItemCommand: GetItemCommand2,
       GetResourcePolicyCommand,
       ImportTableCommand,
       ListBackupsCommand,
@@ -47682,7 +47682,7 @@ var require_dist_cjs22 = __commonJS({
       ListImportsCommand,
       ListTablesCommand,
       ListTagsOfResourceCommand,
-      PutItemCommand,
+      PutItemCommand: PutItemCommand2,
       PutResourcePolicyCommand,
       QueryCommand: QueryCommand3,
       RestoreTableFromBackupCommand,
@@ -47696,7 +47696,7 @@ var require_dist_cjs22 = __commonJS({
       UpdateContributorInsightsCommand,
       UpdateGlobalTableCommand,
       UpdateGlobalTableSettingsCommand,
-      UpdateItemCommand,
+      UpdateItemCommand: UpdateItemCommand2,
       UpdateKinesisStreamingDestinationCommand,
       UpdateTableCommand,
       UpdateTableReplicaAutoScalingCommand,
@@ -47718,7 +47718,7 @@ var require_dist_cjs22 = __commonJS({
       waitUntilTableExists,
       waitUntilTableNotExists
     };
-    var DynamoDB = class extends DynamoDBClient2 {
+    var DynamoDB = class extends DynamoDBClient3 {
     };
     createAggregatedClient3(commands5, DynamoDB, { paginators, waiters });
     var ApproximateCreationDateTimePrecision = {
@@ -48120,7 +48120,7 @@ var require_dist_cjs22 = __commonJS({
     exports2.DuplicateItemException = DuplicateItemException;
     exports2.DuplicateItemException$ = DuplicateItemException$;
     exports2.DynamoDB = DynamoDB;
-    exports2.DynamoDBClient = DynamoDBClient2;
+    exports2.DynamoDBClient = DynamoDBClient3;
     exports2.DynamoDBServiceException = DynamoDBServiceException;
     exports2.DynamoDBServiceException$ = DynamoDBServiceException$;
     exports2.EnableKinesisStreamingConfiguration$ = EnableKinesisStreamingConfiguration$;
@@ -48153,7 +48153,7 @@ var require_dist_cjs22 = __commonJS({
     exports2.FailureException$ = FailureException$;
     exports2.Get$ = Get$;
     exports2.GetItem$ = GetItem$;
-    exports2.GetItemCommand = GetItemCommand;
+    exports2.GetItemCommand = GetItemCommand2;
     exports2.GetItemInput$ = GetItemInput$;
     exports2.GetItemOutput$ = GetItemOutput$;
     exports2.GetResourcePolicy$ = GetResourcePolicy$;
@@ -48268,7 +48268,7 @@ var require_dist_cjs22 = __commonJS({
     exports2.ProvisionedThroughputOverride$ = ProvisionedThroughputOverride$;
     exports2.Put$ = Put$;
     exports2.PutItem$ = PutItem$;
-    exports2.PutItemCommand = PutItemCommand;
+    exports2.PutItemCommand = PutItemCommand2;
     exports2.PutItemInput$ = PutItemInput$;
     exports2.PutItemOutput$ = PutItemOutput$;
     exports2.PutRequest$ = PutRequest$;
@@ -48397,7 +48397,7 @@ var require_dist_cjs22 = __commonJS({
     exports2.UpdateGlobalTableSettingsInput$ = UpdateGlobalTableSettingsInput$;
     exports2.UpdateGlobalTableSettingsOutput$ = UpdateGlobalTableSettingsOutput$;
     exports2.UpdateItem$ = UpdateItem$;
-    exports2.UpdateItemCommand = UpdateItemCommand;
+    exports2.UpdateItemCommand = UpdateItemCommand2;
     exports2.UpdateItemInput$ = UpdateItemInput$;
     exports2.UpdateItemOutput$ = UpdateItemOutput$;
     exports2.UpdateKinesisStreamingConfiguration$ = UpdateKinesisStreamingConfiguration$;
@@ -48722,7 +48722,7 @@ var require_dist_cjs24 = __commonJS({
     var { marshall, unmarshall } = require_dist_cjs23();
     var { NumberValueImpl: NumberValue } = require_dist_cjs23();
     exports2.NumberValue = NumberValue;
-    var { BatchExecuteStatementCommand: BatchExecuteStatementCommand$1, BatchGetItemCommand, BatchWriteItemCommand, DeleteItemCommand, ExecuteStatementCommand: ExecuteStatementCommand$1, ExecuteTransactionCommand: ExecuteTransactionCommand$1, GetItemCommand, PutItemCommand, QueryCommand: QueryCommand$1, ScanCommand: ScanCommand$1, TransactGetItemsCommand, TransactWriteItemsCommand, UpdateItemCommand } = require_dist_cjs22();
+    var { BatchExecuteStatementCommand: BatchExecuteStatementCommand$1, BatchGetItemCommand, BatchWriteItemCommand, DeleteItemCommand, ExecuteStatementCommand: ExecuteStatementCommand$1, ExecuteTransactionCommand: ExecuteTransactionCommand$1, GetItemCommand: GetItemCommand2, PutItemCommand: PutItemCommand2, QueryCommand: QueryCommand$1, ScanCommand: ScanCommand$1, TransactGetItemsCommand, TransactWriteItemsCommand, UpdateItemCommand: UpdateItemCommand2 } = require_dist_cjs22();
     var { createPaginator: createPaginator2 } = (init_dist_es2(), __toCommonJS(dist_es_exports));
     var SELF = null;
     var ALL_VALUES = {};
@@ -48858,8 +48858,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var BatchGetCommand2 = class extends DynamoDBDocumentClientCommand {
@@ -48898,8 +48898,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var BatchWriteCommand = class extends DynamoDBDocumentClientCommand {
@@ -48950,8 +48950,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var DeleteCommand2 = class extends DynamoDBDocumentClientCommand {
@@ -48983,8 +48983,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var ExecuteStatementCommand = class extends DynamoDBDocumentClientCommand {
@@ -49009,8 +49009,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var ExecuteTransactionCommand = class extends DynamoDBDocumentClientCommand {
@@ -49040,8 +49040,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var GetCommand2 = class extends DynamoDBDocumentClientCommand {
@@ -49057,14 +49057,14 @@ var require_dist_cjs24 = __commonJS({
       constructor(input) {
         super();
         this.input = input;
-        this.clientCommand = new GetItemCommand(this.input);
+        this.clientCommand = new GetItemCommand2(this.input);
         this.middlewareStack = this.clientCommand.middlewareStack;
       }
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var PutCommand2 = class extends DynamoDBDocumentClientCommand {
@@ -49090,14 +49090,14 @@ var require_dist_cjs24 = __commonJS({
       constructor(input) {
         super();
         this.input = input;
-        this.clientCommand = new PutItemCommand(this.input);
+        this.clientCommand = new PutItemCommand2(this.input);
         this.middlewareStack = this.clientCommand.middlewareStack;
       }
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var QueryCommand3 = class extends DynamoDBDocumentClientCommand {
@@ -49133,8 +49133,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var ScanCommand = class extends DynamoDBDocumentClientCommand {
@@ -49165,8 +49165,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var TransactGetCommand = class extends DynamoDBDocumentClientCommand {
@@ -49198,8 +49198,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var TransactWriteCommand2 = class extends DynamoDBDocumentClientCommand {
@@ -49246,8 +49246,8 @@ var require_dist_cjs24 = __commonJS({
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var UpdateCommand2 = class extends DynamoDBDocumentClientCommand {
@@ -49278,29 +49278,29 @@ var require_dist_cjs24 = __commonJS({
       constructor(input) {
         super();
         this.input = input;
-        this.clientCommand = new UpdateItemCommand(this.input);
+        this.clientCommand = new UpdateItemCommand2(this.input);
         this.middlewareStack = this.clientCommand.middlewareStack;
       }
       resolveMiddleware(clientStack, configuration, options) {
         this.addMarshallingMiddleware(configuration);
         const stack = clientStack.concat(this.middlewareStack);
-        const handler = this.clientCommand.resolveMiddleware(stack, configuration, options);
-        return async () => handler(this.clientCommand);
+        const handler2 = this.clientCommand.resolveMiddleware(stack, configuration, options);
+        return async () => handler2(this.clientCommand);
       }
     };
     var DynamoDBDocumentClient2 = class _DynamoDBDocumentClient extends Client3 {
       config;
-      constructor(client, translateConfig) {
-        super(client.config);
-        this.config = client.config;
+      constructor(client2, translateConfig) {
+        super(client2.config);
+        this.config = client2.config;
         this.config.translateConfig = translateConfig;
-        this.middlewareStack = client.middlewareStack;
+        this.middlewareStack = client2.middlewareStack;
         if (this.config?.cacheMiddleware) {
           throw new Error("@aws-sdk/lib-dynamodb - cacheMiddleware=true is not compatible with the DynamoDBDocumentClient. This option must be set to false.");
         }
       }
-      static from(client, translateConfig) {
-        return new _DynamoDBDocumentClient(client, translateConfig);
+      static from(client2, translateConfig) {
+        return new _DynamoDBDocumentClient(client2, translateConfig);
       }
       destroy() {
       }
@@ -49308,8 +49308,8 @@ var require_dist_cjs24 = __commonJS({
     var paginateQuery = createPaginator2(DynamoDBDocumentClient2, QueryCommand3, "ExclusiveStartKey", "LastEvaluatedKey", "Limit");
     var paginateScan = createPaginator2(DynamoDBDocumentClient2, ScanCommand, "ExclusiveStartKey", "LastEvaluatedKey", "Limit");
     var DynamoDBDocument = class _DynamoDBDocument extends DynamoDBDocumentClient2 {
-      static from(client, translateConfig) {
-        return new _DynamoDBDocument(client, translateConfig);
+      static from(client2, translateConfig) {
+        return new _DynamoDBDocument(client2, translateConfig);
       }
       batchExecuteStatement(args, optionsOrCb, cb) {
         const command5 = new BatchExecuteStatementCommand(args);
@@ -49518,22 +49518,22 @@ var require_delayed_stream = __commonJS({
       this._bufferedEvents = [];
     }
     util4.inherits(DelayedStream, Stream);
-    DelayedStream.create = function(source4, options) {
+    DelayedStream.create = function(source5, options) {
       var delayedStream = new this();
       options = options || {};
       for (var option in options) {
         delayedStream[option] = options[option];
       }
-      delayedStream.source = source4;
-      var realEmit = source4.emit;
-      source4.emit = function() {
+      delayedStream.source = source5;
+      var realEmit = source5.emit;
+      source5.emit = function() {
         delayedStream._handleEmit(arguments);
-        return realEmit.apply(source4, arguments);
+        return realEmit.apply(source5, arguments);
       };
-      source4.on("error", function() {
+      source5.on("error", function() {
       });
       if (delayedStream.pauseStream) {
-        source4.pause();
+        source5.pause();
       }
       return delayedStream;
     };
@@ -61540,7 +61540,7 @@ var require_shimmer = __commonJS({
     function isFunction5(funktion) {
       return typeof funktion === "function";
     }
-    var logger6 = console.error.bind(console);
+    var logger15 = console.error.bind(console);
     function defineProperty(obj, name, value) {
       var enumerable = !!obj[name] && obj.propertyIsEnumerable(name);
       Object.defineProperty(obj, name, {
@@ -61553,23 +61553,23 @@ var require_shimmer = __commonJS({
     function shimmer(options) {
       if (options && options.logger) {
         if (!isFunction5(options.logger))
-          logger6("new logger isn't a function, not replacing");
+          logger15("new logger isn't a function, not replacing");
         else
-          logger6 = options.logger;
+          logger15 = options.logger;
       }
     }
     function wrap(nodule, name, wrapper) {
       if (!nodule || !nodule[name]) {
-        logger6("no original function " + name + " to wrap");
+        logger15("no original function " + name + " to wrap");
         return;
       }
       if (!wrapper) {
-        logger6("no wrapper function");
-        logger6(new Error().stack);
+        logger15("no wrapper function");
+        logger15(new Error().stack);
         return;
       }
       if (!isFunction5(nodule[name]) || !isFunction5(wrapper)) {
-        logger6("original object and wrapper must be functions");
+        logger15("original object and wrapper must be functions");
         return;
       }
       var original = nodule[name];
@@ -61585,14 +61585,14 @@ var require_shimmer = __commonJS({
     }
     function massWrap(nodules, names, wrapper) {
       if (!nodules) {
-        logger6("must provide one or more modules to patch");
-        logger6(new Error().stack);
+        logger15("must provide one or more modules to patch");
+        logger15(new Error().stack);
         return;
       } else if (!Array.isArray(nodules)) {
         nodules = [nodules];
       }
       if (!(names && Array.isArray(names))) {
-        logger6("must provide one or more functions to wrap on modules");
+        logger15("must provide one or more functions to wrap on modules");
         return;
       }
       nodules.forEach(function(nodule) {
@@ -61603,26 +61603,26 @@ var require_shimmer = __commonJS({
     }
     function unwrap(nodule, name) {
       if (!nodule || !nodule[name]) {
-        logger6("no function to unwrap.");
-        logger6(new Error().stack);
+        logger15("no function to unwrap.");
+        logger15(new Error().stack);
         return;
       }
       if (!nodule[name].__unwrap) {
-        logger6("no original to unwrap to -- has " + name + " already been unwrapped?");
+        logger15("no original to unwrap to -- has " + name + " already been unwrapped?");
       } else {
         return nodule[name].__unwrap();
       }
     }
     function massUnwrap(nodules, names) {
       if (!nodules) {
-        logger6("must provide one or more modules to patch");
-        logger6(new Error().stack);
+        logger15("must provide one or more modules to patch");
+        logger15(new Error().stack);
         return;
       } else if (!Array.isArray(nodules)) {
         nodules = [nodules];
       }
       if (!(names && Array.isArray(names))) {
-        logger6("must provide one or more functions to unwrap on modules");
+        logger15("must provide one or more functions to unwrap on modules");
         return;
       }
       nodules.forEach(function(nodule) {
@@ -62118,7 +62118,7 @@ var require_logger = __commonJS({
     var validLogLevels = ["debug", "info", "warn", "error", "silent"];
     var defaultLogLevel = validLogLevels.indexOf("error");
     var logLevel = calculateLogLevel(process.env.AWS_XRAY_DEBUG_MODE ? "debug" : process.env.AWS_XRAY_LOG_LEVEL);
-    var logger6 = {
+    var logger15 = {
       error: createLoggerForLevel("error"),
       info: createLoggerForLevel("info"),
       warn: createLoggerForLevel("warn"),
@@ -62147,12 +62147,12 @@ var require_logger = __commonJS({
       }
       return defaultLogLevel;
     }
-    function createTimestamp(date7) {
-      var tzo = -date7.getTimezoneOffset(), dif = tzo >= 0 ? "+" : "-", pad = function(num) {
+    function createTimestamp(date9) {
+      var tzo = -date9.getTimezoneOffset(), dif = tzo >= 0 ? "+" : "-", pad = function(num) {
         var norm = Math.floor(Math.abs(num));
         return (norm < 10 ? "0" : "") + norm;
       };
-      return new Date(date7.getTime() + tzo * 60 * 1e3).toISOString().replace(/T/, " ").replace(/Z/, " ") + dif + pad(tzo / 60) + ":" + pad(tzo % 60);
+      return new Date(date9.getTime() + tzo * 60 * 1e3).toISOString().replace(/T/, " ").replace(/Z/, " ") + dif + pad(tzo / 60) + ":" + pad(tzo % 60);
     }
     function isLambdaFunction() {
       return process.env.LAMBDA_TASK_ROOT !== void 0;
@@ -62178,10 +62178,10 @@ var require_logger = __commonJS({
     }
     var logging = {
       setLogger: function setLogger2(logObj) {
-        logger6 = logObj;
+        logger15 = logObj;
       },
       getLogger: function getLogger2() {
-        return logger6;
+        return logger15;
       }
     };
     module2.exports = logging;
@@ -62292,7 +62292,7 @@ var require_atomic_batcher = __commonJS({
 var require_daemon_config = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/daemon_config.js"(exports2, module2) {
     "use strict";
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var DaemonConfig = {
       udp_ip: "127.0.0.1",
       udp_port: 2e3,
@@ -62301,9 +62301,9 @@ var require_daemon_config = __commonJS({
       setDaemonAddress: function setDaemonAddress2(address) {
         if (!process.env.AWS_XRAY_DAEMON_ADDRESS) {
           processAddress(address);
-          logger6.getLogger().info("Configured daemon address to " + address + ".");
+          logger15.getLogger().info("Configured daemon address to " + address + ".");
         } else {
-          logger6.getLogger().warn("Ignoring call to setDaemonAddress as AWS_XRAY_DAEMON_ADDRESS is set. The current daemon address will not be changed.");
+          logger15.getLogger().warn("Ignoring call to setDaemonAddress as AWS_XRAY_DAEMON_ADDRESS is set. The current daemon address will not be changed.");
         }
       }
     };
@@ -62353,36 +62353,36 @@ var require_segment_emitter = __commonJS({
     "use strict";
     var dgram = require("dgram");
     var batcher = require_atomic_batcher();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var PROTOCOL_HEADER = '{"format":"json","version":1}';
     var PROTOCOL_DELIMITER = "\n";
     function batchSendData(ops, callback) {
-      var client = dgram.createSocket("udp4");
-      executeSendData(client, ops, 0, function() {
+      var client2 = dgram.createSocket("udp4");
+      executeSendData(client2, ops, 0, function() {
         try {
-          client.close();
+          client2.close();
         } finally {
           callback();
         }
       });
     }
-    function executeSendData(client, ops, index, callback) {
+    function executeSendData(client2, ops, index, callback) {
       if (index >= ops.length) {
         callback();
         return;
       }
-      sendMessage(client, ops[index], function() {
-        executeSendData(client, ops, index + 1, callback);
+      sendMessage(client2, ops[index], function() {
+        executeSendData(client2, ops, index + 1, callback);
       });
     }
-    function sendMessage(client, data, batchCallback) {
+    function sendMessage(client2, data, batchCallback) {
       var msg = data.msg;
       var offset = data.offset;
       var length = data.length;
       var port = data.port;
       var address = data.address;
       var callback = data.callback;
-      client.send(msg, offset, length, port, address, function(err2) {
+      client2.send(msg, offset, length, port, address, function(err2) {
         try {
           callback(err2);
         } finally {
@@ -62425,22 +62425,22 @@ var require_segment_emitter = __commonJS({
             this.socket = dgram.createSocket("udp4").unref();
           }
         }
-        var client = this.socket;
+        var client2 = this.socket;
         var formatted = segment.format();
         var data = PROTOCOL_HEADER + PROTOCOL_DELIMITER + formatted;
         var message = Buffer.from(data);
         var short = '{"trace_id:"' + segment.trace_id + '","id":"' + segment.id + '"}';
         var type = segment.type === "subsegment" ? "Subsegment" : "Segment";
-        client.send(message, 0, message.length, this.daemonConfig.udp_port, this.daemonConfig.udp_ip, function(err2) {
+        client2.send(message, 0, message.length, this.daemonConfig.udp_port, this.daemonConfig.udp_ip, function(err2) {
           if (err2) {
             if (err2.code === "EMSGSIZE") {
-              logger6.getLogger().error(type + " too large to send: " + short + " (" + message.length + " bytes).");
+              logger15.getLogger().error(type + " too large to send: " + short + " (" + message.length + " bytes).");
             } else {
-              logger6.getLogger().error("Error occured sending segment: ", err2);
+              logger15.getLogger().error("Error occured sending segment: ", err2);
             }
           } else {
-            logger6.getLogger().debug(type + ' sent: {"trace_id:"' + segment.trace_id + '","id":"' + segment.id + '"}');
-            logger6.getLogger().debug("UDP message sent: " + segment);
+            logger15.getLogger().debug(type + ' sent: {"trace_id:"' + segment.trace_id + '","id":"' + segment.id + '"}');
+            logger15.getLogger().debug("UDP message sent: " + segment);
           }
         });
       },
@@ -62487,7 +62487,7 @@ var require_trace_id = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/segments/attributes/trace_id.js"(exports2, module2) {
     "use strict";
     var crypto3 = require("crypto");
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var TraceID = class _TraceID {
       /**
        * Constructs a new trace ID using the current time.
@@ -62516,22 +62516,22 @@ var require_trace_id = __commonJS({
         var traceID = new _TraceID();
         var version2, timestamp;
         if (!rawID || typeof rawID !== "string") {
-          logger6.getLogger().error("Empty or non-string trace ID provided");
+          logger15.getLogger().error("Empty or non-string trace ID provided");
           return traceID;
         }
         const parts = rawID.trim().split(DELIMITER);
         if (parts.length !== 3) {
-          logger6.getLogger().error("Unrecognized trace ID format");
+          logger15.getLogger().error("Unrecognized trace ID format");
           return traceID;
         }
         version2 = parseInt(parts[0]);
         if (isNaN(version2) || version2 < 1) {
-          logger6.getLogger().error("Trace ID version must be positive integer");
+          logger15.getLogger().error("Trace ID version must be positive integer");
           return traceID;
         }
         timestamp = parseInt(parts[1], 16).toString(16);
         if (timestamp === "NaN") {
-          logger6.getLogger().error("Trace ID timestamp must be a hex-encoded value");
+          logger15.getLogger().error("Trace ID timestamp must be a hex-encoded value");
           return traceID;
         } else {
           timestamp = timestamp.padStart(8, "0");
@@ -62558,7 +62558,7 @@ var require_utils = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/utils.js"(exports2, module2) {
     "use strict";
     var crypto3 = require("crypto");
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var TraceID = require_trace_id();
     var utils = {
       /**
@@ -62675,24 +62675,24 @@ var require_utils = __commonJS({
          * @returns {Boolean} - true if required fields are present and Trace ID is valid, false otherwise
          */
         populateTraceData: function(segment, xAmznTraceId) {
-          logger6.getLogger().debug("Lambda trace data found: " + xAmznTraceId);
+          logger15.getLogger().debug("Lambda trace data found: " + xAmznTraceId);
           let traceData = utils.processTraceData(xAmznTraceId);
           var valid = false;
           if (!traceData) {
             traceData = {};
-            logger6.getLogger().error("_X_AMZN_TRACE_ID is empty or has an invalid format");
+            logger15.getLogger().error("_X_AMZN_TRACE_ID is empty or has an invalid format");
           } else if (traceData.root && !traceData.parent && !traceData.sampled) {
             segment.noOp = true;
             valid = true;
           } else if (!traceData.root || !traceData.parent || !traceData.sampled) {
-            logger6.getLogger().error("_X_AMZN_TRACE_ID is missing required information");
+            logger15.getLogger().error("_X_AMZN_TRACE_ID is missing required information");
           } else {
             valid = true;
           }
           segment.trace_id = TraceID.FromString(traceData.root).toString();
           segment.id = traceData.parent || crypto3.randomBytes(8).toString("hex");
           if (traceData.root && segment.trace_id !== traceData.root) {
-            logger6.getLogger().error("_X_AMZN_TRACE_ID contains invalid trace ID");
+            logger15.getLogger().error("_X_AMZN_TRACE_ID contains invalid trace ID");
             valid = false;
           }
           if (!parseInt(traceData.sampled)) {
@@ -62703,7 +62703,7 @@ var require_utils = __commonJS({
           if (traceData.data) {
             segment.additionalTraceData = traceData.data;
           }
-          logger6.getLogger().debug("Segment started: " + JSON.stringify(traceData));
+          logger15.getLogger().debug("Segment started: " + JSON.stringify(traceData));
           return valid;
         }
       },
@@ -62785,7 +62785,7 @@ var require_segment_utils = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/segments/segment_utils.js"(exports2, module2) {
     "use strict";
     var { safeParseInt } = require_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var DEFAULT_STREAMING_THRESHOLD = 100;
     var utils = {
       streamingThreshold: DEFAULT_STREAMING_THRESHOLD,
@@ -62815,9 +62815,9 @@ var require_segment_utils = __commonJS({
       setStreamingThreshold: function setStreamingThreshold(threshold) {
         if (isFinite(threshold) && threshold >= 0) {
           utils.streamingThreshold = threshold;
-          logger6.getLogger().debug("Subsegment streaming threshold set to: " + threshold);
+          logger15.getLogger().debug("Subsegment streaming threshold set to: " + threshold);
         } else {
-          logger6.getLogger().error("Invalid threshold: " + threshold + ". Must be a whole number >= 0.");
+          logger15.getLogger().error("Invalid threshold: " + threshold + ". Must be a whole number >= 0.");
         }
       },
       getStreamingThreshold: function getStreamingThreshold() {
@@ -62888,7 +62888,7 @@ var require_subsegment = __commonJS({
     var SegmentEmitter = require_segment_emitter();
     var SegmentUtils = require_segment_utils();
     var Utils = require_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     function Subsegment(name) {
       this.init(name);
     }
@@ -62950,7 +62950,7 @@ var require_subsegment = __commonJS({
     };
     Subsegment.prototype.addPrecursorId = function(id3) {
       if (typeof id3 !== "string") {
-        logger6.getLogger().error("Failed to add id:" + id3 + " to subsegment " + this.name + ".  Precursor Ids must be of type string.");
+        logger15.getLogger().error("Failed to add id:" + id3 + " to subsegment " + this.name + ".  Precursor Ids must be of type string.");
       }
       if (this.precursor_ids === void 0) {
         this.precursor_ids = [];
@@ -62959,11 +62959,11 @@ var require_subsegment = __commonJS({
     };
     Subsegment.prototype.addAnnotation = function(key, value) {
       if (typeof value !== "boolean" && typeof value !== "string" && !isFinite(value)) {
-        logger6.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Value must be of type string, number or boolean.");
+        logger15.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Value must be of type string, number or boolean.");
         return;
       }
       if (typeof key !== "string") {
-        logger6.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Key must be of type string.");
+        logger15.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Key must be of type string.");
         return;
       }
       if (this.annotations === void 0) {
@@ -62973,11 +62973,11 @@ var require_subsegment = __commonJS({
     };
     Subsegment.prototype.addMetadata = function(key, value, namespace) {
       if (typeof key !== "string") {
-        logger6.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to subsegment " + this.name + ". Key must be of type string.");
+        logger15.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to subsegment " + this.name + ". Key must be of type string.");
         return;
       }
       if (namespace && typeof namespace !== "string") {
-        logger6.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to subsegment " + this.name + ". Namespace must be of type string.");
+        logger15.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to subsegment " + this.name + ". Namespace must be of type string.");
         return;
       }
       var ns = namespace || "default";
@@ -62996,7 +62996,7 @@ var require_subsegment = __commonJS({
     };
     Subsegment.prototype.addError = function addError(err2, remote) {
       if (err2 == null || typeof err2 !== "object" && typeof err2 !== "string") {
-        logger6.getLogger().error("Failed to add error:" + err2 + ' to subsegment "' + this.name + '".  Not an object or string literal.');
+        logger15.getLogger().error("Failed to add error:" + err2 + ' to subsegment "' + this.name + '".  Not an object or string literal.');
         return;
       }
       this.addFaultFlag();
@@ -63072,17 +63072,17 @@ var require_subsegment = __commonJS({
     };
     Subsegment.prototype.flush = function flush3() {
       if (!this.parent || !this.segment) {
-        logger6.getLogger().error("Failed to flush subsegment: " + this.name + ". Subsegment must be added to a segment chain to flush.");
+        logger15.getLogger().error("Failed to flush subsegment: " + this.name + ". Subsegment must be added to a segment chain to flush.");
         return;
       }
       if (this.segment.trace_id) {
         if (this.segment.notTraced !== true && !this.notTraced) {
           SegmentEmitter.send(this);
         } else {
-          logger6.getLogger().debug("Ignoring flush on subsegment " + this.id + ". Associated segment is marked as not sampled.");
+          logger15.getLogger().debug("Ignoring flush on subsegment " + this.id + ". Associated segment is marked as not sampled.");
         }
       } else {
-        logger6.getLogger().debug("Ignoring flush on subsegment " + this.id + ". Associated segment is missing a trace ID.");
+        logger15.getLogger().debug("Ignoring flush on subsegment " + this.id + ". Associated segment is missing a trace ID.");
       }
     };
     Subsegment.prototype.streamSubsegments = function streamSubsegments() {
@@ -63138,7 +63138,7 @@ var require_segment = __commonJS({
     var Subsegment = require_subsegment();
     var TraceID = require_trace_id();
     var Utils = require_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     function Segment(name, rootId, parentId) {
       this.init(name, rootId, parentId);
     }
@@ -63181,11 +63181,11 @@ var require_segment = __commonJS({
     };
     Segment.prototype.addAnnotation = function addAnnotation(key, value) {
       if (typeof value !== "boolean" && typeof value !== "string" && !isFinite(value)) {
-        logger6.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Value must be of type string, number or boolean.");
+        logger15.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Value must be of type string, number or boolean.");
         return;
       }
       if (typeof key !== "string") {
-        logger6.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Key must be of type string.");
+        logger15.getLogger().error("Failed to add annotation key: " + key + " value: " + value + " to subsegment " + this.name + ". Key must be of type string.");
         return;
       }
       if (this.annotations === void 0) {
@@ -63195,17 +63195,17 @@ var require_segment = __commonJS({
     };
     Segment.prototype.setUser = function(user) {
       if (typeof user !== "string") {
-        logger6.getLogger().error("Set user: " + user + " failed. User IDs must be of type string.");
+        logger15.getLogger().error("Set user: " + user + " failed. User IDs must be of type string.");
       }
       this.user = user;
     };
     Segment.prototype.addMetadata = function(key, value, namespace) {
       if (typeof key !== "string") {
-        logger6.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to segment " + this.name + ". Key must be of type string.");
+        logger15.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to segment " + this.name + ". Key must be of type string.");
         return;
       }
       if (namespace && typeof namespace !== "string") {
-        logger6.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to segment " + this.name + ". Namespace must be of type string.");
+        logger15.getLogger().error("Failed to add metadata key: " + key + " value: " + value + " to segment " + this.name + ". Namespace must be of type string.");
         return;
       }
       var ns = namespace || "default";
@@ -63221,7 +63221,7 @@ var require_segment = __commonJS({
     };
     Segment.prototype.setSDKData = function setSDKData(data) {
       if (!data) {
-        logger6.getLogger().error("Add SDK data: " + data + " failed.Must not be empty.");
+        logger15.getLogger().error("Add SDK data: " + data + " failed.Must not be empty.");
         return;
       }
       if (!this.aws) {
@@ -63241,7 +63241,7 @@ var require_segment = __commonJS({
     };
     Segment.prototype.setServiceData = function setServiceData(data) {
       if (!data) {
-        logger6.getLogger().error("Add service data: " + data + " failed.Must not be empty.");
+        logger15.getLogger().error("Add service data: " + data + " failed.Must not be empty.");
         return;
       }
       this.service = data;
@@ -63296,7 +63296,7 @@ var require_segment = __commonJS({
     };
     Segment.prototype.addError = function addError(err2, remote) {
       if (err2 == null || typeof err2 !== "object" && typeof err2 !== "string") {
-        logger6.getLogger().error("Failed to add error:" + err2 + ' to subsegment "' + this.name + '".  Not an object or string literal.');
+        logger15.getLogger().error("Failed to add error:" + err2 + ' to subsegment "' + this.name + '".  Not an object or string literal.');
         return;
       }
       this.addFaultFlag();
@@ -63389,7 +63389,7 @@ var require_context_utils = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/context_utils.js"(exports2, module2) {
     "use strict";
     var cls = require_context();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var Segment = require_segment();
     var Subsegment = require_subsegment();
     var cls_mode = true;
@@ -63406,7 +63406,7 @@ var require_context_utils = __commonJS({
         LOG_ERROR: {
           contextMissing: function contextMissingLogError(message) {
             var err2 = new Error(message);
-            logger6.getLogger().error(err2.stack);
+            logger15.getLogger().error(err2.stack);
           }
         },
         IGNORE_ERROR: {
@@ -63487,7 +63487,7 @@ var require_context_utils = __commonJS({
       setSegment: function setSegment2(segment) {
         if (cls_mode) {
           if (!contextUtils.getNamespace(NAMESPACE).set(SEGMENT, segment)) {
-            logger6.getLogger().warn("Failed to set the current sub/segment on the context.");
+            logger15.getLogger().warn("Failed to set the current sub/segment on the context.");
           }
         } else {
           contextUtils.contextMissingStrategy.contextMissing("Cannot set sub/segment on context. Not supported in manual mode.");
@@ -63509,7 +63509,7 @@ var require_context_utils = __commonJS({
       enableAutomaticMode: function enableAutomaticMode() {
         cls_mode = true;
         contextUtils.getNamespace(NAMESPACE);
-        logger6.getLogger().debug("Overriding AWS X-Ray SDK mode. Set to automatic mode.");
+        logger15.getLogger().debug("Overriding AWS X-Ray SDK mode. Set to automatic mode.");
       },
       /**
        * Disables automatic mode. Current segment or subsegment then must be passed manually
@@ -63521,7 +63521,7 @@ var require_context_utils = __commonJS({
         if (cls.getNamespace(NAMESPACE)) {
           cls.destroyNamespace(NAMESPACE);
         }
-        logger6.getLogger().debug("Overriding AWS X-Ray SDK mode. Set to manual mode.");
+        logger15.getLogger().debug("Overriding AWS X-Ray SDK mode. Set to manual mode.");
       },
       /**
        * Sets the context missing strategy if no context missing strategy is set using the environment variable with
@@ -63537,37 +63537,37 @@ var require_context_utils = __commonJS({
             if (lookupStrategy) {
               contextUtils.contextMissingStrategy.contextMissing = lookupStrategy.contextMissing;
               if (process.env.AWS_XRAY_CONTEXT_MISSING) {
-                logger6.getLogger().debug("AWS_XRAY_CONTEXT_MISSING is set. Configured context missing strategy to " + process.env.AWS_XRAY_CONTEXT_MISSING + ".");
+                logger15.getLogger().debug("AWS_XRAY_CONTEXT_MISSING is set. Configured context missing strategy to " + process.env.AWS_XRAY_CONTEXT_MISSING + ".");
               } else {
-                logger6.getLogger().debug("Configured context missing strategy to: " + strategy);
+                logger15.getLogger().debug("Configured context missing strategy to: " + strategy);
               }
             } else {
               throw new Error("Invalid context missing strategy: " + strategy + ". Valid values are " + Object.keys(contextUtils.CONTEXT_MISSING_STRATEGY) + ".");
             }
           } else if (typeof strategy === "function") {
             contextUtils.contextMissingStrategy.contextMissing = strategy;
-            logger6.getLogger().info("Configured custom context missing strategy to function: " + strategy.name);
+            logger15.getLogger().info("Configured custom context missing strategy to function: " + strategy.name);
           } else {
             throw new Error("Context missing strategy must be either a string or a custom function.");
           }
         } else {
-          logger6.getLogger().warn("Ignoring call to setContextMissingStrategy as AWS_XRAY_CONTEXT_MISSING is set. The current context missing strategy will not be changed.");
+          logger15.getLogger().warn("Ignoring call to setContextMissingStrategy as AWS_XRAY_CONTEXT_MISSING is set. The current context missing strategy will not be changed.");
         }
       }
     };
     if (process.env.AWS_XRAY_MANUAL_MODE) {
       cls_mode = false;
-      logger6.getLogger().debug("Starting the AWS X-Ray SDK in manual mode.");
+      logger15.getLogger().debug("Starting the AWS X-Ray SDK in manual mode.");
     } else {
       cls.createNamespace(NAMESPACE);
-      logger6.getLogger().debug("Starting the AWS X-Ray SDK in automatic mode (default).");
+      logger15.getLogger().debug("Starting the AWS X-Ray SDK in automatic mode (default).");
     }
     if (process.env.AWS_XRAY_CONTEXT_MISSING) {
       contextUtils.setContextMissingStrategy(process.env.AWS_XRAY_CONTEXT_MISSING);
       contextOverride = true;
     } else {
       contextUtils.contextMissingStrategy.contextMissing = contextUtils.CONTEXT_MISSING_STRATEGY.LOG_ERROR.contextMissing;
-      logger6.getLogger().debug("Using default context missing strategy: LOG_ERROR");
+      logger15.getLogger().debug("Using default context missing strategy: LOG_ERROR");
     }
     module2.exports = contextUtils;
   }
@@ -63674,7 +63674,7 @@ var require_local_sampler = __commonJS({
     var LocalReservoir = require_local_reservoir();
     var Utils = require_utils();
     var defaultRules = require_default_sampling_rules();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var LocalSampler = {
       /**
        * Makes a sample decision based on the sample request.
@@ -63691,14 +63691,14 @@ var require_local_sampler = __commonJS({
         this.rules.some(function(rule) {
           if (rule.default || (host == null || Utils.wildcardMatch(rule.host, host) && (httpMethod == null || Utils.wildcardMatch(rule.http_method, httpMethod)) && (urlPath == null || Utils.wildcardMatch(rule.url_path, urlPath)))) {
             matched = rule.reservoir;
-            logger6.getLogger().debug("Local sampling rule match found for " + formatted + ". Matched " + (rule.default ? "default" : "{ http_method: " + rule.http_method + ", host: " + rule.host + ", url_path: " + rule.url_path + " }") + ". Using fixed_target: " + matched.fixedTarget + " and rate: " + matched.fallbackRate + ".");
+            logger15.getLogger().debug("Local sampling rule match found for " + formatted + ". Matched " + (rule.default ? "default" : "{ http_method: " + rule.http_method + ", host: " + rule.host + ", url_path: " + rule.url_path + " }") + ". Using fixed_target: " + matched.fixedTarget + " and rate: " + matched.fallbackRate + ".");
             return true;
           }
         });
         if (matched) {
           return matched.isSampled();
         } else {
-          logger6.getLogger().debug("No sampling rule matched for " + formatted);
+          logger15.getLogger().debug("No sampling rule matched for " + formatted);
           return false;
         }
       },
@@ -63707,14 +63707,14 @@ var require_local_sampler = __commonJS({
        * @module LocalSampler
        * @function setLocalRules
        */
-      setLocalRules: function setLocalRules(source4) {
-        if (source4) {
-          if (typeof source4 === "string") {
-            logger6.getLogger().info("Using custom sampling rules file: " + source4);
-            this.rules = loadRulesConfig(JSON.parse(fs.readFileSync(source4, "utf8")));
+      setLocalRules: function setLocalRules(source5) {
+        if (source5) {
+          if (typeof source5 === "string") {
+            logger15.getLogger().info("Using custom sampling rules file: " + source5);
+            this.rules = loadRulesConfig(JSON.parse(fs.readFileSync(source5, "utf8")));
           } else {
-            logger6.getLogger().info("Using custom sampling rules source.");
-            this.rules = loadRulesConfig(source4);
+            logger15.getLogger().info("Using custom sampling rules source.");
+            this.rules = loadRulesConfig(source5);
           }
         } else {
           this.rules = parseRulesConfig(defaultRules);
@@ -63839,15 +63839,15 @@ var require_reservoir = __commonJS({
         this.thisSec = now2;
       }
     };
-    Reservoir.prototype.loadNewQuota = function loadNewQuota(quota, TTL, interval) {
+    Reservoir.prototype.loadNewQuota = function loadNewQuota(quota, TTL, interval2) {
       if (quota) {
         this.quota = quota;
       }
       if (TTL) {
         this.TTL = TTL;
       }
-      if (interval) {
-        this.reportInterval = interval / 10;
+      if (interval2) {
+        this.reportInterval = interval2 / 10;
       }
     };
     Reservoir.prototype.timeToReport = function timeToReport() {
@@ -63959,7 +63959,7 @@ var require_service_connector = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/middleware/sampling/service_connector.js"(exports2, module2) {
     "use strict";
     var crypto3 = require("crypto");
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var SamplingRule = require_sampling_rule();
     var DaemonConfig = require_daemon_config();
     var util4 = require("util");
@@ -63971,7 +63971,7 @@ var require_service_connector = __commonJS({
       clientId: crypto3.randomBytes(12).toString("hex"),
       samplingRulesPath: "/GetSamplingRules",
       samplingTargetsPath: "/SamplingTargets",
-      logger: logger6,
+      logger: logger15,
       httpClient: http4,
       fetchSamplingRules: function fetchSamplingRules(callback) {
         const body = "{}";
@@ -64089,8 +64089,8 @@ var require_service_connector = __commonJS({
     var isRuleValid = function isRuleValid2(record2) {
       return record2["Version"] === 1 && record2["ResourceARN"] === "*" && record2["Attributes"] && Object.keys(record2["Attributes"]).length === 0 && record2["ServiceType"] && record2["RuleName"] && record2["Priority"] && typeof record2["FixedRate"] == "number";
     };
-    var dateToEpoch = function dateToEpoch2(date7) {
-      return new Date(date7).getTime() / 1e3;
+    var dateToEpoch = function dateToEpoch2(date9) {
+      return new Date(date9).getTime() / 1e3;
     };
     var getOptions = function getOptions2(path, contentLength) {
       const options = {
@@ -64209,7 +64209,7 @@ var require_rule_cache = __commonJS({
 var require_rule_poller = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/middleware/sampling/rule_poller.js"(exports2, module2) {
     "use strict";
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var ServiceConnector = require_service_connector();
     var ruleCache = require_rule_cache();
     var DEFAULT_INTERVAL = 5 * 60 * 1e3;
@@ -64236,18 +64236,18 @@ var require_rule_poller = __commonJS({
       try {
         refreshCache();
       } catch (e5) {
-        logger6.getLogger().warn("Encountered unexpected exception when fetching sampling rules: " + e5);
+        logger15.getLogger().warn("Encountered unexpected exception when fetching sampling rules: " + e5);
       }
     };
     var refreshCache = function refreshCache2() {
       var now2 = Math.floor((/* @__PURE__ */ new Date()).getTime() / 1e3);
       ServiceConnector.fetchSamplingRules(function(err2, newRules) {
         if (err2) {
-          logger6.getLogger().warn("Failed to retrieve sampling rules from X-Ray service:", err2);
+          logger15.getLogger().warn("Failed to retrieve sampling rules from X-Ray service:", err2);
         } else if (newRules.length !== 0) {
           ruleCache.loadRules(newRules);
           ruleCache.timestamp(now2);
-          logger6.getLogger().info("Successfully refreshed centralized sampling rule cache.");
+          logger15.getLogger().info("Successfully refreshed centralized sampling rule cache.");
         }
       });
     };
@@ -64265,7 +64265,7 @@ var require_target_poller = __commonJS({
     var rulePoller = require_rule_poller();
     var serviceConnector = require_service_connector();
     var ruleCache = require_rule_cache();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var DEFAULT_INTERVAL = 10 * 1e3;
     var TargetPoller = {
       interval: DEFAULT_INTERVAL,
@@ -64278,7 +64278,7 @@ var require_target_poller = __commonJS({
       try {
         refresh();
       } catch (e5) {
-        logger6.getLogger().warn("Encountered unexpected exception when fetching sampling targets: " + e5);
+        logger15.getLogger().warn("Encountered unexpected exception when fetching sampling targets: " + e5);
       }
     };
     var refresh = function refresh2() {
@@ -64286,15 +64286,15 @@ var require_target_poller = __commonJS({
       if (candidates && candidates.length > 0) {
         serviceConnector.fetchTargets(candidates, function(err2, targetsMapping, ruleFreshness) {
           if (err2) {
-            logger6.getLogger().warn("Failed to retrieve sampling targets from X-Ray service:", err2);
+            logger15.getLogger().warn("Failed to retrieve sampling targets from X-Ray service:", err2);
             return;
           }
           ruleCache.loadTargets(targetsMapping);
           if (ruleFreshness > ruleCache.getLastUpdated()) {
-            logger6.getLogger().info("Performing out-of-band sampling rule polling to fetch updated rules.");
+            logger15.getLogger().info("Performing out-of-band sampling rule polling to fetch updated rules.");
             rulePoller.start();
           }
-          logger6.getLogger().info("Successfully reported rule statistics to get new sampling quota.");
+          logger15.getLogger().info("Successfully reported rule statistics to get new sampling quota.");
         });
       }
     };
@@ -64319,7 +64319,7 @@ var require_target_poller = __commonJS({
 var require_default_sampler = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/middleware/sampling/default_sampler.js"(exports2, module2) {
     "use strict";
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var util4 = require("util");
     var SegmentUtils = require_segment_utils();
     var DefaultSampler = {
@@ -64345,14 +64345,14 @@ var require_default_sampler = __commonJS({
           var now2 = Math.floor((/* @__PURE__ */ new Date()).getTime() / 1e3);
           var matchedRule = this.ruleCache.getMatchedRule(sampleRequest, now2);
           if (matchedRule) {
-            logger6.getLogger().debug(util4.format("Rule %s is matched.", matchedRule.getName()));
+            logger15.getLogger().debug(util4.format("Rule %s is matched.", matchedRule.getName()));
             return processMatchedRule(matchedRule, now2);
           } else {
-            logger6.getLogger().info("No effective centralized sampling rule match. Fallback to local rules.");
+            logger15.getLogger().info("No effective centralized sampling rule match. Fallback to local rules.");
             return this.localSampler.shouldSample(sampleRequest);
           }
         } catch (err2) {
-          logger6.getLogger().error("Unhandled exception by the SDK during making sampling decisions: " + err2);
+          logger15.getLogger().error("Unhandled exception by the SDK during making sampling decisions: " + err2);
         }
       },
       /**
@@ -64360,8 +64360,8 @@ var require_default_sampler = __commonJS({
        * @module DefaultSampler
        * @function setLocalRules
        */
-      setLocalRules: function setLocalRules(source4) {
-        this.localSampler.setLocalRules(source4);
+      setLocalRules: function setLocalRules(source5) {
+        this.localSampler.setLocalRules(source5);
       },
       /**
        * Start the pollers to poll sampling rules and targets from X-Ray service.
@@ -64406,7 +64406,7 @@ var require_mw_utils = __commonJS({
     "use strict";
     var Segment = require_segment();
     var IncomingRequestData = require_incoming_request_data();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var coreUtils = require_utils();
     var wildcardMatch = require_utils().wildcardMatch;
     var processTraceData = require_utils().processTraceData;
@@ -64511,11 +64511,11 @@ var require_mw_utils = __commonJS({
        * @param {string|Object} source - The path to the custom sampling rules file, or the source JSON object.
        * @memberof AWSXRay
        */
-      setSamplingRules: function setSamplingRules(source4) {
-        if (!source4 || source4 instanceof String || !(typeof source4 === "string" || source4 instanceof Object)) {
+      setSamplingRules: function setSamplingRules(source5) {
+        if (!source5 || source5 instanceof String || !(typeof source5 === "string" || source5 instanceof Object)) {
           throw new Error("Please specify a path to the local sampling rules file, or supply an object containing the rules.");
         }
-        this.sampler.setLocalRules(source4);
+        this.sampler.setLocalRules(source5);
       },
       /**
        * Logs a debug message including core request and segment information
@@ -64524,7 +64524,7 @@ var require_mw_utils = __commonJS({
        * @param {Segment} - The current segment
        */
       middlewareLog: function middlewareLog(message, url3, segment) {
-        logger6.getLogger().debug(message + ": { url: " + url3 + ", name: " + segment.name + ", trace_id: " + segment.trace_id + ", id: " + segment.id + ", sampled: " + !segment.notTraced + " }");
+        logger15.getLogger().debug(message + ": { url: " + url3 + ", name: " + segment.name + ", trace_id: " + segment.trace_id + ", id: " + segment.id + ", sampled: " + !segment.notTraced + " }");
       },
       /**
        * Traces the request/response cycle of an http.IncomingMessage / http.ServerResponse pair.
@@ -64582,16 +64582,16 @@ var require_aws_lambda = __commonJS({
     var Segment = require_segment();
     var SegmentEmitter = require_segment_emitter();
     var SegmentUtils = require_segment_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var TraceID = require_trace_id();
     var xAmznTraceIdPrev = null;
     module2.exports.init = function init() {
       contextUtils.enableManualMode = function() {
-        logger6.getLogger().warn("AWS Lambda does not support AWS X-Ray manual mode.");
+        logger15.getLogger().warn("AWS Lambda does not support AWS X-Ray manual mode.");
       };
       SegmentEmitter.disableReusableSocket();
       SegmentUtils.setStreamingThreshold(0);
-      logger6.getLogger().info("Disabling centralized sampling in Lambda environment.");
+      logger15.getLogger().info("Disabling centralized sampling in Lambda environment.");
       mwUtils.disableCentralizedSampling();
       var namespace = contextUtils.getNamespace();
       namespace.enter(namespace.createContext());
@@ -64608,7 +64608,7 @@ var require_aws_lambda = __commonJS({
             segment[key] = /* @__PURE__ */ function() {
               var func = key;
               return function facade() {
-                logger6.getLogger().warn('Function "' + func + '" cannot be called on an AWS Lambda segment. Please use a subsegment to record data.');
+                logger15.getLogger().warn('Function "' + func + '" cannot be called on an AWS Lambda segment. Please use a subsegment to record data.');
                 return;
               };
             }();
@@ -64791,7 +64791,7 @@ var require_ec2_plugin = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/segments/plugins/ec2_plugin.js"(exports2, module2) {
     "use strict";
     var Plugin = require_plugin();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var http4 = require("http");
     var EC2Plugin = {
       /**
@@ -64804,7 +64804,7 @@ var require_ec2_plugin = __commonJS({
           const options = getOptions(METADATA_PATH, "GET", token ? { "X-aws-ec2-metadata-token": token } : {});
           Plugin.getPluginMetadata(options, function(err2, data) {
             if (err2 || !data) {
-              logger6.getLogger().error("Error loading EC2 plugin metadata: ", err2 ? err2.toString() : "Could not retrieve data from IMDS.");
+              logger15.getLogger().error("Error loading EC2 plugin metadata: ", err2 ? err2.toString() : "Could not retrieve data from IMDS.");
               callback();
               return;
             }
@@ -64821,7 +64821,7 @@ var require_ec2_plugin = __commonJS({
         }
         getToken(function(token) {
           if (token === null) {
-            logger6.getLogger().debug("EC2Plugin failed to get token from IMDSv2. Falling back to IMDSv1.");
+            logger15.getLogger().debug("EC2Plugin failed to get token from IMDSv2. Falling back to IMDSv1.");
           }
           populateMetadata(token);
         });
@@ -64900,7 +64900,7 @@ var require_elastic_beanstalk_plugin = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/segments/plugins/elastic_beanstalk_plugin.js"(exports2, module2) {
     "use strict";
     var fs = require("fs");
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var ENV_CONFIG_LOCATION = "/var/elasticbeanstalk/xray/environment.conf";
     var ElasticBeanstalkPlugin = {
       /**
@@ -64910,7 +64910,7 @@ var require_elastic_beanstalk_plugin = __commonJS({
       getData: function(callback) {
         fs.readFile(ENV_CONFIG_LOCATION, "utf8", function(err2, rawData) {
           if (err2) {
-            logger6.getLogger().error("Error loading Elastic Beanstalk plugin:", err2.stack);
+            logger15.getLogger().error("Error loading Elastic Beanstalk plugin:", err2.stack);
             callback();
           } else {
             var data = JSON.parse(rawData);
@@ -65904,7 +65904,7 @@ var require_call_capturer = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/patchers/call_capturer.js"(exports2, module2) {
     "use strict";
     var fs = require("fs");
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var whitelist = require_aws_whitelist();
     var paramTypes = {
       REQ_DESC: "request_descriptors",
@@ -65912,30 +65912,30 @@ var require_call_capturer = __commonJS({
       RES_DESC: "response_descriptors",
       RES_PARAMS: "response_parameters"
     };
-    function CallCapturer(source4) {
-      this.init(source4);
+    function CallCapturer(source5) {
+      this.init(source5);
     }
-    CallCapturer.prototype.init = function init(source4) {
-      if (source4) {
-        if (typeof source4 === "string") {
-          logger6.getLogger().info("Using custom AWS whitelist file: " + source4);
-          this.services = loadWhitelist(JSON.parse(fs.readFileSync(source4, "utf8")));
+    CallCapturer.prototype.init = function init(source5) {
+      if (source5) {
+        if (typeof source5 === "string") {
+          logger15.getLogger().info("Using custom AWS whitelist file: " + source5);
+          this.services = loadWhitelist(JSON.parse(fs.readFileSync(source5, "utf8")));
         } else {
-          logger6.getLogger().info("Using custom AWS whitelist source.");
-          this.services = loadWhitelist(source4);
+          logger15.getLogger().info("Using custom AWS whitelist source.");
+          this.services = loadWhitelist(source5);
         }
       } else {
         this.services = whitelist.services;
       }
     };
-    CallCapturer.prototype.append = function append2(source4) {
+    CallCapturer.prototype.append = function append2(source5) {
       var newServices = {};
-      if (typeof source4 === "string") {
-        logger6.getLogger().info("Appending AWS whitelist with custom file: " + source4);
-        newServices = loadWhitelist(JSON.parse(fs.readFileSync(source4, "utf8")));
+      if (typeof source5 === "string") {
+        logger15.getLogger().info("Appending AWS whitelist with custom file: " + source5);
+        newServices = loadWhitelist(JSON.parse(fs.readFileSync(source5, "utf8")));
       } else {
-        logger6.getLogger().info("Appending AWS whitelist with a custom source.");
-        newServices = loadWhitelist(source4);
+        logger15.getLogger().info("Appending AWS whitelist with a custom source.");
+        newServices = loadWhitelist(source5);
       }
       for (var attribute in newServices) {
         this.services[attribute] = newServices[attribute];
@@ -65945,7 +65945,7 @@ var require_call_capturer = __commonJS({
       var operation3 = response.request.operation;
       var call = this.services[serviceName] !== void 0 ? this.services[serviceName].operations[operation3] : null;
       if (call === null) {
-        logger6.getLogger().debug('Call "' + serviceName + "." + operation3 + '" is not whitelisted for additional data capturing. Ignoring.');
+        logger15.getLogger().debug('Call "' + serviceName + "." + operation3 + '" is not whitelisted for additional data capturing. Ignoring.');
         return;
       }
       var dataCaptured = {};
@@ -65964,7 +65964,7 @@ var require_call_capturer = __commonJS({
             captureDescriptors(params, response.data, dataCaptured);
           }
         } else {
-          logger6.getLogger().error('Unknown parameter type "' + paramType + '". Must be "request_descriptors", "response_descriptors", "request_parameters" or "response_parameters".');
+          logger15.getLogger().error('Unknown parameter type "' + paramType + '". Must be "request_descriptors", "response_descriptors", "request_parameters" or "response_parameters".');
         }
       }
       return dataCaptured;
@@ -66003,8 +66003,8 @@ var require_call_capturer = __commonJS({
         return param.split(/(?=[A-Z])/).join("_").toLowerCase();
       }
     }
-    function loadWhitelist(source4) {
-      var doc = source4;
+    function loadWhitelist(source5) {
+      var doc = source5;
       if (doc.services === void 0) {
         throw new Error('Document formatting is incorrect. Expecting "services" param.');
       }
@@ -66044,17 +66044,17 @@ var require_aws = __commonJS({
         this[attribute] = data[attribute];
       }
     };
-    var setAWSWhitelist = function setAWSWhitelist2(source4) {
-      if (!source4 || source4 instanceof String || !(typeof source4 === "string" || source4 instanceof Object)) {
+    var setAWSWhitelist = function setAWSWhitelist2(source5) {
+      if (!source5 || source5 instanceof String || !(typeof source5 === "string" || source5 instanceof Object)) {
         throw new Error("Please specify a path to the local whitelist file, or supply a whitelist source object.");
       }
-      capturer = new CallCapturer(source4);
+      capturer = new CallCapturer(source5);
     };
-    var appendAWSWhitelist = function appendAWSWhitelist2(source4) {
-      if (!source4 || source4 instanceof String || !(typeof source4 === "string" || source4 instanceof Object)) {
+    var appendAWSWhitelist = function appendAWSWhitelist2(source5) {
+      if (!source5 || source5 instanceof String || !(typeof source5 === "string" || source5 instanceof Object)) {
         throw new Error("Please specify a path to the local whitelist file, or supply a whitelist source object.");
       }
-      capturer.append(source4);
+      capturer.append(source5);
     };
     function formatOperation(operation3) {
       if (!operation3) {
@@ -66073,13 +66073,13 @@ var require_capture = __commonJS({
   "../../node_modules/.pnpm/aws-xray-sdk-core@3.12.0/node_modules/aws-xray-sdk-core/dist/lib/capture.js"(exports2, module2) {
     "use strict";
     var contextUtils = require_context_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var captureFunc2 = function captureFunc3(name, fcn, parent) {
       validate(name, fcn);
       var current, executeFcn;
       var parentSeg = contextUtils.resolveSegment(parent);
       if (!parentSeg) {
-        logger6.getLogger().warn("Failed to capture function.");
+        logger15.getLogger().warn("Failed to capture function.");
         return fcn();
       }
       current = parentSeg.addNewSubsegment(name);
@@ -66098,7 +66098,7 @@ var require_capture = __commonJS({
       var current, executeFcn;
       var parentSeg = contextUtils.resolveSegment(parent);
       if (!parentSeg) {
-        logger6.getLogger().warn("Failed to capture async function.");
+        logger15.getLogger().warn("Failed to capture async function.");
         return fcn();
       }
       current = parentSeg.addNewSubsegment(name);
@@ -66114,7 +66114,7 @@ var require_capture = __commonJS({
       validate(name, fcn);
       var base = contextUtils.resolveSegment(parent);
       if (!base) {
-        logger6.getLogger().warn("Failed to capture callback function.");
+        logger15.getLogger().warn("Failed to capture callback function.");
         return fcn;
       }
       base.incrementCounter();
@@ -66147,11 +66147,11 @@ var require_capture = __commonJS({
       var error53;
       if (!name || typeof name !== "string") {
         error53 = 'Param "name" must be a non-empty string.';
-        logger6.getLogger().error(error53);
+        logger15.getLogger().error(error53);
         throw new Error(error53);
       } else if (typeof fcn !== "function") {
         error53 = 'Param "fcn" must be a function.';
-        logger6.getLogger().error(error53);
+        logger15.getLogger().error(error53);
         throw new Error(error53);
       }
     }
@@ -68158,7 +68158,7 @@ var require_aws_p = __commonJS({
     var Aws = require_aws();
     var contextUtils = require_context_utils();
     var Utils = require_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var minVersion = "2.7.15";
     var throttledErrorDefault = function throttledErrorDefault2() {
       return false;
@@ -68184,9 +68184,9 @@ var require_aws_p = __commonJS({
       if (!parent) {
         var output = this.serviceIdentifier + "." + req.operation;
         if (!contextUtils.isAutomaticMode()) {
-          logger6.getLogger().info("Call " + output + ' requires a segment object on the request params as "XRaySegment" for tracing in manual mode. Ignoring.');
+          logger15.getLogger().info("Call " + output + ' requires a segment object on the request params as "XRaySegment" for tracing in manual mode. Ignoring.');
         } else {
-          logger6.getLogger().info("Call " + output + " is missing the sub/segment context for automatic mode. Ignoring.");
+          logger15.getLogger().info("Call " + output + " is missing the sub/segment context for automatic mode. Ignoring.");
         }
         return req;
       }
@@ -68381,7 +68381,7 @@ var require_aws3_p = __commonJS({
     var querystring_1 = require("querystring");
     var subsegment_1 = __importDefault(require_subsegment());
     var contextUtils = require_context_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var { safeParseInt } = require_utils();
     var utils_1 = require_utils();
     var XRAY_PLUGIN_NAME = "XRaySDKInstrumentation";
@@ -68440,9 +68440,9 @@ var require_aws3_p = __commonJS({
       if (!segment) {
         const output = service3 + "." + operation3;
         if (!contextUtils.isAutomaticMode()) {
-          logger6.getLogger().info("Call " + output + " requires a segment object passed to captureAWSv3Client for tracing in manual mode. Ignoring.");
+          logger15.getLogger().info("Call " + output + " requires a segment object passed to captureAWSv3Client for tracing in manual mode. Ignoring.");
         } else {
-          logger6.getLogger().info("Call " + output + " is missing the sub/segment context for automatic mode. Ignoring.");
+          logger15.getLogger().info("Call " + output + " is missing the sub/segment context for automatic mode. Ignoring.");
         }
         return next(args);
       }
@@ -68501,10 +68501,10 @@ var require_aws3_p = __commonJS({
         stack.add(getXRayMiddleware(config3, manualSegment), xRayMiddlewareOptions);
       }
     });
-    function captureAWSClient2(client, manualSegment) {
-      client.middlewareStack.remove(XRAY_PLUGIN_NAME);
-      client.middlewareStack.use(getXRayPlugin(client.config, manualSegment));
-      return client;
+    function captureAWSClient2(client2, manualSegment) {
+      client2.middlewareStack.remove(XRAY_PLUGIN_NAME);
+      client2.middlewareStack.use(getXRayPlugin(client2.config, manualSegment));
+      return client2;
     }
     exports2.captureAWSClient = captureAWSClient2;
   }
@@ -68517,7 +68517,7 @@ var require_http_p = __commonJS({
     var url3 = require("url");
     var contextUtils = require_context_utils();
     var Utils = require_utils();
-    var logger6 = require_logger();
+    var logger15 = require_logger();
     var events = require("events");
     var captureHTTPsGlobal2 = function captureHTTPsGlobal3(module3, downstreamXRayEnabled, subsegmentCallback) {
       if (!module3.__request) {
@@ -68567,9 +68567,9 @@ var require_http_p = __commonJS({
           output = options.method ? output + ", method: " + options.method : output;
           output += ", path: " + (urlObj.pathname || Utils.stripQueryStringFromPath(options.path)) + " ]";
           if (!contextUtils.isAutomaticMode()) {
-            logger6.getLogger().info("Options for request " + output + ' requires a segment object on the options params as "XRaySegment" for tracing in manual mode. Ignoring.');
+            logger15.getLogger().info("Options for request " + output + ' requires a segment object on the options params as "XRaySegment" for tracing in manual mode. Ignoring.');
           } else {
-            logger6.getLogger().info("Options for request " + output + " is missing the sub/segment context for automatic mode. Ignoring.");
+            logger15.getLogger().info("Options for request " + output + " is missing the sub/segment context for automatic mode. Ignoring.");
           }
           return baseFunc(...args);
         }
@@ -74585,7 +74585,7 @@ var require_dist_cjs26 = __commonJS({
       extensions.forEach((extension) => extension.configure(extensionConfiguration));
       return Object.assign(runtimeConfig, resolveAwsRegionExtensionConfiguration3(extensionConfiguration), resolveDefaultRuntimeConfig3(extensionConfiguration), resolveHttpHandlerRuntimeConfig3(extensionConfiguration), resolveHttpAuthRuntimeConfig5(extensionConfiguration));
     };
-    var LambdaClient4 = class extends Client3 {
+    var LambdaClient5 = class extends Client3 {
       config;
       constructor(...[configuration]) {
         const _config_0 = getRuntimeConfig9(configuration || {});
@@ -74709,7 +74709,7 @@ var require_dist_cjs26 = __commonJS({
     };
     var InvokeAsyncCommand = class extends command5(_ep05, _mw05, "InvokeAsync", InvokeAsync$) {
     };
-    var InvokeCommand4 = class extends command5(_ep05, _mw05, "Invoke", Invoke$) {
+    var InvokeCommand5 = class extends command5(_ep05, _mw05, "Invoke", Invoke$) {
     };
     var InvokeWithResponseStreamCommand = class extends command5(_ep05, _mw05, "InvokeWithResponseStream", InvokeWithResponseStream$) {
     };
@@ -74793,26 +74793,26 @@ var require_dist_cjs26 = __commonJS({
     };
     var UpdateFunctionUrlConfigCommand = class extends command5(_ep05, _mw05, "UpdateFunctionUrlConfig", UpdateFunctionUrlConfig$) {
     };
-    var paginateGetDurableExecutionHistory = createPaginator2(LambdaClient4, GetDurableExecutionHistoryCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateGetDurableExecutionState = createPaginator2(LambdaClient4, GetDurableExecutionStateCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListAliases = createPaginator2(LambdaClient4, ListAliasesCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListCapacityProviders = createPaginator2(LambdaClient4, ListCapacityProvidersCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListCodeSigningConfigs = createPaginator2(LambdaClient4, ListCodeSigningConfigsCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListDurableExecutionsByFunction = createPaginator2(LambdaClient4, ListDurableExecutionsByFunctionCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListEventSourceMappings = createPaginator2(LambdaClient4, ListEventSourceMappingsCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListFunctionEventInvokeConfigs = createPaginator2(LambdaClient4, ListFunctionEventInvokeConfigsCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListFunctionsByCodeSigningConfig = createPaginator2(LambdaClient4, ListFunctionsByCodeSigningConfigCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListFunctions = createPaginator2(LambdaClient4, ListFunctionsCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListFunctionUrlConfigs = createPaginator2(LambdaClient4, ListFunctionUrlConfigsCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListFunctionVersionsByCapacityProvider = createPaginator2(LambdaClient4, ListFunctionVersionsByCapacityProviderCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListLayers = createPaginator2(LambdaClient4, ListLayersCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListLayerVersions = createPaginator2(LambdaClient4, ListLayerVersionsCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListProvisionedConcurrencyConfigs = createPaginator2(LambdaClient4, ListProvisionedConcurrencyConfigsCommand, "Marker", "NextMarker", "MaxItems");
-    var paginateListVersionsByFunction = createPaginator2(LambdaClient4, ListVersionsByFunctionCommand, "Marker", "NextMarker", "MaxItems");
-    var checkState$5 = async (client, input) => {
+    var paginateGetDurableExecutionHistory = createPaginator2(LambdaClient5, GetDurableExecutionHistoryCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateGetDurableExecutionState = createPaginator2(LambdaClient5, GetDurableExecutionStateCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListAliases = createPaginator2(LambdaClient5, ListAliasesCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListCapacityProviders = createPaginator2(LambdaClient5, ListCapacityProvidersCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListCodeSigningConfigs = createPaginator2(LambdaClient5, ListCodeSigningConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListDurableExecutionsByFunction = createPaginator2(LambdaClient5, ListDurableExecutionsByFunctionCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListEventSourceMappings = createPaginator2(LambdaClient5, ListEventSourceMappingsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionEventInvokeConfigs = createPaginator2(LambdaClient5, ListFunctionEventInvokeConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionsByCodeSigningConfig = createPaginator2(LambdaClient5, ListFunctionsByCodeSigningConfigCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctions = createPaginator2(LambdaClient5, ListFunctionsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionUrlConfigs = createPaginator2(LambdaClient5, ListFunctionUrlConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionVersionsByCapacityProvider = createPaginator2(LambdaClient5, ListFunctionVersionsByCapacityProviderCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListLayers = createPaginator2(LambdaClient5, ListLayersCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListLayerVersions = createPaginator2(LambdaClient5, ListLayerVersionsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListProvisionedConcurrencyConfigs = createPaginator2(LambdaClient5, ListProvisionedConcurrencyConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListVersionsByFunction = createPaginator2(LambdaClient5, ListVersionsByFunctionCommand, "Marker", "NextMarker", "MaxItems");
+    var checkState$5 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new GetFunctionConfigurationCommand(input));
+        let result = await client2.send(new GetFunctionConfigurationCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -74855,10 +74855,10 @@ var require_dist_cjs26 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$5);
       return checkExceptions3(result);
     };
-    var checkState$4 = async (client, input) => {
+    var checkState$4 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new GetFunctionCommand(input));
+        let result = await client2.send(new GetFunctionCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -74901,10 +74901,10 @@ var require_dist_cjs26 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$4);
       return checkExceptions3(result);
     };
-    var checkState$3 = async (client, input) => {
+    var checkState$3 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new GetFunctionCommand(input));
+        let result = await client2.send(new GetFunctionCommand(input));
         reason = result;
         return { state: WaiterState3.SUCCESS, reason };
       } catch (exception) {
@@ -74924,10 +74924,10 @@ var require_dist_cjs26 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$3);
       return checkExceptions3(result);
     };
-    var checkState$2 = async (client, input) => {
+    var checkState$2 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new GetFunctionConfigurationCommand(input));
+        let result = await client2.send(new GetFunctionConfigurationCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -74970,10 +74970,10 @@ var require_dist_cjs26 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$2);
       return checkExceptions3(result);
     };
-    var checkState$1 = async (client, input) => {
+    var checkState$1 = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new GetFunctionCommand(input));
+        let result = await client2.send(new GetFunctionCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -75016,10 +75016,10 @@ var require_dist_cjs26 = __commonJS({
       const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$1);
       return checkExceptions3(result);
     };
-    var checkState = async (client, input) => {
+    var checkState = async (client2, input) => {
       let reason;
       try {
-        let result = await client.send(new GetFunctionConfigurationCommand(input));
+        let result = await client2.send(new GetFunctionConfigurationCommand(input));
         reason = result;
         try {
           const returnComparator = () => {
@@ -75105,7 +75105,7 @@ var require_dist_cjs26 = __commonJS({
       GetPolicyCommand,
       GetProvisionedConcurrencyConfigCommand,
       GetRuntimeManagementConfigCommand,
-      InvokeCommand: InvokeCommand4,
+      InvokeCommand: InvokeCommand5,
       InvokeAsyncCommand,
       InvokeWithResponseStreamCommand,
       ListAliasesCommand,
@@ -75175,7 +75175,7 @@ var require_dist_cjs26 = __commonJS({
       waitUntilFunctionUpdated,
       waitUntilPublishedVersionActive
     };
-    var Lambda = class extends LambdaClient4 {
+    var Lambda = class extends LambdaClient5 {
     };
     createAggregatedClient3(commands5, Lambda, { paginators, waiters });
     var ThrottleReason = {
@@ -75844,7 +75844,7 @@ var require_dist_cjs26 = __commonJS({
     exports2.InvokeAsyncCommand = InvokeAsyncCommand;
     exports2.InvokeAsyncRequest$ = InvokeAsyncRequest$;
     exports2.InvokeAsyncResponse$ = InvokeAsyncResponse$;
-    exports2.InvokeCommand = InvokeCommand4;
+    exports2.InvokeCommand = InvokeCommand5;
     exports2.InvokeMode = InvokeMode;
     exports2.InvokeResponseStreamUpdate$ = InvokeResponseStreamUpdate$;
     exports2.InvokeWithResponseStream$ = InvokeWithResponseStream$;
@@ -75867,7 +75867,7 @@ var require_dist_cjs26 = __commonJS({
     exports2.KafkaSchemaValidationAttribute = KafkaSchemaValidationAttribute;
     exports2.KafkaSchemaValidationConfig$ = KafkaSchemaValidationConfig$;
     exports2.Lambda = Lambda;
-    exports2.LambdaClient = LambdaClient4;
+    exports2.LambdaClient = LambdaClient5;
     exports2.LambdaManagedInstancesCapacityProviderConfig$ = LambdaManagedInstancesCapacityProviderConfig$;
     exports2.LambdaServiceException = LambdaServiceException;
     exports2.LambdaServiceException$ = LambdaServiceException$;
@@ -80089,27 +80089,27 @@ var require_der2 = __commonJS({
       else
         return num;
     }
-    DERNode.prototype._encodeTime = function encodeTime(time6, tag) {
+    DERNode.prototype._encodeTime = function encodeTime(time8, tag) {
       let str;
-      const date7 = new Date(time6);
+      const date9 = new Date(time8);
       if (tag === "gentime") {
         str = [
-          two(date7.getUTCFullYear()),
-          two(date7.getUTCMonth() + 1),
-          two(date7.getUTCDate()),
-          two(date7.getUTCHours()),
-          two(date7.getUTCMinutes()),
-          two(date7.getUTCSeconds()),
+          two(date9.getUTCFullYear()),
+          two(date9.getUTCMonth() + 1),
+          two(date9.getUTCDate()),
+          two(date9.getUTCHours()),
+          two(date9.getUTCMinutes()),
+          two(date9.getUTCSeconds()),
           "Z"
         ].join("");
       } else if (tag === "utctime") {
         str = [
-          two(date7.getUTCFullYear() % 100),
-          two(date7.getUTCMonth() + 1),
-          two(date7.getUTCDate()),
-          two(date7.getUTCHours()),
-          two(date7.getUTCMinutes()),
-          two(date7.getUTCSeconds()),
+          two(date9.getUTCFullYear() % 100),
+          two(date9.getUTCMonth() + 1),
+          two(date9.getUTCDate()),
+          two(date9.getUTCHours()),
+          two(date9.getUTCMinutes()),
+          two(date9.getUTCSeconds()),
           "Z"
         ].join("");
       } else {
@@ -86959,10 +86959,10 @@ var require_JsonWebTokenError = __commonJS({
 var require_NotBeforeError = __commonJS({
   "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/NotBeforeError.js"(exports2, module2) {
     var JsonWebTokenError = require_JsonWebTokenError();
-    var NotBeforeError = function(message, date7) {
+    var NotBeforeError = function(message, date9) {
       JsonWebTokenError.call(this, message);
       this.name = "NotBeforeError";
-      this.date = date7;
+      this.date = date9;
     };
     NotBeforeError.prototype = Object.create(JsonWebTokenError.prototype);
     NotBeforeError.prototype.constructor = NotBeforeError;
@@ -86989,16 +86989,16 @@ var require_TokenExpiredError = __commonJS({
 var require_timespan = __commonJS({
   "../../node_modules/.pnpm/jsonwebtoken@9.0.3/node_modules/jsonwebtoken/lib/timespan.js"(exports2, module2) {
     var ms = require_ms();
-    module2.exports = function(time6, iat) {
+    module2.exports = function(time8, iat) {
       var timestamp = iat || Math.floor(Date.now() / 1e3);
-      if (typeof time6 === "string") {
-        var milliseconds = ms(time6);
+      if (typeof time8 === "string") {
+        var milliseconds = ms(time8);
         if (typeof milliseconds === "undefined") {
           return;
         }
         return Math.floor(timestamp + milliseconds / 1e3);
-      } else if (typeof time6 === "number") {
-        return timestamp + time6;
+      } else if (typeof time8 === "number") {
+        return timestamp + time8;
       } else {
         return;
       }
@@ -88308,17 +88308,17 @@ var LogFormatter = class {
    * @param date - date to format
    * @param timezone - IANA time zone identifier (e.g., "Asia/Dhaka").
    */
-  #generateISOTimestampWithOffset(date7, timezone) {
-    const { year: year3, month, day, hour, minute, second } = this.#getDateFormatter(timezone).formatToParts(date7).reduce((acc, item) => {
+  #generateISOTimestampWithOffset(date9, timezone) {
+    const { year: year3, month, day, hour, minute, second } = this.#getDateFormatter(timezone).formatToParts(date9).reduce((acc, item) => {
       acc[item.type] = item.value;
       return acc;
     }, {});
     const datePart = `${year3}-${month}-${day}T${hour}:${minute}:${second}`;
-    const offset = -date7.getTimezoneOffset();
+    const offset = -date9.getTimezoneOffset();
     const offsetSign = offset >= 0 ? "+" : "-";
     const offsetHours = Math.abs(Math.floor(offset / 60)).toString().padStart(2, "0");
     const offsetMinutes = Math.abs(offset % 60).toString().padStart(2, "0");
-    const millisecondPart = date7.getMilliseconds().toString().padStart(3, "0");
+    const millisecondPart = date9.getMilliseconds().toString().padStart(3, "0");
     const offsetPart = `${offsetSign}${offsetHours}:${offsetMinutes}`;
     return `${datePart}.${millisecondPart}${offsetPart}`;
   }
@@ -88335,7 +88335,7 @@ var middlewareOptions = {
   name: "addPowertoolsToUserAgent",
   tags: ["POWERTOOLS", "USER_AGENT"]
 };
-var isSdkClient = (client) => typeof client === "object" && client !== null && "send" in client && typeof client.send === "function" && "config" in client && client.config !== void 0 && typeof client.config === "object" && client.config !== null && "middlewareStack" in client && client.middlewareStack !== void 0 && typeof client.middlewareStack === "object" && client.middlewareStack !== null && "identify" in client.middlewareStack && typeof client.middlewareStack.identify === "function" && "addRelativeTo" in client.middlewareStack && typeof client.middlewareStack.addRelativeTo === "function";
+var isSdkClient = (client2) => typeof client2 === "object" && client2 !== null && "send" in client2 && typeof client2.send === "function" && "config" in client2 && client2.config !== void 0 && typeof client2.config === "object" && client2.config !== null && "middlewareStack" in client2 && client2.middlewareStack !== void 0 && typeof client2.middlewareStack === "object" && client2.middlewareStack !== null && "identify" in client2.middlewareStack && typeof client2.middlewareStack.identify === "function" && "addRelativeTo" in client2.middlewareStack && typeof client2.middlewareStack.addRelativeTo === "function";
 var customUserAgentMiddleware = (feature) => {
   return (next) => async (args) => {
     const existingUserAgent = args.request.headers["user-agent"] || "";
@@ -88360,13 +88360,13 @@ var hasPowertools = (middlewareStack) => {
   }
   return found;
 };
-var addUserAgentMiddleware = (client, feature) => {
+var addUserAgentMiddleware = (client2, feature) => {
   try {
-    if (isSdkClient(client)) {
-      if (hasPowertools(client.middlewareStack.identify())) {
+    if (isSdkClient(client2)) {
+      if (hasPowertools(client2.middlewareStack.identify())) {
         return;
       }
-      client.middlewareStack.addRelativeTo(customUserAgentMiddleware(feature), middlewareOptions);
+      client2.middlewareStack.addRelativeTo(customUserAgentMiddleware(feature), middlewareOptions);
     } else {
       throw new Error("The client provided does not match the expected interface");
     }
@@ -88452,12 +88452,12 @@ var handleObjectMerge = (target, key, sourceObject, targetValue, ancestors) => {
   mergeRecursive(newTarget, sourceObject, ancestors);
   target[key] = newTarget;
 };
-var mergeRecursive = (target, source4, ancestors) => {
-  for (const key of Object.keys(source4)) {
+var mergeRecursive = (target, source5, ancestors) => {
+  for (const key of Object.keys(source5)) {
     if (UNSAFE_KEYS.has(key)) {
       continue;
     }
-    const sourceValue = source4[key];
+    const sourceValue = source5[key];
     const targetValue = target[key];
     if (Array.isArray(sourceValue)) {
       if (ancestors.includes(sourceValue))
@@ -88482,10 +88482,10 @@ var mergeRecursive = (target, source4, ancestors) => {
 };
 var deepMerge = (target, ...sources) => {
   const ancestors = [target];
-  for (const source4 of sources) {
-    if (source4 != null) {
-      ancestors.push(source4);
-      mergeRecursive(target, source4, ancestors);
+  for (const source5 of sources) {
+    if (source5 != null) {
+      ancestors.push(source5);
+      mergeRecursive(target, source5, ancestors);
       ancestors.pop();
     }
   }
@@ -89297,18 +89297,18 @@ var Logger = class _Logger extends Utility {
    * @deprecated This method is deprecated and will be removed in the future major versions. Use {@link resetKeys()} instead.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextAfterOrOnError(logger6, _persistentAttributes, options) {
+  static injectLambdaContextAfterOrOnError(logger15, _persistentAttributes, options) {
     if (options && (options.clearState || options?.resetKeys)) {
-      logger6.resetKeys();
+      logger15.resetKeys();
     }
   }
   /**
    * @deprecated - This method is deprecated and will be removed in the next major version.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextBefore(logger6, event, context, options) {
-    logger6.addContext(context);
-    logger6.logEventIfEnabled(event, options?.logEvent);
+  static injectLambdaContextBefore(logger15, event, context, options) {
+    logger15.addContext(context);
+    logger15.logEventIfEnabled(event, options?.logEvent);
   }
   /**
    * Log the AWS Lambda event payload for the current invocation if the environment variable `POWERTOOLS_LOGGER_LOG_EVENT` is set to `true`.
@@ -90515,8 +90515,8 @@ var MetricsStore = class {
    * @throws Error if unit doesn't match existing metric
    */
   setMetric(name, unit, value, resolution = MetricResolution.Standard) {
-    const storage = this.#getStorage();
-    const existingMetric = storage[name];
+    const storage3 = this.#getStorage();
+    const existingMetric = storage3[name];
     if (existingMetric === void 0) {
       const newMetric = {
         name,
@@ -90524,7 +90524,7 @@ var MetricsStore = class {
         value,
         resolution
       };
-      storage[name] = newMetric;
+      storage3[name] = newMetric;
       return { ...newMetric };
     }
     if (existingMetric.unit !== unit) {
@@ -91178,12 +91178,12 @@ var Metrics = class _Metrics extends Utility {
   }
   #checkKeyCollisions(defaultDimensions, dimensions, dimensionSets, metricValues, metadata) {
     const seenKeys = /* @__PURE__ */ new Map();
-    const setKey = (k5, source4) => {
+    const setKey = (k5, source5) => {
       const existing = seenKeys.get(k5);
       if (existing !== void 0) {
-        this.#logger.warn(`EMF key "${k5}" is defined as both a ${existing} and ${source4}; the ${source4} value will take precedence in the serialized output`);
+        this.#logger.warn(`EMF key "${k5}" is defined as both a ${existing} and ${source5}; the ${source5} value will take precedence in the serialized output`);
       }
-      seenKeys.set(k5, source4);
+      seenKeys.set(k5, source5);
     };
     for (const k5 of Object.keys(metadata))
       setKey(k5, "metadata");
@@ -91662,13 +91662,13 @@ function transportSourceAndType(event) {
   return {};
 }
 function buildStandardEventContext(event, lambdaContext) {
-  const { source: source4, eventType } = transportSourceAndType(event);
+  const { source: source5, eventType } = transportSourceAndType(event);
   const traceFromEnv = process.env._X_AMZN_TRACE_ID;
   const traceId = typeof traceFromEnv === "string" && traceFromEnv.length > 0 ? traceFromEnv : void 0;
   return {
     correlationId: resolveCorrelationId(event, lambdaContext),
     awsRequestId: awsRequestIdFromInvocationContext(lambdaContext),
-    source: source4,
+    source: source5,
     eventType,
     traceId
   };
@@ -91698,8 +91698,8 @@ var ddbDocClient = import_lib_dynamodb.DynamoDBDocumentClient.from(ddbClient, {
 });
 
 // ../../libs/utils/src/repository/dynamodb-send.ts
-async function sendDoc(client, command5) {
-  return await client.send(command5);
+async function sendDoc(client2, command5) {
+  return await client2.send(command5);
 }
 
 // ../../libs/utils/src/helper/cors.helpers.ts
@@ -91816,12 +91816,12 @@ function resolveCorsOrigin(requestOrigin, allowedOrigins) {
   return null;
 }
 function buildCorsHeaders(event, options) {
-  const source4 = event === void 0 ? currentCorsEvent() : event;
-  if (!options?.force && isHttpApiV2Event(source4)) {
+  const source5 = event === void 0 ? currentCorsEvent() : event;
+  if (!options?.force && isHttpApiV2Event(source5)) {
     return {};
   }
   const decision = resolveCorsOrigin(
-    headerValue(source4, "origin"),
+    headerValue(source5, "origin"),
     configuredAllowedOrigins()
   );
   if (!decision) {
@@ -92751,10 +92751,10 @@ function cached(getter) {
 function nullish(input) {
   return input === null || input === void 0;
 }
-function cleanRegex(source4) {
-  const start = source4.startsWith("^") ? 1 : 0;
-  const end2 = source4.endsWith("$") ? source4.length - 1 : source4.length;
-  return source4.slice(start, end2);
+function cleanRegex(source5) {
+  const start = source5.startsWith("^") ? 1 : 0;
+  const end2 = source5.endsWith("$") ? source5.length - 1 : source5.length;
+  return source5.slice(start, end2);
 }
 function floatSafeRemainder(val, step) {
   const ratio = val / step;
@@ -93680,13 +93680,13 @@ function time3(args) {
   return new RegExp(`^${timeSource(args)}$`);
 }
 function datetime(args) {
-  const time6 = timeSource({ precision: args.precision });
+  const time8 = timeSource({ precision: args.precision });
   const opts = ["Z"];
   if (args.local)
     opts.push("");
   if (args.offset)
     opts.push(`([+-](?:[01]\\d|2[0-3]):[0-5]\\d)`);
-  const timeRegex = `${time6}(?:${opts.join("|")})`;
+  const timeRegex = `${time8}(?:${opts.join("|")})`;
   return new RegExp(`^${dateSource}T(?:${timeRegex})$`);
 }
 var string = (params) => {
@@ -96237,12 +96237,12 @@ var $ZodTemplateLiteral = /* @__PURE__ */ $constructor("$ZodTemplateLiteral", (i
       if (!part._zod.pattern) {
         throw new Error(`Invalid template literal part, no pattern found: ${[...part._zod.traits].shift()}`);
       }
-      const source4 = part._zod.pattern instanceof RegExp ? part._zod.pattern.source : part._zod.pattern;
-      if (!source4)
+      const source5 = part._zod.pattern instanceof RegExp ? part._zod.pattern.source : part._zod.pattern;
+      if (!source5)
         throw new Error(`Invalid template literal part: ${part._zod.traits}`);
-      const start = source4.startsWith("^") ? 1 : 0;
-      const end2 = source4.endsWith("$") ? source4.length - 1 : source4.length;
-      regexParts.push(source4.slice(start, end2));
+      const start = source5.startsWith("^") ? 1 : 0;
+      const end2 = source5.endsWith("$") ? source5.length - 1 : source5.length;
+      regexParts.push(source5.slice(start, end2));
     } else if (part === null || primitiveTypes.has(typeof part)) {
       regexParts.push(escapeRegex(`${part}`));
     } else {
@@ -104321,21 +104321,21 @@ var allProcessors = {
 };
 function toJSONSchema(input, params) {
   if ("_idmap" in input) {
-    const registry2 = input;
+    const registry3 = input;
     const ctx2 = initializeContext({ ...params, processors: allProcessors });
     const defs = {};
-    for (const entry of registry2._idmap.entries()) {
+    for (const entry of registry3._idmap.entries()) {
       const [_, schema] = entry;
       process2(schema, ctx2);
     }
     const schemas = {};
     const external = {
-      registry: registry2,
+      registry: registry3,
       uri: params?.uri,
       defs
     };
     ctx2.external = external;
-    for (const entry of registry2._idmap.entries()) {
+    for (const entry of registry3._idmap.entries()) {
       const [key, schema] = entry;
       extractDefs(ctx2, schema);
       schemas[key] = finalize(ctx2, schema);
@@ -106772,14 +106772,14 @@ var ERROR_TITLES = {
   UPSTREAM_ERROR: "Upstream service error"
 };
 async function handleError(error53, options = {}) {
-  const { correlationId, logger: logger6, skipLog } = options;
+  const { correlationId, logger: logger15, skipLog } = options;
   const resolved2 = toBaseError(error53);
   const statusCode = resolved2.statusCode ?? 500;
   const errorCode = resolved2.code ?? mapStatusToCode(statusCode);
   const rawDescription = resolved2.message ?? "Unexpected server error";
   const requestId = correlationId ?? "unknown";
-  if (logger6 && !skipLog) {
-    logger6.error({
+  if (logger15 && !skipLog) {
+    logger15.error({
       event: "lambda_error",
       requestId,
       statusCode,
@@ -106893,6 +106893,14 @@ var ConditionalWriteConflictError = class extends Error {
     this.failedTransactItemIndexes = options?.failedTransactItemIndexes;
   }
 };
+var BatchGetIncompleteError = class extends Error {
+  unprocessedKeyCount;
+  constructor(unprocessedKeyCount, attempts) {
+    super(`BatchGet left ${unprocessedKeyCount} keys unprocessed after ${attempts} attempts`);
+    this.name = "BatchGetIncompleteError";
+    this.unprocessedKeyCount = unprocessedKeyCount;
+  }
+};
 var ValidationError = class extends BaseError {
   constructor(message, details, options) {
     super(message, 400, "VALIDATION_ERROR", details, options);
@@ -106933,8 +106941,8 @@ var ForbiddenError = class extends BaseError {
 var import_lib_dynamodb2 = __toESM(require_dist_cjs24(), 1);
 
 // ../../libs/utils/src/configs/dynamodb-send.ts
-async function sendDoc2(client, command5) {
-  return await client.send(command5);
+async function sendDoc2(client2, command5) {
+  return await client2.send(command5);
 }
 
 // ../../libs/utils/src/repository/transact-write-errors.ts
@@ -107091,10 +107099,10 @@ var BaseRepository = class {
       ddbDocClient,
       new import_lib_dynamodb2.QueryCommand(params)
     );
-    this.logger.info({
+    this.logger.debug({
       event: "dynamodb_query_page_result",
-      items: result.Items?.[0],
-      lastEvaluatedKey: result.LastEvaluatedKey
+      itemCount: result.Items?.length ?? 0,
+      hasMore: result.LastEvaluatedKey !== void 0
     });
     return {
       items: result.Items || [],
@@ -107112,7 +107120,6 @@ var BaseRepository = class {
           ExclusiveStartKey: lastKey
         })
       );
-      console.log("result items length: ", result.Items?.length);
       if (result.Items) {
         items.push(...result.Items);
       }
@@ -107127,14 +107134,64 @@ var BaseRepository = class {
     });
     return items.length ? items[0] : null;
   }
-  async batchGet(params) {
-    const result = await sendDoc2(
+  /** Issues one BatchGetItem call; overridable so tests can inject throttling. */
+  async sendBatchGetRequest(requestItems) {
+    return sendDoc2(
       ddbDocClient,
-      new import_lib_dynamodb2.BatchGetCommand(params)
+      new import_lib_dynamodb2.BatchGetCommand({ RequestItems: requestItems })
     );
-    return result.Responses ? Object.values(result.Responses).flat() : [];
+  }
+  /**
+   * BatchGet that retries `UnprocessedKeys` with bounded, jittered exponential
+   * backoff and throws {@link BatchGetIncompleteError} rather than returning a
+   * partial result. Callers stay responsible for the 100-key request limit.
+   */
+  async batchGet(params) {
+    const items = [];
+    let pending = params.RequestItems;
+    for (let attempt = 1; ; attempt += 1) {
+      const result = await this.sendBatchGetRequest(pending);
+      for (const responses of Object.values(result.Responses ?? {})) {
+        items.push(...responses);
+      }
+      const unprocessed = result.UnprocessedKeys ?? {};
+      const remaining = Object.values(unprocessed).reduce(
+        (total, request) => total + (request?.Keys?.length ?? 0),
+        0
+      );
+      if (remaining === 0)
+        return items;
+      if (attempt >= BATCH_GET_MAX_ATTEMPTS) {
+        this.logger.error({
+          event: "dynamodb_batch_get_incomplete",
+          unprocessedKeys: remaining,
+          attempts: attempt
+        });
+        throw new BatchGetIncompleteError(remaining, attempt);
+      }
+      this.logger.warn({
+        event: "dynamodb_batch_get_retry",
+        unprocessedKeys: remaining,
+        attempt
+      });
+      await sleep3(batchGetBackoffMs(attempt));
+      pending = unprocessed;
+    }
   }
 };
+var BATCH_GET_MAX_ATTEMPTS = 6;
+var BATCH_GET_BASE_DELAY_MS = 25;
+var BATCH_GET_MAX_DELAY_MS = 800;
+function batchGetBackoffMs(attempt) {
+  const ceiling = Math.min(
+    BATCH_GET_BASE_DELAY_MS * 2 ** (attempt - 1),
+    BATCH_GET_MAX_DELAY_MS
+  );
+  return Math.floor(ceiling / 2 + Math.random() * (ceiling / 2));
+}
+function sleep3(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 // ../../libs/utils/src/domain/vehicle-type.ts
 var VEHICLE_TYPE = {
@@ -107349,19 +107406,19 @@ function merge4(...objs) {
     }
   };
   for (let i5 = 0, l3 = objs.length; i5 < l3; i5++) {
-    const source4 = objs[i5];
-    if (!source4 || isBuffer2(source4)) {
+    const source5 = objs[i5];
+    if (!source5 || isBuffer2(source5)) {
       continue;
     }
-    forEach(source4, assignValue);
-    if (typeof source4 !== "object" || isArray(source4)) {
+    forEach(source5, assignValue);
+    if (typeof source5 !== "object" || isArray(source5)) {
       continue;
     }
-    const symbols = Object.getOwnPropertySymbols(source4);
+    const symbols = Object.getOwnPropertySymbols(source5);
     for (let j5 = 0; j5 < symbols.length; j5++) {
       const symbol2 = symbols[j5];
-      if (propertyIsEnumerable.call(source4, symbol2)) {
-        assignValue(source4[symbol2], symbol2);
+      if (propertyIsEnumerable.call(source5, symbol2)) {
+        assignValue(source5[symbol2], symbol2);
       }
     }
   }
@@ -107542,26 +107599,26 @@ function isSpecCompliantForm(thing) {
 }
 var toJSONObject = (obj) => {
   const visited = /* @__PURE__ */ new WeakSet();
-  const visit = (source4) => {
-    if (isObject2(source4)) {
-      if (visited.has(source4)) {
+  const visit = (source5) => {
+    if (isObject2(source5)) {
+      if (visited.has(source5)) {
         return;
       }
-      if (isBuffer2(source4)) {
-        return source4;
+      if (isBuffer2(source5)) {
+        return source5;
       }
-      if (!("toJSON" in source4)) {
-        visited.add(source4);
-        const target = isArray(source4) ? [] : {};
-        forEach(source4, (value, key) => {
+      if (!("toJSON" in source5)) {
+        visited.add(source5);
+        const target = isArray(source5) ? [] : {};
+        forEach(source5, (value, key) => {
           const reducedValue = visit(value);
           !isUndefined(reducedValue) && (target[key] = reducedValue);
         });
-        visited.delete(source4);
+        visited.delete(source5);
         return target;
       }
     }
-    return source4;
+    return source5;
   };
   return visit(obj);
 };
@@ -107574,8 +107631,8 @@ var _setImmediate = ((setImmediateSupported, postMessageSupported) => {
   return postMessageSupported ? ((token, callbacks) => {
     _global.addEventListener(
       "message",
-      ({ source: source4, data }) => {
-        if (source4 === _global && data === token) {
+      ({ source: source5, data }) => {
+        if (source5 === _global && data === token) {
           callbacks.length && callbacks.shift()();
         }
       },
@@ -107987,11 +108044,11 @@ var AxiosHeaders_default = AxiosHeaders;
 
 // ../../node_modules/.pnpm/axios@1.18.1_supports-color@8.1.1/node_modules/axios/lib/core/AxiosError.js
 var REDACTED = "[REDACTED ****]";
-function hasOwnOrPrototypeToJSON(source4) {
-  if (utils_default.hasOwnProp(source4, "toJSON")) {
+function hasOwnOrPrototypeToJSON(source5) {
+  if (utils_default.hasOwnProp(source5, "toJSON")) {
     return true;
   }
-  let prototype2 = Object.getPrototypeOf(source4);
+  let prototype2 = Object.getPrototypeOf(source5);
   while (prototype2 && prototype2 !== Object.prototype) {
     if (utils_default.hasOwnProp(prototype2, "toJSON")) {
       return true;
@@ -108003,33 +108060,33 @@ function hasOwnOrPrototypeToJSON(source4) {
 function redactConfig(config3, redactKeys) {
   const lowerKeys = new Set(redactKeys.map((k5) => String(k5).toLowerCase()));
   const seen = [];
-  const visit = (source4) => {
-    if (source4 === null || typeof source4 !== "object")
-      return source4;
-    if (utils_default.isBuffer(source4))
-      return source4;
-    if (seen.indexOf(source4) !== -1)
+  const visit = (source5) => {
+    if (source5 === null || typeof source5 !== "object")
+      return source5;
+    if (utils_default.isBuffer(source5))
+      return source5;
+    if (seen.indexOf(source5) !== -1)
       return void 0;
-    if (source4 instanceof AxiosHeaders_default) {
-      source4 = source4.toJSON();
+    if (source5 instanceof AxiosHeaders_default) {
+      source5 = source5.toJSON();
     }
-    seen.push(source4);
+    seen.push(source5);
     let result;
-    if (utils_default.isArray(source4)) {
+    if (utils_default.isArray(source5)) {
       result = [];
-      source4.forEach((v, i5) => {
+      source5.forEach((v, i5) => {
         const reducedValue = visit(v);
         if (!utils_default.isUndefined(reducedValue)) {
           result[i5] = reducedValue;
         }
       });
     } else {
-      if (!utils_default.isPlainObject(source4) && hasOwnOrPrototypeToJSON(source4)) {
+      if (!utils_default.isPlainObject(source5) && hasOwnOrPrototypeToJSON(source5)) {
         seen.pop();
-        return source4;
+        return source5;
       }
       result = /* @__PURE__ */ Object.create(null);
-      for (const [key, value] of Object.entries(source4)) {
+      for (const [key, value] of Object.entries(source5)) {
         const reducedValue = lowerKeys.has(key.toLowerCase()) ? REDACTED : visit(value);
         if (!utils_default.isUndefined(reducedValue)) {
           result[key] = reducedValue;
@@ -108168,8 +108225,8 @@ function toFormData(obj, formData, options) {
       indexes: false
     },
     false,
-    function defined(option, source4) {
-      return !utils_default.isUndefined(source4[option]);
+    function defined(option, source5) {
+      return !utils_default.isUndefined(source5[option]);
     }
   );
   const metaTokens = options.metaTokens;
@@ -108923,8 +108980,8 @@ var AxiosTransformStream = class extends import_stream.default.Transform {
         samplesCount: 15
       },
       null,
-      (prop, source4) => {
-        return !utils_default.isUndefined(source4[prop]);
+      (prop, source5) => {
+        return !utils_default.isUndefined(source5[prop]);
       }
     );
     super({
@@ -110378,10 +110435,10 @@ var http_default = isHttpAdapterSupported && function httpAdapter(config3) {
       if (responseType === "stream") {
         if (maxContentLength > -1) {
           const limit = maxContentLength;
-          const source4 = responseStream;
+          const source5 = responseStream;
           async function* enforceMaxContentLength() {
             let totalResponseBytes = 0;
-            for await (const chunk of source4) {
+            for await (const chunk of source5) {
               totalResponseBytes += chunk.length;
               if (totalResponseBytes > limit) {
                 throw new AxiosError_default(
@@ -110659,15 +110716,15 @@ function mergeConfig(config1, config22) {
     writable: true,
     configurable: true
   });
-  function getMergedValue(target, source4, prop, caseless) {
-    if (utils_default.isPlainObject(target) && utils_default.isPlainObject(source4)) {
-      return utils_default.merge.call({ caseless }, target, source4);
-    } else if (utils_default.isPlainObject(source4)) {
-      return utils_default.merge({}, source4);
-    } else if (utils_default.isArray(source4)) {
-      return source4.slice();
+  function getMergedValue(target, source5, prop, caseless) {
+    if (utils_default.isPlainObject(target) && utils_default.isPlainObject(source5)) {
+      return utils_default.merge.call({ caseless }, target, source5);
+    } else if (utils_default.isPlainObject(source5)) {
+      return utils_default.merge({}, source5);
+    } else if (utils_default.isArray(source5)) {
+      return source5.slice();
     }
-    return source4;
+    return source5;
   }
   function mergeDeepProperties(a5, b5, prop, caseless) {
     if (!utils_default.isUndefined(b5)) {
@@ -112152,7 +112209,7 @@ var BASE_URLS = {
 };
 var createAxiosClient = (baseURL) => {
   const token = process.env.INTERNAL_SERVICE_TOKEN;
-  const client = axios_default.create({
+  const client2 = axios_default.create({
     baseURL,
     timeout: 1e4,
     headers: {
@@ -112161,7 +112218,7 @@ var createAxiosClient = (baseURL) => {
       Authorization: `Bearer ${token}`
     }
   });
-  client.interceptors.request.use(
+  client2.interceptors.request.use(
     (config3) => {
       const token2 = process.env.INTERNAL_SERVICE_TOKEN;
       if (token2 && config3.headers) {
@@ -112171,7 +112228,7 @@ var createAxiosClient = (baseURL) => {
     },
     (error53) => Promise.reject(error53)
   );
-  client.interceptors.response.use(
+  client2.interceptors.response.use(
     (response) => response,
     (error53) => {
       if (error53.response?.status === 401) {
@@ -112184,7 +112241,7 @@ var createAxiosClient = (baseURL) => {
       return Promise.reject(error53);
     }
   );
-  return client;
+  return client2;
 };
 var apiClients = {
   booking: createAxiosClient(BASE_URLS.booking)
@@ -112327,7 +112384,7 @@ var EntityIdGenerator = {
 };
 
 // ../../libs/middleware/src/lib/middlewareEngine.ts
-function runMiddlewares(middlewares, handler, options) {
+function runMiddlewares(middlewares, handler2, options) {
   return async (event, context) => {
     const { hooks } = options ?? {};
     let index = -1;
@@ -112336,7 +112393,7 @@ function runMiddlewares(middlewares, handler, options) {
       if (index < middlewares.length) {
         const middleware = middlewares[index];
         if (!middleware) {
-          return handler(event, context);
+          return handler2(event, context);
         }
         return middleware({
           event,
@@ -112344,7 +112401,7 @@ function runMiddlewares(middlewares, handler, options) {
           next: dispatch
         });
       }
-      return handler(event, context);
+      return handler2(event, context);
     };
     try {
       if (hooks?.onBefore) {
@@ -112419,12 +112476,12 @@ function httpApiErrorMiddleware() {
         const raw = event.__context;
         const correlationId = raw?.correlationId ?? "unknown";
         const awsRequestId = raw?.awsRequestId ?? "unknown-request-id";
-        const logger6 = createChildLogger(baseLogger4, {
+        const logger15 = createChildLogger(baseLogger4, {
           correlationId,
           awsRequestId
         });
         const appError = normalizePipelineError(error53);
-        logger6.error({
+        logger15.error({
           event: "http_pipeline_error",
           operation: raw?.operation,
           correlationId,
@@ -112435,7 +112492,7 @@ function httpApiErrorMiddleware() {
         });
         const response = await handleError(appError, {
           correlationId,
-          logger: logger6,
+          logger: logger15,
           event,
           skipLog: true
         });
@@ -113506,13 +113563,13 @@ function snapshotEventForTrace(value) {
     return { _error: "event_not_serializable_for_trace" };
   }
 }
-function tracerMiddleware(tracer, options) {
+function tracerMiddleware(tracer3, options) {
   return async (params) => {
     const { event, next } = params;
-    if (!tracer.isTracingEnabled()) {
+    if (!tracer3.isTracingEnabled()) {
       return next();
     }
-    const facadeSegment = tracer.getSegment();
+    const facadeSegment = tracer3.getSegment();
     if (facadeSegment === void 0) {
       return next();
     }
@@ -113522,40 +113579,40 @@ function tracerMiddleware(tracer, options) {
     const name = options?.subsegmentName ?? (typeof op3 === "string" && op3.length > 0 ? `## ${op3}` : `## ${process.env._HANDLER ?? "handler"}`);
     const handlerSubsegment = facadeSegment.addNewSubsegment(name);
     const lambdaFacade = facadeSegment;
-    tracer.setSegment(handlerSubsegment);
+    tracer3.setSegment(handlerSubsegment);
     try {
-      tracer.annotateColdStart();
-      tracer.addServiceNameAnnotation();
+      tracer3.annotateColdStart();
+      tracer3.addServiceNameAnnotation();
       const c5 = event.__context;
       const correlationId = typeof als.correlationId === "string" && als.correlationId.length > 0 ? als.correlationId : typeof c5?.correlationId === "string" ? c5.correlationId : void 0;
       if (typeof correlationId === "string" && correlationId.length > 0) {
-        tracer.putAnnotation("correlationId", correlationId);
+        tracer3.putAnnotation("correlationId", correlationId);
       }
       if (typeof op3 === "string" && op3.length > 0) {
-        tracer.putAnnotation("operation", op3);
+        tracer3.putAnnotation("operation", op3);
       }
-      tracer.putMetadata("event", snapshotEventForTrace(event), "event");
+      tracer3.putMetadata("event", snapshotEventForTrace(event), "event");
     } catch {
     }
     try {
       const result = await next();
-      if (tracer.isTracingEnabled() && options?.captureResponse === true) {
-        tracer.addResponseAsMetadata(result, process.env._HANDLER);
+      if (tracer3.isTracingEnabled() && options?.captureResponse === true) {
+        tracer3.addResponseAsMetadata(result, process.env._HANDLER);
       }
       return result;
     } catch (err2) {
-      if (tracer.isTracingEnabled()) {
-        tracer.addErrorAsMetadata(err2);
+      if (tracer3.isTracingEnabled()) {
+        tracer3.addErrorAsMetadata(err2);
       }
       throw err2;
     } finally {
-      if (tracer.isTracingEnabled()) {
+      if (tracer3.isTracingEnabled()) {
         try {
           handlerSubsegment.close();
         } catch (closeErr) {
           console.warn("Failed to close X-Ray subsegment; trace data may be incomplete.", closeErr);
         }
-        tracer.setSegment(lambdaFacade);
+        tracer3.setSegment(lambdaFacade);
       }
     }
   };
@@ -113718,13 +113775,13 @@ function requestParserMiddleware() {
 
 // ../../libs/middleware/src/lib/http-pipeline.ts
 function buildApiExecutionPipeline(options) {
-  const tracer = getTracerForService(getConfig().serviceName);
+  const tracer3 = getTracerForService(getConfig().serviceName);
   const stack = [
     httpApiErrorMiddleware(),
     contextMiddleware(),
     invocationContextMiddleware({ operation: options.operation }),
     loggerMiddleware3(),
-    tracerMiddleware(tracer, {
+    tracerMiddleware(tracer3, {
       captureResponse: false,
       operation: options.operation
     }),
@@ -113764,7 +113821,7 @@ function awsRequestIdFromLambdaContext(lambdaContext) {
   }
   return "unknown-request-id";
 }
-function withApiHandler(options, handler) {
+function withApiHandler(options, handler2) {
   const stack = buildApiExecutionPipeline({
     operation: options.operation,
     schema: options.schema
@@ -113774,14 +113831,14 @@ function withApiHandler(options, handler) {
     const std = pipelineEvent.__context;
     const correlationId = std?.correlationId ?? awsRequestIdFromLambdaContext(lambdaContext);
     const awsRequestId = std?.awsRequestId ?? awsRequestIdFromLambdaContext(lambdaContext);
-    const logger6 = createChildLogger(baseLogger5, {
+    const logger15 = createChildLogger(baseLogger5, {
       correlationId,
       awsRequestId
     });
     const req = buildRequestContext2(event);
     const ctxFields = {
       ...req.context,
-      logger: logger6,
+      logger: logger15,
       correlationId,
       awsRequestId,
       traceId: std?.traceId,
@@ -113798,7 +113855,7 @@ function withApiHandler(options, handler) {
       ...req.context
     });
     const handleHandler = async (req2) => {
-      return await handler(req2);
+      return await handler2(req2);
     };
     const result = await handleHandler(req);
     const correlationIdFromContext = req.context.correlationId ?? "unknown";
@@ -113863,7 +113920,21 @@ var env4 = {
    * Vendor Service Lambda that returns capacity commitment facts for sales-control enablement.
    * Empty fails closed when enabling customer sales against linked commitments.
    */
-  VENDOR_CAPACITY_COMMITMENT_FUNCTION: process.env.VENDOR_CAPACITY_COMMITMENT_FUNCTION || ""
+  VENDOR_CAPACITY_COMMITMENT_FUNCTION: process.env.VENDOR_CAPACITY_COMMITMENT_FUNCTION || "",
+  /**
+   * Availability Lambda that returns advisory package availability (Phase 5).
+   * Empty, or any failure, reports availability as unknown; listing still works.
+   */
+  PACKAGE_AVAILABILITY_FUNCTION: process.env.PACKAGE_AVAILABILITY_FUNCTION || "",
+  PACKAGE_AVAILABILITY_TIMEOUT_MS: process.env.PACKAGE_AVAILABILITY_TIMEOUT_MS || "2500",
+  /** off | shadow | diagnostic | authoritative; resolved by resolvePackageAvailabilityMode. */
+  PACKAGE_AVAILABILITY_MODE: process.env.PACKAGE_AVAILABILITY_MODE || "off",
+  /**
+   * include (deprecated default) | omit. Customer package reads stop exposing
+   * vendorId/fulfilmentVendorIds once clients no longer depend on them.
+   */
+  CUSTOMER_PACKAGE_VENDOR_FIELDS: process.env.CUSTOMER_PACKAGE_VENDOR_FIELDS || "include",
+  STAGE: process.env.STAGE || process.env.AWS_STAGE || ""
 };
 
 // src/repositories/query-count.ts
@@ -114808,10 +114879,10 @@ function values(value) {
 }
 function access(request) {
   const auth = request.context.authContext;
-  const source4 = auth && (auth.identityId || auth.userId || values(auth.roles).length) ? auth : request.context.userContext;
-  const roles = values(source4?.roles);
+  const source5 = auth && (auth.identityId || auth.userId || values(auth.roles).length) ? auth : request.context.userContext;
+  const roles = values(source5?.roles);
   return {
-    authenticated: Boolean(source4?.identityId || source4?.userId || roles.length),
+    authenticated: Boolean(source5?.identityId || source5?.userId || roles.length),
     roles
   };
 }
@@ -115038,6 +115109,1304 @@ function normalize(input) {
   return input;
 }
 
+// ../../libs/event-platform/src/governance/event-registry.ts
+var registry2 = /* @__PURE__ */ new Map();
+function registerEventDefinition(definition) {
+  registry2.set(definition.eventType, definition);
+}
+
+// ../../libs/event-platform/src/core/realtime/realtime-invocation-collector.ts
+var import_node_async_hooks2 = require("node:async_hooks");
+var storage = new import_node_async_hooks2.AsyncLocalStorage();
+
+// ../../libs/event-platform/src/core/realtime/services/realtime-event.service.ts
+var logger6 = createLogger();
+
+// ../../libs/event-platform/src/runtime/middleware-compose.ts
+var logger7 = createLogger();
+
+// ../../libs/event-platform/src/infra/dynamodb-idempotency-store.ts
+var import_client_dynamodb2 = __toESM(require_dist_cjs22());
+var client = new import_client_dynamodb2.DynamoDBClient({});
+var TTL_SECONDS = 24 * 60 * 60;
+var LOCK_TIMEOUT_MS = 5 * 60 * 1e3;
+
+// ../../libs/event-platform/src/core/schema/define-event.ts
+function defineEvent(schema, meta3) {
+  return Object.assign(schema, { __meta: meta3 });
+}
+
+// ../../libs/event-platform/src/core/realtime/schemas/realtime-aggregate.event.ts
+var RealtimeRecipientSchema = external_exports.object({
+  userId: external_exports.string(),
+  organizationId: external_exports.string().optional()
+});
+var RealtimeMessageSchema = external_exports.object({
+  channel: external_exports.string(),
+  eventType: external_exports.string(),
+  payload: external_exports.record(external_exports.string(), external_exports.unknown()),
+  recipientIds: external_exports.array(external_exports.string())
+});
+var RealtimeAggregatePayloadSchema = external_exports.object({
+  recipients: external_exports.array(RealtimeRecipientSchema),
+  message: RealtimeMessageSchema,
+  metadata: external_exports.object({
+    correlationId: external_exports.string(),
+    eventId: external_exports.string(),
+    eventType: external_exports.string(),
+    eventVersion: external_exports.string(),
+    timestamp: external_exports.string(),
+    traceId: external_exports.string().optional()
+  })
+});
+var RealtimeAggregateEventSchema = defineEvent(RealtimeAggregatePayloadSchema, {
+  eventType: "realtime.aggregate",
+  eventVersion: "1.0.0",
+  source: "event-platform",
+  transport: "sqs"
+});
+
+// ../../libs/event-platform/src/core/realtime/infra/dynamodb-connection-store.ts
+var logger8 = createLogger({ service: "dynamodb-connection-store" });
+var DEFAULT_TTL_SECONDS = 24 * 60 * 60;
+
+// ../../libs/event-platform/src/core/realtime/services/dynamodb-connection-resolver.service.ts
+var logger9 = createLogger({ service: "dynamodb-connection-resolver" });
+
+// ../../libs/event-platform/src/core/realtime/services/api-gateway-socket.service.ts
+var logger10 = createLogger();
+var tracer = getTracerForService("event-platform-realtime");
+
+// ../../libs/event-platform/src/core/realtime/publishers/socket-realtime-publisher.service.ts
+var logger11 = createLogger();
+var tracer2 = getTracerForService("event-platform-realtime");
+
+// ../../libs/event-platform/src/handlers/websocket-connection.handler.ts
+var logger12 = createLogger({ service: "websocket-connection-handler" });
+
+// ../../libs/event-platform/src/core/realtime/services/realtime-aggregation.service.ts
+var logger13 = createLogger();
+
+// ../../libs/event-platform/src/core/realtime/consumers/realtime-aggregation-record-context.ts
+var import_node_async_hooks3 = require("node:async_hooks");
+var storage2 = new import_node_async_hooks3.AsyncLocalStorage();
+
+// ../../libs/event-platform/src/core/contracts/vendor-onboarding.events.ts
+var VENDOR_ONBOARDING_EVENT_TYPE = "VendorOnboarding.Submitted";
+var VENDOR_ONBOARDING_EVENT_VERSION = "1.0.0";
+var VENDOR_ONBOARDING_EVENT_SOURCE = "vendor-service";
+var VendorOnboardingSubmittedPayloadSchema = external_exports.object({
+  applicationId: external_exports.string().min(1),
+  vendorId: external_exports.string().min(1),
+  ownerUserId: external_exports.string().min(1),
+  email: external_exports.string().email(),
+  onboardingStatus: external_exports.literal("PENDING_REVIEW"),
+  businessName: external_exports.string().min(1).optional()
+});
+var VendorOnboardingSubmittedEvent = defineEvent(
+  VendorOnboardingSubmittedPayloadSchema,
+  {
+    eventType: VENDOR_ONBOARDING_EVENT_TYPE,
+    eventVersion: VENDOR_ONBOARDING_EVENT_VERSION,
+    source: VENDOR_ONBOARDING_EVENT_SOURCE,
+    transport: "eventbridge"
+  }
+);
+registerEventDefinition({
+  eventType: VENDOR_ONBOARDING_EVENT_TYPE,
+  eventVersion: VENDOR_ONBOARDING_EVENT_VERSION,
+  source: VENDOR_ONBOARDING_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/vendor-discovery.events.ts
+var VENDOR_DISCOVERY_CHANGED_EVENT_TYPE = "VendorDiscoveryChanged";
+var VENDOR_DISCOVERY_CHANGED_EVENT_VERSION = "1.0.0";
+var VENDOR_DISCOVERY_CHANGED_EVENT_SOURCE = "vendor-service";
+var VENDOR_DISCOVERY_SUBJECTS = [
+  "branch",
+  "coverage",
+  "pricing",
+  "operations",
+  "community"
+];
+var VendorDiscoveryChangedPayloadSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  updatedAt: external_exports.string().min(1),
+  subject: external_exports.enum(VENDOR_DISCOVERY_SUBJECTS),
+  communityId: external_exports.string().min(1).optional()
+}).strict().superRefine((value, context) => {
+  if (value.subject === "community" && !value.communityId) {
+    context.addIssue({
+      code: external_exports.ZodIssueCode.custom,
+      path: ["communityId"],
+      message: "communityId is required when subject is community"
+    });
+  }
+});
+var VendorDiscoveryChangedEvent = defineEvent(VendorDiscoveryChangedPayloadSchema, {
+  eventType: VENDOR_DISCOVERY_CHANGED_EVENT_TYPE,
+  eventVersion: VENDOR_DISCOVERY_CHANGED_EVENT_VERSION,
+  source: VENDOR_DISCOVERY_CHANGED_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: VENDOR_DISCOVERY_CHANGED_EVENT_TYPE,
+  eventVersion: VENDOR_DISCOVERY_CHANGED_EVENT_VERSION,
+  source: VENDOR_DISCOVERY_CHANGED_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/vendor-lifecycle.events.ts
+var VENDOR_APPROVED_EVENT_TYPE = "VendorApproved";
+var VENDOR_REJECTED_EVENT_TYPE = "VendorRejected";
+var VENDOR_SUSPENDED_EVENT_TYPE = "VendorSuspended";
+var VENDOR_LIFECYCLE_EVENT_VERSION = "1.0.0";
+var VENDOR_LIFECYCLE_EVENT_SOURCE = "vendor-service";
+function lifecyclePayloadSchema() {
+  return external_exports.object({
+    vendorId: external_exports.string().min(1),
+    previousStatus: external_exports.string().min(1),
+    newStatus: external_exports.string().min(1),
+    actorUserId: external_exports.string().min(1),
+    reason: external_exports.string().min(1).optional(),
+    reviewedAt: external_exports.string().datetime(),
+    onboardingStatus: external_exports.string().min(1),
+    /** Application user id of the vendor owner. Not a Cognito username. */
+    ownerUserId: external_exports.string().min(1).optional()
+  }).strict();
+}
+var VendorLifecyclePayloadSchema = lifecyclePayloadSchema();
+var VendorApprovedEvent = defineEvent(lifecyclePayloadSchema(), {
+  eventType: VENDOR_APPROVED_EVENT_TYPE,
+  eventVersion: VENDOR_LIFECYCLE_EVENT_VERSION,
+  source: VENDOR_LIFECYCLE_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+var VendorRejectedEvent = defineEvent(lifecyclePayloadSchema(), {
+  eventType: VENDOR_REJECTED_EVENT_TYPE,
+  eventVersion: VENDOR_LIFECYCLE_EVENT_VERSION,
+  source: VENDOR_LIFECYCLE_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+var VendorSuspendedEvent = defineEvent(lifecyclePayloadSchema(), {
+  eventType: VENDOR_SUSPENDED_EVENT_TYPE,
+  eventVersion: VENDOR_LIFECYCLE_EVENT_VERSION,
+  source: VENDOR_LIFECYCLE_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: VENDOR_APPROVED_EVENT_TYPE,
+  eventVersion: VENDOR_LIFECYCLE_EVENT_VERSION,
+  source: VENDOR_LIFECYCLE_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+registerEventDefinition({
+  eventType: VENDOR_REJECTED_EVENT_TYPE,
+  eventVersion: VENDOR_LIFECYCLE_EVENT_VERSION,
+  source: VENDOR_LIFECYCLE_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+registerEventDefinition({
+  eventType: VENDOR_SUSPENDED_EVENT_TYPE,
+  eventVersion: VENDOR_LIFECYCLE_EVENT_VERSION,
+  source: VENDOR_LIFECYCLE_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/vendor-capacity-commitment.events.ts
+var VENDOR_COMMITMENT_ACTIVATED_EVENT_TYPE = "VendorCommitmentActivated";
+var VENDOR_COMMITMENT_UPDATED_EVENT_TYPE = "VendorCommitmentUpdated";
+var VENDOR_COMMITMENT_CANCELLED_EVENT_TYPE = "VendorCommitmentCancelled";
+var VENDOR_COMMITMENT_EVENT_VERSION = "1.0.0";
+var VENDOR_COMMITMENT_EVENT_SOURCE = "vendor-service";
+var dayOfWeek = external_exports.enum([
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
+  "SUNDAY"
+]);
+var date7 = external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var time6 = external_exports.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+var interval = external_exports.object({ startTime: time6, endTime: time6 }).strict();
+var VendorCommitmentSupplySchema = external_exports.object({
+  commitmentId: external_exports.string().min(1),
+  commitmentVersion: external_exports.number().int().min(1),
+  schemaVersion: external_exports.literal(2),
+  vendorId: external_exports.string().min(1),
+  communityId: external_exports.string().min(1),
+  proposalId: external_exports.string().min(1),
+  capacityPoolId: external_exports.string().min(1),
+  status: external_exports.string().min(1),
+  salesBlocked: external_exports.boolean(),
+  capacityUnit: external_exports.literal("crewMinutes"),
+  timezone: external_exports.string().min(1),
+  effectiveFrom: date7,
+  effectiveTo: date7,
+  crewIds: external_exports.array(external_exports.string().min(1)).min(1),
+  workingDays: external_exports.array(dayOfWeek).min(1),
+  workingIntervals: external_exports.array(interval).min(1),
+  breakIntervals: external_exports.array(interval),
+  crewSchedules: external_exports.array(
+    external_exports.object({
+      crewId: external_exports.string().min(1),
+      workingDays: external_exports.array(dayOfWeek).optional(),
+      workingIntervals: external_exports.array(interval).optional(),
+      breakIntervals: external_exports.array(interval).optional()
+    }).strict()
+  ),
+  exceptions: external_exports.array(
+    external_exports.object({
+      date: date7,
+      workingIntervals: external_exports.array(interval),
+      breakIntervals: external_exports.array(interval).optional(),
+      crewIds: external_exports.array(external_exports.string().min(1)).optional(),
+      note: external_exports.string().optional()
+    }).strict()
+  ),
+  primaryOfferingId: external_exports.string().min(1),
+  supportedOfferingIds: external_exports.array(external_exports.string().min(1)).min(1),
+  operationalBufferPercent: external_exports.number().int().min(0).max(100),
+  capacitySummary: external_exports.object({
+    capacityUnit: external_exports.literal("crewMinutes"),
+    crewCount: external_exports.number().int().min(1),
+    /** Only working weekdays are present. */
+    productiveCrewMinutesByDay: external_exports.partialRecord(dayOfWeek, external_exports.number().int().min(0)),
+    peakDailyProductiveCrewMinutes: external_exports.number().int().min(0),
+    totalProductiveCrewMinutes: external_exports.number().int().min(0),
+    serviceDayCount: external_exports.number().int().min(0),
+    operationalBufferPercent: external_exports.number().int().min(0).max(100),
+    advisorySellableCrewMinutes: external_exports.number().int().min(0)
+  }).strict(),
+  legacy: external_exports.object({
+    quantity: external_exports.number().int().min(0),
+    dailyWindow: interval,
+    daysOfWeek: external_exports.array(dayOfWeek)
+  }).strict()
+}).strict();
+var VendorCommitmentEventPayloadSchema = VendorCommitmentSupplySchema.extend({
+  previousCommitmentVersion: external_exports.number().int().min(1).nullable(),
+  changeKinds: external_exports.array(external_exports.string().min(1)),
+  changeRequestId: external_exports.string().min(1).optional(),
+  actorId: external_exports.string().min(1),
+  occurredAt: external_exports.string().datetime()
+}).strict();
+var VendorCommitmentActivatedEvent = defineEvent(VendorCommitmentEventPayloadSchema.clone(), {
+  eventType: VENDOR_COMMITMENT_ACTIVATED_EVENT_TYPE,
+  eventVersion: VENDOR_COMMITMENT_EVENT_VERSION,
+  source: VENDOR_COMMITMENT_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+var VendorCommitmentUpdatedEvent = defineEvent(VendorCommitmentEventPayloadSchema.clone(), {
+  eventType: VENDOR_COMMITMENT_UPDATED_EVENT_TYPE,
+  eventVersion: VENDOR_COMMITMENT_EVENT_VERSION,
+  source: VENDOR_COMMITMENT_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+var VendorCommitmentCancelledEvent = defineEvent(VendorCommitmentEventPayloadSchema.clone(), {
+  eventType: VENDOR_COMMITMENT_CANCELLED_EVENT_TYPE,
+  eventVersion: VENDOR_COMMITMENT_EVENT_VERSION,
+  source: VENDOR_COMMITMENT_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+var VENDOR_COMMITMENT_EVENTS = {
+  [VENDOR_COMMITMENT_ACTIVATED_EVENT_TYPE]: VendorCommitmentActivatedEvent,
+  [VENDOR_COMMITMENT_UPDATED_EVENT_TYPE]: VendorCommitmentUpdatedEvent,
+  [VENDOR_COMMITMENT_CANCELLED_EVENT_TYPE]: VendorCommitmentCancelledEvent
+};
+for (const eventType of Object.keys(VENDOR_COMMITMENT_EVENTS)) {
+  registerEventDefinition({
+    eventType,
+    eventVersion: VENDOR_COMMITMENT_EVENT_VERSION,
+    source: VENDOR_COMMITMENT_EVENT_SOURCE,
+    transport: "eventbridge",
+    classification: "domain",
+    ownerTeam: "vendor",
+    compatibility: "strict"
+  });
+}
+
+// ../../libs/event-platform/src/core/contracts/vendor-email-verification.events.ts
+var VENDOR_EMAIL_VERIFICATION_EVENT_TYPE = "VendorEmailVerification.Requested";
+var VENDOR_EMAIL_VERIFICATION_EVENT_VERSION = "1.0.0";
+var VENDOR_EMAIL_VERIFICATION_EVENT_SOURCE = "vendor-service";
+var VENDOR_EMAIL_VERIFIED_EVENT_TYPE = "Vendor.EmailVerified";
+var VENDOR_EMAIL_VERIFIED_EVENT_VERSION = "1.0.0";
+var VENDOR_EMAIL_VERIFIED_EVENT_SOURCE = "vendor-service";
+var VendorEmailVerificationRequestedPayloadSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  verificationRequestId: external_exports.string().min(1),
+  intent: external_exports.literal("VENDOR_EMAIL_VERIFICATION"),
+  ownerUserId: external_exports.string().min(1),
+  email: external_exports.string().email(),
+  /** Display name of the person who owns the vendor account. */
+  ownerName: external_exports.string().min(1),
+  /** Authoritative name stored on the Vendor profile. */
+  businessName: external_exports.string().min(1),
+  /** Opaque, single-use bearer token. Never log this value. */
+  verificationToken: external_exports.string().min(1),
+  expiryMinutes: external_exports.number().int().positive(),
+  vendorStatus: external_exports.literal("PENDING_VERIFICATION"),
+  applicationId: external_exports.string().min(1).optional()
+}).strict();
+var VendorEmailVerificationRequestedEvent = defineEvent(
+  VendorEmailVerificationRequestedPayloadSchema,
+  {
+    eventType: VENDOR_EMAIL_VERIFICATION_EVENT_TYPE,
+    eventVersion: VENDOR_EMAIL_VERIFICATION_EVENT_VERSION,
+    source: VENDOR_EMAIL_VERIFICATION_EVENT_SOURCE,
+    transport: "eventbridge"
+  }
+);
+var VendorEmailVerifiedPayloadSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  userId: external_exports.string().min(1),
+  /** Identity is optional while older vendor profiles are backfilled. */
+  identityId: external_exports.string().min(1).optional(),
+  emailVerified: external_exports.literal(true)
+}).strict();
+var VendorEmailVerifiedEvent = defineEvent(
+  VendorEmailVerifiedPayloadSchema,
+  {
+    eventType: VENDOR_EMAIL_VERIFIED_EVENT_TYPE,
+    eventVersion: VENDOR_EMAIL_VERIFIED_EVENT_VERSION,
+    source: VENDOR_EMAIL_VERIFIED_EVENT_SOURCE,
+    transport: "eventbridge"
+  }
+);
+registerEventDefinition({
+  eventType: VENDOR_EMAIL_VERIFICATION_EVENT_TYPE,
+  eventVersion: VENDOR_EMAIL_VERIFICATION_EVENT_VERSION,
+  source: VENDOR_EMAIL_VERIFICATION_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+registerEventDefinition({
+  eventType: VENDOR_EMAIL_VERIFIED_EVENT_TYPE,
+  eventVersion: VENDOR_EMAIL_VERIFIED_EVENT_VERSION,
+  source: VENDOR_EMAIL_VERIFIED_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/vendor-account-provisioning.events.ts
+var VENDOR_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE = "Vendor.AccountProvisioningRequested";
+var VENDOR_ACCOUNT_PROVISIONED_EVENT_TYPE = "Vendor.AccountProvisioned";
+var VENDOR_ACCOUNT_PROVISIONING_EVENT_VERSION = "1.0.0";
+var VENDOR_ACCOUNT_PROVISIONING_EVENT_SOURCE = "vendor-service";
+var VendorAccountProvisioningRequestedPayloadSchema = external_exports.object({
+  // Keep the supplied identifier verbatim: it is the Vendor service's
+  // durable primary key, not an Identity-generated identifier.  Rejecting
+  // whitespace-only values prevents an unlinked VENDOR mapping from being
+  // created before any provisioning side effects begin.
+  vendorId: external_exports.string().refine((value) => value.trim().length > 0, {
+    message: "vendorId is required"
+  }),
+  loginPhoneNumber: external_exports.string().min(1),
+  displayName: external_exports.string().min(1),
+  email: external_exports.string().email().optional()
+}).strict();
+var VendorAccountProvisionedPayloadSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  identityId: external_exports.string().min(1),
+  userId: external_exports.string().min(1),
+  status: external_exports.literal("COMPLETED")
+}).strict();
+var VendorAccountProvisioningRequestedEvent = defineEvent(VendorAccountProvisioningRequestedPayloadSchema, {
+  eventType: VENDOR_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE,
+  eventVersion: VENDOR_ACCOUNT_PROVISIONING_EVENT_VERSION,
+  source: VENDOR_ACCOUNT_PROVISIONING_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+var VendorAccountProvisionedEvent = defineEvent(VendorAccountProvisionedPayloadSchema, {
+  eventType: VENDOR_ACCOUNT_PROVISIONED_EVENT_TYPE,
+  eventVersion: VENDOR_ACCOUNT_PROVISIONING_EVENT_VERSION,
+  source: "identity-service",
+  transport: "eventbridge"
+});
+for (const [eventType, source5, ownerTeam] of [[VENDOR_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE, "vendor-service", "vendor"], [VENDOR_ACCOUNT_PROVISIONED_EVENT_TYPE, "identity-service", "identity"]])
+  registerEventDefinition({ eventType, eventVersion: VENDOR_ACCOUNT_PROVISIONING_EVENT_VERSION, source: source5, transport: "eventbridge", classification: "domain", ownerTeam, compatibility: "strict" });
+
+// ../../libs/event-platform/src/core/contracts/staff-account-provisioning.events.ts
+var STAFF_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE = "Staff.AccountProvisioningRequested";
+var STAFF_ACCOUNT_PROVISIONED_EVENT_TYPE = "Staff.AccountProvisioned";
+var STAFF_ACCOUNT_PROVISIONING_EVENT_VERSION = "1.0.0";
+var StaffAccountProvisioningRequestedPayloadSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  staffId: external_exports.string().min(1),
+  phoneNumber: external_exports.string().min(1),
+  displayName: external_exports.string().min(1)
+}).strict();
+var StaffAccountProvisionedPayloadSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  staffId: external_exports.string().min(1),
+  identityId: external_exports.string().min(1),
+  userId: external_exports.string().min(1),
+  status: external_exports.literal("COMPLETED")
+}).strict();
+var StaffAccountProvisioningRequestedEvent = defineEvent(StaffAccountProvisioningRequestedPayloadSchema, { eventType: STAFF_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE, eventVersion: STAFF_ACCOUNT_PROVISIONING_EVENT_VERSION, source: "vendor-service", transport: "eventbridge" });
+var StaffAccountProvisionedEvent = defineEvent(StaffAccountProvisionedPayloadSchema, { eventType: STAFF_ACCOUNT_PROVISIONED_EVENT_TYPE, eventVersion: STAFF_ACCOUNT_PROVISIONING_EVENT_VERSION, source: "identity-service", transport: "eventbridge" });
+for (const [eventType, source5, ownerTeam] of [[STAFF_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE, "vendor-service", "vendor"], [STAFF_ACCOUNT_PROVISIONED_EVENT_TYPE, "identity-service", "identity"]])
+  registerEventDefinition({ eventType, eventVersion: STAFF_ACCOUNT_PROVISIONING_EVENT_VERSION, source: source5, transport: "eventbridge", classification: "domain", ownerTeam, compatibility: "strict" });
+
+// ../../libs/event-platform/src/core/contracts/email-notification.events.ts
+var EMAIL_NOTIFICATION_EVENT_TYPE = "Email.NotificationRequested";
+var EMAIL_NOTIFICATION_EVENT_VERSION = "1.0.0";
+var EMAIL_NOTIFICATION_EVENT_SOURCE = "email-service";
+var EMAIL_NOTIFICATION_CHANNEL = "email";
+var parameterValueSchema = external_exports.union([external_exports.string(), external_exports.number(), external_exports.boolean()]);
+var EmailNotificationRequestedPayloadSchema = external_exports.object({
+  channel: external_exports.preprocess(
+    (value) => typeof value === "string" ? value.toLowerCase() : value,
+    external_exports.literal(EMAIL_NOTIFICATION_CHANNEL)
+  ),
+  templateName: external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
+  locale: external_exports.string().regex(/^[a-z]{2}(-[A-Z]{2})?$/).optional(),
+  templateVersion: external_exports.string().min(1).max(32).optional(),
+  notificationId: external_exports.string().min(1).max(128).optional(),
+  recipient: external_exports.object({
+    email: external_exports.string().email(),
+    name: external_exports.string().min(1).max(200).optional()
+  }).strict(),
+  parameters: external_exports.record(
+    external_exports.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/),
+    parameterValueSchema
+  ),
+  cc: external_exports.array(external_exports.string().email()).max(50).optional(),
+  bcc: external_exports.array(external_exports.string().email()).max(50).optional()
+}).strict();
+var EmailNotificationRequestedEvent = defineEvent(
+  EmailNotificationRequestedPayloadSchema,
+  {
+    eventType: EMAIL_NOTIFICATION_EVENT_TYPE,
+    eventVersion: EMAIL_NOTIFICATION_EVENT_VERSION,
+    source: EMAIL_NOTIFICATION_EVENT_SOURCE,
+    transport: "eventbridge"
+  }
+);
+registerEventDefinition({
+  eventType: EMAIL_NOTIFICATION_EVENT_TYPE,
+  eventVersion: EMAIL_NOTIFICATION_EVENT_VERSION,
+  source: EMAIL_NOTIFICATION_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "notification",
+  ownerTeam: "email",
+  compatibility: "backward"
+});
+
+// ../../libs/event-platform/src/core/contracts/booking.events.ts
+var BOOKING_CONFIRMED_EVENT_TYPE = "Booking.Confirmed";
+var BOOKING_CONFIRMED_EVENT_VERSION = "1.0.0";
+var BOOKING_CONFIRMED_EVENT_SOURCE = "booking-service";
+var BookingConfirmedPayloadSchema = external_exports.object({
+  bookingId: external_exports.string().min(1),
+  customerId: external_exports.string().min(1),
+  vendorId: external_exports.string().min(1),
+  customerEmail: external_exports.string().email(),
+  bookingDate: external_exports.string().min(1),
+  slotId: external_exports.string().min(1),
+  bookingStatus: external_exports.literal("confirmed"),
+  totalAmount: external_exports.number().optional(),
+  customerName: external_exports.string().min(1).optional(),
+  vendorName: external_exports.string().min(1).optional()
+}).strict();
+var BookingConfirmedEvent = defineEvent(BookingConfirmedPayloadSchema, {
+  eventType: BOOKING_CONFIRMED_EVENT_TYPE,
+  eventVersion: BOOKING_CONFIRMED_EVENT_VERSION,
+  source: BOOKING_CONFIRMED_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: BOOKING_CONFIRMED_EVENT_TYPE,
+  eventVersion: BOOKING_CONFIRMED_EVENT_VERSION,
+  source: BOOKING_CONFIRMED_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "booking",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/customer-plan.events.ts
+var CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE = "CustomerPlan.Activated";
+var CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION = "1.0.0";
+var CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE = "booking-service";
+var CustomerPlanActivatedPayloadSchema = external_exports.object({
+  planId: external_exports.string().min(1),
+  customerId: external_exports.string().min(1),
+  vendorId: external_exports.string().min(1),
+  offeringId: external_exports.string().min(1),
+  communityId: external_exports.string().min(1).optional(),
+  capacityEngine: external_exports.enum(["legacy", "v2"]),
+  checkoutAttemptId: external_exports.string().min(1),
+  reservationId: external_exports.string().min(1).optional(),
+  manifestId: external_exports.string().min(1).optional(),
+  paidBillingCycles: external_exports.array(external_exports.number().int().positive()),
+  visitCount: external_exports.number().int().nonnegative(),
+  activatedAt: external_exports.string().min(1)
+}).strict();
+var CustomerPlanActivatedEvent = defineEvent(CustomerPlanActivatedPayloadSchema, {
+  eventType: CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  eventVersion: CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  source: CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  eventVersion: CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  source: CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "booking",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/package-availability.contract.ts
+var PACKAGE_AVAILABILITY_STATUS = {
+  AVAILABLE: "available",
+  LIMITED: "limited",
+  SOLD_OUT: "soldOut",
+  NOT_SUPPORTED: "notSupported",
+  HORIZON_INSUFFICIENT: "horizonInsufficient",
+  SALES_BLOCKED: "salesBlocked",
+  INVENTORY_NOT_READY: "inventoryNotReady",
+  INVENTORY_STALE: "inventoryStale",
+  SUPPLY_CONFLICT: "supplyConflict",
+  UNKNOWN: "unknown"
+};
+var SUBSCRIPTION_COUNT_CLASSIFICATION = {
+  EXACT: "exact",
+  FEASIBLE_LOWER_BOUND: "feasibleLowerBound",
+  CAPPED: "capped",
+  UNKNOWN: "unknown"
+};
+var PACKAGE_AVAILABILITY_LIMITS = {
+  MAX_PROFILES_PER_REQUEST: 25,
+  MAX_SERVICES_PER_PROFILE: 10
+};
+
+// ../../libs/event-platform/src/core/contracts/booking-readiness-fact.events.ts
+var BOOKING_READINESS_FACT_EVENT_TYPE = "BookingReadinessFact.Updated";
+var BOOKING_READINESS_FACT_EVENT_VERSION = "1.0.0";
+var BOOKING_READINESS_FACT_EVENT_SOURCE = "vendor-service";
+var BOOKING_READINESS_FACT_SOURCES = {
+  VENDOR: "vendor-service",
+  CATALOG: "service-catalog-service",
+  AVAILABILITY: "availability-service"
+};
+var BOOKING_READINESS_FACT_NAMES = {
+  VENDOR: "vendor",
+  SERVICES: "services",
+  VISIT_SCHEDULES: "visitSchedules"
+};
+var BOOKING_READINESS_TRANSITIONS = {
+  CREATED: "created",
+  UPDATED: "updated",
+  DELETED: "deleted",
+  ENABLED: "enabled",
+  DISABLED: "disabled",
+  APPROVED: "approved",
+  REJECTED: "rejected",
+  SUSPENDED: "suspended"
+};
+var sourceSchema = external_exports.enum([
+  BOOKING_READINESS_FACT_SOURCES.VENDOR,
+  BOOKING_READINESS_FACT_SOURCES.CATALOG,
+  BOOKING_READINESS_FACT_SOURCES.AVAILABILITY
+]);
+var transitionSchema = external_exports.enum([
+  BOOKING_READINESS_TRANSITIONS.CREATED,
+  BOOKING_READINESS_TRANSITIONS.UPDATED,
+  BOOKING_READINESS_TRANSITIONS.DELETED,
+  BOOKING_READINESS_TRANSITIONS.ENABLED,
+  BOOKING_READINESS_TRANSITIONS.DISABLED,
+  BOOKING_READINESS_TRANSITIONS.APPROVED,
+  BOOKING_READINESS_TRANSITIONS.REJECTED,
+  BOOKING_READINESS_TRANSITIONS.SUSPENDED
+]);
+var occurredAtSchema = external_exports.string().regex(
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/,
+  "occurredAt must be a UTC timestamp"
+);
+var VendorReadinessDetailSchema = external_exports.object({
+  fact: external_exports.literal(BOOKING_READINESS_FACT_NAMES.VENDOR),
+  approvalStatus: external_exports.string().min(1),
+  operationalStatus: external_exports.string().min(1),
+  onboardingComplete: external_exports.boolean(),
+  businessProfileComplete: external_exports.boolean(),
+  ownerUserId: external_exports.string().min(1),
+  staffUserIds: external_exports.array(external_exports.string().min(1)),
+  activeCommunityCount: external_exports.number().int().nonnegative(),
+  applicablePricingCount: external_exports.number().int().nonnegative(),
+  teamConfigured: external_exports.boolean(),
+  paymentsConfigured: external_exports.boolean()
+}).strict();
+var ServiceReadinessDetailSchema = external_exports.object({
+  fact: external_exports.literal(BOOKING_READINESS_FACT_NAMES.SERVICES),
+  activeBookableServiceCount: external_exports.number().int().nonnegative()
+}).strict();
+var VisitScheduleReadinessDetailSchema = external_exports.object({
+  fact: external_exports.literal(BOOKING_READINESS_FACT_NAMES.VISIT_SCHEDULES),
+  activeValidVisitScheduleCount: external_exports.number().int().nonnegative()
+}).strict();
+var BookingReadinessFactDetailSchema = external_exports.discriminatedUnion("fact", [
+  VendorReadinessDetailSchema,
+  ServiceReadinessDetailSchema,
+  VisitScheduleReadinessDetailSchema
+]);
+var BookingReadinessFactUpdatedPayloadSchema = external_exports.object({
+  eventId: external_exports.string().min(1),
+  vendorId: external_exports.string().min(1),
+  source: sourceSchema,
+  aggregateVersion: external_exports.number().int().positive(),
+  occurredAt: occurredAtSchema,
+  transition: transitionSchema,
+  detail: BookingReadinessFactDetailSchema
+}).strict();
+var BookingReadinessFactUpdatedEvent = defineEvent(BookingReadinessFactUpdatedPayloadSchema, {
+  eventType: BOOKING_READINESS_FACT_EVENT_TYPE,
+  eventVersion: BOOKING_READINESS_FACT_EVENT_VERSION,
+  source: BOOKING_READINESS_FACT_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: BOOKING_READINESS_FACT_EVENT_TYPE,
+  eventVersion: BOOKING_READINESS_FACT_EVENT_VERSION,
+  source: BOOKING_READINESS_FACT_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "vendor",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/vendor-service.events.ts
+var VENDOR_SERVICE_EVENT_VERSION = "1.0.0";
+var VENDOR_SERVICE_EVENT_SOURCE = "service-catalog-service";
+var VENDOR_SERVICE_EVENT_TYPES = {
+  CHANGED: "VendorService.Changed"
+};
+var VendorServiceSnapshotSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  serviceId: external_exports.string().min(1),
+  version: external_exports.number().int().nonnegative(),
+  active: external_exports.boolean(),
+  deleted: external_exports.boolean(),
+  occurredAt: external_exports.string().min(1)
+}).strict();
+var VendorServiceChangedEvent = defineEvent(VendorServiceSnapshotSchema, {
+  eventType: VENDOR_SERVICE_EVENT_TYPES.CHANGED,
+  eventVersion: VENDOR_SERVICE_EVENT_VERSION,
+  source: VENDOR_SERVICE_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: VENDOR_SERVICE_EVENT_TYPES.CHANGED,
+  eventVersion: VENDOR_SERVICE_EVENT_VERSION,
+  source: VENDOR_SERVICE_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "service-catalog",
+  compatibility: "strict"
+});
+
+// ../../libs/event-platform/src/core/contracts/identity-user-provisioning.events.ts
+var IDENTITY_REGISTERED_EVENT_TYPE = "Identity.Registered";
+var USER_PROVISIONED_EVENT_TYPE = "User.Provisioned";
+var IDENTITY_USER_PROVISIONING_EVENT_VERSION = "1.0.0";
+var IdentityRegisteredPayloadSchema = external_exports.object({
+  identityId: external_exports.string().min(1),
+  /** Stable application subject id already used by existing auth/authorizer contracts. */
+  userId: external_exports.string().min(1),
+  phone: external_exports.string().min(1).optional(),
+  email: external_exports.string().email().optional(),
+  phoneVerified: external_exports.boolean(),
+  emailVerified: external_exports.boolean().optional(),
+  /** Omitted by older producers; consumers must treat omission as CUSTOMER. */
+  provisioningContext: external_exports.enum(["CUSTOMER", "VENDOR"]).optional()
+}).strict();
+var IdentityRegisteredEvent = defineEvent(IdentityRegisteredPayloadSchema, {
+  eventType: IDENTITY_REGISTERED_EVENT_TYPE,
+  eventVersion: IDENTITY_USER_PROVISIONING_EVENT_VERSION,
+  source: "identity-service",
+  transport: "eventbridge"
+});
+var UserProvisionedPayloadSchema = external_exports.object({
+  identityId: external_exports.string().min(1),
+  userId: external_exports.string().min(1),
+  created: external_exports.boolean()
+}).strict();
+var UserProvisionedEvent = defineEvent(UserProvisionedPayloadSchema, {
+  eventType: USER_PROVISIONED_EVENT_TYPE,
+  eventVersion: IDENTITY_USER_PROVISIONING_EVENT_VERSION,
+  source: "user-service",
+  transport: "eventbridge"
+});
+for (const [eventType, source5] of [
+  [IDENTITY_REGISTERED_EVENT_TYPE, "identity-service"],
+  [USER_PROVISIONED_EVENT_TYPE, "user-service"]
+]) {
+  registerEventDefinition({
+    eventType,
+    eventVersion: IDENTITY_USER_PROVISIONING_EVENT_VERSION,
+    source: source5,
+    transport: "eventbridge",
+    classification: "domain",
+    ownerTeam: eventType.startsWith("Identity") ? "identity" : "user",
+    compatibility: "strict"
+  });
+}
+
+// ../../libs/event-platform/src/core/contracts/service-visit.events.ts
+var SERVICE_VISIT_EVENT_VERSION = "1.0.0";
+var SERVICE_VISIT_EVENT_SOURCE = "service-catalog-service";
+var SERVICE_VISIT_EVENT_TYPES = {
+  CREATED: "ServiceVisit.Created",
+  UPDATED: "ServiceVisit.Updated",
+  ACTIVATED: "ServiceVisit.Activated",
+  PAUSED: "ServiceVisit.Paused",
+  ARCHIVED: "ServiceVisit.Archived"
+};
+var time7 = external_exports.string().regex(/^\d{2}:\d{2}$/);
+var date8 = external_exports.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+var waterSource = external_exports.enum(["vendorSupplied", "communitySupplied", "waterless"]);
+var ServiceVisitWindowSchema = external_exports.object({
+  windowId: external_exports.string().min(1),
+  label: external_exports.enum([
+    "earlyMorning",
+    "morning",
+    "afternoon",
+    "evening",
+    "night",
+    "weekend",
+    "custom"
+  ]),
+  daysOfWeek: external_exports.array(external_exports.enum(["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"])).min(1),
+  startTime: time7,
+  endTime: time7,
+  endDayOffset: external_exports.union([external_exports.literal(0), external_exports.literal(1)]),
+  /** Present on windows saved before staff count and resources. */
+  maxConcurrentBookings: external_exports.number().int().positive().optional(),
+  bufferMinutes: external_exports.number().int().nonnegative().optional(),
+  capacity: external_exports.object({
+    staffCount: external_exports.number().int().positive()
+  }).strict().optional(),
+  resources: external_exports.object({
+    water: external_exports.object({
+      source: waterSource,
+      capacityLiters: external_exports.number().int().positive().optional()
+    }).strict(),
+    equipment: external_exports.object({
+      providedByVendor: external_exports.boolean()
+    }).strict()
+  }).strict().optional()
+}).strict().superRefine((window2, ctx) => {
+  const legacy = window2.capacity === void 0 && window2.resources === void 0;
+  if (legacy) {
+    if (window2.maxConcurrentBookings === void 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A legacy window requires maxConcurrentBookings",
+        path: ["maxConcurrentBookings"]
+      });
+    }
+    return;
+  }
+  if (window2.capacity === void 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "staffCount is required",
+      path: ["capacity"]
+    });
+  }
+  if (window2.resources === void 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "water and equipment are required",
+      path: ["resources"]
+    });
+    return;
+  }
+  const liters = window2.resources.water.capacityLiters;
+  if (window2.resources.water.source === "vendorSupplied" && liters === void 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "capacityLiters is required when water is vendor supplied",
+      path: ["resources", "water", "capacityLiters"]
+    });
+  }
+  if (window2.resources.water.source !== "vendorSupplied" && liters !== void 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: "capacityLiters is only allowed when water is vendor supplied",
+      path: ["resources", "water", "capacityLiters"]
+    });
+  }
+});
+var ServiceVisitSnapshotSchema = external_exports.object({
+  vendorId: external_exports.string().min(1),
+  visitId: external_exports.string().min(1),
+  configurationVersion: external_exports.number().int().positive(),
+  occurredAt: external_exports.string().min(1),
+  change: external_exports.enum(["created", "updated", "activated", "paused", "archived"]),
+  name: external_exports.string().min(1),
+  deliveryModel: external_exports.enum(["community", "doorstep"]),
+  location: external_exports.object({
+    type: external_exports.enum(["community", "serviceArea"]),
+    communityId: external_exports.string().min(1).optional(),
+    serviceAreaId: external_exports.string().min(1).optional(),
+    branchId: external_exports.string().min(1).optional()
+  }).strict(),
+  timezone: external_exports.string().min(1),
+  windows: external_exports.array(ServiceVisitWindowSchema).min(1),
+  serviceIds: external_exports.array(external_exports.string().min(1)).min(1),
+  services: external_exports.array(
+    external_exports.object({
+      serviceId: external_exports.string().min(1),
+      durationMinutes: external_exports.number().int().positive(),
+      waterLiters: external_exports.number().int().positive().optional(),
+      requiresWater: external_exports.boolean().optional(),
+      requiresVendorEquipment: external_exports.boolean().optional()
+    }).strict()
+  ).min(1),
+  staffIds: external_exports.array(external_exports.string().min(1)).optional(),
+  effectiveFrom: date8,
+  effectiveUntil: date8.nullable().optional(),
+  status: external_exports.enum(["draft", "active", "paused", "archived"])
+}).strict();
+function defineVisitEvent(eventType) {
+  const event = defineEvent(ServiceVisitSnapshotSchema, {
+    eventType,
+    eventVersion: SERVICE_VISIT_EVENT_VERSION,
+    source: SERVICE_VISIT_EVENT_SOURCE,
+    transport: "eventbridge"
+  });
+  registerEventDefinition({
+    eventType,
+    eventVersion: SERVICE_VISIT_EVENT_VERSION,
+    source: SERVICE_VISIT_EVENT_SOURCE,
+    transport: "eventbridge",
+    classification: "domain",
+    ownerTeam: "service-catalog",
+    compatibility: "strict"
+  });
+  return event;
+}
+var ServiceVisitCreatedEvent = defineVisitEvent(SERVICE_VISIT_EVENT_TYPES.CREATED);
+var ServiceVisitUpdatedEvent = defineVisitEvent(SERVICE_VISIT_EVENT_TYPES.UPDATED);
+var ServiceVisitActivatedEvent = defineVisitEvent(SERVICE_VISIT_EVENT_TYPES.ACTIVATED);
+var ServiceVisitPausedEvent = defineVisitEvent(SERVICE_VISIT_EVENT_TYPES.PAUSED);
+var ServiceVisitArchivedEvent = defineVisitEvent(SERVICE_VISIT_EVENT_TYPES.ARCHIVED);
+var SERVICE_VISIT_EVENTS = {
+  [SERVICE_VISIT_EVENT_TYPES.CREATED]: ServiceVisitCreatedEvent,
+  [SERVICE_VISIT_EVENT_TYPES.UPDATED]: ServiceVisitUpdatedEvent,
+  [SERVICE_VISIT_EVENT_TYPES.ACTIVATED]: ServiceVisitActivatedEvent,
+  [SERVICE_VISIT_EVENT_TYPES.PAUSED]: ServiceVisitPausedEvent,
+  [SERVICE_VISIT_EVENT_TYPES.ARCHIVED]: ServiceVisitArchivedEvent
+};
+
+// src/integrations/package-availability.ts
+var import_client_lambda4 = __toESM(require_dist_cjs26());
+var PackageAvailabilityUnavailableError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "PackageAvailabilityUnavailableError";
+  }
+};
+var STATUSES = new Set(Object.values(PACKAGE_AVAILABILITY_STATUS));
+var CLASSIFICATIONS = new Set(Object.values(SUBSCRIPTION_COUNT_CLASSIFICATION));
+function parsePackageAvailabilityResponse(payload2, communityId) {
+  const envelope = asRecord5(payload2);
+  if (envelope.error || envelope.errorMessage) {
+    throw new PackageAvailabilityUnavailableError("Availability Service rejected the request");
+  }
+  const body = asRecord5(envelope.data ?? payload2);
+  if (body.communityId !== communityId || !Array.isArray(body.results)) {
+    throw new PackageAvailabilityUnavailableError("Availability Service returned an invalid response");
+  }
+  const results = [];
+  for (const raw of body.results) {
+    const row = asRecord5(raw);
+    if (typeof row.packageId !== "string" || typeof row.visitWindowId !== "string" || typeof row.status !== "string" || !STATUSES.has(row.status) || typeof row.countClassification !== "string" || !CLASSIFICATIONS.has(row.countClassification)) {
+      continue;
+    }
+    if (row.availableSubscriptions !== void 0 && (!Number.isInteger(row.availableSubscriptions) || row.availableSubscriptions < 0)) {
+      continue;
+    }
+    results.push(row);
+  }
+  if (body.salesEngine === void 0)
+    return { communityId, results };
+  const salesEngine = body.salesEngine === "legacy" || body.salesEngine === "v2" ? body.salesEngine : "closed";
+  return { communityId, results, salesEngine };
+}
+var LambdaPackageAvailabilitySource = class {
+  constructor(lambda = new import_client_lambda4.LambdaClient({})) {
+    this.lambda = lambda;
+  }
+  async getAvailability(request) {
+    const functionName = env4.PACKAGE_AVAILABILITY_FUNCTION.trim();
+    if (!functionName) {
+      throw new PackageAvailabilityUnavailableError("Package availability is not configured");
+    }
+    const timeoutMs = Math.min(Math.max(Number(env4.PACKAGE_AVAILABILITY_TIMEOUT_MS) || 2500, 200), 1e4);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let output;
+    try {
+      output = await this.lambda.send(
+        new import_client_lambda4.InvokeCommand({
+          FunctionName: functionName,
+          InvocationType: "RequestResponse",
+          Payload: Buffer.from(JSON.stringify(request))
+        }),
+        { abortSignal: controller.signal }
+      );
+    } catch (error53) {
+      throw new PackageAvailabilityUnavailableError(error53 instanceof Error ? error53.message : "Package availability could not be read");
+    } finally {
+      clearTimeout(timer);
+    }
+    if (output.FunctionError) {
+      throw new PackageAvailabilityUnavailableError("Availability Service failed while evaluating packages");
+    }
+    const raw = output.Payload ? Buffer.from(output.Payload).toString("utf8") : "";
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      throw new PackageAvailabilityUnavailableError("Availability Service returned unreadable availability");
+    }
+    return parsePackageAvailabilityResponse(parsed, request.communityId);
+  }
+};
+function asRecord5(value) {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+var source4;
+function getPackageAvailabilitySource() {
+  source4 ??= new LambdaPackageAvailabilitySource();
+  return source4;
+}
+
+// src/services/allocation-requirements.service.ts
+var ALLOCATION_REQUIREMENTS_SCHEMA_VERSION = 1;
+var ALLOCATION_REQUIREMENTS_ERROR = {
+  VALIDATION_ERROR: "VALIDATION_ERROR",
+  PACKAGE_NOT_FOUND: "PACKAGE_NOT_FOUND",
+  PACKAGE_NOT_SELLABLE: "PACKAGE_NOT_SELLABLE",
+  PACKAGE_REVISION_CHANGED: "PACKAGE_REVISION_CHANGED",
+  VEHICLE_TYPE_NOT_SUPPORTED: "VEHICLE_TYPE_NOT_SUPPORTED",
+  VISIT_WINDOW_NOT_SUPPORTED: "VISIT_WINDOW_NOT_SUPPORTED",
+  SERVICE_DURATION_NOT_CONFIGURED: "SERVICE_DURATION_NOT_CONFIGURED"
+};
+var AllocationRequirementsError = class extends Error {
+  constructor(code, message, statusCode) {
+    super(message);
+    this.code = code;
+    this.statusCode = statusCode;
+    this.name = "AllocationRequirementsError";
+  }
+};
+function buildAllocationRequirements(input, revision, control) {
+  const { packageId, packageRevision, communityId, vehicleType, visitWindowId } = input;
+  if (!revision || revision.status !== "published") {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_SELLABLE,
+      `Package ${packageId} has no published revision`,
+      409
+    );
+  }
+  if (!revision.vehiclePricing.some((row) => row.vehicleType === vehicleType)) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.VEHICLE_TYPE_NOT_SUPPORTED,
+      `Package ${packageId} does not support vehicle type ${vehicleType}`,
+      422
+    );
+  }
+  const window2 = (revision.visitWindows ?? []).find((item) => item.visitWindowId === visitWindowId);
+  if (!window2 || !window2.preferredDays?.length || !window2.allDay && (!window2.startTime || !window2.endTime)) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.VISIT_WINDOW_NOT_SUPPORTED,
+      `Visit window ${visitWindowId} is not offered by package ${packageId}`,
+      422
+    );
+  }
+  const services = revision.includedServices.map((service3) => {
+    if (!Number.isInteger(service3.durationMinutes) || service3.durationMinutes <= 0 || !Number.isInteger(service3.visitsPerPeriod) || service3.visitsPerPeriod <= 0) {
+      throw new AllocationRequirementsError(
+        ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
+        `Service ${service3.serviceKey || service3.name} has no valid per-visit duration or entitlement`,
+        422
+      );
+    }
+    return {
+      serviceId: service3.serviceKey,
+      name: service3.name,
+      categoryId: service3.categoryId,
+      visitsPerPeriod: service3.visitsPerPeriod,
+      durationMinutes: service3.durationMinutes
+    };
+  });
+  if (services.length === 0) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
+      `Package ${packageId} has no included services`,
+      422
+    );
+  }
+  return {
+    schemaVersion: ALLOCATION_REQUIREMENTS_SCHEMA_VERSION,
+    packageId,
+    packageRevision,
+    name: revision.name,
+    categoryId: revision.categoryId,
+    billingPeriod: revision.billingPeriod,
+    vehicleType,
+    visitWindow: {
+      visitWindowId: window2.visitWindowId,
+      label: window2.label,
+      allDay: window2.allDay === true,
+      ...window2.startTime ? { startTime: window2.startTime } : {},
+      ...window2.endTime ? { endTime: window2.endTime } : {},
+      preferredDays: [...window2.preferredDays],
+      ...window2.timezone ? { timezone: window2.timezone } : {}
+    },
+    services,
+    sales: {
+      communityId,
+      ...control.vendorId ? { vendorId: control.vendorId } : {},
+      fulfilmentVendorIds: [...control.fulfilmentVendorIds ?? []],
+      capacityCommitmentIds: [...control.capacityCommitmentIds ?? []]
+    }
+  };
+}
+
+// src/services/package-availability-advisor.ts
+var logger14 = createLogger({ service: "package-availability-advisor", redactPII: true });
+var PACKAGE_AVAILABILITY_MODE = {
+  OFF: "off",
+  SHADOW: "shadow",
+  DIAGNOSTIC: "diagnostic",
+  AUTHORITATIVE: "authoritative"
+};
+var CUSTOMER_AVAILABILITY_STATUS = {
+  AVAILABLE: "available",
+  LIMITED: "limited",
+  SOLD_OUT: "soldOut",
+  NOT_SUPPORTED: "notSupported",
+  HORIZON_INSUFFICIENT: "horizonInsufficient",
+  UNKNOWN: "unknown"
+};
+var PRODUCTION_STAGES = /* @__PURE__ */ new Set(["prod", "production", "prd"]);
+var MAX_PROFILES_PER_LISTING = PACKAGE_AVAILABILITY_LIMITS.MAX_PROFILES_PER_REQUEST * 4;
+function resolvePackageAvailabilityMode(raw = env4.PACKAGE_AVAILABILITY_MODE, stage = env4.STAGE) {
+  const value = raw.trim().toLowerCase();
+  if (value === PACKAGE_AVAILABILITY_MODE.SHADOW)
+    return PACKAGE_AVAILABILITY_MODE.SHADOW;
+  if (value === PACKAGE_AVAILABILITY_MODE.AUTHORITATIVE)
+    return PACKAGE_AVAILABILITY_MODE.AUTHORITATIVE;
+  if (value === PACKAGE_AVAILABILITY_MODE.DIAGNOSTIC) {
+    return PRODUCTION_STAGES.has(stage.trim().toLowerCase()) ? PACKAGE_AVAILABILITY_MODE.SHADOW : PACKAGE_AVAILABILITY_MODE.DIAGNOSTIC;
+  }
+  if (value && value !== PACKAGE_AVAILABILITY_MODE.OFF) {
+    logger14.warn({ event: "package_availability_mode_refused", requestedMode: value });
+  }
+  return PACKAGE_AVAILABILITY_MODE.OFF;
+}
+var UNKNOWN_VIEW = { status: CUSTOMER_AVAILABILITY_STATUS.UNKNOWN, bookable: false };
+function toCustomerAvailability(result, salesOpen = false) {
+  if (!result)
+    return UNKNOWN_VIEW;
+  const view2 = advisoryView(result);
+  return salesOpen && result.bookable === true && (view2.status === CUSTOMER_AVAILABILITY_STATUS.AVAILABLE || view2.status === CUSTOMER_AVAILABILITY_STATUS.LIMITED) ? { ...view2, bookable: true } : view2;
+}
+function advisoryView(result) {
+  const asOf = result.calculatedAt ? { asOf: result.calculatedAt } : {};
+  const count = result.availableSubscriptions;
+  switch (result.status) {
+    case PACKAGE_AVAILABILITY_STATUS.AVAILABLE:
+    case PACKAGE_AVAILABILITY_STATUS.LIMITED: {
+      const status = result.status === PACKAGE_AVAILABILITY_STATUS.LIMITED ? CUSTOMER_AVAILABILITY_STATUS.LIMITED : CUSTOMER_AVAILABILITY_STATUS.AVAILABLE;
+      if (count === void 0 || count <= 0)
+        return { status, bookable: false, ...asOf };
+      if (result.countClassification === SUBSCRIPTION_COUNT_CLASSIFICATION.EXACT) {
+        return { status, availableSubscriptions: count, countLabel: String(count), bookable: false, ...asOf };
+      }
+      if (result.countClassification === SUBSCRIPTION_COUNT_CLASSIFICATION.CAPPED || result.countClassification === SUBSCRIPTION_COUNT_CLASSIFICATION.FEASIBLE_LOWER_BOUND) {
+        return { status, minimumAvailableSubscriptions: count, countLabel: `${count}+`, bookable: false, ...asOf };
+      }
+      return { status, bookable: false, ...asOf };
+    }
+    case PACKAGE_AVAILABILITY_STATUS.SOLD_OUT:
+      return result.countClassification === SUBSCRIPTION_COUNT_CLASSIFICATION.EXACT && count === 0 ? { status: CUSTOMER_AVAILABILITY_STATUS.SOLD_OUT, availableSubscriptions: 0, countLabel: "0", bookable: false, ...asOf } : { status: CUSTOMER_AVAILABILITY_STATUS.SOLD_OUT, bookable: false, ...asOf };
+    case PACKAGE_AVAILABILITY_STATUS.NOT_SUPPORTED:
+      return { status: CUSTOMER_AVAILABILITY_STATUS.NOT_SUPPORTED, bookable: false };
+    case PACKAGE_AVAILABILITY_STATUS.HORIZON_INSUFFICIENT:
+      return { status: CUSTOMER_AVAILABILITY_STATUS.HORIZON_INSUFFICIENT, bookable: false };
+    default:
+      return UNKNOWN_VIEW;
+  }
+}
+var SUMMARY_PRECEDENCE = [
+  CUSTOMER_AVAILABILITY_STATUS.AVAILABLE,
+  CUSTOMER_AVAILABILITY_STATUS.LIMITED,
+  CUSTOMER_AVAILABILITY_STATUS.UNKNOWN,
+  CUSTOMER_AVAILABILITY_STATUS.SOLD_OUT,
+  CUSTOMER_AVAILABILITY_STATUS.HORIZON_INSUFFICIENT,
+  CUSTOMER_AVAILABILITY_STATUS.NOT_SUPPORTED
+];
+function summarize(windows) {
+  const status = SUMMARY_PRECEDENCE.find((candidate) => windows.some((window2) => window2.status === candidate)) ?? CUSTOMER_AVAILABILITY_STATUS.UNKNOWN;
+  return { status, bookable: windows.some((window2) => window2.bookable), visitWindows: windows };
+}
+var PackageAvailabilityAdvisor = class {
+  constructor(source5 = getPackageAvailabilitySource(), mode = () => resolvePackageAvailabilityMode()) {
+    this.source = source5;
+    this.mode = mode;
+  }
+  /**
+   * Returns the customer-safe view per package in diagnostic mode only.
+   * Never throws: dependency failures become unknown. Never reserves capacity.
+   */
+  async annotate(query, candidates) {
+    const mode = this.mode();
+    if (mode === PACKAGE_AVAILABILITY_MODE.OFF || candidates.length === 0)
+      return void 0;
+    try {
+      const planned = this.plan(query, candidates);
+      const { results, salesEngine } = await this.evaluate(query, planned);
+      const authoritative = mode === PACKAGE_AVAILABILITY_MODE.AUTHORITATIVE;
+      if (authoritative && salesEngine === "legacy")
+        return void 0;
+      const closed = authoritative && salesEngine !== "v2";
+      const views = /* @__PURE__ */ new Map();
+      const statusCounts = {};
+      for (const candidate of candidates) {
+        const windows = planned.filter((profile) => profile.packageId === candidate.packageId).map((profile) => {
+          const view2 = profile.local ?? (closed ? UNKNOWN_VIEW : toCustomerAvailability(results.get(lookupKey(profile.packageId, profile.visitWindowId, candidate.packageRevision)), authoritative));
+          statusCounts[view2.status] = (statusCounts[view2.status] ?? 0) + 1;
+          return { visitWindowId: profile.visitWindowId, ...view2 };
+        });
+        views.set(candidate.packageId, summarize(windows));
+      }
+      logger14.info({
+        event: "package_availability_evaluated",
+        mode,
+        communityId: query.communityId,
+        correlationId: query.correlationId,
+        packages: candidates.length,
+        profiles: planned.length,
+        statusCounts
+      });
+      return mode === PACKAGE_AVAILABILITY_MODE.DIAGNOSTIC || authoritative ? views : void 0;
+    } catch (error53) {
+      logger14.error({ event: "package_availability_annotation_failed", mode, error: error53 instanceof Error ? error53.message : String(error53) });
+      if (mode !== PACKAGE_AVAILABILITY_MODE.DIAGNOSTIC && mode !== PACKAGE_AVAILABILITY_MODE.AUTHORITATIVE)
+        return void 0;
+      return new Map(candidates.map((candidate) => [candidate.packageId, summarize([])]));
+    }
+  }
+  plan(query, candidates) {
+    const planned = [];
+    for (const candidate of candidates) {
+      const supported = candidate.revision.vehiclePricing.map((row) => row.vehicleType);
+      const vehicleType = query.vehicleType ?? supported[0];
+      for (const window2 of candidate.revision.visitWindows ?? []) {
+        const profile = { packageId: candidate.packageId, visitWindowId: window2.visitWindowId };
+        if (!vehicleType || !supported.includes(vehicleType)) {
+          profile.local = { status: CUSTOMER_AVAILABILITY_STATUS.NOT_SUPPORTED, bookable: false };
+        } else {
+          try {
+            profile.requirements = buildAllocationRequirements(
+              { packageId: candidate.packageId, packageRevision: candidate.packageRevision, communityId: query.communityId, vehicleType, visitWindowId: window2.visitWindowId },
+              candidate.revision,
+              candidate.control
+            );
+          } catch (error53) {
+            if (!(error53 instanceof AllocationRequirementsError))
+              throw error53;
+            profile.local = { status: CUSTOMER_AVAILABILITY_STATUS.NOT_SUPPORTED, bookable: false };
+          }
+        }
+        planned.push(profile);
+      }
+    }
+    let remote = 0;
+    for (const profile of planned) {
+      if (!profile.requirements)
+        continue;
+      remote += 1;
+      if (remote > MAX_PROFILES_PER_LISTING) {
+        profile.requirements = void 0;
+        profile.local = UNKNOWN_VIEW;
+      }
+    }
+    return planned;
+  }
+  async evaluate(query, planned) {
+    const profiles = planned.flatMap((profile) => profile.requirements ? [profile.requirements] : []);
+    const chunks = [];
+    for (let index = 0; index < profiles.length; index += PACKAGE_AVAILABILITY_LIMITS.MAX_PROFILES_PER_REQUEST) {
+      chunks.push(profiles.slice(index, index + PACKAGE_AVAILABILITY_LIMITS.MAX_PROFILES_PER_REQUEST));
+    }
+    const settled = await Promise.allSettled(
+      chunks.map(
+        (chunk) => this.source.getAvailability({
+          communityId: query.communityId,
+          autoRenew: query.autoRenew,
+          ...query.startDate ? { requestedStartDate: query.startDate } : {},
+          ...query.correlationId ? { correlationId: query.correlationId } : {},
+          profiles: chunk
+        })
+      )
+    );
+    const results = /* @__PURE__ */ new Map();
+    const engines = /* @__PURE__ */ new Set();
+    for (const outcome of settled) {
+      if (outcome.status === "rejected") {
+        engines.add("closed");
+        logger14.warn({ event: "package_availability_unavailable", error: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason) });
+        continue;
+      }
+      engines.add(outcome.value.salesEngine ?? "legacy");
+      for (const result of outcome.value.results) {
+        results.set(lookupKey(result.packageId, result.visitWindowId, result.packageRevision), result);
+      }
+    }
+    const salesEngine = engines.size === 1 ? [...engines][0] : engines.size === 0 ? "legacy" : "closed";
+    return { results, salesEngine };
+  }
+};
+function lookupKey(packageId, visitWindowId, packageRevision) {
+  return `${packageId}#${packageRevision}#${visitWindowId}`;
+}
+var advisor;
+function getPackageAvailabilityAdvisor() {
+  advisor ??= new PackageAvailabilityAdvisor();
+  return advisor;
+}
+
 // src/services/platform-packages.service.ts
 var salesLogger = createLogger({ service: "platform-packages", redactPII: true });
 var SALES_PACKAGE_CAP = 200;
@@ -115048,13 +116417,14 @@ var transitions = {
   archived: []
 };
 var PlatformPackagesService = class {
-  constructor(packages = getPlatformPackagesRepository(), categories = getCategoriesRepository(), directory = getCommunityDirectorySource(), coverage = getVendorCoverageSource(), commitments = getVendorCapacityCommitmentSource(), now2 = () => (/* @__PURE__ */ new Date()).toISOString()) {
+  constructor(packages = getPlatformPackagesRepository(), categories = getCategoriesRepository(), directory = getCommunityDirectorySource(), coverage = getVendorCoverageSource(), commitments = getVendorCapacityCommitmentSource(), now2 = () => (/* @__PURE__ */ new Date()).toISOString(), availability = getPackageAvailabilityAdvisor()) {
     this.packages = packages;
     this.categories = categories;
     this.directory = directory;
     this.coverage = coverage;
     this.commitments = commitments;
     this.now = now2;
+    this.availability = availability;
   }
   async listAdmin(request) {
     assertCatalogAdmin(request);
@@ -115316,21 +116686,18 @@ var PlatformPackagesService = class {
     if (!communityId)
       throw new NotFoundError("communityId is required");
     const categoryId = typeof query.categoryId === "string" ? query.categoryId.trim() : void 0;
+    const availabilityQuery = parseAvailabilityQuery(request, query, communityId, this.now());
     const controls = await this.packages.listEnabledForCommunity(
       communityId,
       categoryId
     );
     const now2 = this.now();
     const rows = await Promise.all(
-      controls.filter((item) => item.enabled === true).map(async (control) => {
+      controls.filter((item) => item.enabled === true && effective(item, now2)).map(async (control) => {
         const vendorId = salesVendorId(control);
         if (!vendorId)
           return null;
         const current = await this.packages.getPackage(control.packageId);
-        console.log(
-          "salesVendorId vendorId, current",
-          current
-        );
         if (!current || current.status === "archived" || current.status === "paused" || !current.publishedVersion)
           return null;
         const published = await this.packages.getRevision(
@@ -115341,15 +116708,22 @@ var PlatformPackagesService = class {
           return null;
         return {
           package: published,
+          packageRevision: current.publishedVersion,
+          control,
           vendorId,
           fulfilmentVendorIds: control.fulfilmentVendorIds
         };
       })
     );
-    const items = rows.filter((row) => row !== null).map((row) => ({
+    const listed = rows.filter((row) => row !== null);
+    const availability = await this.availability.annotate(
+      availabilityQuery,
+      listed.map((row) => ({ packageId: row.package.packageId, packageRevision: row.packageRevision, revision: row.package, control: row.control }))
+    );
+    const items = listed.map((row) => ({
       ...toCustomerResponse(row.package),
-      vendorId: row.vendorId,
-      fulfilmentVendorIds: row.fulfilmentVendorIds
+      ...customerVendorFields(row.vendorId, row.fulfilmentVendorIds),
+      ...withAvailability(availability, row.package.packageId)
     }));
     return { items, total: items.length };
   }
@@ -115360,6 +116734,7 @@ var PlatformPackagesService = class {
     const communityId = typeof query.communityId === "string" ? query.communityId.trim() : "";
     if (!communityId)
       throw new NotFoundError("communityId is required");
+    const availabilityQuery = parseAvailabilityQuery(request, query, communityId, this.now());
     const [current, control] = await Promise.all([
       this.requirePackage(packageId),
       this.packages.getSalesControl(packageId, communityId)
@@ -115375,10 +116750,13 @@ var PlatformPackagesService = class {
     const vendorId = salesVendorId(control);
     if (!vendorId)
       throw new NotFoundError(`Package not available: ${packageId}`);
+    const availability = await this.availability.annotate(availabilityQuery, [
+      { packageId, packageRevision: current.publishedVersion, revision: published, control }
+    ]);
     return {
       ...toCustomerResponse(published),
-      vendorId,
-      fulfilmentVendorIds: control.fulfilmentVendorIds
+      ...customerVendorFields(vendorId, control.fulfilmentVendorIds),
+      ...withAvailability(availability, packageId)
     };
   }
   async assertCategories(body) {
@@ -115552,6 +116930,35 @@ function text(value) {
 function effective(control, now2) {
   return control.enabled && (!control.effectiveFrom || control.effectiveFrom <= now2) && (!control.effectiveUntil || control.effectiveUntil > now2);
 }
+var CIVIL_DATE2 = /^\d{4}-\d{2}-\d{2}$/;
+var MAX_FUTURE_START_DAYS = 7;
+function parseAvailabilityQuery(request, query, communityId, now2) {
+  const vehicleType = text(query.vehicleType);
+  const startDate = text(query.startDate);
+  if (startDate) {
+    const today = businessDay(now2);
+    const latest = businessDay(new Date(Date.parse(now2) + MAX_FUTURE_START_DAYS * 864e5).toISOString());
+    if (!CIVIL_DATE2.test(startDate) || startDate < today || startDate > latest) {
+      throw new ValidationError(`startDate must be a YYYY-MM-DD date from ${today} to ${latest}`);
+    }
+  }
+  const autoRenew = text(query.autoRenew);
+  if (autoRenew !== void 0 && autoRenew !== "true" && autoRenew !== "false") {
+    throw new ValidationError("autoRenew must be true or false");
+  }
+  const correlationId = request.context?.correlationId;
+  return {
+    communityId,
+    ...vehicleType ? { vehicleType } : {},
+    ...startDate ? { startDate } : {},
+    autoRenew: autoRenew !== "false",
+    ...correlationId ? { correlationId } : {}
+  };
+}
+function withAvailability(views, packageId) {
+  const view2 = views?.get(packageId);
+  return view2 ? { availability: view2 } : {};
+}
 function salesVendorId(control) {
   if (typeof control.vendorId === "string" && control.vendorId.trim()) {
     return control.vendorId.trim();
@@ -115649,6 +117056,11 @@ function getPlatformPackagesService() {
   if (!service)
     service = new PlatformPackagesService();
   return service;
+}
+function customerVendorFields(vendorId, fulfilmentVendorIds) {
+  if (env4.CUSTOMER_PACKAGE_VENDOR_FIELDS === "omit")
+    return {};
+  return { vendorId, fulfilmentVendorIds };
 }
 
 // src/handlers/platform-packages-handler.ts

@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}/payments"
+method: POST
+headers:
+  Content-Type: application/json
+  Idempotency-Key: "{{paymentIdIdem}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('same paymentId', () => pm.expect(d.paymentId).to.eql(pm.environment.get('paymentId')));
+    language: text/javascript
+order: 2000

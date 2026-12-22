@@ -126,6 +126,9 @@ export interface PlanCapacityReservation extends ReservationCounters {
   reservationId: string;
   schemaVersion: number;
   executionMode: ReservationExecutionMode;
+  /** Phase 6: scope and activation version the hold was fenced against (absent for unenrolled shadow pools). */
+  activationScopeId?: string;
+  activationVersion?: number;
   manifestId: string;
   manifestVersion: number;
   manifestChecksum: string;

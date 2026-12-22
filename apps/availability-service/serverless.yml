@@ -44,11 +44,29 @@ provider:
     CAPACITY_RESERVATION_WORKFLOW_DEADLINE_SECONDS: "600"
     CAPACITY_RESERVATION_CHUNK_MAX_WRITES: "90"
     CAPACITY_SUPPLY_FENCE_SECONDS: "300"
+    # Phase 6: both empty by default, so no stage can activate a scope or apply a migration.
+    CAPACITY_ACTIVATION_ALLOWED_STAGES: ${param:capacityActivationAllowedStages, ''}
+    CAPACITY_MIGRATION_APPLY_STAGES: ${param:capacityMigrationApplyStages, ''}
     CATALOG_ALLOCATION_REQUIREMENTS_FUNCTION: ${self:custom.capacityInventory.catalogRequirementsFunction}
     CATALOG_ALLOCATION_REQUIREMENTS_TIMEOUT_MS: "5000"
     CATALOG_ALLOCATION_REQUIREMENTS_MAX_ATTEMPTS: "3"
+    # Phase 5 package availability: advisory projections derived from capacity buckets.
+    AVAILABILITY_EVALUATION_LIMIT: "20"
+    AVAILABILITY_LIMITED_THRESHOLD: "0"
+    AVAILABILITY_MAX_PLANNER_RUNS: "120"
+    AVAILABILITY_EVALUATION_BUDGET_MS: "1500"
+    AVAILABILITY_REQUEST_BUDGET_MS: "2500"
+    AVAILABILITY_MAX_ON_DEMAND_EVALUATIONS: "3"
+    AVAILABILITY_TARGET_FRESHNESS_SECONDS: "60"
+    AVAILABILITY_MAX_AGE_SECONDS: "120"
+    AVAILABILITY_LEASE_SECONDS: "60"
+    AVAILABILITY_DEBOUNCE_SECONDS: "5"
+    AVAILABILITY_MAX_ATTEMPTS: "8"
+    AVAILABILITY_RETENTION_DAYS: "14"
     # Checkout holds expire only on a verified disposition; unanswered lookups defer expiry.
     BOOKING_PAYMENT_DISPOSITION_FUNCTION: ${self:custom.capacityInventory.bookingPaymentDispositionFunction}
+    # Fresh-init activation proof: Booking counts legacy obligations per scope (read-only).
+    BOOKING_CAPACITY_SCOPE_OBLIGATIONS_FUNCTION: ${self:custom.capacityInventory.bookingScopeObligationsFunction}
     EVENT_BUS_NAME:
       Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
   iam:
@@ -83,6 +101,7 @@ provider:
           Resource:
             - !GetAtt AvailabilityBookingReadinessStreamDlq.Arn
             - !GetAtt CapacityCommitmentEventsDlq.Arn
+            - !GetAtt PackageAvailabilityStreamDlq.Arn
         - Effect: Allow
           Action:
             - lambda:InvokeFunction
@@ -91,6 +110,7 @@ provider:
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.catalogRequirementsFunction}
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorOperationalAccessFunction}
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.bookingPaymentDispositionFunction}
+            - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.bookingScopeObligationsFunction}
         - Effect: Allow
           Action:
             - events:PutEvents
@@ -117,11 +137,12 @@ custom:
     vendorSupplyFunction: aps1dev-carish-vendor-${self:provider.stage}-getCapacityCommitmentSupply
     # Verifies vendor ownership before a first schedule or vendor-wide holiday exists.
     vendorOperationalAccessFunction: aps1dev-carish-vendor-${self:provider.stage}-getOperationalAccess
-    # Phase 3 reservation engine: `disabled` unless explicitly set to `nonProduction`,
-    # which the runtime refuses on any production stage. There is no live mode yet.
+    # Reservation engine: `disabled` by default. `nonProduction` is refused on production
+    # stages; `scoped` (Phase 6) sells only on pools whose activation scope passed every gate.
     reservationMode: ${param:capacityReservationMode, 'disabled'}
     catalogRequirementsFunction: aps1dev-catalog-service-${self:provider.stage}-getPackageAllocationRequirements
     bookingPaymentDispositionFunction: booking-service-${self:provider.stage}-getPlanPaymentDisposition
+    bookingScopeObligationsFunction: booking-service-${self:provider.stage}-getCapacityScopeObligations
   esbuild:
     bundle: true
     minify: false
@@ -1180,6 +1201,69 @@ functions:
     timeout: 60
     memorySize: 1024
 
+  # Phase 6 activation registry and legacy obligation migration. IAM invoke only.
+  createCapacityActivationScope:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.createCapacityActivationScope
+    description: "Internal IAM invoke. Enrols a community/crew dependency group as an activation scope (starts legacy)."
+    timeout: 30
+
+  transitionCapacityActivationScope:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.transitionCapacityActivationScope
+    description: "Internal IAM invoke. Gated activation state change; pool fences update in the same transaction."
+    timeout: 300
+    memorySize: 1024
+
+  verifyCapacityActivationScope:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.verifyCapacityActivationScope
+    description: "Internal IAM invoke. Read-only activation gate evaluation."
+    timeout: 300
+    memorySize: 1024
+
+  getCapacityActivationScope:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.getCapacityActivationScope
+    description: "Internal IAM invoke. Reads an activation scope."
+    timeout: 10
+
+  resolveCapacityEngine:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.resolveCapacityEngine
+    description: "Internal IAM invoke. Engine routing for a community (legacy, v2 or closed)."
+    timeout: 10
+
+  recordCapacityFreshInitAssessment:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.recordCapacityFreshInitAssessment
+    description: "Internal IAM invoke. Computes and records the server-side zero-legacy-obligation proof for a fresh-init scope."
+    timeout: 300
+    memorySize: 1024
+
+  attachCapacityMigration:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.attachCapacityMigration
+    description: "Internal IAM invoke. Links a verified legacy migration run to its scope."
+    timeout: 10
+
+  assessLegacyCapacityMigration:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.assessLegacyCapacityMigration
+    description: "Internal IAM invoke. Read-only, community-scoped legacy obligation assessment (dry run)."
+    timeout: 300
+    memorySize: 1024
+
+  startLegacyCapacityMigration:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.startLegacyCapacityMigration
+    description: "Internal IAM invoke. Dry run by default; apply needs an allowed stage, scope confirmation and a second approver."
+    timeout: 300
+    memorySize: 1024
+
+  runLegacyCapacityMigration:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.runLegacyCapacityMigration
+    description: "Internal IAM invoke. Leased, fenced, checkpointed apply and reconciliation of a migration run."
+    timeout: 300
+    memorySize: 1024
+    reservedConcurrency: 2
+
+  getLegacyCapacityMigration:
+    handler: src/capacity-inventory/handlers/capacity-activation-internal.getLegacyCapacityMigration
+    description: "Internal IAM invoke. Reads a migration run."
+    timeout: 10
+
   updateCapacityConflict:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.updateCapacityConflict
     description: "Internal IAM invoke. Acknowledges or resolves a capacity conflict with an actor id."
@@ -1207,6 +1291,81 @@ functions:
       - schedule:
           rate: rate(1 minute)
           enabled: true
+
+  # Phase 5 package availability. Internal IAM invoke only (no HTTP events): the
+  # Catalog role may invoke getPackageAvailability; the rest are operator/BFF only.
+  getPackageAvailability:
+    handler: src/capacity-inventory/handlers/package-availability-internal.getPackageAvailability
+    description: "Internal IAM invoke. Batch advisory package availability per profile; never creates holds or plans."
+    timeout: 10
+    memorySize: 1024
+
+  getVendorPackageAvailability:
+    handler: src/capacity-inventory/handlers/package-availability-internal.getVendorPackageAvailability
+    description: "Internal IAM invoke. Partner/operations view of a vendor's capacity and package availability."
+    timeout: 30
+
+  reconcilePackageAvailability:
+    handler: src/capacity-inventory/handlers/package-availability-internal.reconcilePackageAvailability
+    description: "Internal IAM invoke. Recomputes projections for a community or capacity pool and reports drift."
+    timeout: 120
+    memorySize: 1024
+
+  processPackageAvailabilityWork:
+    handler: src/capacity-inventory/handlers/package-availability-internal.processPackageAvailabilityWork
+    description: "Recomputes dirty package availability projections under leases (coalesced, fenced, no TTL reliance)."
+    timeout: 60
+    memorySize: 1024
+    reservedConcurrency: 2
+    environment:
+      AVAILABILITY_WORKER_BATCH_SIZE: "25"
+    events:
+      - schedule:
+          rate: rate(1 minute)
+          enabled: true
+
+  reconcilePackageAvailabilitySweep:
+    handler: src/capacity-inventory/handlers/package-availability-internal.reconcilePackageAvailabilitySweep
+    description: "Scheduled bounded drift sweep across registered communities; recovers missed stream invalidations."
+    timeout: 300
+    memorySize: 1024
+    reservedConcurrency: 1
+    events:
+      - schedule:
+          rate: rate(15 minutes)
+          enabled: true
+
+  onPackageAvailabilityInventoryChanged:
+    # Lambda names are capped at 64 characters; the default name is 66.
+    name: ${self:service}-${self:provider.stage}-onPkgAvailInventoryChanged
+    handler: src/capacity-inventory/handlers/package-availability-stream.handler
+    description: "Marks package availability projections dirty when capacity buckets or pools change."
+    timeout: 60
+    events:
+      - stream:
+          type: dynamodb
+          arn: !GetAtt AvailabilityTable.StreamArn
+          filterPatterns:
+            - eventName: [INSERT, MODIFY]
+              dynamodb:
+                NewImage:
+                  entityType:
+                    S: [CapacityBucket, CapacityPool]
+            - eventName: [REMOVE]
+              dynamodb:
+                OldImage:
+                  entityType:
+                    S: [CapacityBucket, CapacityPool]
+          batchSize: 100
+          maximumBatchingWindow: 2
+          startingPosition: LATEST
+          bisectBatchOnFunctionError: true
+          maximumRetryAttempts: 5
+          functionResponseType: ReportBatchItemFailures
+          destinations:
+            onFailure:
+              arn: !GetAtt PackageAvailabilityStreamDlq.Arn
+              type: sqs
 
   getworkinghours:
     handler: src/handlers/availability.handleGetworkinghours
@@ -1568,6 +1727,200 @@ resources:
         Period: 300
         EvaluationPeriods: 2
         Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    PackageAvailabilityStreamDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-availability-package-availability-stream-dlq
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+
+    PackageAvailabilityStreamDlqDepthAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-package-availability-stream-dlq-depth
+        AlarmDescription: Inventory changes failed invalidation; affected projections stay stale until max age or reconcile.
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt PackageAvailabilityStreamDlq.QueueName
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    PackageAvailabilityStreamIteratorAgeAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-package-availability-stream-lag
+        AlarmDescription: Invalidation lags inventory changes by more than the 60s freshness target.
+        Namespace: AWS/Lambda
+        MetricName: IteratorAge
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref OnPackageAvailabilityInventoryChangedLambdaFunction
+        Statistic: Maximum
+        Period: 60
+        EvaluationPeriods: 3
+        Threshold: 60000
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    PackageAvailabilityWorkerErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-package-availability-worker-errors
+        AlarmDescription: The projection recompute worker is failing; listings fall back to stale/unknown.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref ProcessPackageAvailabilityWorkLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    PackageAvailabilityWorkAbandonedAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-package-availability-work-abandoned
+        AlarmDescription: A projection reached the maximum recompute attempts.
+        Namespace: ApiHub
+        MetricName: PackageAvailabilityWorkAbandoned
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    PackageAvailabilityDriftAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-package-availability-drift
+        AlarmDescription: Refresh or reconcile found projections that differed without an invalidation (missed CDC).
+        Namespace: ApiHub
+        MetricName: PackageAvailabilityProjectionDrift
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 900
+        EvaluationPeriods: 1
+        Threshold: 5
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    PackageAvailabilityCheckoutMismatchAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-package-availability-checkout-mismatch
+        AlarmDescription: Checkout rejected capacity for profiles advertised as available.
+        Namespace: ApiHub
+        MetricName: PackageAvailabilityCheckoutMismatch
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 900
+        EvaluationPeriods: 1
+        Threshold: 3
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityActivationSalesPausedAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-activation-sales-paused
+        AlarmDescription: An authoritative activation scope paused V2 sales (runbook capacity-activation-runbook.md, Sales paused).
+        Namespace: ApiHub
+        MetricName: CapacityActivationSalesPaused
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityEngineRoutingRejectedAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-engine-routing-rejected
+        AlarmDescription: Checkouts refused because the activation scope is closed; expected briefly during migration, sustained volume means a stuck scope.
+        Namespace: ApiHub
+        MetricName: CapacityEngineRoutingRejected
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 900
+        EvaluationPeriods: 1
+        Threshold: 50
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityLegacyMigrationExceptionAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-legacy-migration-exception
+        AlarmDescription: A legacy obligation could not be placed (no supply or persistent contention); needs operator review before activation.
+        Namespace: ApiHub
+        MetricName: CapacityLegacyMigrationException
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityLegacyMigrationReconciliationAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-legacy-migration-reconciliation-required
+        AlarmDescription: A migration run finished with ownership or balance drift; the scope cannot activate until reconciled.
+        Namespace: ApiHub
+        MetricName: CapacityLegacyMigrationReconciliationRequired
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityLegacyMigrationLeaseLostAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-legacy-migration-lease-lost
+        AlarmDescription: Migration workers are losing their lease (concurrent runners or timeouts).
+        Namespace: ApiHub
+        MetricName: CapacityLegacyMigrationLeaseLost
+        Dimensions:
+          - Name: service
+            Value: ${self:provider.environment.SERVICE_NAME}
+        Statistic: Sum
+        Period: 900
+        EvaluationPeriods: 1
+        Threshold: 2
         ComparisonOperator: GreaterThanThreshold
         TreatMissingData: notBreaching
 

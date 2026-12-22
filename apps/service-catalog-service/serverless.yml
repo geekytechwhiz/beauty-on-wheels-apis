@@ -37,6 +37,14 @@ provider:
     COMMUNITY_OFFERING_AUTO_APPROVE: ${self:custom.communityOfferingAutoApprove.${self:provider.stage}, 'false'}
     COMMUNITY_DIRECTORY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-lookupActiveCommunities
     VENDOR_CAPACITY_COMMITMENT_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-lookupCapacityCommitments
+    # Package availability. off | shadow | diagnostic | authoritative. diagnostic is refused on prod/prd;
+    # authoritative only marks packages bookable where Availability's activation registry sells through V2.
+    PACKAGE_AVAILABILITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getPackageAvailability
+    PACKAGE_AVAILABILITY_MODE: ${param:packageAvailabilityMode, 'off'}
+    PACKAGE_AVAILABILITY_TIMEOUT_MS: "2500"
+    # include (deprecated) | omit: customer package reads drop vendorId/fulfilmentVendorIds when omit.
+    CUSTOMER_PACKAGE_VENDOR_FIELDS: ${param:customerPackageVendorFields, 'include'}
+    STAGE: ${self:provider.stage}
     ASSET_URL: https://dev-use1-bw-static-assets.s3.us-east-1.amazonaws.com/dev
     
   iam:
@@ -66,6 +74,7 @@ provider:
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_BOOKABLE_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.COMMUNITY_DIRECTORY_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_CAPACITY_COMMITMENT_FUNCTION}
+            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.PACKAGE_AVAILABILITY_FUNCTION}
         - Effect: Allow
           Action:
             - events:PutEvents
@@ -156,6 +165,34 @@ custom:
       - name: Platform packages
         description: Carish-owned packages. Provider offerings are a separate resource.
     models:
+      - name: CustomerPackageAvailability
+        description: >
+          Customer-safe package availability, attached as `availability` only when PACKAGE_AVAILABILITY_MODE
+          is diagnostic or authoritative. `bookable` is permission to attempt checkout, never a reservation;
+          checkout re-plans and may still refuse. In authoritative mode it is true only where Availability's
+          activation registry sells the community through V2. A community whose activation scope is closed
+          (migrating or sales paused) reads as unknown, never soldOut.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, bookable, visitWindows]
+              properties:
+                status: { type: string, enum: [available, limited, soldOut, horizonInsufficient, notSupported, unknown] }
+                bookable: { type: boolean }
+                visitWindows:
+                  type: array
+                  items:
+                    type: object
+                    required: [visitWindowId, status, bookable]
+                    properties:
+                      visitWindowId: { type: string }
+                      status: { type: string, enum: [available, limited, soldOut, horizonInsufficient, notSupported, unknown] }
+                      bookable: { type: boolean }
+                      availableSubscriptions: { type: integer, description: Exact count. }
+                      minimumAvailableSubscriptions: { type: integer, description: Lower bound when the count is capped. }
+                      countLabel: { type: string, description: Display label such as 4 or 20+. }
+                      asOf: { type: string, format: date-time }
       - name: Category
         description: Service category
         content:
@@ -3087,8 +3124,11 @@ functions:
           documentation:
             summary: Discover sellable Carish packages for a community
             description: >
-              Reads enabled sales-control rows from GSI3 for the community. Each item includes
-              vendorId (primary fulfilment vendor) alongside the published package payload.
+              Reads enabled sales-control rows from GSI3 for the community. Items carry the published
+              package payload and, when availability is enabled, a CustomerPackageAvailability object.
+              Deprecated: vendorId and fulfilmentVendorIds are still returned while
+              CUSTOMER_PACKAGE_VENDOR_FIELDS=include (default) and are dropped when it is omit;
+              checkout resolves fulfilment server-side, so clients must not depend on them.
             tags: [Platform packages]
             queryParams:
               - name: communityId
@@ -3097,13 +3137,25 @@ functions:
               - name: categoryId
                 required: false
                 schema: { type: string }
+              - name: vehicleType
+                required: false
+                description: Vehicle type to evaluate availability for.
+                schema: { type: string }
+              - name: startDate
+                required: false
+                description: Planned start date (YYYY-MM-DD), bounded like checkout.
+                schema: { type: string, format: date }
+              - name: autoRenew
+                required: false
+                description: Whether every renewal cycle must fit within the published horizon.
+                schema: { type: boolean }
             methodResponses:
               - statusCode: "200"
-                responseBody: { description: Customer package page including vendorId }
+                responseBody: { description: Customer package page; vendorId and fulfilmentVendorIds are deprecated }
               - statusCode: "400"
                 responseBody: { description: Invalid package-discovery request }
                 responseModels: { application/json: ErrorResponse }
-          responseData: { 200: { description: Customer package page including vendorId } }
+          responseData: { 200: { description: Customer package page; vendorId and fulfilmentVendorIds are deprecated } }
   getCustomerPlatformPackage:
     handler: src/handlers/platform-packages-handler.getCustomerPlatformPackage
     events:
@@ -3117,12 +3169,27 @@ functions:
           responseData: { 200: { description: Customer package detail } }
           documentation:
             summary: Get sellable Carish package
-            description: Customer checkout read. Requires communityId and enforces enabled sales control.
+            description: >
+              Customer checkout read. Requires communityId and enforces enabled sales control. Carries
+              CustomerPackageAvailability when availability is enabled. Deprecated vendorId and
+              fulfilmentVendorIds follow CUSTOMER_PACKAGE_VENDOR_FIELDS as on discovery.
             tags: [Platform packages]
             queryParams:
               - name: communityId
                 required: true
                 schema: { type: string }
+              - name: vehicleType
+                required: false
+                description: Vehicle type to evaluate availability for.
+                schema: { type: string }
+              - name: startDate
+                required: false
+                description: Planned start date (YYYY-MM-DD), bounded like checkout.
+                schema: { type: string, format: date }
+              - name: autoRenew
+                required: false
+                description: Whether every renewal cycle must fit within the published horizon.
+                schema: { type: boolean }
             pathParams:
               - name: packageId
                 required: true

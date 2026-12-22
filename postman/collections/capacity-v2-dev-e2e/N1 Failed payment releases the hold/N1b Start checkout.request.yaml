@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planFailedId}}/payments"
+method: POST
+headers:
+  Content-Type: application/json
+  Idempotency-Key: "{{idem}}"
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer2Token}}"
+scripts:
+  - type: beforeRequest
+    code: pm.environment.set('paymentFailedIdIdem', pm.variables.get('idem'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      pm.test('capacity held before payment', () => { pm.expect(d.status).to.eql('PENDING'); pm.expect(d.checkoutState).to.eql('paymentPending'); pm.expect(d.holdExpiresAt).to.be.a('string'); });
+      if (d.paymentId !== undefined && d.paymentId !== null) pm.environment.set('paymentFailedId', d.paymentId);
+    language: text/javascript
+order: 2000

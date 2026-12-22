@@ -145,6 +145,8 @@ export type PaymentDisposition = (typeof PAYMENT_DISPOSITION)[keyof typeof PAYME
 export const RESERVATION_EXECUTION_MODE = {
   DISABLED: 'disabled',
   NON_PRODUCTION: 'nonProduction',
+  /** Holds only on pools whose Phase 6 activation scope is authoritative. */
+  SCOPED: 'scoped',
 } as const;
 export type ReservationExecutionMode =
   (typeof RESERVATION_EXECUTION_MODE)[keyof typeof RESERVATION_EXECUTION_MODE];

@@ -1,0 +1,3 @@
+$kind: collection
+description: V2 visits keep the sold crew and date. Moving them is refused rather than silently re-debiting capacity.
+order: 13000

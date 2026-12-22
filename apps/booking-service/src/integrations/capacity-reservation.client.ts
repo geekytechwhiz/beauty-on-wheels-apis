@@ -11,6 +11,7 @@ import type {
   CapacityReservation,
   CapacityReservationAllocation,
   CapacityManifest,
+  CapacityEngineRoute,
 } from '@api-hub/event-platform';
 
 import { capacityV2Config, type CapacityV2Config } from '../configs/capacity-v2.config';
@@ -53,6 +54,8 @@ export interface CapacityReservationGateway {
   listAllocations(reservationId: string): Promise<CapacityReservationAllocation[]>;
   confirmRenewalCycle(input: CapacityRenewalConfirmRequest): Promise<CapacityReservation>;
   releaseRenewalCycles(input: CapacityRenewalReleaseRequest): Promise<CapacityReservation>;
+  /** Phase 6 activation routing for a community's new sales. */
+  resolveEngine(input: { communityId: string; vendorId?: string }): Promise<CapacityEngineRoute>;
 }
 
 type FunctionKey = keyof CapacityV2Config['functions'];
@@ -66,6 +69,10 @@ export class LambdaCapacityReservationGateway implements CapacityReservationGate
 
   prepare(input: CapacityPrepareRequest) {
     return this.call<CapacityManifest>('prepare', input);
+  }
+
+  resolveEngine(input: { communityId: string; vendorId?: string }) {
+    return this.call<CapacityEngineRoute>('resolveEngine', input);
   }
 
   getManifest(manifestId: string) {

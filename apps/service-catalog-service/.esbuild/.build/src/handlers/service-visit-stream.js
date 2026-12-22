@@ -100479,6 +100479,40 @@ registerEventDefinition({
   compatibility: "strict"
 });
 
+// ../../libs/event-platform/src/core/contracts/customer-plan.events.ts
+var CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE = "CustomerPlan.Activated";
+var CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION = "1.0.0";
+var CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE = "booking-service";
+var CustomerPlanActivatedPayloadSchema = external_exports.object({
+  planId: external_exports.string().min(1),
+  customerId: external_exports.string().min(1),
+  vendorId: external_exports.string().min(1),
+  offeringId: external_exports.string().min(1),
+  communityId: external_exports.string().min(1).optional(),
+  capacityEngine: external_exports.enum(["legacy", "v2"]),
+  checkoutAttemptId: external_exports.string().min(1),
+  reservationId: external_exports.string().min(1).optional(),
+  manifestId: external_exports.string().min(1).optional(),
+  paidBillingCycles: external_exports.array(external_exports.number().int().positive()),
+  visitCount: external_exports.number().int().nonnegative(),
+  activatedAt: external_exports.string().min(1)
+}).strict();
+var CustomerPlanActivatedEvent = defineEvent(CustomerPlanActivatedPayloadSchema, {
+  eventType: CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  eventVersion: CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  source: CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  eventVersion: CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  source: CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "booking",
+  compatibility: "strict"
+});
+
 // ../../libs/event-platform/src/core/contracts/booking-readiness-fact.events.ts
 var BOOKING_READINESS_FACT_EVENT_TYPE = "BookingReadinessFact.Updated";
 var BOOKING_READINESS_FACT_EVENT_VERSION = "1.0.0";
@@ -100864,7 +100898,21 @@ var env4 = {
    * Vendor Service Lambda that returns capacity commitment facts for sales-control enablement.
    * Empty fails closed when enabling customer sales against linked commitments.
    */
-  VENDOR_CAPACITY_COMMITMENT_FUNCTION: process.env.VENDOR_CAPACITY_COMMITMENT_FUNCTION || ""
+  VENDOR_CAPACITY_COMMITMENT_FUNCTION: process.env.VENDOR_CAPACITY_COMMITMENT_FUNCTION || "",
+  /**
+   * Availability Lambda that returns advisory package availability (Phase 5).
+   * Empty, or any failure, reports availability as unknown; listing still works.
+   */
+  PACKAGE_AVAILABILITY_FUNCTION: process.env.PACKAGE_AVAILABILITY_FUNCTION || "",
+  PACKAGE_AVAILABILITY_TIMEOUT_MS: process.env.PACKAGE_AVAILABILITY_TIMEOUT_MS || "2500",
+  /** off | shadow | diagnostic | authoritative; resolved by resolvePackageAvailabilityMode. */
+  PACKAGE_AVAILABILITY_MODE: process.env.PACKAGE_AVAILABILITY_MODE || "off",
+  /**
+   * include (deprecated default) | omit. Customer package reads stop exposing
+   * vendorId/fulfilmentVendorIds once clients no longer depend on them.
+   */
+  CUSTOMER_PACKAGE_VENDOR_FIELDS: process.env.CUSTOMER_PACKAGE_VENDOR_FIELDS || "include",
+  STAGE: process.env.STAGE || process.env.AWS_STAGE || ""
 };
 
 // src/events/configure-catalog-event-platform.ts

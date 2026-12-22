@@ -179,6 +179,18 @@ export const CAPACITY_ENTITY = {
   IDEMPOTENCY: 'CapacityIdempotency',
   SUPPLY_FENCE: 'SupplyChangeFence',
   MIGRATION: 'AllocationMigration',
+  PACKAGE_AVAILABILITY_PROJECTION: 'PackageAvailabilityProjection',
+  AVAILABILITY_WATERMARK: 'InventoryAvailabilityWatermark',
+  AVAILABILITY_FANOUT_TASK: 'AvailabilityInvalidationFanOut',
+  AVAILABILITY_COMMUNITY: 'AvailabilityCommunityRegistration',
+  AVAILABILITY_RECONCILE_CURSOR: 'AvailabilityReconcileCursor',
+  ACTIVATION_SCOPE: 'CapacityActivationScope',
+  ACTIVATION_HISTORY: 'CapacityActivationHistory',
+  ACTIVATION_COMMUNITY: 'CapacityActivationCommunity',
+  ACTIVATION_VENDOR: 'CapacityActivationVendor',
+  POOL_ACTIVATION: 'CapacityPoolActivation',
+  MIGRATION_RUN: 'CapacityMigrationRun',
+  MIGRATION_OBLIGATION: 'CapacityMigrationObligation',
 } as const;
 
 export const CAPACITY_SCHEMA_VERSION = 1;

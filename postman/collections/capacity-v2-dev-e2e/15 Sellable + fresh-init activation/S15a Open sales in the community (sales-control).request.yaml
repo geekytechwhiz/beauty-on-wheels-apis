@@ -1,0 +1,33 @@
+$kind: http-request
+url: "{{catalogBaseUrl}}/admin/packages/{{packageId}}/sales-controls/{{communityId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "enabled": true,
+      "reason": "Capacity V2 DEV run",
+      "fulfilmentVendorIds": [
+        "{{vendorId}}"
+      ],
+      "capacityCommitmentIds": [
+        "{{commitmentId}}"
+      ]
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{adminToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      pm.test('enabled', () => pm.expect(d.enabled).to.eql(true));
+    language: text/javascript
+order: 1000

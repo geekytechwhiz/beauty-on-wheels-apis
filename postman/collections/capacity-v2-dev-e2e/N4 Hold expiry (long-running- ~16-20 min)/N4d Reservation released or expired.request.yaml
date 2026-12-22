@@ -1,0 +1,31 @@
+$kind: http-request
+description: IAM-invoked Lambda `getPlanCapacityReservation` (no HTTP route). SigV4 with the DEV operator credentials in the environment.
+url: "{{lambdaBaseUrl}}/{{availabilityFn}}-getPlanCapacityReservation/invocations"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "paymentAttemptId": "{{paymentExpiryId}}"
+    }
+auth:
+  type: awsv4
+  credentials:
+    accessKey: "{{awsAccessKeyId}}"
+    secretKey: "{{awsSecretAccessKey}}"
+    sessionToken: "{{awsSessionToken}}"
+    region: "{{awsRegion}}"
+    service: lambda
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const fnErr = pm.response.headers.get('X-Amz-Function-Error');
+      const d = b && b.data; const e = b && b.error;
+      pm.test('Lambda invoked (HTTP 200)', () => pm.response.to.have.status(200));
+      pm.test('no function error and no {error}', () => { pm.expect(fnErr, JSON.stringify(b)).to.be.oneOf([undefined, null]); pm.expect(e, JSON.stringify(e)).to.be.oneOf([undefined, null]); });
+      pm.test('released/expired', () => pm.expect(['released', 'expired']).to.include(d.status));
+    language: text/javascript
+order: 4000

@@ -2589,6 +2589,76 @@
         "type": "integer",
         "minimum": 0,
         "default": 0
+      },
+      "CustomerPackageAvailability": {
+        "type": "object",
+        "required": [
+          "status",
+          "bookable",
+          "visitWindows"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "limited",
+              "soldOut",
+              "horizonInsufficient",
+              "notSupported",
+              "unknown"
+            ]
+          },
+          "bookable": {
+            "type": "boolean"
+          },
+          "visitWindows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "visitWindowId",
+                "status",
+                "bookable"
+              ],
+              "properties": {
+                "visitWindowId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "available",
+                    "limited",
+                    "soldOut",
+                    "horizonInsufficient",
+                    "notSupported",
+                    "unknown"
+                  ]
+                },
+                "bookable": {
+                  "type": "boolean"
+                },
+                "availableSubscriptions": {
+                  "type": "integer",
+                  "description": "Exact count."
+                },
+                "minimumAvailableSubscriptions": {
+                  "type": "integer",
+                  "description": "Lower bound when the count is capped."
+                },
+                "countLabel": {
+                  "type": "string",
+                  "description": "Display label such as 4 or 20+."
+                },
+                "asOf": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -4812,7 +4882,7 @@
     "/packages": {
       "get": {
         "summary": "Discover sellable Carish packages for a community",
-        "description": "Reads enabled sales-control rows from GSI3 for the community. Each item includes vendorId (primary fulfilment vendor) alongside the published package payload.\n",
+        "description": "Reads enabled sales-control rows from GSI3 for the community. Items carry the published package payload and, when availability is enabled, a CustomerPackageAvailability object. Deprecated: vendorId and fulfilmentVendorIds are still returned while CUSTOMER_PACKAGE_VENDOR_FIELDS=include (default) and are dropped when it is omit; checkout resolves fulfilment server-side, so clients must not depend on them.\n",
         "operationId": "discoverPlatformPackages",
         "parameters": [
           {
@@ -4832,6 +4902,34 @@
             "schema": {
               "$ref": "#/components/schemas/categoryId"
             }
+          },
+          {
+            "name": "vehicleType",
+            "in": "query",
+            "required": false,
+            "description": "Vehicle type to evaluate availability for.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "description": "Planned start date (YYYY-MM-DD), bounded like checkout.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "autoRenew",
+            "in": "query",
+            "required": false,
+            "description": "Whether every renewal cycle must fit within the published horizon.",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "tags": [
@@ -4839,7 +4937,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Customer package page including vendorId",
+            "description": "Customer package page; vendorId and fulfilmentVendorIds are deprecated",
             "headers": {
               "Access-Control-Allow-Origin": {
                 "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
@@ -4851,6 +4949,32 @@
                 "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
                 "schema": {
                   "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Published package payload; listing wraps items in { items, total }.",
+                  "properties": {
+                    "availability": {
+                      "$ref": "#/components/schemas/CustomerPackageAvailability"
+                    },
+                    "vendorId": {
+                      "type": "string",
+                      "deprecated": true,
+                      "description": "Deprecated; omitted when CUSTOMER_PACKAGE_VENDOR_FIELDS=omit."
+                    },
+                    "fulfilmentVendorIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "deprecated": true,
+                      "description": "Deprecated; omitted when CUSTOMER_PACKAGE_VENDOR_FIELDS=omit."
+                    }
+                  }
                 }
               }
             }
@@ -4885,7 +5009,7 @@
     "/packages/{packageId}": {
       "get": {
         "summary": "Get sellable Carish package",
-        "description": "Customer checkout read. Requires communityId and enforces enabled sales control.",
+        "description": "Customer checkout read. Requires communityId and enforces enabled sales control. Carries CustomerPackageAvailability when availability is enabled. Deprecated vendorId and fulfilmentVendorIds follow CUSTOMER_PACKAGE_VENDOR_FIELDS as on discovery.\n",
         "operationId": "getCustomerPlatformPackage",
         "parameters": [
           {
@@ -4904,6 +5028,34 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/communityId"
+            }
+          },
+          {
+            "name": "vehicleType",
+            "in": "query",
+            "required": false,
+            "description": "Vehicle type to evaluate availability for.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "description": "Planned start date (YYYY-MM-DD), bounded like checkout.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "autoRenew",
+            "in": "query",
+            "required": false,
+            "description": "Whether every renewal cycle must fit within the published horizon.",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -4924,6 +5076,32 @@
                 "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
                 "schema": {
                   "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Published package payload; listing wraps items in { items, total }.",
+                  "properties": {
+                    "availability": {
+                      "$ref": "#/components/schemas/CustomerPackageAvailability"
+                    },
+                    "vendorId": {
+                      "type": "string",
+                      "deprecated": true,
+                      "description": "Deprecated; omitted when CUSTOMER_PACKAGE_VENDOR_FIELDS=omit."
+                    },
+                    "fulfilmentVendorIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "deprecated": true,
+                      "description": "Deprecated; omitted when CUSTOMER_PACKAGE_VENDOR_FIELDS=omit."
+                    }
+                  }
                 }
               }
             }

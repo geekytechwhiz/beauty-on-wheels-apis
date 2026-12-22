@@ -8,6 +8,16 @@ export const CAPACITY_ENGINE = {
 export type CapacityEngine = (typeof CAPACITY_ENGINE)[keyof typeof CAPACITY_ENGINE];
 
 /**
+ * How new plans pick an engine. `scoped` asks Availability's activation registry
+ * per community; a closed scope refuses the sale instead of falling back to legacy.
+ */
+export const CAPACITY_ENGINE_SETTING = {
+  ...CAPACITY_ENGINE,
+  SCOPED: 'scoped',
+} as const;
+export type CapacityEngineSetting = (typeof CAPACITY_ENGINE_SETTING)[keyof typeof CAPACITY_ENGINE_SETTING];
+
+/**
  * What happens when money is captured after the checkout hold was released.
  * Only `manualReview` is allowed until the business approves automatic refunds.
  */
@@ -18,7 +28,7 @@ export const LATE_PAYMENT_RECOVERY_POLICY = {
 export type LatePaymentRecoveryPolicy = (typeof LATE_PAYMENT_RECOVERY_POLICY)[keyof typeof LATE_PAYMENT_RECOVERY_POLICY];
 
 export interface CapacityV2Config {
-  engine: CapacityEngine;
+  engine: CapacityEngineSetting;
   stage: string;
   functions: {
     prepare: string;
@@ -30,6 +40,7 @@ export interface CapacityV2Config {
     listAllocations: string;
     confirmRenewalCycle: string;
     releaseRenewalCycles: string;
+    resolveEngine: string;
   };
   invokeTimeoutMs: number;
   /** A hold with less validity than this is not handed to the payment provider. */
@@ -51,8 +62,8 @@ function int(value: string | undefined, fallback: number, min: number, max: numb
 export function loadCapacityV2Config(source: NodeJS.ProcessEnv = process.env): CapacityV2Config {
   const stage = (source.STAGE ?? source.AWS_STAGE ?? '').trim();
   const rawEngine = (source.CAPACITY_ENGINE ?? CAPACITY_ENGINE.LEGACY).trim();
-  if (rawEngine !== CAPACITY_ENGINE.LEGACY && rawEngine !== CAPACITY_ENGINE.V2) {
-    throw new Error(`CAPACITY_ENGINE must be ${CAPACITY_ENGINE.LEGACY} or ${CAPACITY_ENGINE.V2}`);
+  if (!(Object.values(CAPACITY_ENGINE_SETTING) as string[]).includes(rawEngine)) {
+    throw new Error(`CAPACITY_ENGINE must be ${Object.values(CAPACITY_ENGINE_SETTING).join(', ')}`);
   }
   if (rawEngine === CAPACITY_ENGINE.V2 && isProductionStage(stage)) {
     // Phase 3 inventory is shadow-only: V2 checkout must never sell it in production.
@@ -67,7 +78,7 @@ export function loadCapacityV2Config(source: NodeJS.ProcessEnv = process.env): C
   }
   const fn = (key: string) => (source[key] ?? '').trim();
   return {
-    engine: rawEngine,
+    engine: rawEngine as CapacityEngineSetting,
     stage,
     functions: {
       prepare: fn('AVAILABILITY_PREPARE_ALLOCATION_FUNCTION'),
@@ -79,6 +90,7 @@ export function loadCapacityV2Config(source: NodeJS.ProcessEnv = process.env): C
       listAllocations: fn('AVAILABILITY_LIST_ALLOCATIONS_FUNCTION'),
       confirmRenewalCycle: fn('AVAILABILITY_CONFIRM_RENEWAL_CYCLE_FUNCTION'),
       releaseRenewalCycles: fn('AVAILABILITY_RELEASE_RENEWAL_CYCLES_FUNCTION'),
+      resolveEngine: fn('AVAILABILITY_RESOLVE_CAPACITY_ENGINE_FUNCTION'),
     },
     invokeTimeoutMs: int(source.CAPACITY_INVOKE_TIMEOUT_MS, 25_000, 1_000, 60_000),
     minHoldRemainingSeconds: int(source.CHECKOUT_MIN_HOLD_REMAINING_SECONDS, 300, 60, 3_600),
@@ -101,7 +113,7 @@ export function resetCapacityV2ConfigForTests(next?: CapacityV2Config): void {
 }
 
 /** Engine a new plan is created with. Never taken from the request. */
-export function engineForNewPlans(): CapacityEngine {
+export function engineForNewPlans(): CapacityEngineSetting {
   return capacityV2Config().engine;
 }
 

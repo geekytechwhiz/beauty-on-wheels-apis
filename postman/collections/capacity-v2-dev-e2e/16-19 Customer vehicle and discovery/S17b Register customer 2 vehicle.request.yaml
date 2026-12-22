@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{vehicleBaseUrl}}/vehicles"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "registrationNumber": "{{reg}}",
+      "vehicleType": "{{vehicleType}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer2Token}}"
+scripts:
+  - type: beforeRequest
+    code: pm.variables.set('reg', 'KA02' + pm.environment.get('runId').slice(-6).toUpperCase());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200/201', () => pm.expect([200,201]).to.include(sc));
+      if (d.id !== undefined && d.id !== null) pm.environment.set('vehicle2Id', d.id);
+    language: text/javascript
+order: 2000

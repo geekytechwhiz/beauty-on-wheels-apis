@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planFailedId}}/payments/{{paymentFailedId}}"
+method: GET
+headers:
+  Content-Type: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer2Token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200', () => pm.expect([200]).to.include(sc));
+      pm.test('FAILED / failed', () => { pm.expect(d.status).to.eql('FAILED'); pm.expect(d.checkoutState).to.eql('failed'); });
+    language: text/javascript
+order: 4000

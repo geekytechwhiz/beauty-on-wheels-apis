@@ -216,7 +216,116 @@ export const CapacityKeys = {
   supplyFenceGsiSk(expiresAt: string, capacityPoolId: string, fenceId: string): string {
     return `${expiresAt}#${capacityPoolId}#${fenceId}`;
   },
+
+  // ---------------------------------------------------------------------------
+  // Phase 6 activation registry and legacy obligation migration
+  // ---------------------------------------------------------------------------
+
+  activationScopePk(scopeId: string): string {
+    return `CAPACITY_ACTIVATION#${scopeId}`;
+  },
+  activationMetaSk(): string {
+    return 'META';
+  },
+  activationHistorySk(sequence: number): string {
+    return `HISTORY#${pad(sequence, 8)}`;
+  },
+  activationHistoryPrefix(): string {
+    return 'HISTORY#';
+  },
+  /** Community → scope pointer; one scope per community. */
+  activationCommunityPk(communityId: string): string {
+    return `CAPACITY_ACTIVATION_COMMUNITY#${communityId}`;
+  },
+  /** Vendor → scope pointer; legacy reservations consult it before debiting a vendor's crews. */
+  activationVendorPk(vendorId: string): string {
+    return `CAPACITY_ACTIVATION_VENDOR#${vendorId}`;
+  },
+  /** Pool fence row, kept off pool META so inventory generation never rewrites it. */
+  poolActivationSk(): string {
+    return 'ACTIVATION';
+  },
+  migrationRunPk(migrationId: string): string {
+    return `CAPACITY_MIGRATION_RUN#${migrationId}`;
+  },
+  migrationRunMetaSk(): string {
+    return 'META';
+  },
+  migrationObligationSk(obligationId: string): string {
+    return `OBLIGATION#${obligationId}`;
+  },
+  migrationObligationPrefix(): string {
+    return 'OBLIGATION#';
+  },
+
+  // ---------------------------------------------------------------------------
+  // Phase 5 package availability projections
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Projections live in the community partition next to the pool pointers
+   * (`CAPACITY_POOL#…`) and community visits (`CVISIT…`); the prefix keeps them
+   * range-queryable by planning start date without a new index.
+   */
+  availabilityProjectionSk(planningStartDate: string, packageId: string, profileHash: string): string {
+    return `AVAILABILITY#${planningStartDate}#${packageId}#${profileHash}`;
+  },
+  availabilityProjectionFrom(planningStartDate: string): string {
+    return `AVAILABILITY#${planningStartDate}`;
+  },
+  availabilityProjectionTo(): string {
+    return 'AVAILABILITY#~';
+  },
+  /** Per-pool inventory mutation watermark, separate from pool META so holds never contend on it. */
+  availabilityWatermarkSk(): string {
+    return 'AVAILABILITY_WATERMARK';
+  },
+  /**
+   * GSI1 (sparse): projections that need recomputation, ordered by due time.
+   * Without a shard this is the Phase 5 single partition, which workers still
+   * drain so items queued before sharding are never stranded.
+   */
+  availabilityWorkGsiPk(shard?: number): string {
+    return shard === undefined ? 'AVAILABILITY_PROJECTION_WORK' : `AVAILABILITY_PROJECTION_WORK#${pad(shard, 2)}`;
+  },
+  availabilityWorkGsiSk(dueAt: string, communityId: string, sk: string): string {
+    return `${dueAt}#${communityId}#${sk}`;
+  },
+
+  /** Durable continuation of a community invalidation that did not finish inside one stream invocation. */
+  availabilityFanOutSk(taskId: string): string {
+    return `AVAILABILITY_FANOUT#${taskId}`;
+  },
+  availabilityFanOutGsiPk(): string {
+    return 'AVAILABILITY_FANOUT_WORK';
+  },
+  availabilityFanOutGsiSk(dueAt: string, communityId: string, taskId: string): string {
+    return `${dueAt}#${communityId}#${taskId}`;
+  },
+
+  /** One row per community that has ever had a projection, so reconciliation can be scheduled without scans. */
+  availabilityCommunityRegistryPk(): string {
+    return 'AVAILABILITY_COMMUNITY_REGISTRY';
+  },
+  availabilityCommunityRegistrySk(communityId: string): string {
+    return `COMMUNITY#${communityId}`;
+  },
+  availabilityReconcileCursorSk(): string {
+    return 'RECONCILE_CURSOR';
+  },
 };
+
+/** Stable FNV-1a shard for a projection storage key; the shard must never change for a given key. */
+export function availabilityWorkShard(storageKey: string, shardCount: number): number {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < storageKey.length; index += 1) {
+    hash ^= storageKey.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash % shardCount;
+}
+
+export const AVAILABILITY_WORK_SHARDS = 8;
 
 export function monthOf(date: string): string {
   return date.slice(0, 7);

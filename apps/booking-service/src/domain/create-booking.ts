@@ -350,7 +350,7 @@ export function buildPricingSnapshot(input: {
 
 export function assertExpectedPrice(
   expected: { totalMinor: number; currency: string },
-  pricing: PricingSnapshot,
+  pricing: Pick<PricingSnapshot, 'totalMinor' | 'currency'>,
 ): void {
   if (expected.currency.toUpperCase() !== pricing.currency.toUpperCase()) {
     throw new BookingError('PRICE_MISMATCH', 'Expected currency does not match the authoritative price', 409, 'expectedPrice.currency');

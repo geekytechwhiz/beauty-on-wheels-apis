@@ -1,0 +1,5 @@
+$kind: collection
+description: |-
+  Requires Availability `capacityActivationAllowedStages=dev` and `capacityReservationMode=scoped`, Booking `CAPACITY_ENGINE=scoped`,
+  and Catalog `packageAvailabilityMode=authoritative`. `operatorA` and `operatorB` must differ (second-operator approval).
+order: 5000

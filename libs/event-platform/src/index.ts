@@ -316,6 +316,8 @@ export {
   type CustomerPlanActivatedPayload,
 } from './core/contracts/customer-plan.events';
 export * from './core/contracts/capacity-reservation.contract';
+export * from './core/contracts/package-availability.contract';
+export * from './core/contracts/capacity-scope-obligations.contract';
 export {
   BookingReadinessOutboxRepository,
   publishAuthoritativeFact,

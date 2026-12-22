@@ -1,0 +1,66 @@
+name: Capacity V2 DEV
+values:
+  - key: identityBaseUrl
+    value: 'https://9c575iz2j0.execute-api.ap-south-1.amazonaws.com/dev'
+    description: aps1dev-carish-identity-service REST API. Inferred from scripts/run-create-root.txt; confirm with `npx sls info --stage dev` in apps/identity-v1-service.
+  - key: userBaseUrl
+    value: ''
+    description: aps1dev-user-service REST API (communities). Fill from `npx sls info --stage dev` in apps/user-service.
+  - key: catalogBaseUrl
+    value: ''
+    description: aps1dev-catalog-service REST API. Fill from `npx sls info --stage dev` in apps/service-catalog-service.
+  - key: vendorBaseUrl
+    value: 'https://flxnnhk0be.execute-api.ap-south-1.amazonaws.com/dev'
+    description: aps1dev-carish-vendor REST API (default from service-catalog-service serverless.yml).
+  - key: vehicleBaseUrl
+    value: ''
+    description: aps1dev-vehicle-service REST API. Fill from `npx sls info --stage dev` in apps/vehicle-service.
+  - key: bookingBaseUrl
+    value: 'https://ho3jui18ua.execute-api.ap-south-1.amazonaws.com/dev'
+    description: booking-service REST API (default from partner-bff serverless.yml).
+  - key: partnerBffBaseUrl
+    value: ''
+    description: partner-bff REST API. Fill from `npx sls info --stage dev` in apps/partner-bff.
+  - key: lambdaBaseUrl
+    value: 'https://lambda.ap-south-1.amazonaws.com/2015-03-31/functions'
+    description: Lambda Invoke API for IAM-only tools (SigV4, service lambda).
+  - key: availabilityFn
+    value: aps1dev-availability-api-dev
+  - key: bookingFn
+    value: booking-service-dev
+  - key: awsRegion
+    value: ap-south-1
+  - key: awsAccessKeyId
+    secret: true
+    description: DEV operator credentials allowed to invoke the availability Lambdas listed in the runbook. Never commit values.
+  - key: awsSecretAccessKey
+    secret: true
+  - key: awsSessionToken
+    secret: true
+  - key: fixedOtp
+    value: '123456'
+    description: DEV fixed OTP (FIXED_OTP_ENABLED).
+  - key: adminPhone
+    value: '+919090909090'
+    description: Bootstrapped root/admin phone (scripts/run-create-root.txt).
+  - key: operatorA
+    value: dev-operator-a
+    description: Actor recorded on scope transitions.
+  - key: operatorB
+    value: dev-operator-b
+    description: Second operator; must differ from operatorA for authoritative.
+  - key: paymentProvider
+    value: SANDBOX
+    description: SANDBOX (default DEV deploy) or RAZORPAY (deploy with PAYMENT_PROVIDER=RAZORPAY and test keys).
+  - key: vendorEmailToken
+    value: ''
+    description: 'Vendor email-verification token (email, or DEV table dev-vendor, PK VENDOR#<vendorId>, SK PROFILE, attribute emailVerificationOtp). Required for checkout eligibility; S07f is skipped when empty.'
+  - key: razorpayPaymentId
+    value: ''
+    description: Captured Razorpay test-mode payment id for S22b.
+  - key: razorpaySignature
+    value: ''
+    description: Signature returned by Razorpay Checkout for S22b.
+  - key: razorpayWebhookSecret
+    secret: true
+    description: DEV webhook secret; N2d is skipped when empty.

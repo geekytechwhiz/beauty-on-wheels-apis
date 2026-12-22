@@ -506,6 +506,161 @@
           "assigned",
           "availability"
         ]
+      },
+      "VendorPackageAvailabilityResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "vendorId",
+              "pools"
+            ],
+            "properties": {
+              "vendorId": {
+                "type": "string"
+              },
+              "pools": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "capacityPoolId",
+                    "communityId",
+                    "range",
+                    "totals",
+                    "profiles"
+                  ],
+                  "properties": {
+                    "capacityPoolId": {
+                      "type": "string"
+                    },
+                    "communityId": {
+                      "type": "string"
+                    },
+                    "inventoryMode": {
+                      "type": "string"
+                    },
+                    "activeInventoryRevision": {
+                      "type": "integer"
+                    },
+                    "coverageThrough": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "range": {
+                      "type": "object",
+                      "properties": {
+                        "fromDate": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "toDate": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "sellableMinutes": {
+                          "type": "integer"
+                        },
+                        "heldMinutes": {
+                          "type": "integer"
+                        },
+                        "soldMinutes": {
+                          "type": "integer"
+                        },
+                        "renewalReservedMinutes": {
+                          "type": "integer"
+                        },
+                        "availableMinutes": {
+                          "type": "integer"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        },
+                        "salesBlockedMinutes": {
+                          "type": "integer"
+                        },
+                        "supplyConflictMinutes": {
+                          "type": "integer"
+                        },
+                        "pendingMigrationMinutes": {
+                          "type": "integer"
+                        },
+                        "overcommittedBuckets": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "profiles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "packageId",
+                          "visitWindowId",
+                          "status",
+                          "countClassification",
+                          "sharedWithOtherVendors",
+                          "fresh"
+                        ],
+                        "properties": {
+                          "packageId": {
+                            "type": "string"
+                          },
+                          "packageRevision": {
+                            "type": "integer"
+                          },
+                          "visitWindowId": {
+                            "type": "string"
+                          },
+                          "planningStartDate": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "autoRenew": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "countClassification": {
+                            "type": "string"
+                          },
+                          "availableSubscriptions": {
+                            "type": "integer",
+                            "description": "Present only for profiles served exclusively by this vendor."
+                          },
+                          "sharedWithOtherVendors": {
+                            "type": "boolean"
+                          },
+                          "fresh": {
+                            "type": "boolean"
+                          },
+                          "calculatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1052,6 +1207,122 @@
                 "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
                 "schema": {
                   "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partner/{vendorId}/availability": {
+      "get": {
+        "summary": "Get vendor package availability",
+        "description": "Vendor-scoped capacity balances and package discovery status from Availability (getVendorPackageAvailability). Requires vendor membership matching vendorId plus owner role or communities:manage, or a platform admin. Advisory only; it never reserves capacity.\n",
+        "operationId": "getVendorPackageAvailability",
+        "tags": [
+          "Vendor Home"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "description": "Target vendor selector; must match the caller's membership.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "capacityPoolId",
+            "in": "query",
+            "required": false,
+            "description": "Optional pool of this vendor.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "required": false,
+            "description": "YYYY-MM-DD; defaults to today in the pool timezone.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "required": false,
+            "description": "YYYY-MM-DD; defaults to fromDate plus 13 days, bounded by the Availability query limit.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vendor package availability",
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorPackageAvailabilityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range or filters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid application authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks vendor capacity access, or the pool belongs to another vendor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Availability Service or vendor context unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

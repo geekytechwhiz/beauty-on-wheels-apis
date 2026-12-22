@@ -101854,6 +101854,14 @@ var ConditionalWriteConflictError = class extends Error {
     this.failedTransactItemIndexes = options?.failedTransactItemIndexes;
   }
 };
+var BatchGetIncompleteError = class extends Error {
+  unprocessedKeyCount;
+  constructor(unprocessedKeyCount, attempts) {
+    super(`BatchGet left ${unprocessedKeyCount} keys unprocessed after ${attempts} attempts`);
+    this.name = "BatchGetIncompleteError";
+    this.unprocessedKeyCount = unprocessedKeyCount;
+  }
+};
 var NotFoundError = class extends BaseError {
   constructor(message, details, options) {
     super(message, 404, "NOT_FOUND", details, options);
@@ -102038,10 +102046,10 @@ var BaseRepository = class {
       ddbDocClient,
       new import_lib_dynamodb2.QueryCommand(params)
     );
-    this.logger.info({
+    this.logger.debug({
       event: "dynamodb_query_page_result",
-      items: result.Items?.[0],
-      lastEvaluatedKey: result.LastEvaluatedKey
+      itemCount: result.Items?.length ?? 0,
+      hasMore: result.LastEvaluatedKey !== void 0
     });
     return {
       items: result.Items || [],
@@ -102059,7 +102067,6 @@ var BaseRepository = class {
           ExclusiveStartKey: lastKey
         })
       );
-      console.log("result items length: ", result.Items?.length);
       if (result.Items) {
         items.push(...result.Items);
       }
@@ -102074,14 +102081,64 @@ var BaseRepository = class {
     });
     return items.length ? items[0] : null;
   }
-  async batchGet(params) {
-    const result = await sendDoc(
+  /** Issues one BatchGetItem call; overridable so tests can inject throttling. */
+  async sendBatchGetRequest(requestItems) {
+    return sendDoc(
       ddbDocClient,
-      new import_lib_dynamodb2.BatchGetCommand(params)
+      new import_lib_dynamodb2.BatchGetCommand({ RequestItems: requestItems })
     );
-    return result.Responses ? Object.values(result.Responses).flat() : [];
+  }
+  /**
+   * BatchGet that retries `UnprocessedKeys` with bounded, jittered exponential
+   * backoff and throws {@link BatchGetIncompleteError} rather than returning a
+   * partial result. Callers stay responsible for the 100-key request limit.
+   */
+  async batchGet(params) {
+    const items = [];
+    let pending = params.RequestItems;
+    for (let attempt = 1; ; attempt += 1) {
+      const result = await this.sendBatchGetRequest(pending);
+      for (const responses of Object.values(result.Responses ?? {})) {
+        items.push(...responses);
+      }
+      const unprocessed = result.UnprocessedKeys ?? {};
+      const remaining = Object.values(unprocessed).reduce(
+        (total, request) => total + (request?.Keys?.length ?? 0),
+        0
+      );
+      if (remaining === 0)
+        return items;
+      if (attempt >= BATCH_GET_MAX_ATTEMPTS) {
+        this.logger.error({
+          event: "dynamodb_batch_get_incomplete",
+          unprocessedKeys: remaining,
+          attempts: attempt
+        });
+        throw new BatchGetIncompleteError(remaining, attempt);
+      }
+      this.logger.warn({
+        event: "dynamodb_batch_get_retry",
+        unprocessedKeys: remaining,
+        attempt
+      });
+      await sleep3(batchGetBackoffMs(attempt));
+      pending = unprocessed;
+    }
   }
 };
+var BATCH_GET_MAX_ATTEMPTS = 6;
+var BATCH_GET_BASE_DELAY_MS = 25;
+var BATCH_GET_MAX_DELAY_MS = 800;
+function batchGetBackoffMs(attempt) {
+  const ceiling = Math.min(
+    BATCH_GET_BASE_DELAY_MS * 2 ** (attempt - 1),
+    BATCH_GET_MAX_DELAY_MS
+  );
+  return Math.floor(ceiling / 2 + Math.random() * (ceiling / 2));
+}
+function sleep3(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 // ../../libs/utils/src/domain/vehicle-type.ts
 var VEHICLE_TYPE = {
@@ -108975,6 +109032,40 @@ registerEventDefinition({
   compatibility: "strict"
 });
 
+// ../../libs/event-platform/src/core/contracts/customer-plan.events.ts
+var CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE = "CustomerPlan.Activated";
+var CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION = "1.0.0";
+var CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE = "booking-service";
+var CustomerPlanActivatedPayloadSchema = external_exports.object({
+  planId: external_exports.string().min(1),
+  customerId: external_exports.string().min(1),
+  vendorId: external_exports.string().min(1),
+  offeringId: external_exports.string().min(1),
+  communityId: external_exports.string().min(1).optional(),
+  capacityEngine: external_exports.enum(["legacy", "v2"]),
+  checkoutAttemptId: external_exports.string().min(1),
+  reservationId: external_exports.string().min(1).optional(),
+  manifestId: external_exports.string().min(1).optional(),
+  paidBillingCycles: external_exports.array(external_exports.number().int().positive()),
+  visitCount: external_exports.number().int().nonnegative(),
+  activatedAt: external_exports.string().min(1)
+}).strict();
+var CustomerPlanActivatedEvent = defineEvent(CustomerPlanActivatedPayloadSchema, {
+  eventType: CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  eventVersion: CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  source: CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
+  transport: "eventbridge"
+});
+registerEventDefinition({
+  eventType: CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
+  eventVersion: CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
+  source: CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
+  transport: "eventbridge",
+  classification: "domain",
+  ownerTeam: "booking",
+  compatibility: "strict"
+});
+
 // ../../libs/event-platform/src/booking-readiness/outbox.ts
 var import_crypto2 = require("crypto");
 
@@ -109499,7 +109590,21 @@ var env4 = {
    * Vendor Service Lambda that returns capacity commitment facts for sales-control enablement.
    * Empty fails closed when enabling customer sales against linked commitments.
    */
-  VENDOR_CAPACITY_COMMITMENT_FUNCTION: process.env.VENDOR_CAPACITY_COMMITMENT_FUNCTION || ""
+  VENDOR_CAPACITY_COMMITMENT_FUNCTION: process.env.VENDOR_CAPACITY_COMMITMENT_FUNCTION || "",
+  /**
+   * Availability Lambda that returns advisory package availability (Phase 5).
+   * Empty, or any failure, reports availability as unknown; listing still works.
+   */
+  PACKAGE_AVAILABILITY_FUNCTION: process.env.PACKAGE_AVAILABILITY_FUNCTION || "",
+  PACKAGE_AVAILABILITY_TIMEOUT_MS: process.env.PACKAGE_AVAILABILITY_TIMEOUT_MS || "2500",
+  /** off | shadow | diagnostic | authoritative; resolved by resolvePackageAvailabilityMode. */
+  PACKAGE_AVAILABILITY_MODE: process.env.PACKAGE_AVAILABILITY_MODE || "off",
+  /**
+   * include (deprecated default) | omit. Customer package reads stop exposing
+   * vendorId/fulfilmentVendorIds once clients no longer depend on them.
+   */
+  CUSTOMER_PACKAGE_VENDOR_FIELDS: process.env.CUSTOMER_PACKAGE_VENDOR_FIELDS || "include",
+  STAGE: process.env.STAGE || process.env.AWS_STAGE || ""
 };
 
 // src/domain/catalog-version.ts
@@ -111206,78 +111311,86 @@ var AllocationRequirementsService = class {
       );
     }
     const revision = await this.packages.getRevision(packageId, current.publishedVersion);
-    if (!revision || revision.status !== "published") {
-      throw new AllocationRequirementsError(
-        ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_SELLABLE,
-        `Package ${packageId} has no published revision`,
-        409
-      );
-    }
-    if (!revision.vehiclePricing.some((row) => row.vehicleType === vehicleType)) {
-      throw new AllocationRequirementsError(
-        ALLOCATION_REQUIREMENTS_ERROR.VEHICLE_TYPE_NOT_SUPPORTED,
-        `Package ${packageId} does not support vehicle type ${vehicleType}`,
-        422
-      );
-    }
-    const window2 = (revision.visitWindows ?? []).find((item) => item.visitWindowId === visitWindowId);
-    if (!window2 || !window2.preferredDays?.length || !window2.allDay && (!window2.startTime || !window2.endTime)) {
-      throw new AllocationRequirementsError(
-        ALLOCATION_REQUIREMENTS_ERROR.VISIT_WINDOW_NOT_SUPPORTED,
-        `Visit window ${visitWindowId} is not offered by package ${packageId}`,
-        422
-      );
-    }
-    const services = revision.includedServices.map((service3) => {
-      if (!Number.isInteger(service3.durationMinutes) || service3.durationMinutes <= 0 || !Number.isInteger(service3.visitsPerPeriod) || service3.visitsPerPeriod <= 0) {
-        throw new AllocationRequirementsError(
-          ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
-          `Service ${service3.serviceKey || service3.name} has no valid per-visit duration or entitlement`,
-          422
-        );
-      }
-      return {
-        serviceId: service3.serviceKey,
-        name: service3.name,
-        categoryId: service3.categoryId,
-        visitsPerPeriod: service3.visitsPerPeriod,
-        durationMinutes: service3.durationMinutes
-      };
-    });
-    if (services.length === 0) {
+    return buildAllocationRequirements(
+      { packageId, packageRevision: current.publishedVersion, communityId, vehicleType, visitWindowId },
+      revision,
+      control
+    );
+  }
+};
+function buildAllocationRequirements(input, revision, control) {
+  const { packageId, packageRevision, communityId, vehicleType, visitWindowId } = input;
+  if (!revision || revision.status !== "published") {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_SELLABLE,
+      `Package ${packageId} has no published revision`,
+      409
+    );
+  }
+  if (!revision.vehiclePricing.some((row) => row.vehicleType === vehicleType)) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.VEHICLE_TYPE_NOT_SUPPORTED,
+      `Package ${packageId} does not support vehicle type ${vehicleType}`,
+      422
+    );
+  }
+  const window2 = (revision.visitWindows ?? []).find((item) => item.visitWindowId === visitWindowId);
+  if (!window2 || !window2.preferredDays?.length || !window2.allDay && (!window2.startTime || !window2.endTime)) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.VISIT_WINDOW_NOT_SUPPORTED,
+      `Visit window ${visitWindowId} is not offered by package ${packageId}`,
+      422
+    );
+  }
+  const services = revision.includedServices.map((service3) => {
+    if (!Number.isInteger(service3.durationMinutes) || service3.durationMinutes <= 0 || !Number.isInteger(service3.visitsPerPeriod) || service3.visitsPerPeriod <= 0) {
       throw new AllocationRequirementsError(
         ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
-        `Package ${packageId} has no included services`,
+        `Service ${service3.serviceKey || service3.name} has no valid per-visit duration or entitlement`,
         422
       );
     }
     return {
-      schemaVersion: ALLOCATION_REQUIREMENTS_SCHEMA_VERSION,
-      packageId,
-      packageRevision: current.publishedVersion,
-      name: revision.name,
-      categoryId: revision.categoryId,
-      billingPeriod: revision.billingPeriod,
-      vehicleType,
-      visitWindow: {
-        visitWindowId: window2.visitWindowId,
-        label: window2.label,
-        allDay: window2.allDay === true,
-        ...window2.startTime ? { startTime: window2.startTime } : {},
-        ...window2.endTime ? { endTime: window2.endTime } : {},
-        preferredDays: [...window2.preferredDays],
-        ...window2.timezone ? { timezone: window2.timezone } : {}
-      },
-      services,
-      sales: {
-        communityId,
-        ...control.vendorId ? { vendorId: control.vendorId } : {},
-        fulfilmentVendorIds: [...control.fulfilmentVendorIds ?? []],
-        capacityCommitmentIds: [...control.capacityCommitmentIds ?? []]
-      }
+      serviceId: service3.serviceKey,
+      name: service3.name,
+      categoryId: service3.categoryId,
+      visitsPerPeriod: service3.visitsPerPeriod,
+      durationMinutes: service3.durationMinutes
     };
+  });
+  if (services.length === 0) {
+    throw new AllocationRequirementsError(
+      ALLOCATION_REQUIREMENTS_ERROR.SERVICE_DURATION_NOT_CONFIGURED,
+      `Package ${packageId} has no included services`,
+      422
+    );
   }
-};
+  return {
+    schemaVersion: ALLOCATION_REQUIREMENTS_SCHEMA_VERSION,
+    packageId,
+    packageRevision,
+    name: revision.name,
+    categoryId: revision.categoryId,
+    billingPeriod: revision.billingPeriod,
+    vehicleType,
+    visitWindow: {
+      visitWindowId: window2.visitWindowId,
+      label: window2.label,
+      allDay: window2.allDay === true,
+      ...window2.startTime ? { startTime: window2.startTime } : {},
+      ...window2.endTime ? { endTime: window2.endTime } : {},
+      preferredDays: [...window2.preferredDays],
+      ...window2.timezone ? { timezone: window2.timezone } : {}
+    },
+    services,
+    sales: {
+      communityId,
+      ...control.vendorId ? { vendorId: control.vendorId } : {},
+      fulfilmentVendorIds: [...control.fulfilmentVendorIds ?? []],
+      capacityCommitmentIds: [...control.capacityCommitmentIds ?? []]
+    }
+  };
+}
 var service;
 function getAllocationRequirementsService() {
   service ??= new AllocationRequirementsService();

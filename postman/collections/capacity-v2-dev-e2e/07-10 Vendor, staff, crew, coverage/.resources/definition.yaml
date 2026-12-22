@@ -1,0 +1,7 @@
+$kind: collection
+description: |-
+  S07f needs the email-verification token, which is only delivered by email; set `vendorEmailToken` or the request is skipped.
+  On DEV an operator can read it after S07e: table `dev-vendor`, PK `VENDOR#{{vendorId}}`, SK `PROFILE`, attribute `emailVerificationOtp`.
+  Run S07f before S07g: verification is only accepted while the vendor is PENDING_VERIFICATION.
+  Without it the vendor stays AWAITING_EMAIL_VERIFICATION; one-time Booking checkout then refuses with VENDOR_NOT_ELIGIBLE.
+order: 3000

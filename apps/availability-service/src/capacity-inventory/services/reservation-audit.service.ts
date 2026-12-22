@@ -29,6 +29,16 @@ export interface BucketDrift {
   ownedRenewalReservedMinutes: number;
 }
 
+export interface PoolAuditResult {
+  drift: BucketDrift[];
+  bucketsChecked: number;
+  /** Held plus sold minutes recorded on buckets (sold includes renewal-reserved). */
+  consumedMinutes: number;
+  /** Held plus sold minutes owned by allocation rows. */
+  ownedMinutes: number;
+  consumedBucketKeys: string[];
+}
+
 export interface ReservationDrift {
   reservationId: string;
   field: string;
@@ -57,7 +67,7 @@ export class ReservationAuditService {
   async auditPool(
     input: { capacityPoolId?: unknown; fromDate?: unknown; toDate?: unknown },
     options: { recordConflicts?: boolean } = {},
-  ): Promise<{ drift: BucketDrift[]; bucketsChecked: number }> {
+  ): Promise<PoolAuditResult> {
     const capacityPoolId = requiredText(input.capacityPoolId, 'capacityPoolId');
     const fromDate = requiredText(input.fromDate, 'fromDate');
     const toDate = requiredText(input.toDate, 'toDate');
@@ -82,6 +92,7 @@ export class ReservationAuditService {
         owned.set(key, entry);
       }
     }
+    const ownedTotals = new Map(owned);
     const drift: BucketDrift[] = [];
     const now = this.clock.now().toISOString();
     for (const bucket of buckets) {
@@ -135,7 +146,14 @@ export class ReservationAuditService {
       );
     }
     if (drift.length > 0) logger.error({ event: 'reservation_balance_drift', capacityPoolId, buckets: drift.length });
-    return { drift, bucketsChecked: buckets.length };
+    const consumed = buckets.filter((bucket) => bucket.heldMinutes > 0 || bucket.soldMinutes > 0);
+    return {
+      drift,
+      bucketsChecked: buckets.length,
+      consumedMinutes: consumed.reduce((sum, bucket) => sum + bucket.heldMinutes + bucket.soldMinutes, 0),
+      ownedMinutes: [...ownedTotals.values()].reduce((sum, entry) => sum + entry.held + entry.sold, 0),
+      consumedBucketKeys: consumed.slice(0, 10).map((bucket) => `${capacityPoolId}#${bucketKey(bucket)}`),
+    };
   }
 
   async auditReservation(reservationId: unknown): Promise<ReservationDrift[]> {

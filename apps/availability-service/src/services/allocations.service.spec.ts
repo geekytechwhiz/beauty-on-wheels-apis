@@ -25,6 +25,7 @@ import { AvailabilityService } from './availability.service';
 import { SlotsService } from './slots.service';
 import { HoldsService } from './holds.service';
 import { AllocationsService } from './allocations.service';
+import { LegacyCapacityClosedError } from '../capacity-inventory/services/legacy-sales-guard';
 import { AvailabilityRepository } from '../repositories/availability.repository';
 import { SlotsRepository } from '../repositories/slots.repository';
 import { HoldsRepository } from '../repositories/holds.repository';
@@ -243,6 +244,38 @@ describe('reserveBooking capacity blocks', () => {
     const lookup = memory.dump().find((item) => item.entityType === 'AllocationLookup');
     expect(lookup?.status).toBe('confirmed');
     expect(lookup?.slotIds).toEqual([result.slotId]);
+  });
+
+  it('refuses legacy reservation and slot holds once the vendor belongs to subscription capacity, without writing capacity', async () => {
+    await openHours();
+    await generate(30, 2);
+    const closed = new LegacyCapacityClosedError('legacy slot booking is closed', { scopeId: 'scope-1' });
+    const guard = { assertLegacySalesOpen: jest.fn().mockRejectedValue(closed) };
+    const guardedHolds = new HoldsService(holdsRepo, slotsRepo, schedules, holidaysRepo, allocationsRepo, () => fixedNow, 600, undefined, guard);
+    const guarded = new AllocationsService(allocationsRepo, slotsRepo, guardedHolds, () => fixedNow, schedules, holidaysRepo, null, guard);
+    await expect(guarded.reserveBooking({
+      bookingId: 'booking-closed',
+      customerId: 'customer-1',
+      vendorId: 'vendor-1',
+      branchId: 'branch-1',
+      offeringId: 'svc_polish',
+      vehicleType: 'HATCHBACK',
+      date: '2026-10-12',
+      startTime: '09:00',
+      timezone: 'Asia/Kolkata',
+      durationMinutes: 30,
+    })).rejects.toMatchObject({ code: 'LEGACY_CAPACITY_CLOSED', statusCode: 409 });
+    expect(guard.assertLegacySalesOpen).toHaveBeenCalledWith({ vendorId: 'vendor-1', communityId: undefined });
+    const slot = memory.dump().find((item) => item.entityType === 'Slot' && item.startTime === '09:00');
+    await expect(guardedHolds.postslotholds(request({
+      userId: 'customer-1',
+      roles: ['customer'],
+      body: { slotId: slot?.slotId, units: 1 },
+      headers: { 'Idempotency-Key': 'hold-closed' },
+    }))).rejects.toMatchObject({ code: 'LEGACY_CAPACITY_CLOSED' });
+    expect(booked('09:00')).toBe(0);
+    expect(held('09:00')).toBe(0);
+    expect(memory.dump().some((item) => item.entityType === 'AllocationLookup')).toBe(false);
   });
 
   it('persists package visit correlation metadata on allocation records', async () => {

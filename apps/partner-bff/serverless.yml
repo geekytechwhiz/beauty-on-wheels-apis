@@ -23,6 +23,17 @@ provider:
     VENDOR_BASE_URL: ${env:VENDOR_BASE_URL, 'https://flxnnhk0be.execute-api.ap-south-1.amazonaws.com/dev'}
     # Same SSM parameter owned by authorizer-service. Never forward the user JWT downstream.
     INTERNAL_SERVICE_TOKEN: ${file(../../infra/serverless/config/internal-service-token.yml):value}
+    # IAM-invoked Availability vendor view (Phase 6). The vendorId sent is always the authorized actor's.
+    VENDOR_PACKAGE_AVAILABILITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getVendorPackageAvailability
+    VENDOR_PACKAGE_AVAILABILITY_TIMEOUT_MS: "5000"
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - lambda:InvokeFunction
+          Resource:
+            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_PACKAGE_AVAILABILITY_FUNCTION}
 
 custom:
   httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
@@ -56,6 +67,70 @@ custom:
       - name: Vendor Home
         description: Approved vendor dashboard BFF composition (vendor context, home summary, capacity widgets).
     models:
+      - name: VendorPackageAvailabilityResponse
+        description: >
+          Vendor-scoped crew-minute balances per capacity pool and the discovery status of package
+          profiles the vendor's pools can serve. Counts of profiles shared with other vendors are withheld.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [success, data]
+              properties:
+                success: { type: boolean }
+                data:
+                  type: object
+                  required: [vendorId, pools]
+                  properties:
+                    vendorId: { type: string }
+                    pools:
+                      type: array
+                      items:
+                        type: object
+                        required: [capacityPoolId, communityId, range, totals, profiles]
+                        properties:
+                          capacityPoolId: { type: string }
+                          communityId: { type: string }
+                          inventoryMode: { type: string }
+                          activeInventoryRevision: { type: integer }
+                          coverageThrough: { type: string, format: date }
+                          range:
+                            type: object
+                            properties:
+                              fromDate: { type: string, format: date }
+                              toDate: { type: string, format: date }
+                          totals:
+                            type: object
+                            properties:
+                              sellableMinutes: { type: integer }
+                              heldMinutes: { type: integer }
+                              soldMinutes: { type: integer }
+                              renewalReservedMinutes: { type: integer }
+                              availableMinutes: { type: integer }
+                              deficitMinutes: { type: integer }
+                              salesBlockedMinutes: { type: integer }
+                              supplyConflictMinutes: { type: integer }
+                              pendingMigrationMinutes: { type: integer }
+                              overcommittedBuckets: { type: integer }
+                          profiles:
+                            type: array
+                            items:
+                              type: object
+                              required: [packageId, visitWindowId, status, countClassification, sharedWithOtherVendors, fresh]
+                              properties:
+                                packageId: { type: string }
+                                packageRevision: { type: integer }
+                                visitWindowId: { type: string }
+                                planningStartDate: { type: string, format: date }
+                                autoRenew: { type: boolean }
+                                status: { type: string }
+                                countClassification: { type: string }
+                                availableSubscriptions:
+                                  type: integer
+                                  description: Present only for profiles served exclusively by this vendor.
+                                sharedWithOtherVendors: { type: boolean }
+                                fresh: { type: boolean }
+                                calculatedAt: { type: string, format: date-time }
       - name: VendorHomeResponse
         description: >
           Platform envelope for the vendor home BFF. data.vendor is always present after auth.
@@ -391,4 +466,50 @@ functions:
                 responseModels: { application/json: ErrorResponse }
               - statusCode: '403'
                 responseBody: { description: Caller lacks manager membership }
+                responseModels: { application/json: ErrorResponse }
+  vendorPackageAvailability:
+    handler: src/main.handleVendorAvailability
+    timeout: 20
+    events:
+      - http:
+          path: /partner/{vendorId}/availability
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: Get vendor package availability
+            description: >
+              Vendor-scoped capacity balances and package discovery status from Availability
+              (getVendorPackageAvailability). Requires vendor membership matching vendorId plus owner
+              role or communities:manage, or a platform admin. Advisory only; it never reserves capacity.
+            tags: [Vendor Home]
+            pathParams:
+              - name: vendorId
+                description: Target vendor selector; must match the caller's membership.
+                schema: { type: string }
+            queryParams:
+              - name: capacityPoolId
+                description: Optional pool of this vendor.
+                schema: { type: string }
+              - name: fromDate
+                description: YYYY-MM-DD; defaults to today in the pool timezone.
+                schema: { type: string, format: date }
+              - name: toDate
+                description: YYYY-MM-DD; defaults to fromDate plus 13 days, bounded by the Availability query limit.
+                schema: { type: string, format: date }
+            methodResponses:
+              - statusCode: '200'
+                responseBody: { description: Vendor package availability }
+                responseModels: { application/json: VendorPackageAvailabilityResponse }
+              - statusCode: '400'
+                responseBody: { description: Invalid date range or filters }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '401'
+                responseBody: { description: Missing or invalid application authentication }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '403'
+                responseBody: { description: Caller lacks vendor capacity access, or the pool belongs to another vendor }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '502'
+                responseBody: { description: Availability Service or vendor context unavailable }
                 responseModels: { application/json: ErrorResponse }

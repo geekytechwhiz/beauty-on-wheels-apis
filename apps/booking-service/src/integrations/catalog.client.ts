@@ -132,9 +132,9 @@ export class HttpCatalogGateway
       headers: authHeaders(input.authorizationHeader),
     });
     const catalogPackage = parsePlatformPackage(body, input.packageId);
-    // if (input.vendorId) {
-    //   assertVendorEligibleForPackage(catalogPackage, input.vendorId);
-    // }
+    if (input.vendorId) {
+      assertVendorEligibleForPackage(catalogPackage, input.vendorId);
+    }
     return catalogPackage;
   }
 

@@ -1,0 +1,29 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}/visits?limit=100"
+method: GET
+headers:
+  Content-Type: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200', () => pm.expect([200]).to.include(sc));
+      const items = (d && d.items) || [];
+      pm.test('visits exist and are V2 SCHEDULED with an allocated crew', () => { pm.expect(items.length).to.be.above(0); items.forEach(v => { pm.expect(v.capacityEngine).to.eql('v2'); pm.expect(v.status).to.eql('SCHEDULED'); pm.expect(v.allocatedCrewId).to.be.a('string'); }); });
+      pm.test('one visit per allocation line (lines may split across buckets)', () => pm.expect(items.length).to.be.at.most(Number(pm.environment.get('allocationLineCount'))));
+      const first = items.filter(v => v.entitlementStatus === 'paid').sort((a, c) => String(a.serviceDate).localeCompare(String(c.serviceDate)))[0];
+      const second = items.filter(v => v.visitId !== (first && first.visitId)).sort((a, c) => String(a.serviceDate).localeCompare(String(c.serviceDate)))[0];
+      if (first && first.visitId !== undefined && first && first.visitId !== null) pm.environment.set('visitId', first && first.visitId);
+      if (first && first.serviceDate !== undefined && first && first.serviceDate !== null) pm.environment.set('serviceDate', first && first.serviceDate);
+      if (first && first.allocatedCrewId !== undefined && first && first.allocatedCrewId !== null) pm.environment.set('allocatedCrewId', first && first.allocatedCrewId);
+      if (second && second.visitId !== undefined && second && second.visitId !== null) pm.environment.set('visitId2', second && second.visitId);
+      pm.test('allocated crew is the vendor crew', () => pm.expect(first.allocatedCrewId).to.eql(pm.environment.get('crewId')));
+    language: text/javascript
+order: 10000

@@ -1739,6 +1739,100 @@
         }
       }
     },
+    "/capacity-commitments/{commitmentId}/revisions": {
+      "get": {
+        "summary": "List capacity commitment revisions",
+        "description": "Admin, or a principal of the owning vendor. Immutable crew-minute supply versions, oldest first; empty for legacy commitments.",
+        "tags": [
+          "Capacity"
+        ],
+        "operationId": "listcapacitycommitmentrevisions.get./capacity-commitments/{commitmentId}/revisions",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "commitmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List capacity commitment revisions",
+            "schema": {
+              "$ref": "#/definitions/CapacityCommitmentRevisionListResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication is required"
+          },
+          "403": {
+            "description": "Caller is not allowed"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/capacity-commitments/{commitmentId}/revisions/{commitmentVersion}": {
+      "get": {
+        "summary": "Get capacity commitment revision",
+        "description": "Admin, or a principal of the owning vendor. Returns the immutable supply terms of one commitment version.",
+        "tags": [
+          "Capacity"
+        ],
+        "operationId": "getcapacitycommitmentrevision.get./capacity-commitments/{commitmentId}/revisions/{commitmentVersion}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "commitmentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "commitmentVersion",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get capacity commitment revision",
+            "schema": {
+              "$ref": "#/definitions/CapacityCommitmentRevisionResponse"
+            }
+          },
+          "400": {
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Authentication is required"
+          },
+          "403": {
+            "description": "Caller is not allowed"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
     "/vendors/{vendorId}/capacity-proposals": {
       "get": {
         "summary": "List vendor capacity proposals",
@@ -3652,26 +3746,6 @@
           "Internal"
         ],
         "operationId": "partnerManagerReadHttp.post./internal/partner/manager/read",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "200 response"
-          }
-        }
-      }
-    },
-    "/internal/capacity-commitments": {
-      "post": {
-        "summary": "Lookup capacity commitments",
-        "description": "Lookup capacity commitments",
-        "tags": null,
-        "operationId": "lookupCapacityCommitments.post./internal/capacity-commitments",
         "consumes": [
           "application/json"
         ],

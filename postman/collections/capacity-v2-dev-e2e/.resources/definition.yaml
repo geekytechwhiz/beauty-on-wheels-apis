@@ -1,0 +1,26 @@
+$kind: collection
+name: Capacity V2 – DEV end-to-end
+description: |-
+  Fresh-init DEV journey for the V2 crew-minute capacity engine: community → package → vendor/crew → commitment →
+  inventory → fresh-init activation → customer purchase → visits → crew assignment → staff execution → reconciliation,
+  plus negative and resilience scenarios. See docs/services/availability-service/capacity-v2-dev-runbook.md.
+
+  Every HTTP service returns `{success, statusCode, message, data, error, meta}`; tests read `statusCode` from the body.
+  Vendor community/proposal/commitment responses are double-wrapped (`data.data`); tests unwrap both shapes.
+  Activation, inventory and reservation tools are IAM-only Lambdas, invoked with AWS SigV4 against the Lambda Invoke API.
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      const env = pm.environment;
+      const rnd = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
+      if (!env.get('runId')) env.set('runId', Date.now().toString(36));
+      for (const k of ['vendorPhone', 'staff1Phone', 'staff2Phone', 'customerPhone', 'customer2Phone']) { if (!env.get(k)) env.set(k, '+9197' + rnd(8)); }
+      const ist = (offsetDays) => { const t = new Date(Date.now() + 330 * 60000 + offsetDays * 86400000); return t.toISOString().slice(0, 10); };
+      if (!env.get('today')) env.set('today', ist(0));
+      if (!env.get('planStartDate')) env.set('planStartDate', ist(1));
+      env.set('inventoryToDate', ist(13));
+      env.set('auditToDate', ist(90));
+      env.set('commitmentEndDate', ist(365));
+      env.set('proposalDeadline', new Date(Date.now() + 2 * 86400000).toISOString());
+      pm.variables.set('idem', pm.info.requestName.replace(/\W+/g, '-').slice(0, 60) + '-' + env.get('runId'));
+    language: text/javascript

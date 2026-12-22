@@ -19,6 +19,7 @@ import {
   assertOffering,
   assertOfferingCommunity,
   assertVehicleOwnership,
+  assertExpectedPrice,
   assertVendorEligible,
   authoritativeOfferingVersion,
   buildPricingSnapshot,
@@ -422,7 +423,7 @@ export class BookingChangesService {
       vendorPricingVersion: resolved.vendorPricingVersion,
       price,
     });
-    // if (command.expectedPrice) assertPlanExpectedPrice(command.expectedPrice, pricingSnapshot);
+    if (command.expectedPrice) assertExpectedPrice(command.expectedPrice, pricingSnapshot);
 
     const pricing = offering.vehiclePricing.find((entry: VehiclePricing) => entry.vehicleType === vehicle.vehicleType);
     if (!pricing || pricing.durationMinutes < 1) {

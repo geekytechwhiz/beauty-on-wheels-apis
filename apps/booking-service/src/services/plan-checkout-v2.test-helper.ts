@@ -12,6 +12,7 @@ import type {
   CapacityRenewalReleaseRequest,
   CapacityReservation,
   CapacityReservationAllocation,
+  CapacityEngineRoute,
 } from '@api-hub/event-platform';
 
 import { BookingError } from '../errors';
@@ -58,6 +59,14 @@ export class FakeAvailability implements CapacityReservationGateway {
     readonly shape = { cycles: 4, perCycle: 12, minutesPerVisit: 10 },
     readonly holdTtlMs = 15 * 60 * 1000,
   ) {}
+
+  /** Phase 6 routing answer for every community. */
+  route: CapacityEngineRoute = { engine: 'v2', scopeId: 'scope-1', state: 'authoritative', activationVersion: 3 };
+
+  async resolveEngine(input: { communityId: string; vendorId?: string }): Promise<CapacityEngineRoute> {
+    void input;
+    return this.route;
+  }
 
   private fault(op: Op): Fault | undefined {
     this.calls.push(op);

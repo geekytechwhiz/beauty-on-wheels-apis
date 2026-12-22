@@ -61,6 +61,8 @@
       AVAILABILITY_LIST_ALLOCATIONS_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getReservationAllocations
       AVAILABILITY_CONFIRM_RENEWAL_CYCLE_FUNCTION: aps1dev-availability-api-${self:provider.stage}-confirmRenewalCycle
       AVAILABILITY_RELEASE_RENEWAL_CYCLES_FUNCTION: aps1dev-availability-api-${self:provider.stage}-releaseRenewalCycles
+      # Phase 6: consulted only when CAPACITY_ENGINE=scoped.
+      AVAILABILITY_RESOLVE_CAPACITY_ENGINE_FUNCTION: aps1dev-availability-api-${self:provider.stage}-resolveCapacityEngine
       CHECKOUT_MIN_HOLD_REMAINING_SECONDS: ${env:CHECKOUT_MIN_HOLD_REMAINING_SECONDS, '300'}
       PAYMENT_PENDING_GRACE_SECONDS: ${env:PAYMENT_PENDING_GRACE_SECONDS, '1800'}
       # manualReview until the business approves automatic refunds (refund also needs LATE_PAYMENT_REFUND_APPROVED=true).
@@ -135,6 +137,7 @@
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_LIST_ALLOCATIONS_FUNCTION}
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CONFIRM_RENEWAL_CYCLE_FUNCTION}
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RELEASE_RENEWAL_CYCLES_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RESOLVE_CAPACITY_ENGINE_FUNCTION}
           - Effect: Allow
             Action:
               - events:PutEvents
@@ -1971,6 +1974,12 @@
       handler: src/handlers/plan-checkout-v2.getPlanPaymentDisposition
       timeout: 10
 
+    # Availability's fresh-init activation gate counts legacy obligations per scope. IAM invoke only, read-only.
+    getCapacityScopeObligations:
+      handler: src/handlers/plan-checkout-v2.getCapacityScopeObligations
+      timeout: 60
+      memorySize: 1024
+
     confirmPlanRenewalCycle:
       handler: src/handlers/plan-checkout-v2.confirmPlanRenewalCycle
       timeout: 60
@@ -2669,6 +2678,11 @@
                 - statusCode: "400"
                   responseBody:
                     description: Request failed
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "409"
+                  responseBody:
+                    description: CAPACITY_SALES_CLOSED (retryable) while the community's capacity activation scope is migrating, reconciling or paused. No plan is created; retry later.
                   responseModels:
                     application/json: ErrorResponse
 

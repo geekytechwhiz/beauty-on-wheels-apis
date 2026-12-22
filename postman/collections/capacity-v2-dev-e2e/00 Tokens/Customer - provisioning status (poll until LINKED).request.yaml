@@ -1,0 +1,25 @@
+$kind: http-request
+url: "{{identityBaseUrl}}/identity/me/provisioning-status"
+method: GET
+headers:
+  Content-Type: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      const done = Boolean(d && d.status === 'LINKED');
+      const key = '_poll_' + pm.info.requestName.replace(/\W/g, '');
+      const n = Number(pm.environment.get(key) || 0);
+      if (!done && n < 30) { pm.environment.set(key, n + 1); console.log(pm.info.requestName + ' not ready, retry ' + (n + 1)); setTimeout(() => {}, 5000); pm.execution.setNextRequest(pm.info.requestName); return; }
+      pm.environment.unset(key);
+      pm.test('linked', () => pm.expect(d.status).to.eql('LINKED'));
+      if (d.userId !== undefined && d.userId !== null) pm.environment.set('customerUserId', d.userId);
+    language: text/javascript
+order: 7000

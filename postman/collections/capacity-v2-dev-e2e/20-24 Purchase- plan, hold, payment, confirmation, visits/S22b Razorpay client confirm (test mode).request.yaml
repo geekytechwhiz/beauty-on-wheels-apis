@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}/payments/{{paymentId}}/confirm"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "razorpay_order_id": "{{providerOrderId}}",
+      "razorpay_payment_id": "{{razorpayPaymentId}}",
+      "razorpay_signature": "{{razorpaySignature}}"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: beforeRequest
+    code: "if (!pm.environment.get('razorpayPaymentId')) { console.log('Skipped: no Razorpay test payment id'); pm.execution.skipRequest(); }"
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200', () => pm.expect([200]).to.include(sc));
+    language: text/javascript
+order: 5000

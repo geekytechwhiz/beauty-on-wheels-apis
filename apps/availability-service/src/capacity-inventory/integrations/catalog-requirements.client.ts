@@ -10,7 +10,7 @@ const logger = createLogger({ service: 'availability-catalog-requirements-client
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-const RequirementsSchema = z.object({
+export const RequirementsSchema = z.object({
   schemaVersion: z.literal(1),
   packageId: z.string().min(1),
   packageRevision: z.number().int().positive(),

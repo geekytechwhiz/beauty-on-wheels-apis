@@ -1,0 +1,39 @@
+$kind: http-request
+description: IAM-invoked Lambda `reserveBooking` (no HTTP route). SigV4 with the DEV operator credentials in the environment.
+url: "{{lambdaBaseUrl}}/{{availabilityFn}}-reserveBooking/invocations"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "bookingId": "qa-legacy-{{runId}}",
+      "customerId": "{{customerUserId}}",
+      "vendorId": "{{vendorId}}",
+      "branchId": "qa-branch",
+      "offeringId": "{{packageId}}",
+      "vehicleType": "SEDAN",
+      "date": "{{planStartDate}}",
+      "startTime": "07:00",
+      "timezone": "Asia/Kolkata",
+      "durationMinutes": 30
+    }
+auth:
+  type: awsv4
+  credentials:
+    accessKey: "{{awsAccessKeyId}}"
+    secretKey: "{{awsSecretAccessKey}}"
+    sessionToken: "{{awsSessionToken}}"
+    region: "{{awsRegion}}"
+    service: lambda
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const fnErr = pm.response.headers.get('X-Amz-Function-Error');
+      const d = b && b.data; const e = b && b.error;
+      pm.test('Lambda invoked (HTTP 200)', () => pm.response.to.have.status(200));
+      pm.test('LEGACY_CAPACITY_CLOSED', () => { pm.expect(fnErr).to.be.a('string'); pm.expect(JSON.stringify(b)).to.include('legacy slot booking is closed'); });
+    language: text/javascript
+order: 1000

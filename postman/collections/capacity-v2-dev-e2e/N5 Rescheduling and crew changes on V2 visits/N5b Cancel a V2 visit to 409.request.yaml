@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}/visits/{{visitId2}}/cancel"
+method: POST
+headers:
+  Content-Type: application/json
+  Idempotency-Key: "{{idem}}"
+body:
+  type: json
+  content: |-
+    {
+      "reason": "QA"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('ALLOCATION_TRANSFER_NOT_SUPPORTED', () => { pm.expect(sc).to.eql(409); pm.expect(errCode).to.eql('ALLOCATION_TRANSFER_NOT_SUPPORTED'); });
+    language: text/javascript
+order: 2000

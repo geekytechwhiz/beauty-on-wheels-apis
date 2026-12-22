@@ -10,6 +10,7 @@ import {
   SUPPLY_FENCE_STATUS,
   type ReservationStatus,
 } from '../domain/reservation-constants';
+import type { PoolActivationFence } from '../domain/activation';
 import type {
   AllocationManifest,
   AllocationManifestLine,
@@ -561,6 +562,62 @@ export class CapacityReservationRepository extends CapacityInventoryRepository {
         ExpressionAttributeValues: { ':shadow': INVENTORY_MODE.SHADOW, ':zero': 0, ':now': now },
       },
     };
+  }
+
+  /**
+   * Checked inside every V2 hold chunk. A pool without a fence row was never
+   * enrolled in a scope (Phase 3–5 shadow testing); `requireAuthoritative`
+   * demands an enrolled pool whose scope currently lets V2 sell at the exact
+   * activation version the hold started under.
+   */
+  poolActivationGuardAction(capacityPoolId: string, requirement: { requireAuthoritative: boolean; activationVersion?: number }): TransactAction {
+    const key = { PK: CapacityKeys.poolPk(capacityPoolId), SK: CapacityKeys.poolActivationSk() };
+    if (requirement.requireAuthoritative) {
+      return {
+        ConditionCheck: {
+          TableName: this.getTableName(),
+          Key: key,
+          ConditionExpression: 'salesOpen = :open AND activationVersion = :version',
+          ExpressionAttributeValues: { ':open': true, ':version': requirement.activationVersion ?? -1 },
+        },
+      };
+    }
+    return {
+      ConditionCheck: {
+        TableName: this.getTableName(),
+        Key: key,
+        ConditionExpression: 'attribute_not_exists(PK) OR salesOpen = :open',
+        ExpressionAttributeValues: { ':open': true },
+      },
+    };
+  }
+
+  async getPoolFence(capacityPoolId: string): Promise<PoolActivationFence | null> {
+    return this.getItem<PoolActivationFence>({ PK: CapacityKeys.poolPk(capacityPoolId), SK: CapacityKeys.poolActivationSk() });
+  }
+
+  /**
+   * Records the first V2 sale once; afterwards rollback to legacy is refused.
+   * Bumps the scope version so an operator transition built from an earlier
+   * read fails its version check instead of overwriting the marker.
+   */
+  async markFirstV2Sale(scopeId: string, at: string): Promise<void> {
+    try {
+      await this.transact([
+        {
+          Update: {
+            TableName: this.getTableName(),
+            Key: { PK: CapacityKeys.activationScopePk(scopeId), SK: CapacityKeys.activationMetaSk() },
+            UpdateExpression: 'SET firstV2SaleAt = :at, #version = #version + :one',
+            ConditionExpression: 'attribute_exists(PK) AND attribute_not_exists(firstV2SaleAt)',
+            ExpressionAttributeNames: { '#version': 'version' },
+            ExpressionAttributeValues: { ':at': at, ':one': 1 },
+          },
+        },
+      ]);
+    } catch (error) {
+      if (!(error instanceof ConditionalWriteConflictError)) throw error;
+    }
   }
 
   // ---------------------------------------------------------------------------

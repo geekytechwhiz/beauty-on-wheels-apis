@@ -11,6 +11,10 @@ import {
 import { BookingsMapper, bookingCommunityId } from '../mappers/bookings.mapper';
 import type { BookingConfirmedPayload } from '@api-hub/event-platform';
 
+export type VendorWorkItem =
+  | { kind: 'visit'; visit: { visitId?: string; status?: string; capacityEngine?: string } }
+  | { kind: 'booking'; booking: Booking };
+
 function communityLookupTransactItems(
   tableName: string,
   booking: Booking,
@@ -300,6 +304,22 @@ export class BookingsRepository extends BaseRepository {
       const bAt = b.updatedAt || b.createdAt || '';
       return bAt.localeCompare(aAt);
     });
+  }
+
+  /**
+   * Raw vendor work on GSI1 (VENDOR#id): package visits keep their capacity
+   * engine and status; one-time bookings are mapped to the domain shape.
+   */
+  async listVendorWorkItems(vendorId: string): Promise<VendorWorkItem[]> {
+    const gsi1pk = `VENDOR#${vendorId}`;
+    const [visitItems, bookingItems] = await Promise.all([
+      this.queryVendorGsi1Prefix<{ visitId?: string; status?: string; capacityEngine?: string }>(gsi1pk, 'VISIT#'),
+      this.queryVendorGsi1Prefix<BookingLookupDdbItem>(gsi1pk, 'BOOKING#'),
+    ]);
+    return [
+      ...visitItems.map((visit) => ({ kind: 'visit' as const, visit })),
+      ...bookingItems.map((item) => ({ kind: 'booking' as const, booking: BookingsMapper.toDomain(item) })),
+    ];
   }
 
   private async queryVendorGsi1Prefix<T>(

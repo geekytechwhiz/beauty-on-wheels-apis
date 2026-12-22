@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planFailedId}}/payments/{{paymentFailedId}}/sandbox-complete"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "outcome": "FAILURE"
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer2Token}}"
+scripts:
+  - type: beforeRequest
+    code: "if (pm.environment.get('paymentProvider') === 'RAZORPAY') { console.log('Skipped: provider is RAZORPAY'); pm.execution.skipRequest(); }"
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200', () => pm.expect([200]).to.include(sc));
+    language: text/javascript
+order: 3000

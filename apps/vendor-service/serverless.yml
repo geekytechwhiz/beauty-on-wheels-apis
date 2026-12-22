@@ -157,7 +157,8 @@ custom:
   esbuild:
     bundle: true
     minify: false
-    sourcemap: true
+    # All functions share one package; per-handler maps push it past Lambda's 250 MB unzipped limit.
+    sourcemap: false
     target: node22
     platform: node
     concurrency: 10

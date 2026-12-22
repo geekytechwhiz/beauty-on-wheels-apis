@@ -1,0 +1,3 @@
+$kind: collection
+description: Shortens working hours on the commitment. Existing confirmed allocations stay owned; oversold buckets surface as conflicts, never as silent deletion.
+order: 16000

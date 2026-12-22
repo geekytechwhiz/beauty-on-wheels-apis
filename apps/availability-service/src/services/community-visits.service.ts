@@ -28,6 +28,7 @@ import {
   VisitReservationRecord,
 } from '../repositories/community-visits.repository';
 import { getHolidaysRepository, HolidaysRepository } from '../repositories/holidays.repository';
+import { getLegacySalesGuard, type LegacySalesGuard } from '../capacity-inventory/services/legacy-sales-guard';
 import { parseLimit, queryValue } from '../utils/request';
 
 export const VISIT_PERMISSION = {
@@ -124,6 +125,7 @@ export class CommunityVisitsService {
     private readonly now: () => Date = () => new Date(),
     private readonly holidays: HolidaysRepository = getHolidaysRepository(),
     private readonly holdTtlSeconds: number = env.SLOT_HOLD_TTL_SECONDS,
+    private readonly legacySales: LegacySalesGuard | null = null,
   ) {}
 
   async listSchedules(request: LambdaRequest, vendorId: string) {
@@ -375,6 +377,7 @@ export class CommunityVisitsService {
     const replay = await this.store.getHoldByIdempotency(customerId, input.idempotencyKey);
     if (replay) return this.toHoldView(replay, true);
     const visit = await this.requireVisit(input.vendorId, input.visitId);
+    await this.legacySales?.assertLegacySalesOpen({ vendorId: visit.vendorId, communityId: visit.communityId });
     // Revalidate against the authoritative occurrence (GSI browse is eventually consistent).
     const holidays = await this.vendorHolidayDates(visit.vendorId, [visit.date]);
     if (holidays.has(visit.date)) {
@@ -500,6 +503,7 @@ export class CommunityVisitsService {
     const replay = await this.store.getIdempotency(vendorId, input.idempotencyKey);
     if (replay) return replay;
     const visit = await this.requireVisit(vendorId, visitId);
+    await this.legacySales?.assertLegacySalesOpen({ vendorId: visit.vendorId, communityId: visit.communityId });
     const block = bookableBlock({ ...visit, units: input.units, covered: actor.communityIds.includes('*') || actor.communityIds.includes(visit.communityId), vendorActive: actor.vendorActive, now: this.now() });
     if (block) throw new ConflictError(`Visit is not bookable: ${block}`);
     const updated = await this.store.reserve({ visit, bookingId: input.bookingId, units: input.units, staffId: input.staffId });
@@ -726,7 +730,16 @@ function clean(value: string | undefined) {
 
 let service: CommunityVisitsService;
 export function getCommunityVisitsService() {
-  if (!service) service = new CommunityVisitsService(new DynamoCommunityVisitStore(), new HttpVisitAccess());
+  if (!service) {
+    service = new CommunityVisitsService(
+      new DynamoCommunityVisitStore(),
+      new HttpVisitAccess(),
+      () => new Date(),
+      getHolidaysRepository(),
+      env.SLOT_HOLD_TTL_SECONDS,
+      getLegacySalesGuard(),
+    );
+  }
   return service;
 }
 

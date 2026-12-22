@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{partnerBffBaseUrl}}/partner/{{vendorId}}/availability?capacityPoolId={{capacityPoolId}}"
+method: GET
+headers:
+  Content-Type: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{vendorToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200', () => pm.expect([200]).to.include(sc));
+      pm.test('pool visible to the owner', () => pm.expect(JSON.stringify(d)).to.include(pm.environment.get('capacityPoolId')));
+    language: text/javascript
+order: 12000

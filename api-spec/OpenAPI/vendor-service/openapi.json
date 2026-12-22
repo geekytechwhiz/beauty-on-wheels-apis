@@ -3245,6 +3245,26 @@
               "reservedSoldQuantity": {
                 "type": "integer"
               },
+              "schemaVersion": {
+                "type": "integer",
+                "description": "1 = legacy slot-unit commitment, 2 = crew-minute commitment"
+              },
+              "commitmentVersion": {
+                "type": "integer",
+                "description": "Crew-minute only. Increments on each approved change; matches revisions and events."
+              },
+              "capacityPoolId": {
+                "type": "string",
+                "description": "Crew-minute only. Stable pool id derived from vendor, community and crews."
+              },
+              "capacityTerms": {
+                "type": "object",
+                "description": "Crew-minute only. Committed supply terms."
+              },
+              "capacitySummary": {
+                "type": "object",
+                "description": "Crew-minute only. Derived productive crew minutes (no held, sold or available balances)."
+              },
               "createdBy": {
                 "type": "string"
               },
@@ -3253,6 +3273,65 @@
               },
               "updatedAt": {
                 "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "CapacityCommitmentRevisionResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "commitmentId": {
+                "type": "string"
+              },
+              "commitmentVersion": {
+                "type": "integer"
+              },
+              "vendorId": {
+                "type": "string"
+              },
+              "previousCommitmentVersion": {
+                "type": "integer",
+                "nullable": true
+              },
+              "changeKinds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "changeRequestId": {
+                "type": "string"
+              },
+              "supply": {
+                "type": "object",
+                "description": "Full supply terms at this version"
+              },
+              "recordedBy": {
+                "type": "string"
+              },
+              "recordedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      },
+      "CapacityCommitmentRevisionListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
               }
             }
           }
@@ -3501,6 +3580,125 @@
               }
             }
           },
+          "capacityTerms": {
+            "type": "object",
+            "description": "Crew-minute supply terms (schemaVersion 2). When present, serviceWindow.dailyWindow and daysOfWeek are derived and must match if sent.",
+            "required": [
+              "capacityUnit",
+              "timezone",
+              "workingDays",
+              "workingIntervals"
+            ],
+            "properties": {
+              "capacityUnit": {
+                "type": "string",
+                "enum": [
+                  "crewMinutes"
+                ]
+              },
+              "timezone": {
+                "type": "string",
+                "description": "IANA timezone, e.g. Asia/Kolkata"
+              },
+              "workingDays": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "MONDAY",
+                    "TUESDAY",
+                    "WEDNESDAY",
+                    "THURSDAY",
+                    "FRIDAY",
+                    "SATURDAY",
+                    "SUNDAY"
+                  ]
+                }
+              },
+              "workingIntervals": {
+                "type": "array",
+                "description": "Non-overlapping working intervals per day (max 6)",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "startTime",
+                    "endTime"
+                  ],
+                  "properties": {
+                    "startTime": {
+                      "type": "string",
+                      "description": "HH:mm local time"
+                    },
+                    "endTime": {
+                      "type": "string",
+                      "description": "HH:mm local time, after startTime (no overnight intervals)"
+                    }
+                  }
+                }
+              },
+              "breakIntervals": {
+                "type": "array",
+                "description": "Unproductive time inside working intervals (default none)",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "startTime",
+                    "endTime"
+                  ],
+                  "properties": {
+                    "startTime": {
+                      "type": "string",
+                      "description": "HH:mm local time"
+                    },
+                    "endTime": {
+                      "type": "string",
+                      "description": "HH:mm local time, after startTime (no overnight intervals)"
+                    }
+                  }
+                }
+              },
+              "supportedOfferingIds": {
+                "type": "array",
+                "description": "Catalog offerings this supply serves. The primary packageScope offering is always first.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "operationalBufferPercent": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50,
+                "description": "Advisory headroom subtracted from sellable minutes (default 0)"
+              },
+              "crewIds": {
+                "type": "array",
+                "description": "Crews committed (vendor may choose on accept). Each crew counts once regardless of members.",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "crewCount": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": "Crews required when crewIds are chosen by the vendor at accept"
+              },
+              "crewSchedules": {
+                "type": "array",
+                "description": "Per-crew overrides of workingDays/workingIntervals/breakIntervals",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "exceptions": {
+                "type": "array",
+                "description": "Dated closures or changed hours (holidays), optionally per crew",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          },
           "sendImmediately": {
             "type": "boolean",
             "description": "false creates a DRAFT. Default true."
@@ -3571,6 +3769,13 @@
         "properties": {
           "note": {
             "type": "string"
+          },
+          "crewIds": {
+            "type": "array",
+            "description": "Vendor accept only. Active crews with at least two active members, not already committed to overlapping dates and hours.",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -3597,6 +3802,13 @@
               }
             }
           },
+          "crewIds": {
+            "type": "array",
+            "description": "Crew-minute proposals only. Crews the vendor offers; validated now and re-checked on accept.",
+            "items": {
+              "type": "string"
+            }
+          },
           "note": {
             "type": "string"
           }
@@ -3607,7 +3819,6 @@
         "additionalProperties": false,
         "required": [
           "commitmentId",
-          "requestedQuantity",
           "reason"
         ],
         "properties": {
@@ -3619,6 +3830,22 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1000
+          },
+          "requestedTerms": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Partial crew-minute terms (workingDays, workingIntervals, breakIntervals, supportedOfferingIds, operationalBufferPercent, crewIds, crewSchedules, exceptions). Omitted fields keep current values."
+          },
+          "requestedEffectiveTo": {
+            "type": "string",
+            "description": "New inclusive end date (YYYY-MM-DD). Extending is additive; shortening is a reduction."
+          },
+          "cancel": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Cancel the commitment. Not combinable with other changes."
           },
           "reason": {
             "type": "string",
@@ -3690,6 +3917,31 @@
             "type": "integer"
           },
           "requestedQuantity": {
+            "type": "integer"
+          },
+          "requestedTerms": {
+            "type": "object"
+          },
+          "requestedEffectiveTo": {
+            "type": "string"
+          },
+          "cancel": {
+            "type": "boolean"
+          },
+          "commitmentVersionAtRequest": {
+            "type": "integer"
+          },
+          "changeKinds": {
+            "type": "array",
+            "description": "Classification preview, e.g. crewsAdded, hoursReduced, validityExtended, offeringsRemoved, cancelled",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reducesSupply": {
+            "type": "boolean"
+          },
+          "claimedQuantityAtDecision": {
             "type": "integer"
           },
           "reason": {
@@ -4197,7 +4449,7 @@
       "Access-Control-Allow-Origin": {
         "type": "string",
         "default": "*",
-        "example": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+        "example": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
       },
       "Access-Control-Allow-Credentials": {
         "type": "boolean",
@@ -4236,7 +4488,7 @@
       "status": {
         "type": "string"
       },
-      "limit-1638797d-5039-4f51-818a-abb31d29b009": {
+      "limit-febdf922-301a-41e5-bf88-26c718bba9d9": {
         "type": "string"
       },
       "fromDate": {
@@ -4251,13 +4503,16 @@
       "dailyWindowEnd": {
         "type": "string"
       },
-      "limit-1f375ca1-1000-4b60-aab4-8ba6bbc76297": {
+      "limit-03ab32fe-e808-412a-8718-cb4672720a9d": {
         "type": "string"
       },
       "commitmentId": {
         "type": "string"
       },
-      "limit-cd91c8ec-19f9-437a-b403-dfb32d78ce0e": {
+      "commitmentVersion": {
+        "type": "string"
+      },
+      "limit-47433e88-2312-49c7-9c47-7055944f8acc": {
         "type": "string"
       },
       "serviceAreaId": {
@@ -4275,7 +4530,7 @@
       "documentId": {
         "type": "string"
       },
-      "status-503b0fe0-3606-4810-af32-d5a0e6f5f6d0": {
+      "status-39cbbe2f-0ec4-4a87-b96b-05c6f96941aa": {
         "type": "string",
         "enum": [
           "PENDING",
@@ -4286,7 +4541,7 @@
       "requestId": {
         "type": "string"
       },
-      "status-98e72798-eff9-4f1e-95a3-87a9f0a2a948": {
+      "status-6a2cde3e-baf2-4d80-aa9d-f123f2b854f4": {
         "type": "string",
         "enum": [
           "PENDING_REVIEW",
@@ -8106,7 +8361,7 @@
             "description": "Page size 1-100",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-1638797d-5039-4f51-818a-abb31d29b009"
+              "$ref": "#/components/schemas/limit-febdf922-301a-41e5-bf88-26c718bba9d9"
             }
           },
           {
@@ -9391,7 +9646,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-1f375ca1-1000-4b60-aab4-8ba6bbc76297"
+              "$ref": "#/components/schemas/limit-03ab32fe-e808-412a-8718-cb4672720a9d"
             }
           },
           {
@@ -9674,6 +9929,301 @@
         }
       }
     },
+    "/capacity-commitments/{commitmentId}/revisions": {
+      "get": {
+        "summary": "List capacity commitment revisions",
+        "description": "Admin, or a principal of the owning vendor. Immutable crew-minute supply versions, oldest first; empty for legacy commitments.",
+        "operationId": "listcapacitycommitmentrevisions",
+        "parameters": [
+          {
+            "name": "commitmentId",
+            "in": "path",
+            "description": "commitmentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/commitmentId"
+            }
+          }
+        ],
+        "tags": [
+          "Capacity"
+        ],
+        "responses": {
+          "200": {
+            "description": "List capacity commitment revisions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityCommitmentRevisionListResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capacity-commitments/{commitmentId}/revisions/{commitmentVersion}": {
+      "get": {
+        "summary": "Get capacity commitment revision",
+        "description": "Admin, or a principal of the owning vendor. Returns the immutable supply terms of one commitment version.",
+        "operationId": "getcapacitycommitmentrevision",
+        "parameters": [
+          {
+            "name": "commitmentId",
+            "in": "path",
+            "description": "commitmentId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/commitmentId"
+            }
+          },
+          {
+            "name": "commitmentVersion",
+            "in": "path",
+            "description": "commitmentVersion",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/commitmentVersion"
+            }
+          }
+        ],
+        "tags": [
+          "Capacity"
+        ],
+        "responses": {
+          "200": {
+            "description": "Get capacity commitment revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityCommitmentRevisionResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/vendors/{vendorId}/capacity-proposals": {
       "get": {
         "summary": "List vendor capacity proposals",
@@ -9713,7 +10263,7 @@
             "description": "Page size 1-100",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-cd91c8ec-19f9-437a-b403-dfb32d78ce0e"
+              "$ref": "#/components/schemas/limit-47433e88-2312-49c7-9c47-7055944f8acc"
             }
           },
           {
@@ -11748,7 +12298,7 @@
       "put": {
         "summary": "Replace vendor staff member",
         "description": "Replace vendor staff member",
-        "operationId": "updatevendorstaff-82b198b3-c812-4d9a-896f-97facd014268",
+        "operationId": "updatevendorstaff-fc58b7e6-ea1d-40f1-8043-0ad7687f1205",
         "parameters": [
           {
             "name": "vendorId",
@@ -15328,7 +15878,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-503b0fe0-3606-4810-af32-d5a0e6f5f6d0"
+              "$ref": "#/components/schemas/status-39cbbe2f-0ec4-4a87-b96b-05c6f96941aa"
             }
           }
         ],
@@ -15971,7 +16521,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-98e72798-eff9-4f1e-95a3-87a9f0a2a948"
+              "$ref": "#/components/schemas/status-6a2cde3e-baf2-4d80-aa9d-f123f2b854f4"
             }
           }
         ],

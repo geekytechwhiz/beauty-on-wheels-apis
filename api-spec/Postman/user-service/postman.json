@@ -1,11 +1,11 @@
 {
   "item": [
     {
-      "id": "eed3b000-7e0b-4bb3-976c-c4a5317b917f",
+      "id": "d60666bd-7db3-4fe8-a620-02997fc94bb0",
       "name": "users",
       "item": [
         {
-          "id": "955b77bd-1b4e-4c89-bd75-455c6b1a20af",
+          "id": "af9ebc85-fb31-4a83-8875-8d6131b6e48e",
           "name": "Look up a user by phone",
           "request": {
             "name": "Look up a user by phone",
@@ -54,7 +54,7 @@
           },
           "response": [
             {
-              "id": "5f3ae935-0e4d-463b-8b35-f6554e652ece",
+              "id": "a843b8ad-096e-48b9-b282-c0d1f64d98f8",
               "name": "Matching user",
               "originalRequest": {
                 "url": {
@@ -109,7 +109,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -127,7 +127,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "e7c89221-1236-4b90-9fbf-8185836ac33f",
+              "id": "5ac990a8-3923-47a4-b031-af1f6841d779",
               "name": "Phone is missing or not E.164",
               "originalRequest": {
                 "url": {
@@ -182,7 +182,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -195,12 +195,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"statusCode\": 2409,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 193,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "c382c0ef-7923-4b7d-9ae0-38fec95f455f",
+              "id": "7b2fe60b-5c5a-4a0e-8760-4fc7f15ff15b",
               "name": "Caller is not a service principal or admin",
               "originalRequest": {
                 "url": {
@@ -255,7 +255,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -268,12 +268,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "2a25102a-e642-43ef-a76d-48080ed1dbd4",
+              "id": "1dd8bb0b-e7a9-4c69-91e1-26b308d9723b",
               "name": "No user for that phone",
               "originalRequest": {
                 "url": {
@@ -328,7 +328,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -341,7 +341,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -352,11 +352,11 @@
           }
         },
         {
-          "id": "9639d614-77d2-4da2-ba00-01cbc2813335",
+          "id": "a8c28de8-0197-42be-a7d3-a27bd74b4392",
           "name": "{userId}",
           "item": [
             {
-              "id": "82ac3a9e-fd28-4e42-90ff-1f8812c48c30",
+              "id": "fc532897-98b4-408c-8a3b-5ddc9ccf1a96",
               "name": "Get user",
               "request": {
                 "name": "Get user",
@@ -406,7 +406,7 @@
               },
               "response": [
                 {
-                  "id": "44ec71df-1e59-4942-a197-174d1f1cc2ce",
+                  "id": "60c2cdff-151e-418b-86b9-5f6105235afd",
                   "name": "User",
                   "originalRequest": {
                     "url": {
@@ -464,7 +464,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -477,12 +477,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"id\": \"string\",\n  \"status\": \"inactive\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\"\n}",
+                  "body": "{\n  \"id\": \"string\",\n  \"status\": \"active\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\"\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "cfa3a2da-69b9-4307-9457-1d9a5b80ed50",
+                  "id": "0a1664d0-c816-4607-8846-156c271e8424",
                   "name": "Caller cannot read this user",
                   "originalRequest": {
                     "url": {
@@ -540,7 +540,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -553,12 +553,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "c2d950a0-2f93-401b-b890-54941bc6d7f0",
+                  "id": "3f76937a-e59f-4a65-ab67-15352cf10d89",
                   "name": "User not found",
                   "originalRequest": {
                     "url": {
@@ -616,7 +616,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -629,7 +629,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -640,11 +640,11 @@
               }
             },
             {
-              "id": "5e412613-0c0f-4342-b817-e96ca565ea1f",
+              "id": "ed56dfc7-5574-47ca-8dd5-af1f29732404",
               "name": "addresses",
               "item": [
                 {
-                  "id": "de510674-63f2-48bd-b395-a8cb582a1686",
+                  "id": "50d99cf0-22ca-442e-8f9a-aeadc5cf04aa",
                   "name": "List addresses",
                   "request": {
                     "name": "List addresses",
@@ -695,7 +695,7 @@
                   },
                   "response": [
                     {
-                      "id": "b97765ae-4dac-41e0-9add-d7e1b1723161",
+                      "id": "3486250e-89be-4c8d-92a9-864160001ac9",
                       "name": "Address list",
                       "originalRequest": {
                         "url": {
@@ -754,7 +754,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -767,12 +767,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"business\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": false\n    },\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"home\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": false\n    }\n  ]\n}",
+                      "body": "{\n  \"items\": [\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"business\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": true\n    },\n    {\n      \"id\": \"string\",\n      \"userId\": \"string\",\n      \"type\": \"home\",\n      \"line1\": \"string\",\n      \"city\": \"string\",\n      \"isDefault\": false\n    }\n  ]\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "741f6487-fcc1-4626-abbb-a9b5d53ffc57",
+                      "id": "fb5d93ed-334e-4940-9d1f-2f1daafe6568",
                       "name": "Caller cannot read these addresses",
                       "originalRequest": {
                         "url": {
@@ -831,7 +831,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -844,12 +844,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "77129964-07f3-4082-8229-c6172d5eec1e",
+                      "id": "3a5aba6b-955d-4c1d-96af-bc700b7d33c0",
                       "name": "Customer profile not found",
                       "originalRequest": {
                         "url": {
@@ -908,7 +908,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -921,7 +921,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -932,7 +932,7 @@
                   }
                 },
                 {
-                  "id": "b867f526-31cc-4310-b52e-d2afe5f25213",
+                  "id": "b09e9079-62ee-403d-9c8b-3ecc7ab84b20",
                   "name": "Add address",
                   "request": {
                     "name": "Add address",
@@ -996,7 +996,7 @@
                   },
                   "response": [
                     {
-                      "id": "8fe3ecd1-581f-4211-93c1-286d805eb719",
+                      "id": "082147a8-2dc6-426e-8c44-65253535e7bf",
                       "name": "Created address",
                       "originalRequest": {
                         "url": {
@@ -1063,7 +1063,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -1076,12 +1076,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"business\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 1835.728583429408,\n  \"longitude\": 8932.81782142936\n}",
+                      "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"home\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 9911.419956019785,\n  \"longitude\": 3440.5847522544564\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "0f8c2d66-d849-4af0-ac0f-1256b5cd588b",
+                      "id": "98d08fbc-aaee-4fa0-9ee9-becde36ddb6d",
                       "name": "Invalid address",
                       "originalRequest": {
                         "url": {
@@ -1148,7 +1148,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -1161,12 +1161,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "d6a24d59-5fe2-4d74-a60d-4ce26f88b1c4",
+                      "id": "a8d2d681-d772-4bb9-b1fd-060336b78d07",
                       "name": "Caller cannot add an address",
                       "originalRequest": {
                         "url": {
@@ -1233,7 +1233,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -1246,12 +1246,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "7505580d-9b88-42a5-8620-ec7982c412ec",
+                      "id": "5a152bff-af77-458c-bd14-2641673962dc",
                       "name": "Customer profile not found",
                       "originalRequest": {
                         "url": {
@@ -1318,7 +1318,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -1331,7 +1331,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -1342,11 +1342,11 @@
                   }
                 },
                 {
-                  "id": "c6ae2e78-7e7a-43e0-8a93-3db4108d7d0a",
+                  "id": "0cf2d6aa-31de-41f4-8219-5d2884944023",
                   "name": "{addressId}",
                   "item": [
                     {
-                      "id": "3415a336-b6a9-4a38-8e35-60827c8dc7ab",
+                      "id": "5c738832-cb67-43d6-8eb1-52301d55b7c7",
                       "name": "Get address",
                       "request": {
                         "name": "Get address",
@@ -1405,7 +1405,7 @@
                       },
                       "response": [
                         {
-                          "id": "4d159e17-e024-4f8e-8058-bc28b74f8f15",
+                          "id": "8ab9cbcf-a549-41f7-9f4b-4dc188ce8596",
                           "name": "Address",
                           "originalRequest": {
                             "url": {
@@ -1472,7 +1472,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -1485,12 +1485,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"business\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 1835.728583429408,\n  \"longitude\": 8932.81782142936\n}",
+                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"home\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 9911.419956019785,\n  \"longitude\": 3440.5847522544564\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "e46df375-dc94-4070-95fc-512affb8f739",
+                          "id": "cf65a215-2708-4175-82a2-26b110c0d45c",
                           "name": "Caller cannot read this address",
                           "originalRequest": {
                             "url": {
@@ -1557,7 +1557,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -1570,12 +1570,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "da5a4bfb-8d17-400d-95a0-dcc67e7ba561",
+                          "id": "91666863-767b-4650-aeb5-cd95b197318e",
                           "name": "Address or customer profile not found",
                           "originalRequest": {
                             "url": {
@@ -1642,7 +1642,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -1655,7 +1655,7 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         }
@@ -1666,7 +1666,7 @@
                       }
                     },
                     {
-                      "id": "47dc68eb-c001-4600-838d-65efce8171bc",
+                      "id": "f300af58-9402-4bca-b0ee-b33b831f54ba",
                       "name": "Update address",
                       "request": {
                         "name": "Update address",
@@ -1738,7 +1738,7 @@
                       },
                       "response": [
                         {
-                          "id": "f9d0fa44-afa7-46ea-9293-5b6b199ade81",
+                          "id": "59dea914-7a92-44aa-9c17-5c511b2183ec",
                           "name": "Updated address",
                           "originalRequest": {
                             "url": {
@@ -1813,7 +1813,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -1826,12 +1826,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"business\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 1835.728583429408,\n  \"longitude\": 8932.81782142936\n}",
+                          "body": "{\n  \"id\": \"string\",\n  \"userId\": \"string\",\n  \"type\": \"home\",\n  \"line1\": \"string\",\n  \"city\": \"string\",\n  \"isDefault\": true,\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"line2\": \"string\",\n  \"state\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"string\",\n  \"latitude\": 9911.419956019785,\n  \"longitude\": 3440.5847522544564\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "35d25911-a569-4942-80bd-19f827f058a9",
+                          "id": "b930a8fb-4071-4a4b-9bf1-a5b7416fd187",
                           "name": "Caller cannot update this address",
                           "originalRequest": {
                             "url": {
@@ -1906,7 +1906,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -1919,12 +1919,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "6afec5ea-1004-4b0a-a5d3-514e7c2ec439",
+                          "id": "ace19478-2917-434b-b970-d80de3546684",
                           "name": "Address not found",
                           "originalRequest": {
                             "url": {
@@ -1999,7 +1999,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -2012,7 +2012,7 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         }
@@ -2023,7 +2023,7 @@
                       }
                     },
                     {
-                      "id": "2e9b591d-acbb-441f-8eae-218fe3cd5024",
+                      "id": "6fb93cf9-f01e-493f-a344-a09b9b77972d",
                       "name": "Delete address",
                       "request": {
                         "name": "Delete address",
@@ -2082,7 +2082,7 @@
                       },
                       "response": [
                         {
-                          "id": "237f08e0-ed6f-4b26-841e-7c17d95e8510",
+                          "id": "4780c814-3dd1-48c7-ba2a-b8fd33ff615b",
                           "name": "Deleted",
                           "originalRequest": {
                             "url": {
@@ -2145,7 +2145,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -2163,7 +2163,7 @@
                           "_postman_previewlanguage": "text"
                         },
                         {
-                          "id": "a5d9b89c-2c12-48a8-a807-031753b622df",
+                          "id": "52d90c93-15fd-48a9-b68a-d2847dd4ad41",
                           "name": "Caller cannot delete this address",
                           "originalRequest": {
                             "url": {
@@ -2230,7 +2230,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -2243,12 +2243,12 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         },
                         {
-                          "id": "6b4cb393-81a6-4dc7-a172-dafef8f47fc7",
+                          "id": "3209592b-769b-4cbc-8ea6-42315859ab6a",
                           "name": "Address not found",
                           "originalRequest": {
                             "url": {
@@ -2315,7 +2315,7 @@
                               "disabled": false,
                               "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                               "key": "Access-Control-Allow-Origin",
-                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                             },
                             {
                               "disabled": false,
@@ -2328,7 +2328,7 @@
                               "value": "application/json"
                             }
                           ],
-                          "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                          "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                           "cookie": [],
                           "_postman_previewlanguage": "json"
                         }
@@ -2345,11 +2345,11 @@
               "event": []
             },
             {
-              "id": "5e254516-1119-4226-9638-dce8d172def2",
+              "id": "455f3251-e297-49f2-8329-adffd1ad53eb",
               "name": "preferences",
               "item": [
                 {
-                  "id": "3d6084e6-8390-4200-a649-3ce51c8c608a",
+                  "id": "d3d39c06-9a55-44ee-892b-20c906eba911",
                   "name": "Get operational channel preferences",
                   "request": {
                     "name": "Get operational channel preferences",
@@ -2400,7 +2400,7 @@
                   },
                   "response": [
                     {
-                      "id": "e61d5b30-f910-4b1e-8689-9965d0e2c828",
+                      "id": "7b183f1c-3ffe-41ed-8df0-3329a91b957f",
                       "name": "Operational preferences",
                       "originalRequest": {
                         "url": {
@@ -2459,7 +2459,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -2477,7 +2477,7 @@
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "50b23491-78f2-4f57-9b62-dd46aceef280",
+                      "id": "58edf597-bfe8-4b82-bb31-d86f8acbf0b9",
                       "name": "Caller cannot read these preferences",
                       "originalRequest": {
                         "url": {
@@ -2536,7 +2536,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -2549,7 +2549,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -2560,7 +2560,7 @@
                   }
                 },
                 {
-                  "id": "299a3d64-c626-4a9b-ac0d-596b1cf639d3",
+                  "id": "b7e0764f-4a35-4173-9178-e8ae3b5b85f3",
                   "name": "Replace operational channel preferences",
                   "request": {
                     "name": "Replace operational channel preferences",
@@ -2624,7 +2624,7 @@
                   },
                   "response": [
                     {
-                      "id": "bb27ae1c-979c-4a6d-b115-06360bc14e7d",
+                      "id": "72bb506c-99f3-4eaa-a028-471d65395669",
                       "name": "Operational preferences",
                       "originalRequest": {
                         "url": {
@@ -2691,7 +2691,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -2709,7 +2709,7 @@
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "5a10bcc1-3083-43fd-93a3-f678a4005c69",
+                      "id": "b3cc2def-b86b-4105-a1ed-4ce5a2e878a4",
                       "name": "Invalid preferences",
                       "originalRequest": {
                         "url": {
@@ -2776,7 +2776,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -2789,12 +2789,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "4646e6cf-7f79-4ede-986b-7abc7ce70e11",
+                      "id": "09f5255a-f6de-44e3-84fb-715c9f7f079b",
                       "name": "Caller cannot update these preferences",
                       "originalRequest": {
                         "url": {
@@ -2861,7 +2861,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -2874,12 +2874,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "92e880ea-99e5-4d82-9aee-fd055a08ebef",
+                      "id": "5cbdb76c-58be-49c6-b927-cf51855d1938",
                       "name": "Customer profile not found",
                       "originalRequest": {
                         "url": {
@@ -2946,7 +2946,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -2959,7 +2959,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -2973,11 +2973,11 @@
               "event": []
             },
             {
-              "id": "d94e6818-420b-4555-8f55-701fe9d15db6",
+              "id": "4f7ef173-c899-4c7b-bf3b-e734dc73b98f",
               "name": "support-tickets",
               "item": [
                 {
-                  "id": "b43e2ec9-fea5-4688-8520-a6d8e4737129",
+                  "id": "4bd35521-d559-4f3e-bac7-375ed499417e",
                   "name": "Submit support ticket",
                   "request": {
                     "name": "Submit support ticket",
@@ -3041,7 +3041,7 @@
                   },
                   "response": [
                     {
-                      "id": "2b69ecb8-83df-471c-9d0a-6cc2d520745a",
+                      "id": "32649496-53c5-4ee2-87dc-a4552308bf8b",
                       "name": "Submit support ticket",
                       "originalRequest": {
                         "url": {
@@ -3108,7 +3108,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -3121,12 +3121,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"ACCOUNT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1955-06-05T11:28:03.764Z\",\n  \"bookingId\": \"string\"\n}",
+                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"BOOKING\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1985-05-02T05:34:44.760Z\",\n  \"bookingId\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "83420339-93ab-4d3e-9935-8de717e9c077",
+                      "id": "a17303bc-79ed-4962-ba95-f8876889ced4",
                       "name": "Path userId does not match the authenticated user",
                       "originalRequest": {
                         "url": {
@@ -3193,7 +3193,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -3206,7 +3206,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -3217,7 +3217,7 @@
                   }
                 },
                 {
-                  "id": "31bcc294-9796-46c5-badb-b686dc1894bd",
+                  "id": "72183abe-729b-4473-b4b7-93e81bd310d5",
                   "name": "List support tickets",
                   "request": {
                     "name": "List support tickets",
@@ -3268,7 +3268,7 @@
                   },
                   "response": [
                     {
-                      "id": "465feeab-fe76-49ea-bf14-89d10f3ba914",
+                      "id": "4555278c-ed1c-4bef-9902-34b4eb68d118",
                       "name": "List support tickets",
                       "originalRequest": {
                         "url": {
@@ -3327,7 +3327,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -3340,12 +3340,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"ACCOUNT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1955-06-05T11:28:03.764Z\",\n  \"bookingId\": \"string\"\n}",
+                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"BOOKING\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1985-05-02T05:34:44.760Z\",\n  \"bookingId\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "3fa58b9f-710a-486f-a53b-555d517d8cd1",
+                      "id": "e9964845-cf89-4640-abe2-9134e9e3e20f",
                       "name": "Path userId does not match the authenticated user",
                       "originalRequest": {
                         "url": {
@@ -3404,7 +3404,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -3417,7 +3417,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -3428,7 +3428,7 @@
                   }
                 },
                 {
-                  "id": "c5691f54-a333-4d90-a2e6-297fc196f183",
+                  "id": "23de600e-cc3f-4ff4-be70-c33a0471c798",
                   "name": "Get support ticket",
                   "request": {
                     "name": "Get support ticket",
@@ -3487,7 +3487,7 @@
                   },
                   "response": [
                     {
-                      "id": "afcb26fa-79a7-40db-9f77-50d9b30f3e83",
+                      "id": "9871a849-0b3a-4da6-877b-198c9243343c",
                       "name": "Get support ticket",
                       "originalRequest": {
                         "url": {
@@ -3554,7 +3554,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -3567,12 +3567,12 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"ACCOUNT\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1955-06-05T11:28:03.764Z\",\n  \"bookingId\": \"string\"\n}",
+                      "body": "{\n  \"ticketId\": \"string\",\n  \"userId\": \"string\",\n  \"status\": \"OPEN\",\n  \"category\": \"BOOKING\",\n  \"message\": \"string\",\n  \"submittedAt\": \"1985-05-02T05:34:44.760Z\",\n  \"bookingId\": \"string\"\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     },
                     {
-                      "id": "82deb14f-6be8-4cb0-8fd1-a628f98f5459",
+                      "id": "5da3cde9-85a7-4215-ac6f-463bc5d1f574",
                       "name": "Path userId does not match the authenticated user",
                       "originalRequest": {
                         "url": {
@@ -3639,7 +3639,7 @@
                           "disabled": false,
                           "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                           "key": "Access-Control-Allow-Origin",
-                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                          "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                         },
                         {
                           "disabled": false,
@@ -3652,7 +3652,7 @@
                           "value": "application/json"
                         }
                       ],
-                      "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                      "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                       "cookie": [],
                       "_postman_previewlanguage": "json"
                     }
@@ -3672,11 +3672,11 @@
       "event": []
     },
     {
-      "id": "8f1f405d-1e19-4d77-b1e4-4d7fa0fda396",
+      "id": "751807be-688c-4bc5-a0d7-de5970a400b1",
       "name": "customers/{userId}",
       "item": [
         {
-          "id": "b301c9e5-29d7-42be-8414-f6688180d0fb",
+          "id": "b073ca59-135e-4dcb-844a-48fb397ddc8c",
           "name": "Get customer profile",
           "request": {
             "name": "Get customer profile",
@@ -3726,7 +3726,7 @@
           },
           "response": [
             {
-              "id": "5f23244f-9f74-412e-998f-0ad03656285c",
+              "id": "e2558b05-af5a-40a0-b98d-b8d6354035c9",
               "name": "Customer profile",
               "originalRequest": {
                 "url": {
@@ -3784,7 +3784,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -3797,12 +3797,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"active\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 2863,\n  \"defaultAddressId\": \"string\"\n}",
+              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"active\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 2902,\n  \"defaultAddressId\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "cfc4e756-23f5-4c24-81d2-f392e5c712d9",
+              "id": "254f53ad-6aaa-4b8b-a692-073648793400",
               "name": "Caller cannot read this profile",
               "originalRequest": {
                 "url": {
@@ -3860,7 +3860,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -3873,12 +3873,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "59ed78f1-5bf2-4daf-a42a-c6fce3682c58",
+              "id": "c5c8835f-2388-4503-a422-1e3b62595cae",
               "name": "Customer profile not found",
               "originalRequest": {
                 "url": {
@@ -3936,7 +3936,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -3949,7 +3949,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -3960,7 +3960,7 @@
           }
         },
         {
-          "id": "112620d7-01ea-42e7-a51c-487525f76985",
+          "id": "ab5e4162-2524-4a83-8222-dfc0bc3471eb",
           "name": "Create or update customer profile",
           "request": {
             "name": "Create or update customer profile",
@@ -4023,7 +4023,7 @@
           },
           "response": [
             {
-              "id": "e0ec18bd-e8b9-47a5-a27e-f6a310e85ca5",
+              "id": "df47cc20-81f1-435f-94da-c9b99691a69c",
               "name": "Customer profile",
               "originalRequest": {
                 "url": {
@@ -4089,7 +4089,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -4102,12 +4102,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"active\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 5527,\n  \"defaultAddressId\": \"string\"\n}",
+              "body": "{\n  \"userId\": \"string\",\n  \"status\": \"suspended\",\n  \"communityIds\": [\n    \"string\",\n    \"string\"\n  ],\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"firstName\": \"string\",\n  \"lastName\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"profileImage\": \"string\",\n  \"preferredLanguage\": \"string\",\n  \"loyaltyPoints\": 3818,\n  \"defaultAddressId\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "e69b3550-eb5f-47f2-a525-b685c370838e",
+              "id": "1a0c25e1-cc59-4ddf-86ac-ca5933adad92",
               "name": "Invalid profile",
               "originalRequest": {
                 "url": {
@@ -4173,7 +4173,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -4186,12 +4186,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "439e4d8b-ee21-4249-8646-b05bec88c794",
+              "id": "523dfd8f-373a-4fd1-934b-bf9b0552628a",
               "name": "Caller cannot update this profile",
               "originalRequest": {
                 "url": {
@@ -4257,7 +4257,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -4270,12 +4270,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "1be720b6-f900-49a6-ac0d-3fbd19ac6114",
+              "id": "90b56895-9d57-4a08-9000-116b2b4fc8c5",
               "name": "Phone number is already in use",
               "originalRequest": {
                 "url": {
@@ -4341,7 +4341,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -4354,7 +4354,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -4365,11 +4365,11 @@
           }
         },
         {
-          "id": "cd3ea82a-f671-40a3-854a-bfd0803aaef7",
+          "id": "c798f48f-774a-4e5e-9f28-7bfe80cbf226",
           "name": "communities",
           "item": [
             {
-              "id": "26e97366-4cfb-412e-a491-0e90f28e0d17",
+              "id": "8c71ba6b-3f7a-48cf-bde2-600372c0fc01",
               "name": "Get customer community membership",
               "request": {
                 "name": "Get customer community membership",
@@ -4420,7 +4420,7 @@
               },
               "response": [
                 {
-                  "id": "7006b09c-f44c-46de-bc63-fbe03109a508",
+                  "id": "d85c3a40-7f34-4a5b-b12b-58b73e65418a",
                   "name": "Membership",
                   "originalRequest": {
                     "url": {
@@ -4479,7 +4479,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -4497,7 +4497,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "b46c38ee-09b1-498d-8f84-d1828e1d37b1",
+                  "id": "eb937b4b-018c-4c22-be8e-de49dd88efd6",
                   "name": "Caller cannot read this membership",
                   "originalRequest": {
                     "url": {
@@ -4556,7 +4556,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -4569,12 +4569,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "0888aba5-8fb9-470b-aa30-f6e3f00880e6",
+                  "id": "0645fbae-4ce2-4ede-94d4-92ae6d1956a3",
                   "name": "Customer profile not found",
                   "originalRequest": {
                     "url": {
@@ -4633,7 +4633,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -4646,7 +4646,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -4657,7 +4657,7 @@
               }
             },
             {
-              "id": "f2748b0a-b833-4f9e-b685-f2e49954c725",
+              "id": "5b534495-1765-432a-9ec8-6b65769f2299",
               "name": "Replace customer community membership",
               "request": {
                 "name": "Replace customer community membership",
@@ -4721,7 +4721,7 @@
               },
               "response": [
                 {
-                  "id": "37c78b5b-6bb7-4378-88e3-aaa221872b96",
+                  "id": "bbfff585-d8bf-4b3b-979a-0f72517671c1",
                   "name": "Membership",
                   "originalRequest": {
                     "url": {
@@ -4788,7 +4788,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -4806,7 +4806,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "0282d170-2fab-4038-be44-29474f6e143e",
+                  "id": "f717a60b-0b3b-46ec-a4c3-4d6cf35e1714",
                   "name": "Community is not active",
                   "originalRequest": {
                     "url": {
@@ -4873,7 +4873,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -4886,12 +4886,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "a5898d86-a627-456b-ae77-718ab2fb2717",
+                  "id": "72837d30-650f-4d4e-9a70-45ee4df90a3f",
                   "name": "Caller cannot update this membership",
                   "originalRequest": {
                     "url": {
@@ -4958,7 +4958,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -4971,12 +4971,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "1ab3264c-eeb7-4b82-b17f-d11e0d5df5cd",
+                  "id": "e0e57558-b332-4fe2-9c7d-371ba4ea0c88",
                   "name": "Customer profile or community not found",
                   "originalRequest": {
                     "url": {
@@ -5043,7 +5043,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -5056,7 +5056,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -5073,11 +5073,11 @@
       "event": []
     },
     {
-      "id": "ab43c30e-b460-4b46-b9fc-33f283afeb30",
+      "id": "0bd1b444-4e02-4576-b64d-9c69daf621dc",
       "name": "communities",
       "item": [
         {
-          "id": "874e520f-86d0-4aeb-ba27-eb8f3218b6db",
+          "id": "c10cceb9-c278-4d71-b449-031b2435891a",
           "name": "Create community",
           "request": {
             "name": "Create community",
@@ -5132,7 +5132,7 @@
           },
           "response": [
             {
-              "id": "34ff583f-992a-411c-9d55-8c94426cb52e",
+              "id": "748d1cf6-80f4-4621-bcbd-4e1e67d60271",
               "name": "Community",
               "originalRequest": {
                 "url": {
@@ -5190,7 +5190,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -5203,12 +5203,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+              "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"MIXED_RESIDENTIAL\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"b4T@larFZgEFLRcBdvnzDMRHIQZhyvbLwd.hvsw\",\n  \"totalResidentialUnits\": 5695,\n  \"estimatedVehicleCount\": 5176,\n  \"leadSource\": \"OTHER\",\n  \"intakeNotes\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "98dedf76-ab09-4436-8710-4032d95bd913",
+              "id": "86e3c93c-7e4c-43cd-aa61-91f73c66639c",
               "name": "Administrator access is required",
               "originalRequest": {
                 "url": {
@@ -5266,7 +5266,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -5279,7 +5279,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -5290,7 +5290,7 @@
           }
         },
         {
-          "id": "bc29555c-36d9-48bc-9db1-2860fbe5360b",
+          "id": "5e3c319a-0d7b-4cc1-94f7-991b393c1a4e",
           "name": "List communities",
           "request": {
             "name": "List communities",
@@ -5370,7 +5370,7 @@
           },
           "response": [
             {
-              "id": "4c24443e-d162-401a-a0ab-fbec90c612c8",
+              "id": "752d27bf-194a-44bd-adb5-274261c1a4f5",
               "name": "Community list",
               "originalRequest": {
                 "url": {
@@ -5449,7 +5449,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -5462,12 +5462,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"items\": [\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"inactive\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"INDEPENDENT_HOUSES\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"tAF32xX1VCY3@hLOHwDaFeTFtXedcmTHsYmiaBaH.zw\",\n      \"totalResidentialUnits\": 3154,\n      \"estimatedVehicleCount\": 3934,\n      \"leadSource\": \"OTHER\",\n      \"intakeNotes\": \"string\"\n    },\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"inactive\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"GATED_COMMUNITY\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"LSN@UkTIksUicntY.kep\",\n      \"totalResidentialUnits\": 5223,\n      \"estimatedVehicleCount\": 4605,\n      \"leadSource\": \"ASSOCIATION_OUTREACH\",\n      \"intakeNotes\": \"string\"\n    }\n  ],\n  \"pagination\": {\n    \"nextCursor\": \"string\",\n    \"hasMore\": false,\n    \"total\": 683,\n    \"totalAvailability\": \"unavailable\",\n    \"totalReason\": \"items.length is this page only. Exhaust nextCursor before counting active communities.\"\n  }\n}",
+              "body": "{\n  \"items\": [\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"inactive\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"MIXED_RESIDENTIAL\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"SojJhg9zAU@ihPriqPsSCsLBuUxBOlzeXBFxKJKgBs.vr\",\n      \"totalResidentialUnits\": 7114,\n      \"estimatedVehicleCount\": 9203,\n      \"leadSource\": \"FIELD_SCOUTING\",\n      \"intakeNotes\": \"string\"\n    },\n    {\n      \"communityId\": \"string\",\n      \"name\": \"string\",\n      \"code\": \"string\",\n      \"status\": \"active\",\n      \"city\": \"string\",\n      \"cityId\": \"string\",\n      \"locality\": \"string\",\n      \"localityId\": \"string\",\n      \"postalCode\": \"string\",\n      \"accessType\": \"VILLA_COMMUNITY\",\n      \"streetAddress\": \"string\",\n      \"contactPersonName\": \"string\",\n      \"contactPersonTitle\": \"string\",\n      \"contactPhone\": \"string\",\n      \"contactEmail\": \"NNG9@eenEjIEwJ.vmtg\",\n      \"totalResidentialUnits\": 4937,\n      \"estimatedVehicleCount\": 9714,\n      \"leadSource\": \"REFERRAL\",\n      \"intakeNotes\": \"string\"\n    }\n  ],\n  \"pagination\": {\n    \"nextCursor\": \"string\",\n    \"hasMore\": false,\n    \"total\": 3370,\n    \"totalAvailability\": \"unavailable\",\n    \"totalReason\": \"items.length is this page only. Exhaust nextCursor before counting active communities.\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "52d4d8c5-5bd4-441c-9d9a-e39916a1b5a0",
+              "id": "478f5911-71e1-4d93-9956-6fa7cefae2fe",
               "name": "Authentication is required",
               "originalRequest": {
                 "url": {
@@ -5546,7 +5546,7 @@
                   "disabled": false,
                   "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                   "key": "Access-Control-Allow-Origin",
-                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                 },
                 {
                   "disabled": false,
@@ -5559,7 +5559,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -5570,11 +5570,11 @@
           }
         },
         {
-          "id": "886ffc17-7d33-4115-b194-cd19441960c1",
+          "id": "07ff771f-07c3-4e96-979a-432436fd2876",
           "name": "{communityId}",
           "item": [
             {
-              "id": "49367328-68e9-4855-b911-a47700149db2",
+              "id": "5bde7c44-3d3f-41d9-b43e-dd8bf8e0096d",
               "name": "Get community",
               "request": {
                 "name": "Get community",
@@ -5624,7 +5624,7 @@
               },
               "response": [
                 {
-                  "id": "531eef14-69d3-4698-aa3e-91e0086cff9a",
+                  "id": "d7895d06-647b-42bd-ad75-c530615aeb8b",
                   "name": "Community",
                   "originalRequest": {
                     "url": {
@@ -5682,7 +5682,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -5695,12 +5695,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"MIXED_RESIDENTIAL\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"b4T@larFZgEFLRcBdvnzDMRHIQZhyvbLwd.hvsw\",\n  \"totalResidentialUnits\": 5695,\n  \"estimatedVehicleCount\": 5176,\n  \"leadSource\": \"OTHER\",\n  \"intakeNotes\": \"string\"\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "7ed0c38d-7a62-4b80-9fa9-5865ab490a3c",
+                  "id": "e43e85ad-1c77-407d-8112-ed0b19e5f217",
                   "name": "Authentication is required",
                   "originalRequest": {
                     "url": {
@@ -5758,7 +5758,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -5771,12 +5771,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "bf0b1d15-7b09-4df4-ad60-b3f81299c2bc",
+                  "id": "193648ec-285b-4a80-8ac7-e1744e62fd93",
                   "name": "Community not found",
                   "originalRequest": {
                     "url": {
@@ -5834,7 +5834,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -5847,7 +5847,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -5858,7 +5858,7 @@
               }
             },
             {
-              "id": "63be79ce-5d5b-40ba-9a56-41b88c519dbd",
+              "id": "5f4c601d-955c-44bb-af1a-f04514982511",
               "name": "Update community",
               "request": {
                 "name": "Update community",
@@ -5921,7 +5921,7 @@
               },
               "response": [
                 {
-                  "id": "3b40732d-b132-48f5-b3ac-ea329d43e467",
+                  "id": "371a77c0-c89a-461b-8d26-f503e5bd2e61",
                   "name": "Community",
                   "originalRequest": {
                     "url": {
@@ -5987,7 +5987,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -6000,12 +6000,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"MIXED_RESIDENTIAL\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"b4T@larFZgEFLRcBdvnzDMRHIQZhyvbLwd.hvsw\",\n  \"totalResidentialUnits\": 5695,\n  \"estimatedVehicleCount\": 5176,\n  \"leadSource\": \"OTHER\",\n  \"intakeNotes\": \"string\"\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "5f1a8eb8-d201-4da9-b20e-000e7f976ec9",
+                  "id": "10f689cc-9971-4083-814a-aea39d4f000c",
                   "name": "Administrator access is required",
                   "originalRequest": {
                     "url": {
@@ -6071,7 +6071,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -6084,12 +6084,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "6c522a8c-a360-4cb1-a5b3-c75603007506",
+                  "id": "0f5ef822-5107-4b28-b951-0601b0dc8fa0",
                   "name": "Community not found",
                   "originalRequest": {
                     "url": {
@@ -6155,7 +6155,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -6168,7 +6168,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -6179,7 +6179,7 @@
               }
             },
             {
-              "id": "44226af1-c977-4b63-b6e4-8a06d88ee392",
+              "id": "a8c574ff-96b4-4e7a-96bb-524b4902b3c6",
               "name": "Deactivate community",
               "request": {
                 "name": "Deactivate community",
@@ -6229,7 +6229,7 @@
               },
               "response": [
                 {
-                  "id": "3a9015d6-a80e-408e-bcaa-631cbf407052",
+                  "id": "13c4f337-fb76-4e96-af01-822fb39112cb",
                   "name": "Inactive community",
                   "originalRequest": {
                     "url": {
@@ -6287,7 +6287,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -6300,12 +6300,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"VILLA_COMMUNITY\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"FSc1s90R-T2@USTwiDdqyDtJZDmuLrrnChGJbaKkeufR.cywz\",\n  \"totalResidentialUnits\": 9864,\n  \"estimatedVehicleCount\": 2513,\n  \"leadSource\": \"ASSOCIATION_OUTREACH\",\n  \"intakeNotes\": \"string\"\n}",
+                  "body": "{\n  \"communityId\": \"string\",\n  \"name\": \"string\",\n  \"status\": \"active\",\n  \"createdAt\": \"string\",\n  \"updatedAt\": \"string\",\n  \"code\": \"string\",\n  \"city\": \"string\",\n  \"cityId\": \"string\",\n  \"locality\": \"string\",\n  \"localityId\": \"string\",\n  \"postalCode\": \"string\",\n  \"accessType\": \"MIXED_RESIDENTIAL\",\n  \"streetAddress\": \"string\",\n  \"contactPersonName\": \"string\",\n  \"contactPersonTitle\": \"string\",\n  \"contactPhone\": \"string\",\n  \"contactEmail\": \"b4T@larFZgEFLRcBdvnzDMRHIQZhyvbLwd.hvsw\",\n  \"totalResidentialUnits\": 5695,\n  \"estimatedVehicleCount\": 5176,\n  \"leadSource\": \"OTHER\",\n  \"intakeNotes\": \"string\"\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "1722e67c-b3bb-4c59-ba18-0347400ebc4f",
+                  "id": "bd17437c-5ed5-43b7-9b13-11551e244d74",
                   "name": "Administrator access is required",
                   "originalRequest": {
                     "url": {
@@ -6363,7 +6363,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -6376,12 +6376,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "0ffad9da-f0a5-4157-9e4e-4f0f6b7501b9",
+                  "id": "35074a55-2efe-4f7a-a60b-a119d12c943e",
                   "name": "Community not found",
                   "originalRequest": {
                     "url": {
@@ -6439,7 +6439,7 @@
                       "disabled": false,
                       "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
                       "key": "Access-Control-Allow-Origin",
-                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
                     },
                     {
                       "disabled": false,
@@ -6452,7 +6452,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"statusCode\": 70,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"statusCode\": 5736,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 }
@@ -6505,7 +6505,7 @@
     ]
   },
   "info": {
-    "_postman_id": "135184b0-5945-41b4-849d-6ff8400f4e2a",
+    "_postman_id": "740dec00-dc58-4313-94be-7f1b05a26356",
     "name": "Carish user-service API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": {

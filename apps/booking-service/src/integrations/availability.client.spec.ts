@@ -8,7 +8,7 @@ jest.mock('../configs/env.config', () => ({
 
 import { LambdaClient } from '@aws-sdk/client-lambda';
 
-import { HttpAvailabilityGateway, mapReservationFailure, parseReservation } from './availability.client';
+import { HttpAvailabilityGateway, mapHoldFailure, mapReservationFailure, parseReservation } from './availability.client';
 
 describe('availability gateway', () => {
   const input = {
@@ -81,6 +81,9 @@ describe('availability gateway', () => {
   it('maps released and capacity failures to the booking slot conflict', () => {
     expect(mapReservationFailure('Slot capacity has been exceeded').statusCode).toBe(409);
     expect(mapReservationFailure('Booking capacity reservation was released').code).toBe('SLOT_UNAVAILABLE');
+    const legacyClosed = 'This partner is booked through subscription capacity; legacy slot booking is closed';
+    expect(mapReservationFailure(legacyClosed)).toMatchObject({ code: 'SLOT_UNAVAILABLE', statusCode: 409 });
+    expect(mapHoldFailure(legacyClosed)).toMatchObject({ code: 'SLOT_UNAVAILABLE', statusCode: 409 });
     expect(parseReservation({
       slotId: 'slot_0900',
       endTime: '10:30',

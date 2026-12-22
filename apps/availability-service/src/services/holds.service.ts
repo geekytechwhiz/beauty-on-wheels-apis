@@ -28,6 +28,7 @@ import { getAvailabilityRepository, AvailabilityRepository } from '../repositori
 import { getHoldsRepository, HoldsRepository } from '../repositories/holds.repository';
 import { getHolidaysRepository, HolidaysRepository } from '../repositories/holidays.repository';
 import { getSlotsRepository, SlotsRepository } from '../repositories/slots.repository';
+import { getLegacySalesGuard, type LegacySalesGuard } from '../capacity-inventory/services/legacy-sales-guard';
 import {
   CommunityVisitsService,
   getCommunityVisitsService,
@@ -63,6 +64,7 @@ export class HoldsService {
     private readonly now: () => Date = () => new Date(),
     private readonly holdTtlSeconds: number = env.SLOT_HOLD_TTL_SECONDS,
     private readonly communityVisits: CommunityVisitsService = getCommunityVisitsService(),
+    private readonly legacySales: LegacySalesGuard | null = null,
   ) {}
 
   async postslotholds(request: LambdaRequest): Promise<HoldView | VisitHoldView> {
@@ -104,6 +106,7 @@ export class HoldsService {
 
     const slot = await this.requireSlot(slotId);
     await this.assertSlotBookable(slot, units);
+    await this.legacySales?.assertLegacySalesOpen({ vendorId: slot.vendorId });
     const instant = this.now();
     const expiresAt = new Date(instant.getTime() + this.holdTtlSeconds * 1000).toISOString();
     const createdAt = instant.toISOString();
@@ -630,7 +633,17 @@ let service: HoldsService;
 
 export function getHoldsService(): HoldsService {
   if (!service) {
-    service = new HoldsService();
+    service = new HoldsService(
+      getHoldsRepository(),
+      getSlotsRepository(),
+      getAvailabilityRepository(),
+      getHolidaysRepository(),
+      getAllocationsRepository(),
+      () => new Date(),
+      env.SLOT_HOLD_TTL_SECONDS,
+      getCommunityVisitsService(),
+      getLegacySalesGuard(),
+    );
   }
   return service;
 }

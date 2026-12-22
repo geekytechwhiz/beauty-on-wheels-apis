@@ -31,6 +31,24 @@ export interface CapacityInventoryConfig {
   catalogRequirementsFunctionName: string;
   catalogRequirementsTimeoutMs: number;
   catalogRequirementsMaxAttempts: number;
+  /** Advisory package discovery (Phase 5). Counts never reserve inventory. */
+  availabilityEvaluationLimit: number;
+  availabilityLimitedThreshold: number;
+  availabilityMaxPlannerRuns: number;
+  availabilityEvaluationBudgetMs: number;
+  availabilityRequestBudgetMs: number;
+  availabilityMaxOnDemandEvaluations: number;
+  availabilityTargetFreshnessSeconds: number;
+  availabilityMaxAgeSeconds: number;
+  availabilityLeaseSeconds: number;
+  availabilityDebounceSeconds: number;
+  availabilityWorkerBatchSize: number;
+  availabilityMaxAttempts: number;
+  availabilityRetentionDays: number;
+  /** Stages where a scope may become authoritative (Phase 6). Empty = nowhere. */
+  activationAllowedStages: string[];
+  /** Stages where a legacy obligation migration may apply writes. Empty = dry-run only. */
+  migrationApplyStages: string[];
 }
 
 function integer(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -72,7 +90,16 @@ export function parseReservationMode(raw: string | undefined, stage: string): Re
     }
     return value;
   }
-  throw new Error(`Unknown CAPACITY_RESERVATION_MODE "${value}" (live reservation is not available in Phase 3)`);
+  // `scoped` sells only on pools whose activation scope passed every gate; the flag alone opens nothing.
+  if (value === RESERVATION_EXECUTION_MODE.SCOPED) return value;
+  throw new Error(`Unknown CAPACITY_RESERVATION_MODE "${value}"`);
+}
+
+function stageList(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((stage) => stage.trim())
+    .filter(Boolean);
 }
 
 export function loadCapacityInventoryConfig(source: NodeJS.ProcessEnv = process.env): CapacityInventoryConfig {
@@ -103,6 +130,21 @@ export function loadCapacityInventoryConfig(source: NodeJS.ProcessEnv = process.
     catalogRequirementsFunctionName: source.CATALOG_ALLOCATION_REQUIREMENTS_FUNCTION ?? '',
     catalogRequirementsTimeoutMs: integer(source.CATALOG_ALLOCATION_REQUIREMENTS_TIMEOUT_MS, 5_000, 100, 30_000),
     catalogRequirementsMaxAttempts: integer(source.CATALOG_ALLOCATION_REQUIREMENTS_MAX_ATTEMPTS, 3, 1, 5),
+    availabilityEvaluationLimit: integer(source.AVAILABILITY_EVALUATION_LIMIT, 20, 1, 100),
+    availabilityLimitedThreshold: integer(source.AVAILABILITY_LIMITED_THRESHOLD, 0, 0, 100),
+    availabilityMaxPlannerRuns: integer(source.AVAILABILITY_MAX_PLANNER_RUNS, 120, 1, 2_000),
+    availabilityEvaluationBudgetMs: integer(source.AVAILABILITY_EVALUATION_BUDGET_MS, 1_500, 50, 60_000),
+    availabilityRequestBudgetMs: integer(source.AVAILABILITY_REQUEST_BUDGET_MS, 2_500, 100, 25_000),
+    availabilityMaxOnDemandEvaluations: integer(source.AVAILABILITY_MAX_ON_DEMAND_EVALUATIONS, 3, 0, 25),
+    availabilityTargetFreshnessSeconds: integer(source.AVAILABILITY_TARGET_FRESHNESS_SECONDS, 60, 5, 600),
+    availabilityMaxAgeSeconds: integer(source.AVAILABILITY_MAX_AGE_SECONDS, 120, 10, 3_600),
+    availabilityLeaseSeconds: integer(source.AVAILABILITY_LEASE_SECONDS, 60, 10, 900),
+    availabilityDebounceSeconds: integer(source.AVAILABILITY_DEBOUNCE_SECONDS, 5, 0, 300),
+    availabilityWorkerBatchSize: integer(source.AVAILABILITY_WORKER_BATCH_SIZE, 25, 1, 200),
+    availabilityMaxAttempts: integer(source.AVAILABILITY_MAX_ATTEMPTS, 8, 1, 50),
+    availabilityRetentionDays: integer(source.AVAILABILITY_RETENTION_DAYS, 14, 1, 90),
+    activationAllowedStages: stageList(source.CAPACITY_ACTIVATION_ALLOWED_STAGES),
+    migrationApplyStages: stageList(source.CAPACITY_MIGRATION_APPLY_STAGES),
   };
 }
 

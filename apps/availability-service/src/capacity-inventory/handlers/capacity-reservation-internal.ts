@@ -3,7 +3,8 @@ import type { Context } from 'aws-lambda';
 import { CAPACITY_ERROR, capacityError } from '../domain/reservation-errors';
 import { getCapacityReservationRepository } from '../repositories/capacity-reservation.repository';
 import { getAllocationMigrationService } from '../services/allocation-migration.service';
-import { getAllocationPlanningService, requiredText } from '../services/allocation-planning.service';
+import { AllocationPlanningService, getAllocationPlanningService, requiredText } from '../services/allocation-planning.service';
+import { getPackageAvailabilityService } from '../services/package-availability.service';
 import { CapacityConflictRecorder } from '../services/capacity-conflicts';
 import { getCapacityReservationService } from '../services/capacity-reservation.service';
 import { getRenewalCapacityService } from '../services/renewal-capacity.service';
@@ -19,9 +20,15 @@ import { internal } from './capacity-internal';
  * bypass shadow-mode restrictions.
  */
 
-export const prepareCapacityAllocation = internal('prepareCapacityAllocation', (input) =>
-  getAllocationPlanningService().prepare(input),
-);
+let planningWithFeedback: AllocationPlanningService | undefined;
+
+/** Checkout planning that reports capacity rejections back to package discovery (best effort). */
+function planningService(): AllocationPlanningService {
+  planningWithFeedback ??= new AllocationPlanningService(undefined, undefined, undefined, undefined, undefined, getPackageAvailabilityService());
+  return planningWithFeedback;
+}
+
+export const prepareCapacityAllocation = internal('prepareCapacityAllocation', (input) => planningService().prepare(input));
 
 export const getCapacityAllocationManifest = internal<{ manifestId?: unknown }>('getCapacityAllocationManifest', (input) =>
   getAllocationPlanningService().getManifest(input.manifestId),

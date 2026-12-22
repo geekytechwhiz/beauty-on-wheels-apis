@@ -98,6 +98,20 @@ export const handleGetcapacitycommitment = withVendorApiHandler(
   async (request: LambdaRequest) => controller.handleGetcapacitycommitment(request),
 );
 
+export const handleListcapacitycommitmentrevisions = withVendorApiHandler(
+  {
+    operation: 'listcapacitycommitmentrevisions',
+  },
+  async (request: LambdaRequest) => controller.handleListcapacitycommitmentrevisions(request),
+);
+
+export const handleGetcapacitycommitmentrevision = withVendorApiHandler(
+  {
+    operation: 'getcapacitycommitmentrevision',
+  },
+  async (request: LambdaRequest) => controller.handleGetcapacitycommitmentrevision(request),
+);
+
 export const handleListvendorcapacityproposals = withVendorApiHandler(
   {
     operation: 'listvendorcapacityproposals',

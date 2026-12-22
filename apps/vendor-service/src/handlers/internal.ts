@@ -6,6 +6,7 @@ import { getSchedulingCrewsService } from '../services/scheduling-crews.service'
 import { getVendorsService } from '../services/vendors.service';
 import { getCommunitiesRepository } from '../repositories/communities.repository';
 import { getCapacityCommitmentLookupService } from '../services/capacity-commitment-lookup.service';
+import { getCapacityCommitmentSupplyService } from '../services/capacity-commitment-supply.service';
 import { getDiscoveryFactsService } from '../services/discovery-facts.service';
 import { getPricingConfigurationService } from '../services/pricing-configuration.service';
 import { getSoldCapacityService } from '../services/sold-capacity.service';
@@ -649,6 +650,25 @@ export const lookupCapacityCommitments = async (event: {
       event.commitmentIds as string[],
     );
     return { data: { commitments: data } };
+  } catch (error) {
+    return failure(error);
+  }
+};
+
+/**
+ * Committed crew-minute supply by commitmentId (+ optional commitmentVersion for an
+ * immutable revision), capacityPoolId, or vendorId. IAM invoke only; no HTTP route.
+ */
+export const getCapacityCommitmentSupply = async (event: {
+  commitmentId?: unknown;
+  commitmentVersion?: unknown;
+  capacityPoolId?: unknown;
+  vendorId?: unknown;
+} | null): Promise<unknown> => {
+  try {
+    const service = getCapacityCommitmentSupplyService();
+    const items = await service.read(service.parseQuery(event));
+    return { data: { items } };
   } catch (error) {
     return failure(error);
   }

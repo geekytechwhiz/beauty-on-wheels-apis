@@ -58,13 +58,14 @@ export class CapacityCommitmentLookupService {
     for (const commitmentId of unique) {
       const item = await this.repository.getCommitmentById(commitmentId);
       if (!item) continue;
-      facts.push(toFact(item));
+      facts.push(toCommitmentFact(item));
     }
     return facts;
   }
 }
 
-function toFact(item: CapacityCommitmentDdbItem): CapacityCommitmentLookupFact {
+/** Legacy fact shape. Crew-minute fields are deliberately not exposed here. */
+export function toCommitmentFact(item: CapacityCommitmentDdbItem): CapacityCommitmentLookupFact {
   return {
     commitmentId: item.commitmentId,
     vendorId: item.vendorId,

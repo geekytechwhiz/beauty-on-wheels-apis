@@ -13,11 +13,13 @@ import {
   CapacityCommitmentStatus,
   CapacityLedgerDdbItem,
 } from '../domain/capacity-commitment';
+import type { CrewMinuteCommitment } from '../domain/commitment-supply';
 import {
   CAPACITY_LEDGER_ENTITY_TYPE,
   VendorKeyBuilder,
   capacityCommitmentOpsIndex,
 } from '../utils/constants/vendor-key-builder';
+import { CommitmentSupplyWrite, crewActiveChecks, supplyRecordPuts } from './commitment-supply-writes';
 
 export interface CapacityChangeIdempotencyItem {
   PK: string;
@@ -40,6 +42,15 @@ interface LookupItem {
  * CREATE_TX: idempotency, request, lookup, commitment update.
  */
 export const CHANGE_CREATE_TX = { IDEMPOTENCY: 0, REQUEST: 1, LOOKUP: 2, COMMITMENT: 3 } as const;
+/** Approve: request, commitment, ledger, then (crew-minute) revision, outbox and crew checks. */
+export const CHANGE_APPROVE_TX = {
+  REQUEST: 0,
+  COMMITMENT: 1,
+  LEDGER: 2,
+  REVISION: 3,
+  OUTBOX: 4,
+  CREW_CHECKS_FROM: 5,
+} as const;
 
 /**
  * Persistence for capacity-change requests. The commitment rows themselves belong to
@@ -198,14 +209,27 @@ export class CapacityChangeRequestsRepository extends BaseRepository {
     expectedVersion: number;
     expectedQuantity: number;
     expectedSoldQuantity: number;
+    /** When set, the approval also requires claimedPeriodQuantity to be unchanged. */
+    expectedClaimedQuantity?: number;
     newQuantity: number;
     newStatus: CapacityCommitmentStatus;
     salesBlocked: boolean;
     expectedLedgerVersion: number;
     communityId: string;
     windowStartDate: string;
+    /** Crew-minute commitments: next supply version and its revision/outbox rows. */
+    supply?: {
+      expectedCommitmentVersion: number;
+      next: Pick<CrewMinuteCommitment, 'commitmentVersion' | 'capacityTerms' | 'capacitySummary' | 'window'>;
+      write: CommitmentSupplyWrite;
+    };
   }): Promise<void> {
-    const { item } = input;
+    const { item, supply } = input;
+    const claimedCondition = input.expectedClaimedQuantity === undefined
+      ? ''
+      : input.expectedClaimedQuantity === 0
+        ? ' AND (attribute_not_exists(claimedPeriodQuantity) OR claimedPeriodQuantity = :claimed)'
+        : ' AND claimedPeriodQuantity = :claimed';
     const ledger: CapacityLedgerDdbItem = {
       PK: VendorKeyBuilder.vendorPk(item.vendorId),
       SK: VendorKeyBuilder.capacityLedgerSk(),
@@ -233,11 +257,21 @@ export class CapacityChangeRequestsRepository extends BaseRepository {
               'SET quantity = :newQuantity, #status = :newStatus, previousQuantity = :quantity,'
               + ' lastChangeRequestId = :requestId, updatedAt = :now, '
               + COMMITMENT_INDEX_SET
-              + `${input.salesBlocked ? ', salesBlocked = :true' : ''} REMOVE pendingChangeRequestId`,
+              + (input.salesBlocked ? ', salesBlocked = :true' : '')
+              + (supply
+                ? ', commitmentVersion = :nextVersion, capacityTerms = :terms,'
+                  + ' capacitySummary = :summary, #window = :window'
+                : '')
+              + ' REMOVE pendingChangeRequestId',
             ConditionExpression:
               'attribute_exists(PK) AND #status = :pending AND pendingChangeRequestId = :requestId'
-              + ' AND quantity = :quantity AND reservedSoldQuantity = :sold',
-            ExpressionAttributeNames: { '#status': 'status' },
+              + ' AND quantity = :quantity AND reservedSoldQuantity = :sold'
+              + claimedCondition
+              + (supply ? ' AND commitmentVersion = :expectedCommitmentVersion' : ''),
+            ExpressionAttributeNames: {
+              '#status': 'status',
+              ...(supply ? { '#window': 'window' } : {}),
+            },
             ExpressionAttributeValues: {
               ':newQuantity': input.newQuantity,
               ':newStatus': input.newStatus,
@@ -247,6 +281,16 @@ export class CapacityChangeRequestsRepository extends BaseRepository {
               ':sold': input.expectedSoldQuantity,
               ':now': item.updatedAt,
               ...(input.salesBlocked ? { ':true': true } : {}),
+              ...(input.expectedClaimedQuantity !== undefined ? { ':claimed': input.expectedClaimedQuantity } : {}),
+              ...(supply
+                ? {
+                  ':expectedCommitmentVersion': supply.expectedCommitmentVersion,
+                  ':nextVersion': supply.next.commitmentVersion,
+                  ':terms': supply.next.capacityTerms,
+                  ':summary': supply.next.capacitySummary,
+                  ':window': supply.next.window,
+                }
+                : {}),
               ...commitmentIndexValues({
                 status: input.newStatus,
                 communityId: input.communityId,
@@ -257,6 +301,12 @@ export class CapacityChangeRequestsRepository extends BaseRepository {
           },
         },
         { Put: ledgerPut },
+        ...(supply
+          ? [
+            ...supplyRecordPuts(this.getTableName(), supply.write),
+            ...crewActiveChecks(this.getTableName(), item.vendorId, supply.write.crewIds),
+          ]
+          : []),
       ] as never,
     });
   }

@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { ConflictError, ValidationError } from '@api-hub/utils';
 
 import { DayOfWeek } from '../types/api-types';
+import type { CommittedCapacitySummary, CrewCapacityTerms } from './crew-capacity';
 
 /**
  * CAPACITY UNIT
@@ -176,6 +177,23 @@ export interface CapacityCommitmentDdbItem {
   createdAt: string;
   updatedAt: string;
   entityType: 'CapacityCommitment';
+  /**
+   * Absent = 1: legacy slot-unit commitment (quantity only).
+   * 2 = crew-minute operational supply in `capacityTerms`; the legacy fields above are
+   * still written so existing sales and catalog consumers keep working unchanged.
+   */
+  schemaVersion?: number;
+  /**
+   * Supply revision, schemaVersion 2 only. 1 at activation; every approved change to
+   * terms, quantity or status writes the next revision. Not bumped by sales counters.
+   */
+  commitmentVersion?: number;
+  /** Stable resource pool reference, assigned at activation and never recomputed. */
+  capacityPoolId?: string;
+  /** Crew-minute operational terms. crewIds is always present on a commitment. */
+  capacityTerms?: CrewCapacityTerms;
+  /** Derived from capacityTerms + window at write time; immutable per commitmentVersion. */
+  capacitySummary?: CommittedCapacitySummary;
   /**
    * Operations index. Present on commitments written or status-updated after the
    * cross-vendor list shipped. Absent on older rows until they are rewritten.

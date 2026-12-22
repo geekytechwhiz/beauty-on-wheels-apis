@@ -26,6 +26,8 @@ import {
   StaffAccountProvisioningRequestedEvent,
   STAFF_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE,
   STAFF_ACCOUNT_PROVISIONING_EVENT_VERSION,
+  VENDOR_COMMITMENT_EVENTS,
+  VENDOR_COMMITMENT_EVENT_VERSION,
 } from '@api-hub/event-platform';
 
 import { env } from '../configs/env.config';
@@ -78,6 +80,12 @@ export function ensureVendorEventPlatform(): void {
       [STAFF_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE]: {
         [STAFF_ACCOUNT_PROVISIONING_EVENT_VERSION]: StaffAccountProvisioningRequestedEvent,
       },
+      ...Object.fromEntries(
+        Object.entries(VENDOR_COMMITMENT_EVENTS).map(([eventType, definition]) => [
+          eventType,
+          { [VENDOR_COMMITMENT_EVENT_VERSION]: definition },
+        ]),
+      ),
     },
   });
 

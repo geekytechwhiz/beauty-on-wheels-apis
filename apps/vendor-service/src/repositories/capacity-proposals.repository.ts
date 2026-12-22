@@ -18,6 +18,16 @@ import {
   CapacityProposalDdbItem,
   CapacityProposalStatus,
 } from '../domain/capacity-proposal';
+import type {
+  CapacityCommitmentRevisionDdbItem,
+  CapacityPoolMemberDdbItem,
+} from '../domain/commitment-supply';
+import {
+  CommitmentSupplyWrite,
+  createOnlyPut,
+  crewActiveChecks,
+  supplyRecordPuts,
+} from './commitment-supply-writes';
 import {
   CAPACITY_LEDGER_ENTITY_TYPE,
   CAPACITY_LOOKUP_ENTITY_TYPE,
@@ -72,6 +82,12 @@ export const ACCEPT_TX = {
   COMMITMENT: 3,
   COMMITMENT_LOOKUP: 4,
   COVERAGE: 5,
+  /** Crew-minute commitments only. */
+  REVISION: 6,
+  OUTBOX: 7,
+  POOL_MEMBER: 8,
+  /** One ACTIVE-status check per assigned crew, from this index on. */
+  CREW_CHECKS_FROM: 9,
 } as const;
 
 export class CapacityProposalsRepository extends BaseRepository {
@@ -426,6 +442,8 @@ export class CapacityProposalsRepository extends BaseRepository {
     commitment: CapacityCommitmentDdbItem;
     expectedLedgerVersion: number;
     idempotency: CapacityIdempotencyDdbItem;
+    /** Crew-minute commitments: revision, outbox and pool rows plus crew checks, same transaction. */
+    supply?: CommitmentSupplyWrite & { poolMember: CapacityPoolMemberDdbItem };
   }): Promise<void> {
     const { item, commitment } = input;
     const now = commitment.createdAt;
@@ -474,7 +492,53 @@ export class CapacityProposalsRepository extends BaseRepository {
           },
         },
         this.coverageApprovedCheck(item.vendorId, item.communityId),
+        ...(input.supply
+          ? [
+            ...supplyRecordPuts(this.getTableName(), input.supply),
+            createOnlyPut(this.getTableName(), input.supply.poolMember),
+            ...crewActiveChecks(this.getTableName(), item.vendorId, input.supply.crewIds),
+          ]
+          : []),
       ] as never,
+    });
+  }
+
+  // ---- crew-minute supply reads -------------------------------------------
+
+  async getCommitmentRevision(
+    vendorId: string,
+    commitmentId: string,
+    commitmentVersion: number,
+  ): Promise<CapacityCommitmentRevisionDdbItem | null> {
+    return this.get<CapacityCommitmentRevisionDdbItem>(this.getTableName(), {
+      PK: VendorKeyBuilder.vendorPk(vendorId),
+      SK: VendorKeyBuilder.capacityCommitmentRevisionSk(commitmentId, commitmentVersion),
+    });
+  }
+
+  /** Ascending by version. Bounded by the number of approved changes to one commitment. */
+  async listCommitmentRevisions(
+    vendorId: string,
+    commitmentId: string,
+  ): Promise<CapacityCommitmentRevisionDdbItem[]> {
+    return this.queryAll<CapacityCommitmentRevisionDdbItem>({
+      TableName: this.getTableName(),
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: {
+        ':pk': VendorKeyBuilder.vendorPk(vendorId),
+        ':sk': VendorKeyBuilder.capacityCommitmentRevisionSkPrefix(commitmentId),
+      },
+    });
+  }
+
+  async listPoolMembers(capacityPoolId: string): Promise<CapacityPoolMemberDdbItem[]> {
+    return this.queryAll<CapacityPoolMemberDdbItem>({
+      TableName: this.getTableName(),
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: {
+        ':pk': VendorKeyBuilder.capacityPoolPk(capacityPoolId),
+        ':sk': 'COMMITMENT#',
+      },
     });
   }
 

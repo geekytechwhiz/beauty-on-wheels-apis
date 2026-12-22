@@ -50,6 +50,14 @@ export class CapacityProposalsController {
     return this.service.getcapacitycommitment(request);
   }
 
+  async handleListcapacitycommitmentrevisions(request: LambdaRequest) {
+    return this.service.listcapacitycommitmentrevisions(request);
+  }
+
+  async handleGetcapacitycommitmentrevision(request: LambdaRequest) {
+    return this.service.getcapacitycommitmentrevision(request);
+  }
+
   async handleListvendorcapacityproposals(request: LambdaRequest) {
     return this.service.listvendorcapacityproposals(request);
   }

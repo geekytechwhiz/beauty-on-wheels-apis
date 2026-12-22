@@ -4,6 +4,15 @@ import { EventSchemaError } from '@api-hub/middleware';
 
 import { MAX_PROPOSAL_QUANTITY } from '../domain/capacity-commitment';
 import { CAPACITY_PROPOSAL_STATUS_VALUES } from '../domain/capacity-proposal';
+import {
+  CAPACITY_UNIT,
+  MAX_BREAK_INTERVALS,
+  MAX_CAPACITY_EXCEPTIONS,
+  MAX_COMMITMENT_CREWS,
+  MAX_DAILY_INTERVALS,
+  MAX_OPERATIONAL_BUFFER_PERCENT,
+  MAX_SUPPORTED_OFFERINGS,
+} from '../domain/crew-capacity';
 
 const id = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/);
 const communityId = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
@@ -21,24 +30,69 @@ export const PackageScopeSchema = z
   })
   .strict();
 
+const dayOfWeek = z.enum([
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+]);
+const interval = z.object({ startTime: time, endTime: time }).strict();
+const crewIds = z.array(id).min(1).max(MAX_COMMITMENT_CREWS);
+
 export const ServiceWindowSchema = z
   .object({
     startDate: date,
     endDate: date,
-    dailyWindow: z.object({ startTime: time, endTime: time }).strict(),
-    daysOfWeek: z
+    /** Required for legacy proposals; derived from capacityTerms when those are sent. */
+    dailyWindow: interval.optional(),
+    daysOfWeek: z.array(dayOfWeek).max(7).optional(),
+  })
+  .strict();
+
+/**
+ * Crew-minute terms. Shape only: cross-field rules (breaks inside working hours,
+ * overlaps, timezone, productive time) are enforced by validateCrewCapacityTerms.
+ */
+export const CapacityTermsSchema = z
+  .object({
+    capacityUnit: z.literal(CAPACITY_UNIT.CREW_MINUTES),
+    timezone: z.string().trim().min(1).max(64),
+    workingDays: z.array(dayOfWeek).min(1).max(7),
+    workingIntervals: z.array(interval).min(1).max(MAX_DAILY_INTERVALS),
+    breakIntervals: z.array(interval).max(MAX_BREAK_INTERVALS).default([]),
+    supportedOfferingIds: z.array(id).min(1).max(MAX_SUPPORTED_OFFERINGS).optional(),
+    operationalBufferPercent: z.number().int().min(0).max(MAX_OPERATIONAL_BUFFER_PERCENT).default(0),
+    crewIds: crewIds.optional(),
+    crewCount: z.number().int().min(1).max(MAX_COMMITMENT_CREWS).optional(),
+    crewSchedules: z
       .array(
-        z.enum([
-          'MONDAY',
-          'TUESDAY',
-          'WEDNESDAY',
-          'THURSDAY',
-          'FRIDAY',
-          'SATURDAY',
-          'SUNDAY',
-        ]),
+        z
+          .object({
+            crewId: id,
+            workingDays: z.array(dayOfWeek).min(1).max(7).optional(),
+            workingIntervals: z.array(interval).min(1).max(MAX_DAILY_INTERVALS).optional(),
+            breakIntervals: z.array(interval).max(MAX_BREAK_INTERVALS).optional(),
+          })
+          .strict(),
       )
-      .max(7)
+      .max(MAX_COMMITMENT_CREWS)
+      .optional(),
+    exceptions: z
+      .array(
+        z
+          .object({
+            date,
+            workingIntervals: z.array(interval).max(MAX_DAILY_INTERVALS),
+            breakIntervals: z.array(interval).max(MAX_BREAK_INTERVALS).optional(),
+            crewIds: crewIds.optional(),
+            note: note.optional(),
+          })
+          .strict(),
+      )
+      .max(MAX_CAPACITY_EXCEPTIONS)
       .optional(),
   })
   .strict();
@@ -87,8 +141,19 @@ export const CreateCapacityProposalRequestSchema = z.preprocess(
       sendImmediately: z.boolean().optional(),
       /** Optional audit note stored on the CREATE history entry. */
       note: note.optional(),
+      /** Present = crew-minute proposal (commitment schemaVersion 2). */
+      capacityTerms: CapacityTermsSchema.optional(),
     })
-    .strict(),
+    .strict()
+    .superRefine((value, ctx) => {
+      if (!value.capacityTerms && !value.serviceWindow.dailyWindow) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['serviceWindow', 'dailyWindow'],
+          message: 'dailyWindow is required unless capacityTerms are provided',
+        });
+      }
+    }),
 );
 
 export const SendCapacityProposalRequestSchema = z.preprocess(
@@ -112,7 +177,8 @@ export const DeclineCapacityProposalRequestSchema = z.preprocess(
 
 export const AcceptCapacityProposalRequestSchema = z.preprocess(
   emptyToObject,
-  z.object({ note: note.optional() }).strict(),
+  /** crewIds: crews the vendor commits (crew-minute proposals only). */
+  z.object({ note: note.optional(), crewIds: crewIds.optional() }).strict(),
 );
 
 export const CounterCapacityProposalRequestSchema = z
@@ -120,14 +186,16 @@ export const CounterCapacityProposalRequestSchema = z
     quantity: quantity.optional(),
     payoutRate: PayoutRateSchema.optional(),
     note: note.optional(),
+    crewIds: crewIds.optional(),
   })
   .strict()
   .refine(
     (value) =>
       value.quantity !== undefined
       || value.payoutRate !== undefined
-      || value.note !== undefined,
-    { message: 'A counter needs a quantity, payoutRate, or note' },
+      || value.note !== undefined
+      || value.crewIds !== undefined,
+    { message: 'A counter needs a quantity, payoutRate, note, or crewIds' },
   );
 
 export const ListCapacityProposalsQuerySchema = z

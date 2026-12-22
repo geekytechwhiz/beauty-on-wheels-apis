@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { ConflictError, ValidationError } from '@api-hub/utils';
 
 import type { PackageScope, PayoutRate, ServiceWindow } from './capacity-commitment';
+import { calculateCommittedCapacity, type CommittedCapacitySummary, type CrewCapacityTerms } from './crew-capacity';
 
 export const CAPACITY_PROPOSAL_STATUS = {
   DRAFT: 'DRAFT',
@@ -66,6 +67,8 @@ export interface ProposalCounter {
   /** The offer being countered. */
   previousQuantity: number;
   previousPayoutRate: PayoutRate;
+  /** Crews the vendor offers with the counter (crew-minute proposals only). */
+  crewIds?: string[];
 }
 
 export interface CapacityProposalDdbItem {
@@ -89,6 +92,11 @@ export interface CapacityProposalDdbItem {
   counter?: ProposalCounter;
   /** Set only by a final accept. */
   commitmentId?: string;
+  /**
+   * Crew-minute operational terms. Present = the accepted commitment is schemaVersion 2.
+   * crewIds are optional here: the vendor assigns crews on accept or counter.
+   */
+  capacityTerms?: CrewCapacityTerms;
   createdBy: string;
   idempotencyKey: string;
   /** Optimistic lock. Every write is conditional on the version it loaded. */
@@ -226,6 +234,9 @@ export interface CapacityProposalDto {
   history: CapacityProposalHistoryEntry[];
   counter?: ProposalCounter;
   commitmentId?: string;
+  capacityTerms?: CrewCapacityTerms;
+  /** Committed supply the terms would produce (computed; crewCount crews when none are assigned yet). */
+  capacitySummary?: CommittedCapacitySummary;
   createdBy: string;
   idempotencyKey?: string;
   createdAt: string;
@@ -250,6 +261,15 @@ export function toProposalDto(
     history: item.history,
     ...(item.counter ? { counter: item.counter } : {}),
     ...(item.commitmentId ? { commitmentId: item.commitmentId } : {}),
+    ...(item.capacityTerms
+      ? {
+        capacityTerms: item.capacityTerms,
+        capacitySummary: calculateCommittedCapacity(item.capacityTerms, {
+          effectiveFrom: item.serviceWindow.startDate,
+          effectiveTo: item.serviceWindow.endDate,
+        }),
+      }
+      : {}),
     createdBy: item.createdBy,
     ...(options.includeIdempotencyKey ? { idempotencyKey: item.idempotencyKey } : {}),
     createdAt: item.createdAt,

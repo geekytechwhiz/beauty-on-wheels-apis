@@ -55,6 +55,8 @@ No additional GSIs: owner lookup reuses GSI1 with a different `GSI1PK` namespace
 | `VENDOR#{vendorId}` | `HOURS` | `VendorOperatingHours` | Weekly operating schedule |
 | `COMMUNITY#{communityId}` | `META` | `CommunityDirectory` | Safe User Service projection: stable id, name, city/locality ids and names, postal PIN, access type, status, and search text only |
 
+Capacity commitment revisions, the commitment event outbox and capacity pool membership are described in [CREW_MINUTE_CAPACITY.md](./CREW_MINUTE_CAPACITY.md).
+
 ## GSIs
 
 | Index | Access pattern | gsiNpk | gsiNsk | Notes |

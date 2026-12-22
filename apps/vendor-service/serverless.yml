@@ -2654,12 +2654,74 @@ custom:
                         - CANCELLED
                     reservedSoldQuantity:
                       type: integer
+                    schemaVersion:
+                      type: integer
+                      description: 1 = legacy slot-unit commitment, 2 = crew-minute commitment
+                    commitmentVersion:
+                      type: integer
+                      description: Crew-minute only. Increments on each approved change; matches revisions and events.
+                    capacityPoolId:
+                      type: string
+                      description: Crew-minute only. Stable pool id derived from vendor, community and crews.
+                    capacityTerms:
+                      type: object
+                      description: Crew-minute only. Committed supply terms.
+                    capacitySummary:
+                      type: object
+                      description: Crew-minute only. Derived productive crew minutes (no held, sold or available balances).
                     createdBy:
                       type: string
                     createdAt:
                       type: string
                     updatedAt:
                       type: string
+      - name: CapacityCommitmentRevisionResponse
+        description: Immutable crew-minute commitment revision (the supply snapshot carried by the matching VendorCommitment event).
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    commitmentId:
+                      type: string
+                    commitmentVersion:
+                      type: integer
+                    vendorId:
+                      type: string
+                    previousCommitmentVersion:
+                      type: integer
+                      nullable: true
+                    changeKinds:
+                      type: array
+                      items:
+                        type: string
+                    changeRequestId:
+                      type: string
+                    supply:
+                      type: object
+                      description: Full supply terms at this version
+                    recordedBy:
+                      type: string
+                    recordedAt:
+                      type: string
+                      format: date-time
+      - name: CapacityCommitmentRevisionListResponse
+        description: Crew-minute commitment revisions, oldest first.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
       - name: CapacityCommitmentListResponse
         description: Capacity commitments for a vendor
         content:
@@ -2841,6 +2903,78 @@ custom:
                       type: string
                       enum:
                         - INR
+                capacityTerms:
+                  type: object
+                  description: Crew-minute supply terms (schemaVersion 2). When present, serviceWindow.dailyWindow and daysOfWeek are derived and must match if sent.
+                  required: [capacityUnit, timezone, workingDays, workingIntervals]
+                  properties:
+                    capacityUnit:
+                      type: string
+                      enum: [crewMinutes]
+                    timezone:
+                      type: string
+                      description: IANA timezone, e.g. Asia/Kolkata
+                    workingDays:
+                      type: array
+                      items:
+                        type: string
+                        enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                    workingIntervals:
+                      type: array
+                      description: Non-overlapping working intervals per day (max 6)
+                      items:
+                        type: object
+                        required: [startTime, endTime]
+                        properties:
+                          startTime:
+                            type: string
+                            description: HH:mm local time
+                          endTime:
+                            type: string
+                            description: HH:mm local time, after startTime (no overnight intervals)
+                    breakIntervals:
+                      type: array
+                      description: Unproductive time inside working intervals (default none)
+                      items:
+                        type: object
+                        required: [startTime, endTime]
+                        properties:
+                          startTime:
+                            type: string
+                            description: HH:mm local time
+                          endTime:
+                            type: string
+                            description: HH:mm local time, after startTime (no overnight intervals)
+                    supportedOfferingIds:
+                      type: array
+                      description: Catalog offerings this supply serves. The primary packageScope offering is always first.
+                      items:
+                        type: string
+                    operationalBufferPercent:
+                      type: integer
+                      minimum: 0
+                      maximum: 50
+                      description: Advisory headroom subtracted from sellable minutes (default 0)
+                    crewIds:
+                      type: array
+                      description: Crews committed (vendor may choose on accept). Each crew counts once regardless of members.
+                      items:
+                        type: string
+                    crewCount:
+                      type: integer
+                      minimum: 1
+                      maximum: 10
+                      description: Crews required when crewIds are chosen by the vendor at accept
+                    crewSchedules:
+                      type: array
+                      description: Per-crew overrides of workingDays/workingIntervals/breakIntervals
+                      items:
+                        type: object
+                    exceptions:
+                      type: array
+                      description: Dated closures or changed hours (holidays), optionally per crew
+                      items:
+                        type: object
                 sendImmediately:
                   type: boolean
                   description: false creates a DRAFT. Default true.
@@ -2897,7 +3031,7 @@ custom:
                 note:
                   type: string
       - name: AcceptCapacityProposalRequest
-        description: Accept note
+        description: Accept note. For crew-minute proposals the vendor selects the committed crews.
         content:
           application/json:
             schema:
@@ -2905,6 +3039,11 @@ custom:
               properties:
                 note:
                   type: string
+                crewIds:
+                  type: array
+                  description: Vendor accept only. Active crews with at least two active members, not already committed to overlapping dates and hours.
+                  items:
+                    type: string
       - name: CounterCapacityProposalRequest
         description: Vendor counter. At least one field is required.
         content:
@@ -2926,10 +3065,15 @@ custom:
                       type: string
                       enum:
                         - INR
+                crewIds:
+                  type: array
+                  description: Crew-minute proposals only. Crews the vendor offers; validated now and re-checked on accept.
+                  items:
+                    type: string
                 note:
                   type: string
       - name: CreateCapacityChangeRequest
-        description: Requested replacement quantity for an active capacity commitment.
+        description: Change to an active capacity commitment. Send at least one of requestedQuantity, requestedTerms or requestedEffectiveTo, or cancel alone. Terms changes apply to crew-minute commitments only.
         content:
           application/json:
             schema:
@@ -2937,7 +3081,6 @@ custom:
               additionalProperties: false
               required:
                 - commitmentId
-                - requestedQuantity
                 - reason
               properties:
                 commitmentId:
@@ -2947,6 +3090,17 @@ custom:
                   type: integer
                   minimum: 0
                   maximum: 1000
+                requestedTerms:
+                  type: object
+                  additionalProperties: false
+                  description: Partial crew-minute terms (workingDays, workingIntervals, breakIntervals, supportedOfferingIds, operationalBufferPercent, crewIds, crewSchedules, exceptions). Omitted fields keep current values.
+                requestedEffectiveTo:
+                  type: string
+                  description: New inclusive end date (YYYY-MM-DD). Extending is additive; shortening is a reduction.
+                cancel:
+                  type: boolean
+                  enum: [true]
+                  description: Cancel the commitment. Not combinable with other changes.
                 reason:
                   type: string
                   minLength: 3
@@ -3006,6 +3160,23 @@ custom:
                 currentQuantity:
                   type: integer
                 requestedQuantity:
+                  type: integer
+                requestedTerms:
+                  type: object
+                requestedEffectiveTo:
+                  type: string
+                cancel:
+                  type: boolean
+                commitmentVersionAtRequest:
+                  type: integer
+                changeKinds:
+                  type: array
+                  description: Classification preview, e.g. crewsAdded, hoursReduced, validityExtended, offeringsRemoved, cancelled
+                  items:
+                    type: string
+                reducesSupply:
+                  type: boolean
+                claimedQuantityAtDecision:
                   type: integer
                 reason:
                   type: string
@@ -3655,12 +3826,13 @@ functions:
             requestModels:
               application/json: UpdateOnboardingRequest
 
-  # Single vendor-table stream consumer (account provisioning + email verification).
+  # Single vendor-table stream consumer (account provisioning + email verification
+  # + capacity commitment outbox publishing).
   # Physical name retained for in-place ESM updates: *-vendor-email-verification-stream.
   onVendorEmailVerificationRequested:
     handler: src/handlers/vendor-email-verification-stream.handler
     name: ${self:custom.resourcePrefix}-vendor-email-verification-stream
-    description: Consolidated vendor PROFILE stream — account provisioning request + email verification publish
+    description: Consolidated vendor-table stream — account provisioning, email verification, capacity commitment events
     timeout: 60
     events:
       - stream:
@@ -3678,6 +3850,13 @@ functions:
                   SK:
                     S:
                       - PROFILE
+            - eventName:
+                - INSERT
+              dynamodb:
+                NewImage:
+                  entityType:
+                    S:
+                      - CapacityCommitmentOutboxEvent
           batchSize: 10
           startingPosition: LATEST
           bisectBatchOnFunctionError: true
@@ -3687,6 +3866,13 @@ functions:
             onFailure:
               arn: !GetAtt VendorEmailVerificationStreamDlq.Arn
               type: sqs
+
+  capacityCommitmentOutboxReplay:
+    handler: src/handlers/capacity-commitment-outbox.replayHandler
+    description: Republishes capacity commitment outbox rows still pending after 5 minutes
+    timeout: 120
+    events:
+      - schedule: rate(5 minutes)
 
   onVendorAccountProvisioned:
     handler: src/handlers/vendor-account-provisioned.handler
@@ -5799,6 +5985,132 @@ functions:
             pathParams:
               - name: commitmentId
                 description: commitmentId
+                schema:
+                  type: string
+
+  listcapacitycommitmentrevisions:
+    handler: src/handlers/capacity-proposals-handler.handleListcapacitycommitmentrevisions
+    events:
+      - http:
+          path: /capacity-commitments/{commitmentId}/revisions
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "List capacity commitment revisions"
+          description: "Admin, or a principal of the owning vendor. Immutable crew-minute supply versions, oldest first; empty for legacy commitments."
+          swaggerTags:
+            - Capacity
+          responseData:
+            200:
+              description: "List capacity commitment revisions"
+              bodyType: CapacityCommitmentRevisionListResponse
+            400:
+              description: "Invalid request"
+            401:
+              description: "Authentication is required"
+            403:
+              description: "Caller is not allowed"
+            404:
+              description: "Not found"
+          documentation:
+            summary: List capacity commitment revisions
+            description: "Admin, or a principal of the owning vendor. Immutable crew-minute supply versions, oldest first; empty for legacy commitments."
+            tags:
+              - Capacity
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: List capacity commitment revisions
+                responseModels:
+                  application/json: CapacityCommitmentRevisionListResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: commitmentId
+                description: commitmentId
+                schema:
+                  type: string
+
+  getcapacitycommitmentrevision:
+    handler: src/handlers/capacity-proposals-handler.handleGetcapacitycommitmentrevision
+    events:
+      - http:
+          path: /capacity-commitments/{commitmentId}/revisions/{commitmentVersion}
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Get capacity commitment revision"
+          description: "Admin, or a principal of the owning vendor. Returns the immutable supply terms of one commitment version."
+          swaggerTags:
+            - Capacity
+          responseData:
+            200:
+              description: "Get capacity commitment revision"
+              bodyType: CapacityCommitmentRevisionResponse
+            400:
+              description: "Invalid request"
+            401:
+              description: "Authentication is required"
+            403:
+              description: "Caller is not allowed"
+            404:
+              description: "Not found"
+          documentation:
+            summary: Get capacity commitment revision
+            description: "Admin, or a principal of the owning vendor. Returns the immutable supply terms of one commitment version."
+            tags:
+              - Capacity
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Get capacity commitment revision
+                responseModels:
+                  application/json: CapacityCommitmentRevisionResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: commitmentId
+                description: commitmentId
+                schema:
+                  type: string
+              - name: commitmentVersion
+                description: commitmentVersion
                 schema:
                   type: string
 
@@ -8389,6 +8701,10 @@ functions:
           summary: "Lookup capacity commitments"
           description: "Lookup capacity commitments"
           swaggerTags:
+  getCapacityCommitmentSupply:
+    handler: src/handlers/internal.getCapacityCommitmentSupply
+    description: Internal IAM invoke. Committed crew-minute supply by commitmentId (+commitmentVersion), capacityPoolId or vendorId. No HTTP route.
+
   getPricingConfiguration:
     handler: src/handlers/internal.getPricingConfiguration
     description: Internal IAM invoke for vendor pricing configuration and versions. No HTTP route.
@@ -9519,6 +9835,40 @@ resources:
         Action: lambda:InvokeFunction
         Principal: events.amazonaws.com
         SourceArn: !GetAtt StaffAccountProvisionedRule.Arn
+
+    VendorTableStreamDlqAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-vendor-table-stream-dlq
+        AlarmDescription: Vendor-table stream records (profile work or capacity commitment events) exhausted retries. Capacity outbox rows stay pending for the scheduled replay.
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt VendorEmailVerificationStreamDlq.QueueName
+        Statistic: Sum
+        Period: 60
+        EvaluationPeriods: 1
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
+
+    CapacityCommitmentOutboxReplayErrorsAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-capacity-commitment-outbox-replay-errors
+        AlarmDescription: Capacity commitment outbox rows remain unpublished after replay.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref CapacityCommitmentOutboxReplayLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 1
+        ComparisonOperator: GreaterThanOrEqualToThreshold
+        TreatMissingData: notBreaching
 
     VendorBookingReadinessEventDlq:
       Type: AWS::SQS::Queue

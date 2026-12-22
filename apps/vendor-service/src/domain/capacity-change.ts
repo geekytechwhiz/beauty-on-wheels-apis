@@ -1,10 +1,22 @@
-import { BaseError } from '@api-hub/utils';
+import { BaseError, ValidationError } from '@api-hub/utils';
 
+import { DayOfWeek } from '../types/api-types';
 import {
   CAPACITY_COMMITMENT_STATUS,
   CapacityCommitmentDdbItem,
   CapacityCommitmentStatus,
+  packageScopeOfferingId,
 } from './capacity-commitment';
+import { CrewMinuteCommitment } from './commitment-supply';
+import {
+  CapacityChangeKind,
+  CapacityException,
+  CommitmentSupplyState,
+  CrewCapacityTerms,
+  CrewScheduleOverride,
+  TimeInterval,
+  validateCrewCapacityTerms,
+} from './crew-capacity';
 
 /**
  * Attributes this feature adds to a CapacityCommitment row. They are optional so rows
@@ -49,6 +61,21 @@ export const CHANGEABLE_COMMITMENT_STATUSES: readonly CapacityCommitmentStatus[]
   CAPACITY_COMMITMENT_STATUS.REDUCED,
 ];
 
+/**
+ * Patch of crew-minute terms. Omitted fields keep their current value; arrays replace
+ * the current array. Timezone, unit and effectiveFrom are fixed for a commitment.
+ */
+export interface CapacityTermsChange {
+  crewIds?: string[];
+  workingDays?: DayOfWeek[];
+  workingIntervals?: TimeInterval[];
+  breakIntervals?: TimeInterval[];
+  crewSchedules?: CrewScheduleOverride[];
+  exceptions?: CapacityException[];
+  supportedOfferingIds?: string[];
+  operationalBufferPercent?: number;
+}
+
 export interface CapacityChangeRequestDdbItem {
   PK: string;
   SK: string;
@@ -59,7 +86,19 @@ export interface CapacityChangeRequestDdbItem {
   commitmentId: string;
   /** Commitment quantity when the request was filed. */
   currentQuantity: number;
+  /** Equals currentQuantity when the request does not change the legacy quantity. */
   requestedQuantity: number;
+  /** Crew-minute commitments only. */
+  requestedTerms?: CapacityTermsChange;
+  /** Crew-minute commitments only: new effectiveTo (extend or shorten validity). */
+  requestedEffectiveTo?: string;
+  /** Cancel the commitment. Never combined with other changes. */
+  cancel?: boolean;
+  /** commitmentVersion the request was filed against (crew-minute commitments). */
+  commitmentVersionAtRequest?: number;
+  /** Classification when filed; recomputed against the live commitment on approval. */
+  changeKinds?: CapacityChangeKind[];
+  reducesSupply?: boolean;
   reason: string;
   status: CapacityChangeStatus;
   /** Restored onto the commitment if the request is rejected. */
@@ -68,6 +107,8 @@ export interface CapacityChangeRequestDdbItem {
   replacementCoverageDecision?: ReplacementCoverageDecision;
   /** Sold quantity read when the decision was made. */
   soldQuantityAtDecision?: number;
+  /** Period-claimed quantity read when the decision was made. */
+  claimedQuantityAtDecision?: number;
   decidedBy?: string;
   decidedAt?: string;
   decisionNote?: string;
@@ -149,5 +190,114 @@ export function evaluateApproval(input: {
       : CAPACITY_COMMITMENT_STATUS.ACTIVE,
     salesBlocked: belowSold && decision?.decision === 'BLOCK_SALES',
     ...(belowSold && decision ? { decision } : {}),
+  };
+}
+
+/** Proposed crew-minute supply after applying a change to the live commitment. Validated. */
+export function proposedSupplyState(
+  commitment: CrewMinuteCommitment,
+  change: { requestedTerms?: CapacityTermsChange; requestedEffectiveTo?: string; requestedQuantity: number },
+): CommitmentSupplyState & { terms: CrewCapacityTerms & { crewIds: string[] } } {
+  const patch = change.requestedTerms ?? {};
+  const merged: CrewCapacityTerms = { ...commitment.capacityTerms };
+  for (const [field, value] of Object.entries(patch)) {
+    if (value !== undefined) (merged as unknown as Record<string, unknown>)[field] = value;
+  }
+  // crewCount described the original request; the assigned crews are the commitment.
+  delete merged.crewCount;
+  if (!merged.crewSchedules?.length) delete merged.crewSchedules;
+  if (!merged.exceptions?.length) delete merged.exceptions;
+
+  const effectiveFrom = commitment.window.startDate;
+  const effectiveTo = change.requestedEffectiveTo ?? commitment.window.endDate;
+  const terms = validateCrewCapacityTerms(merged, { effectiveFrom, effectiveTo }, { requireCrews: true });
+  const primary = packageScopeOfferingId(commitment.scope);
+  if (primary && !terms.supportedOfferingIds.includes(primary)) {
+    throw new ValidationError('The primary offering cannot be removed from a commitment', [{
+      code: 'PRIMARY_OFFERING_REQUIRED',
+      field: 'requestedTerms.supportedOfferingIds',
+      message: `${primary} is the commitment's sales scope and must stay supported`,
+    }]);
+  }
+  return {
+    terms: terms as CrewCapacityTerms & { crewIds: string[] },
+    effectiveFrom,
+    effectiveTo,
+    quantity: change.requestedQuantity,
+  };
+}
+
+export function currentSupplyState(commitment: CrewMinuteCommitment): CommitmentSupplyState {
+  return {
+    terms: commitment.capacityTerms,
+    effectiveFrom: commitment.window.startDate,
+    effectiveTo: commitment.window.endDate,
+    quantity: commitment.quantity,
+  };
+}
+
+/** Paid or held demand the platform has already accepted against a commitment. */
+export interface CommitmentObligations {
+  /** Legacy daily-pool debits (holdSoldCapacity / reserveSoldCapacity with daily slots). */
+  reservedSoldQuantity: number;
+  /** Legacy period claims (plan eligibility). */
+  claimedPeriodQuantity: number;
+}
+
+/**
+ * Decides whether a supply reduction (or cancellation) puts accepted obligations at
+ * risk. Phase 1 reads the legacy counters on the commitment. Phase 2 replaces this
+ * with an Availability Service check of allocated and held inventory against the
+ * proposed supply snapshot; the approval flow does not change.
+ */
+export interface SupplyReductionValidator {
+  obligationsAtRisk(input: {
+    commitment: CapacityCommitmentDdbItem;
+    obligations: CommitmentObligations;
+    reducesSupply: boolean;
+    cancel: boolean;
+    requestedQuantity: number;
+  }): Promise<boolean>;
+}
+
+export const legacyObligationValidator: SupplyReductionValidator = {
+  async obligationsAtRisk({ obligations, reducesSupply, cancel, requestedQuantity }) {
+    const held = obligations.reservedSoldQuantity > 0 || obligations.claimedPeriodQuantity > 0;
+    return ((reducesSupply || cancel) && held) || obligations.reservedSoldQuantity > requestedQuantity;
+  },
+};
+
+export function obligationsOf(commitment: CapacityCommitmentDdbItem): CommitmentObligations {
+  return {
+    reservedSoldQuantity: commitment.reservedSoldQuantity ?? 0,
+    claimedPeriodQuantity: commitment.claimedPeriodQuantity ?? 0,
+  };
+}
+
+/**
+ * Approval gate for crew-minute changes and cancellations. Same rule as
+ * evaluateApproval: obligations at risk need an explicit COVERED_ELSEWHERE or
+ * BLOCK_SALES decision; REJECT is never an approval.
+ */
+export function evaluateSupplyApproval(input: {
+  atRisk: boolean;
+  decision?: ReplacementCoverageDecision;
+}): { salesBlocked: boolean; decision?: ReplacementCoverageDecision } {
+  if (input.decision?.decision === 'REJECT') {
+    throw refusal(
+      'REPLACEMENT_COVERAGE_REJECTED',
+      'Decision REJECT refuses the reduction. Use the reject route to close this request.',
+    );
+  }
+  if (input.atRisk && !input.decision) {
+    throw refusal(
+      'REPLACEMENT_COVERAGE_REQUIRED',
+      'This change reduces supply that already has sold or claimed obligations. '
+      + 'Provide replacementCoverageDecision COVERED_ELSEWHERE or BLOCK_SALES, or reject the request.',
+    );
+  }
+  return {
+    salesBlocked: input.atRisk && input.decision?.decision === 'BLOCK_SALES',
+    ...(input.atRisk && input.decision ? { decision: input.decision } : {}),
   };
 }

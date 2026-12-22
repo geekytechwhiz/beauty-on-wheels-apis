@@ -2,6 +2,10 @@ import {
   createDynamoStreamHandler,
   type EventConsumerDeps,
 } from '@api-hub/event-platform';
+import type { DynamoDBStreamEvent } from 'aws-lambda';
+
+import { routeVendorTableStream } from '../services/vendor-table-stream-router';
+import { createCapacityCommitmentOutboxStreamHandler } from './capacity-commitment-outbox';
 
 import { mapVendorProfileStreamRecord } from '../events/map-vendor-profile-stream';
 import { VendorProfileStreamWorkEvent } from '../events/vendor-profile-stream.work';
@@ -17,6 +21,7 @@ import {
  * Handles PROFILE INSERT/MODIFY for:
  * - trusted vendor account provisioning requests
  * - email-verification initiation (existing EventBridge → Email Service path)
+ * and, via createVendorTableStreamHandler, capacity commitment outbox INSERTs.
  */
 export function createVendorProfileStreamHandler(
   deps?: ProcessVendorProfileStreamDeps & {
@@ -59,4 +64,18 @@ export function createVendorProfileStreamHandler(
 export const createVendorEmailVerificationRequestedStreamHandler =
   createVendorProfileStreamHandler;
 
-export const handler = createVendorProfileStreamHandler();
+/** Single table-stream entry point: PROFILE work plus capacity commitment outbox INSERTs. */
+export function createVendorTableStreamHandler(handlers: {
+  profile?: ReturnType<typeof createVendorProfileStreamHandler>;
+  capacityOutbox?: ReturnType<typeof createCapacityCommitmentOutboxStreamHandler>;
+} = {}) {
+  const profile = handlers.profile ?? createVendorProfileStreamHandler();
+  const capacityOutbox = handlers.capacityOutbox ?? createCapacityCommitmentOutboxStreamHandler();
+  return (event: DynamoDBStreamEvent, context: Parameters<typeof profile>[1]) =>
+    routeVendorTableStream(event, {
+      profile: (routed) => profile(routed, context),
+      capacityOutbox,
+    });
+}
+
+export const handler = createVendorTableStreamHandler();

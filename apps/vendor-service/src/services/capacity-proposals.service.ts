@@ -1,3 +1,5 @@
+import { randomUUID } from 'crypto';
+
 import { createChildLogger, createLogger } from '@api-hub/observability';
 import {
   ConditionalWriteConflictError,
@@ -48,8 +50,28 @@ import {
   isDeadlinePassed,
   toProposalDto,
 } from '../domain/capacity-proposal';
+import {
+  CapacityCommitmentRevisionDdbItem,
+  buildPoolMember,
+  buildSupplyRecords,
+  commitmentSchemaVersion,
+  isCrewMinuteCommitment,
+} from '../domain/commitment-supply';
 import { isCommunityId } from '../domain/community';
+import {
+  COMMITMENT_SCHEMA_VERSION,
+  CommittedCapacitySummary,
+  CrewCapacityTerms,
+  calculateCommittedCapacity,
+  capacityPoolIdFor,
+  legacyDailyEnvelope,
+  validateCrewCapacityTerms,
+} from '../domain/crew-capacity';
 import { VENDOR_CAPABILITY } from '../domain/vendor-self';
+import {
+  CapabilitiesRepository,
+  getCapabilitiesRepository,
+} from '../repositories/capabilities.repository';
 import {
   ACCEPT_TX,
   CREATE_TX,
@@ -73,6 +95,7 @@ import type {
   SendCapacityProposalRequest,
 } from '../schemas/capacity-proposals.schema';
 import { VendorDdbItem } from '../types/repository.types';
+import { CrewSupplyGuard, assertCrewsFree } from './crew-supply-guard';
 import {
   CAPACITY_COMMITMENT_ENTITY_TYPE,
   CAPACITY_IDEMPOTENCY_ENTITY_TYPE,
@@ -116,6 +139,22 @@ export interface CapacityCommitmentDto {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  /** 1 = legacy slot units; 2 = crew-minute supply (fields below present). */
+  schemaVersion: number;
+  commitmentVersion?: number;
+  capacityPoolId?: string;
+  capacityTerms?: CrewCapacityTerms;
+  capacitySummary?: CommittedCapacitySummary;
+}
+
+export type CapacityCommitmentRevisionDto = Omit<CapacityCommitmentRevisionDdbItem, 'PK' | 'SK' | 'entityType'>;
+
+function toRevisionDto(item: CapacityCommitmentRevisionDdbItem): CapacityCommitmentRevisionDto {
+  const dto: Partial<CapacityCommitmentRevisionDdbItem> = { ...item };
+  delete dto.PK;
+  delete dto.SK;
+  delete dto.entityType;
+  return dto as CapacityCommitmentRevisionDto;
 }
 
 export type CapacityProposalResult = CapacityProposalDto & {
@@ -137,6 +176,7 @@ interface Actor {
 export interface CapacityProposalsServiceOptions {
   now?: () => Date;
   maxVisitsPerCrewPerDay?: number;
+  capabilitiesRepository?: CapabilitiesRepository;
 }
 
 export class CapacityProposalsService {
@@ -146,6 +186,7 @@ export class CapacityProposalsService {
 
   private readonly now: () => Date;
   private readonly maxVisitsPerCrewPerDay: number;
+  private readonly crewSupply: CrewSupplyGuard;
 
   constructor(
     private readonly repository: CapacityProposalsRepository = getCapacityProposalsRepository(),
@@ -159,6 +200,11 @@ export class CapacityProposalsService {
     this.now = options.now ?? (() => new Date());
     this.maxVisitsPerCrewPerDay =
       options.maxVisitsPerCrewPerDay ?? DEFAULT_MAX_VISITS_PER_CREW_PER_DAY;
+    this.crewSupply = new CrewSupplyGuard(
+      crewRepository,
+      staffRepository,
+      options.capabilitiesRepository ?? getCapabilitiesRepository(),
+    );
   }
 
   // =========================================================================
@@ -192,8 +238,8 @@ export class CapacityProposalsService {
     if (!isCommunityId(body.communityId)) {
       throw new ValidationError('Invalid communityId');
     }
-    const serviceWindow = validateServiceWindow(body.serviceWindow);
     const packageScope = await this.assertPackageScope(body.packageScope, request);
+    const { serviceWindow, capacityTerms } = resolveProposalSupply(body, packageScope.offeringId as string);
     const sendNow = body.sendImmediately !== false;
     const now = this.now();
     if (sendNow) {
@@ -247,6 +293,7 @@ export class CapacityProposalsService {
       proposedPayoutRate: body.proposedPayoutRate,
       status,
       history,
+      ...(capacityTerms ? { capacityTerms } : {}),
       createdBy: actor.userId,
       idempotencyKey: key,
       version: 1,
@@ -501,6 +548,53 @@ export class CapacityProposalsService {
     return { data: toCommitmentDto(commitment) };
   }
 
+  /**
+   * GET /capacity-commitments/{commitmentId}/revisions. Every supply version, oldest
+   * first. Legacy (schemaVersion 1) commitments have no revisions.
+   */
+  async listcapacitycommitmentrevisions(
+    request: LambdaRequest,
+  ): Promise<{ data: CapacityListResult<CapacityCommitmentRevisionDto> }> {
+    const commitment = await this.requireReadableCommitment(request);
+    const items = isCrewMinuteCommitment(commitment)
+      ? await this.repository.listCommitmentRevisions(commitment.vendorId, commitment.commitmentId)
+      : [];
+    return {
+      data: {
+        items: items.map(toRevisionDto),
+        pagination: { nextCursor: null, hasMore: false },
+      },
+    };
+  }
+
+  /** GET /capacity-commitments/{commitmentId}/revisions/{commitmentVersion}. Immutable. */
+  async getcapacitycommitmentrevision(
+    request: LambdaRequest,
+  ): Promise<{ data: CapacityCommitmentRevisionDto }> {
+    const raw = getPathParam(request, 'commitmentVersion');
+    const version = Number(raw);
+    if (!/^\d{1,6}$/.test(raw) || !Number.isInteger(version) || version < 1) {
+      throw new ValidationError('commitmentVersion must be a positive integer');
+    }
+    const commitment = await this.requireReadableCommitment(request);
+    const revision = isCrewMinuteCommitment(commitment)
+      ? await this.repository.getCommitmentRevision(commitment.vendorId, commitment.commitmentId, version)
+      : null;
+    if (!revision) {
+      throw new NotFoundError('Capacity commitment revision not found');
+    }
+    return { data: toRevisionDto(revision) };
+  }
+
+  private async requireReadableCommitment(request: LambdaRequest): Promise<CapacityCommitmentDdbItem> {
+    const commitment = await this.repository.getCommitmentById(getPathParam(request, 'commitmentId'));
+    if (!commitment) {
+      throw new NotFoundError('Capacity commitment not found');
+    }
+    await this.authorizeVendor(request, commitment.vendorId, 'read');
+    return commitment;
+  }
+
   // =========================================================================
   // Vendor (owner / manager)
   // =========================================================================
@@ -586,11 +680,17 @@ export class CapacityProposalsService {
       body,
       load: (proposalId) => this.requireVendorProposal(vendorId, proposalId, actor),
       expireWhenPastDeadline: true,
+      precheck: async (proposal) => {
+        if (body.crewIds) {
+          this.crewTermsFor(proposal, body.crewIds);
+          await this.crewSupply.assertCrewsAssignable(proposal.vendorId, body.crewIds);
+        }
+      },
       compute: (proposal, now) => {
         assertCanTransition(proposal, PROPOSAL_ACTION.COUNTER);
         const quantity = body.quantity ?? proposal.quantity;
         const payoutRate = body.payoutRate ?? proposal.proposedPayoutRate;
-        const note = body.note.trim();
+        const note = body.note?.trim();
         return {
           patch: {
             quantity,
@@ -604,6 +704,7 @@ export class CapacityProposalsService {
               counteredBy: actor.userId,
               previousQuantity: proposal.quantity,
               previousPayoutRate: proposal.proposedPayoutRate,
+              ...(body.crewIds ? { crewIds: body.crewIds } : {}),
             },
           },
           action: PROPOSAL_ACTION.COUNTER,
@@ -668,6 +769,8 @@ export class CapacityProposalsService {
     };
     requireApprovedCoverage?: boolean;
     expireWhenPastDeadline?: boolean;
+    /** Async validation that needs the loaded proposal, run after compute accepts the transition. */
+    precheck?: (proposal: CapacityProposalDdbItem) => Promise<void>;
   }): Promise<{ data: CapacityProposalResult }> {
     const { actor } = input;
     const proposalId = getPathParam(input.request, 'proposalId');
@@ -690,6 +793,7 @@ export class CapacityProposalsService {
       await this.expireIfPastDeadline(proposal, now);
     }
     const { patch, action, note } = input.compute(proposal, now);
+    await input.precheck?.(proposal);
     if (input.requireApprovedCoverage) {
       await this.communitiesRepository.assertApprovedCoverage(
         proposal.vendorId,
@@ -777,6 +881,16 @@ export class CapacityProposalsService {
     }
 
     const proposal = await input.load();
+    const requestedCrewIds = (input.body as AcceptCapacityProposalRequest | undefined)?.crewIds;
+    if (requestedCrewIds && input.action !== PROPOSAL_ACTION.ACCEPT) {
+      throw new ValidationError('crewIds are assigned by the vendor on accept or counter', [
+        { code: 'CREW_ASSIGNMENT_BY_VENDOR_ONLY', field: 'crewIds', message: 'Only the vendor assigns crews' },
+      ]);
+    }
+    const existing = await this.existingCrewMinuteAccept(proposal, requestedCrewIds);
+    if (existing) {
+      return { data: { ...this.present(proposal, actor), commitment: toCommitmentDto(existing) } };
+    }
     const now = this.now();
     if (input.enforceDeadline) {
       await this.expireIfPastDeadline(proposal, now);
@@ -784,10 +898,17 @@ export class CapacityProposalsService {
     assertCanTransition(proposal, input.action);
     // Refuse accept of legacy proposals that only have serviceScopeCode / lack offeringId.
     const commitmentScope = packageScopeForWrite(proposal.packageScope);
+    const crewTerms = proposal.capacityTerms || requestedCrewIds
+      ? this.crewTermsFor(proposal, requestedCrewIds ?? proposal.counter?.crewIds ?? proposal.capacityTerms?.crewIds)
+      : null;
     await this.communitiesRepository.assertApprovedCoverage(
       proposal.vendorId,
       proposal.communityId,
     );
+    if (crewTerms) {
+      await this.crewSupply.assertCrewsAssignable(proposal.vendorId, crewTerms.crewIds);
+      await this.crewSupply.assertOfferingsSupported(proposal.vendorId, crewTerms.supportedOfferingIds);
+    }
 
     // Read the ledger first, then the commitments. A commitment written in between bumps the
     // ledger, so the conditional ledger write below fails instead of overselling.
@@ -808,7 +929,16 @@ export class CapacityProposalsService {
 
     const at = now.toISOString();
     const commitmentId = commitmentIdForProposal(proposal.proposalId);
-    const commitment: CapacityCommitmentDdbItem = {
+    if (crewTerms) {
+      assertCrewsFree({
+        commitmentId,
+        communityId: proposal.communityId,
+        effectiveFrom: proposal.serviceWindow.startDate,
+        effectiveTo: proposal.serviceWindow.endDate,
+        terms: crewTerms,
+      }, commitments);
+    }
+    const legacyCommitment: CapacityCommitmentDdbItem = {
       PK: VendorKeyBuilder.vendorPk(proposal.vendorId),
       SK: VendorKeyBuilder.capacityCommitmentSk(commitmentId),
       commitmentId,
@@ -832,6 +962,37 @@ export class CapacityProposalsService {
         commitmentId,
       }),
     };
+    const commitment: CapacityCommitmentDdbItem = crewTerms
+      ? {
+        ...legacyCommitment,
+        schemaVersion: COMMITMENT_SCHEMA_VERSION.CREW_MINUTES,
+        commitmentVersion: 1,
+        capacityPoolId: capacityPoolIdFor({
+          vendorId: proposal.vendorId,
+          communityId: proposal.communityId,
+          crewIds: crewTerms.crewIds,
+        }),
+        capacityTerms: crewTerms,
+        capacitySummary: calculateCommittedCapacity(crewTerms, {
+          effectiveFrom: proposal.serviceWindow.startDate,
+          effectiveTo: proposal.serviceWindow.endDate,
+        }),
+      }
+      : legacyCommitment;
+    const supply = isCrewMinuteCommitment(commitment)
+      ? {
+        ...buildSupplyRecords({
+          commitment,
+          previousCommitmentVersion: null,
+          changeKinds: [],
+          actorId: actor.userId,
+          at,
+          correlationId: correlationIdOf(input.request) ?? randomUUID(),
+        }),
+        poolMember: buildPoolMember(commitment),
+        crewIds: commitment.capacityTerms.crewIds,
+      }
+      : undefined;
     const note = (input.body as { note?: string } | undefined)?.note;
     const next = this.applyPatch(
       proposal,
@@ -855,8 +1016,17 @@ export class CapacityProposalsService {
           at,
           commitmentId,
         ),
+        ...(supply ? { supply } : {}),
       });
     } catch (err) {
+      if (
+        err instanceof ConditionalWriteConflictError
+        && (err.failedTransactItemIndexes ?? []).some((index) => index >= ACCEPT_TX.CREW_CHECKS_FROM)
+      ) {
+        throw new ConflictError('An assigned crew is no longer ACTIVE. Reload crews and retry.', [
+          { code: 'CREW_NOT_ACTIVE', field: 'crewIds', message: 'Crew status changed during accept' },
+        ]);
+      }
       if (
         err instanceof ConditionalWriteConflictError
         && !isConditionalWriteConflictAtIndex(err, ACCEPT_TX.IDEMPOTENCY)
@@ -891,11 +1061,68 @@ export class CapacityProposalsService {
       vendorId: proposal.vendorId,
       communityId: proposal.communityId,
       quantity: proposal.quantity,
+      schemaVersion: commitment.schemaVersion ?? COMMITMENT_SCHEMA_VERSION.LEGACY_SLOT_UNITS,
+      capacityPoolId: commitment.capacityPoolId,
+      crewCount: commitment.capacityTerms?.crewIds?.length,
+      eventId: supply?.outbox.eventId,
+      correlationId: supply?.outbox.correlationId,
       userId: actor.userId,
     });
     return {
       data: { ...this.present(next, actor), commitment: toCommitmentDto(commitment) },
     };
+  }
+
+  /**
+   * A crew-minute accept that already happened (different Idempotency-Key, same
+   * intent) returns the existing commitment instead of a 409. A different crew
+   * selection is a conflicting request.
+   */
+  private async existingCrewMinuteAccept(
+    proposal: CapacityProposalDdbItem,
+    requestedCrewIds: readonly string[] | undefined,
+  ): Promise<CapacityCommitmentDdbItem | null> {
+    if (
+      !proposal.capacityTerms
+      || proposal.status !== CAPACITY_PROPOSAL_STATUS.ACCEPTED
+      || !proposal.commitmentId
+    ) {
+      return null;
+    }
+    const commitment = await this.repository.getCommitment(proposal.vendorId, proposal.commitmentId);
+    if (!commitment) {
+      return null;
+    }
+    const committed = [...(commitment.capacityTerms?.crewIds ?? [])].sort().join(',');
+    if (requestedCrewIds && [...requestedCrewIds].sort().join(',') !== committed) {
+      throw new ConflictError('Proposal was already accepted with a different crew assignment', [
+        { code: 'ALREADY_ACCEPTED', field: 'crewIds', message: `Committed crews: ${committed}` },
+      ]);
+    }
+    return commitment;
+  }
+
+  /** Proposal terms with the vendor's crews applied and fully validated. */
+  private crewTermsFor(
+    proposal: CapacityProposalDdbItem,
+    crewIds: readonly string[] | undefined,
+  ): CrewCapacityTerms & { crewIds: string[] } {
+    if (!proposal.capacityTerms) {
+      throw new ValidationError('This proposal uses legacy slot capacity; crews cannot be assigned', [
+        { code: 'CREW_ASSIGNMENT_NOT_SUPPORTED', field: 'crewIds', message: 'Proposal has no capacityTerms' },
+      ]);
+    }
+    if (!crewIds || crewIds.length === 0) {
+      throw new ValidationError('Assign the crews that will deliver this commitment', [
+        { code: 'CREW_ASSIGNMENT_REQUIRED', field: 'crewIds', message: 'crewIds are required to accept' },
+      ]);
+    }
+    const terms = validateCrewCapacityTerms(
+      { ...proposal.capacityTerms, crewIds: [...crewIds] },
+      { effectiveFrom: proposal.serviceWindow.startDate, effectiveTo: proposal.serviceWindow.endDate },
+      { requireCrews: true },
+    );
+    return terms as CrewCapacityTerms & { crewIds: string[] };
   }
 
   /**
@@ -1264,6 +1491,59 @@ function toCommitmentDto(item: CapacityCommitmentDdbItem): CapacityCommitmentDto
     createdBy: item.createdBy,
     createdAt: item.createdAt,
     updatedAt: item.updatedAt,
+    schemaVersion: commitmentSchemaVersion(item),
+    ...(isCrewMinuteCommitment(item)
+      ? {
+        commitmentVersion: item.commitmentVersion,
+        capacityPoolId: item.capacityPoolId,
+        capacityTerms: item.capacityTerms,
+        capacitySummary: item.capacitySummary,
+      }
+      : {}),
+  };
+}
+
+/**
+ * Create-time supply. Legacy proposals validate serviceWindow as before. Crew-minute
+ * proposals derive the legacy dailyWindow/daysOfWeek from the terms; a client value
+ * that disagrees with the terms is rejected rather than silently replaced.
+ */
+function resolveProposalSupply(
+  body: CreateCapacityProposalRequest,
+  primaryOfferingId: string,
+): { serviceWindow: ServiceWindow; capacityTerms?: CrewCapacityTerms } {
+  if (!body.capacityTerms) {
+    return { serviceWindow: validateServiceWindow(body.serviceWindow as ServiceWindow) };
+  }
+  const range = { effectiveFrom: body.serviceWindow.startDate, effectiveTo: body.serviceWindow.endDate };
+  const extraOfferings = (body.capacityTerms.supportedOfferingIds ?? []).filter((id) => id !== primaryOfferingId);
+  const capacityTerms = validateCrewCapacityTerms(
+    { ...body.capacityTerms, supportedOfferingIds: [primaryOfferingId, ...extraOfferings] },
+    range,
+    { requireCrews: false },
+  );
+  const envelope = legacyDailyEnvelope(capacityTerms);
+  const sent = body.serviceWindow;
+  const windowDiffers = sent.dailyWindow
+    && (sent.dailyWindow.startTime !== envelope.dailyWindow.startTime
+      || sent.dailyWindow.endTime !== envelope.dailyWindow.endTime);
+  const daysDiffer = sent.daysOfWeek
+    && [...new Set(sent.daysOfWeek)].sort().join(',') !== [...envelope.daysOfWeek].sort().join(',');
+  if (windowDiffers || daysDiffer) {
+    throw new ValidationError('serviceWindow disagrees with capacityTerms', [{
+      code: 'SERVICE_WINDOW_TERMS_MISMATCH',
+      field: 'serviceWindow',
+      message: `Omit dailyWindow/daysOfWeek or send ${envelope.dailyWindow.startTime}-${envelope.dailyWindow.endTime} on ${envelope.daysOfWeek.join(',')}`,
+    }]);
+  }
+  return {
+    serviceWindow: validateServiceWindow({
+      startDate: sent.startDate,
+      endDate: sent.endDate,
+      dailyWindow: envelope.dailyWindow,
+      daysOfWeek: envelope.daysOfWeek,
+    }),
+    capacityTerms,
   };
 }
 

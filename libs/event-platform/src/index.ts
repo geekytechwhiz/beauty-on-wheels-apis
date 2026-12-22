@@ -217,6 +217,23 @@ export {
   type VendorLifecyclePayload,
 } from './core/contracts/vendor-lifecycle.events';
 export {
+  VendorCommitmentActivatedEvent,
+  VendorCommitmentUpdatedEvent,
+  VendorCommitmentCancelledEvent,
+  VendorCommitmentSupplySchema,
+  VendorCommitmentEventPayloadSchema,
+  VENDOR_COMMITMENT_EVENTS,
+  VENDOR_COMMITMENT_ACTIVATED_EVENT_TYPE,
+  VENDOR_COMMITMENT_UPDATED_EVENT_TYPE,
+  VENDOR_COMMITMENT_CANCELLED_EVENT_TYPE,
+  VENDOR_COMMITMENT_EVENT_VERSION,
+  VENDOR_COMMITMENT_EVENT_SOURCE,
+  vendorCommitmentIdempotencyKey,
+  type VendorCommitmentEventType,
+  type VendorCommitmentSupply,
+  type VendorCommitmentEventPayload,
+} from './core/contracts/vendor-capacity-commitment.events';
+export {
   VendorEmailVerificationRequestedEvent,
   VendorEmailVerificationRequestedPayloadSchema,
   VENDOR_EMAIL_VERIFICATION_EVENT_TYPE,

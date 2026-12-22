@@ -70,6 +70,8 @@ export const BLOCK_REASON = {
   SUPPLY_REMOVED: 'supplyRemoved',
   PENDING_ALLOCATION_MIGRATION: 'pendingAllocationMigration',
   DEMAND_EXCEEDS_SUPPLY: 'demandExceedsSupply',
+  /** Two commitments claim the same crew-minutes on this crew-date; no new sales until resolved. */
+  SUPPLY_CONFLICT: 'supplyConflict',
 } as const;
 export type BlockReason = (typeof BLOCK_REASON)[keyof typeof BLOCK_REASON];
 
@@ -95,11 +97,20 @@ export const CONFLICT_KIND = {
   POOL_MISMATCH: 'poolMismatch',
   GENERATION_FAILED: 'generationFailed',
   CONTRIBUTOR_LIMIT: 'contributorLimit',
+  INSUFFICIENT_REPLACEMENT_CAPACITY: 'insufficientReplacementCapacity',
+  MISSING_ALLOCATION_OWNERSHIP: 'missingAllocationOwnership',
+  RESERVATION_BALANCE_DRIFT: 'reservationBalanceDrift',
+  PENDING_ALLOCATION_MIGRATION: 'pendingAllocationMigration',
+  UNRESOLVED_LEGACY_OBLIGATIONS: 'unresolvedLegacyObligations',
+  STUCK_SUPPLY_FENCE: 'stuckSupplyFence',
+  RESERVATION_WORKFLOW: 'reservationWorkflow',
 } as const;
 export type ConflictKind = (typeof CONFLICT_KIND)[keyof typeof CONFLICT_KIND];
 
 export const CONFLICT_STATUS = {
   OPEN: 'open',
+  /** Seen by an operator; the underlying deficit is still unresolved and still blocks sales. */
+  ACKNOWLEDGED: 'acknowledged',
   RESOLVED: 'resolved',
 } as const;
 export type ConflictStatus = (typeof CONFLICT_STATUS)[keyof typeof CONFLICT_STATUS];
@@ -158,6 +169,16 @@ export const CAPACITY_ENTITY = {
   GENERATION_CHUNK: 'CapacityGenerationChunk',
   ADJUSTMENT: 'CapacityAdjustment',
   CONFLICT: 'CapacityConflict',
+  MANIFEST: 'AllocationManifest',
+  MANIFEST_LINE: 'AllocationManifestLine',
+  RESERVATION: 'PlanCapacityReservation',
+  RESERVATION_ALLOCATION: 'ReservationAllocationLine',
+  RESERVATION_CHUNK: 'ReservationWorkflowChunk',
+  RESERVATION_PLAN_POINTER: 'PlanReservationPointer',
+  RESERVATION_ATTEMPT_POINTER: 'PaymentAttemptReservationPointer',
+  IDEMPOTENCY: 'CapacityIdempotency',
+  SUPPLY_FENCE: 'SupplyChangeFence',
+  MIGRATION: 'AllocationMigration',
 } as const;
 
 export const CAPACITY_SCHEMA_VERSION = 1;

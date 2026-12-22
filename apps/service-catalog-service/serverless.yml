@@ -29,7 +29,7 @@ provider:
     # IAM invoke of the vendor pricing-configuration function. Catalog does not call the owner HTTP API.
     VENDOR_PRICING_CONFIGURATION_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-getPricingConfiguration
     VENDOR_DISCOVERY_FACTS_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-getDiscoveryFacts
-    AVAILABILITY_BOOKABLE_FUNCTION: aps1dev-availability-${self:provider.stage}-findBookableOfferings
+    AVAILABILITY_BOOKABLE_FUNCTION: aps1dev-availability-api-${self:provider.stage}-findBookableOfferings
     EVENT_BUS_NAME:
       Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
     VENDOR_BASE_URL: https://flxnnhk0be.execute-api.ap-south-1.amazonaws.com/dev
@@ -1953,6 +1953,11 @@ functions:
     handler: src/handlers/internal.getBookingReadinessFacts
     description: "Internal invoke. Publishes the authoritative active bookable service count for booking readiness."
     timeout: 30
+
+  getPackageAllocationRequirements:
+    handler: src/handlers/internal.getPackageAllocationRequirements
+    description: "Internal IAM invoke (Availability Service). Published package revision, per-visit durations, entitlements and visit window for capacity planning. No HTTP route."
+    timeout: 10
 
 
   getcategories:

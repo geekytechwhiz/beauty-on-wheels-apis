@@ -431,20 +431,20 @@ export const partnerManagerRead = async (event: {
 } | null): Promise<unknown> => {
   try {
     const actor = parsePartnerActor(event?.actor);
-    // const membership = await getVendorsService().resolveOperationalAccess(actor.userId);
-    // const isPlatformAdmin = actor.roles.some((role) =>
-      // ['root', 'admin'].includes(role.trim().toLowerCase().replace(/[\s-]+/g, '_')),
-    // );
-    // const membershipMatches =
-    //   membership.active && membership.vendorId === actor.vendorId;
-    // const isOwner = membershipMatches && membership.role === 'owner';
-    // const isStaff = membershipMatches && membership.role === 'staff';
-    // if (!isPlatformAdmin && !membershipMatches) {
-    //   throw new BaseError('Delegated actor is not authorized for this vendor', 403, 'FORBIDDEN');
-    // }
-    // if (event?.includeCrews === true && !isOwner && !isPlatformAdmin) {
-    //   throw new BaseError('Delegated actor is not authorized for this vendor', 403, 'FORBIDDEN');
-    // }
+    const membership = await getVendorsService().resolveOperationalAccess(actor.userId);
+    const isPlatformAdmin = actor.roles.some((role) =>
+      ['root', 'admin'].includes(role.trim().toLowerCase().replace(/[\s-]+/g, '_')),
+    );
+    const membershipMatches =
+      membership.active && membership.vendorId === actor.vendorId;
+    const isOwner = membershipMatches && membership.role === 'owner';
+    const isStaff = membershipMatches && membership.role === 'staff';
+    if (!isPlatformAdmin && !membershipMatches) {
+      throw new BaseError('Delegated actor is not authorized for this vendor', 403, 'FORBIDDEN');
+    }
+    if (event?.includeCrews === true && !isOwner && !isPlatformAdmin) {
+      throw new BaseError('Delegated actor is not authorized for this vendor', 403, 'FORBIDDEN');
+    }
 
     const request = delegatedRequest(actor);
     const communityIds = parseCommunityIds(event?.communityIds);
@@ -458,13 +458,13 @@ export const partnerManagerRead = async (event: {
       : undefined;
     const vendorContextRead = event?.includeVendorContext === true
       ? getVendorsService().getMyVendor(request).then((self) => {
-        // if (self.hasVendor && self.vendorId && self.vendorId !== actor.vendorId) {
-        //   throw new BaseError(
-        //     'Delegated actor is not authorized for this vendor',
-        //     403,
-        //     'FORBIDDEN',
-        //   );
-        // }
+        if (self.hasVendor && self.vendorId && self.vendorId !== actor.vendorId) {
+          throw new BaseError(
+            'Delegated actor is not authorized for this vendor',
+            403,
+            'FORBIDDEN',
+          );
+        }
         return self;
       })
       : undefined;
@@ -504,14 +504,14 @@ export const partnerManagerRead = async (event: {
         ...(vendorContext ? { vendorContext } : {}),
         ...(unavailableSections.length > 0 ? { unavailableSections } : {}),
         sourceAsOf: new Date().toISOString(),
-          // ...(isStaff || isOwner || isPlatformAdmin
-            // ? {
-            //   access: {
-            //     role: isPlatformAdmin ? 'admin' : membership.role,
-            //     ...(membership.staffId ? { staffId: membership.staffId } : {}),
-            //   },
-            // }
-          // : {}),
+        ...(isStaff || isOwner || isPlatformAdmin
+          ? {
+              access: {
+                role: isPlatformAdmin ? 'admin' : membership.role,
+                ...(membership.staffId ? { staffId: membership.staffId } : {}),
+              },
+            }
+          : {}),
       },
     };
   } catch (error) {

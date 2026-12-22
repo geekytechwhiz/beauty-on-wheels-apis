@@ -1,7 +1,7 @@
-import { parseSupplyFile } from '../scripts/assess-capacity-migration';
+import { auditWindows, parseSupplyFile } from '../scripts/assess-capacity-migration';
 import { buildSupply } from '../testing/supply-fixtures.test-helper';
 import type { CapacityPool } from './records';
-import { buildCapacityMigrationAssessment, MIGRATION_VERDICT } from './migration-assessment';
+import { ACTIVATION_BLOCKER, buildCapacityMigrationAssessment, MIGRATION_VERDICT } from './migration-assessment';
 
 const horizon = { from: '2027-01-04', to: '2027-01-10' };
 const now = new Date('2027-01-04T00:00:00Z');
@@ -43,6 +43,7 @@ describe('capacity migration assessment', () => {
       sellableMinutes: 1890,
       bufferMinutes: 210,
       crewDays: 5,
+      supplyConflictSellableMinutes: 0,
     });
     expect(report.pools[0].commitments[0].commitmentVersion).toBe(2);
     expect(report.pools[0].obligationCoverage).toBe('notReconciled');
@@ -105,5 +106,47 @@ describe('capacity migration assessment', () => {
       ),
     ).toEqual([supply]);
     expect(() => parseSupplyFile('[{"commitmentId":1}]')).toThrow();
+  });
+
+  it('P3-T70 reports activation blockers without ever claiming obligation coverage is reconciled', () => {
+    const report = buildCapacityMigrationAssessment({
+      supplies: [
+        buildSupply({ commitmentId: 'c-1', capacityPoolId: 'pool-1' }),
+        buildSupply({ commitmentId: 'c-2', capacityPoolId: 'pool-dup' }),
+        buildSupply({ commitmentId: 'c-3', capacityPoolId: 'pool-dup' }),
+        buildSupply({ commitmentId: 'c-4', capacityPoolId: 'pool-drift' }),
+      ],
+      horizon,
+      blockBoundaries: [],
+      generated: new Map([
+        ['pool-1', { pool: pool(), openConflictCount: 0, reservationAudit: { bucketsChecked: 10, driftBuckets: 0 } }],
+        ['pool-drift', { pool: pool({ capacityPoolId: 'pool-drift' }), openConflictCount: 0, reservationAudit: { bucketsChecked: 10, driftBuckets: 2 } }],
+      ]),
+      reservationWorkflows: { attentionRequired: 1, overdueWorkflows: 0, overdueExpiries: 3 },
+      now,
+    });
+    const byId = Object.fromEntries(report.pools.map((entry) => [entry.capacityPoolId, entry]));
+    for (const entry of report.pools) {
+      expect(entry.obligationCoverage).toBe('notReconciled');
+      expect(entry.activationBlockers).toContain(ACTIVATION_BLOCKER.OBLIGATION_COVERAGE_NOT_RECONCILED);
+    }
+    expect(byId['pool-1'].activationBlockers).toEqual([ACTIVATION_BLOCKER.OBLIGATION_COVERAGE_NOT_RECONCILED]);
+    expect(byId['pool-1'].generated).toMatchObject({ reservationBucketsChecked: 10, reservationDriftBuckets: 0 });
+    expect(byId['pool-dup'].activationBlockers).toEqual(
+      expect.arrayContaining([ACTIVATION_BLOCKER.DUPLICATE_SUPPLY, ACTIVATION_BLOCKER.SHADOW_NOT_CURRENT]),
+    );
+    // Duplicate supply sales-blocks the whole crew-date.
+    expect(byId['pool-dup'].expected.supplyConflictSellableMinutes).toBe(byId['pool-dup'].expected.sellableMinutes);
+    expect(byId['pool-1'].expected.supplyConflictSellableMinutes).toBe(0);
+    expect(byId['pool-drift'].activationBlockers).toContain(ACTIVATION_BLOCKER.RESERVATION_BALANCE_DRIFT);
+    expect(report.reservationWorkflows).toEqual({ attentionRequired: 1, overdueWorkflows: 0, overdueExpiries: 3 });
+  });
+
+  it('P3-T71 splits the horizon into audit windows the reservation audit accepts', () => {
+    expect(auditWindows('2027-01-01', '2027-07-01', 93)).toEqual([
+      { fromDate: '2027-01-01', toDate: '2027-04-03' },
+      { fromDate: '2027-04-04', toDate: '2027-07-01' },
+    ]);
+    expect(auditWindows('2027-01-01', '2027-01-01', 93)).toEqual([{ fromDate: '2027-01-01', toDate: '2027-01-01' }]);
   });
 });

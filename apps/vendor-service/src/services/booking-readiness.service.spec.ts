@@ -1,6 +1,7 @@
 import { ConditionalWriteConflictError, ForbiddenError } from '@api-hub/utils';
 import type { LambdaRequest } from '@api-hub/utils';
 
+import { env } from '../configs/env.config';
 import type { BookingReadinessRecord } from '../domain/booking-readiness';
 import { BookingReadinessService } from './booking-readiness.service';
 
@@ -99,5 +100,39 @@ describe('BookingReadinessService', () => {
     await expect(service.apply(vendorPayload)).resolves.toBe('applied');
     expect(store.saves).toBe(1);
     expect(store.record?.vendor?.aggregateVersion).toBe(2);
+  });
+
+  it('rejects an active staff member of another vendor and allows an admin', async () => {
+    await service.apply(vendorPayload);
+    staff.findStaffByUserId.mockResolvedValue(null);
+    await expect(service.get(request('other-vendor-staff', ['BUDDY']), 'vendor-1')).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(service.get(request('admin-1', ['ADMIN']), 'vendor-1')).resolves.toMatchObject({ vendorId: 'vendor-1' });
+  });
+
+  it('fails with an explicit dependency error instead of invoking an empty function name', async () => {
+    const lambda = { send: jest.fn() };
+    const previous = {
+      catalog: env.CATALOG_BOOKING_READINESS_FUNCTION,
+      availability: env.AVAILABILITY_BOOKING_READINESS_FUNCTION,
+    };
+    env.CATALOG_BOOKING_READINESS_FUNCTION = '';
+    env.AVAILABILITY_BOOKING_READINESS_FUNCTION = '  ';
+    try {
+      const reconciler = new BookingReadinessService({
+        readiness: store as never,
+        vendors: vendors as never,
+        staff: staff as never,
+        lambda: lambda as never,
+        publishVendor: jest.fn().mockResolvedValue(null),
+      });
+      await expect(reconciler.reconcile('vendor-1')).rejects.toMatchObject({
+        statusCode: 503,
+        code: 'DEPENDENCY_NOT_CONFIGURED',
+      });
+      expect(lambda.send).not.toHaveBeenCalled();
+    } finally {
+      env.CATALOG_BOOKING_READINESS_FUNCTION = previous.catalog;
+      env.AVAILABILITY_BOOKING_READINESS_FUNCTION = previous.availability;
+    }
   });
 });

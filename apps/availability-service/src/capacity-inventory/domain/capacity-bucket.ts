@@ -36,7 +36,16 @@ export interface CapacityBucket {
   sellableMinutes: number;
   bufferMinutes: number;
   heldMinutes: number;
+  /** Confirmed demand: paid allocations plus `renewalReservedMinutes`. */
   soldMinutes: number;
+  /** Part of `soldMinutes` reserved for unpaid future billing cycles (counted once, inside sold). */
+  renewalReservedMinutes?: number;
+  /**
+   * Allocation line that continues from this block into the next contiguous block of
+   * the same productive interval. At most one service may cross a block boundary,
+   * which keeps every crew's work physically sequenceable inside its blocks.
+   */
+  spanOutLineId?: string;
   /** Unallocated minutes that may be sold right now (0 unless status is active). */
   availableMinutes: number;
   /** Held + sold beyond sellable supply. */
@@ -111,6 +120,24 @@ export function deriveBalances(
   return { availableMinutes, deficitMinutes, status };
 }
 
+/**
+ * Balances after a reservation-side demand change (release, migration). Supply
+ * fields are untouched; a retired bucket keeps its retirement status (closed /
+ * superseded / cancelled) because only generation knows which applies.
+ */
+export function rebalanceDemand(bucket: CapacityBucket, heldMinutes: number, soldMinutes: number): CapacityBucket {
+  const base = { ...bucket, heldMinutes, soldMinutes };
+  if (bucket.retired) {
+    return {
+      ...base,
+      availableMinutes: 0,
+      deficitMinutes: Math.max(0, heldMinutes + soldMinutes - bucket.sellableMinutes),
+      status: bucket.status,
+    };
+  }
+  return { ...base, ...deriveBalances(base, false) };
+}
+
 const COMPARED_FIELDS: ReadonlyArray<keyof CapacityBucket> = [
   'localStartTime',
   'localEndTime',
@@ -173,6 +200,7 @@ export function reconcileDate(
     const previous = storedByKey.get(bucketKey(block));
     const blockReasons: BlockReason[] = [];
     if (block.salesBlocked) blockReasons.push(BLOCK_REASON.COMMITMENT_SALES_BLOCKED);
+    if (block.supplyConflict) blockReasons.push(BLOCK_REASON.SUPPLY_CONFLICT);
     if (retiredWithDemand.some((old) => old.crewId === block.crewId && overlaps(old, block))) {
       blockReasons.push(BLOCK_REASON.PENDING_ALLOCATION_MIGRATION);
     }
@@ -197,6 +225,8 @@ export function reconcileDate(
       bufferMinutes: block.bufferMinutes,
       heldMinutes: previous?.heldMinutes ?? 0,
       soldMinutes: previous?.soldMinutes ?? 0,
+      ...(previous?.renewalReservedMinutes !== undefined ? { renewalReservedMinutes: previous.renewalReservedMinutes } : {}),
+      ...(previous?.spanOutLineId !== undefined ? { spanOutLineId: previous.spanOutLineId } : {}),
       blockReasons,
       retired: false,
       inventoryRevision: context.revision,

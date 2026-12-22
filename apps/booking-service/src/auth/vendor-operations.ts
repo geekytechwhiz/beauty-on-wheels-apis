@@ -25,9 +25,9 @@ export async function actorDetails(
   if (!userId) throw new UnauthorizedError('Unauthorized');
   if (isAdminRequest(request)) return { userId, vendorId };
 
-  // const membership = await vendors.getOperationalAccess(userId);
-  // if (!membership.active || membership.role !== 'owner' || membership.vendorId !== vendorId) {
-  //   throw new ForbiddenError('Vendor owner access is required');
-  // }
+  const membership = await vendors.getOperationalAccess(userId);
+  if (!membership.active || membership.role !== 'owner' || membership.vendorId !== vendorId) {
+    throw new ForbiddenError('Vendor owner access is required');
+  }
   return { userId, vendorId };
 }

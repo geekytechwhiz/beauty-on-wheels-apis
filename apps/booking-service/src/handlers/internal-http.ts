@@ -73,7 +73,7 @@ export function buildPartnerManagerReadEvent(request: LambdaRequest): PartnerMan
 export const handlePartnerManagerRead = withApiHandler(
   { operation: 'internalPartnerManagerRead' },
   async (request: LambdaRequest) => {
-    // assertInternalService(request);
+    assertInternalService(request);
     return getPartnerManagerReadService().read(buildPartnerManagerReadEvent(request));
   },
 );

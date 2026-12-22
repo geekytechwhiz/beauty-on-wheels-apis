@@ -1,4 +1,4 @@
-import { loadCapacityInventoryConfig, parseInventoryMode } from './config';
+import { loadCapacityInventoryConfig, parseInventoryMode, parseReservationMode } from './config';
 
 describe('capacity inventory configuration', () => {
   it('P2-T31 defaults to shadow and refuses authoritative mode in Phase 2', () => {
@@ -18,5 +18,18 @@ describe('capacity inventory configuration', () => {
       '12:00',
       '15:00',
     ]);
+  });
+
+  it('P3-T01 reservations default to disabled and nonProduction is refused outside allow-listed stages', () => {
+    const defaults = loadCapacityInventoryConfig({});
+    expect(defaults.reservationMode).toBe('disabled');
+    expect(defaults.reservationHoldSeconds).toBe(900);
+    expect(parseReservationMode('nonProduction', 'dev')).toBe('nonProduction');
+    for (const stage of ['prod', 'production', 'preprod', '', 'staging']) {
+      expect(() => parseReservationMode('nonProduction', stage)).toThrow('not permitted on stage');
+    }
+    expect(() => parseReservationMode('live', 'dev')).toThrow('Unknown CAPACITY_RESERVATION_MODE');
+    expect(() => parseReservationMode('authoritative', 'dev')).toThrow('Unknown CAPACITY_RESERVATION_MODE');
+    expect(() => loadCapacityInventoryConfig({ CAPACITY_RESERVATION_MODE: 'nonProduction', CAPACITY_DEPLOYMENT_STAGE: 'prod' })).toThrow();
   });
 });

@@ -12,16 +12,18 @@ interface InternalErrorBody {
   code: string;
   message: string;
   statusCode: number;
+  retryable?: boolean;
+  details?: Record<string, unknown>;
 }
 
-type InternalResponse = { data: unknown } | { error: InternalErrorBody };
+export type InternalResponse = { data: unknown } | { error: InternalErrorBody };
 
 /**
  * Internal capacity APIs are IAM-invoked Lambdas with no HTTP route; IAM
  * (lambda:InvokeFunction) is the enforcement boundary. An API Gateway shaped
  * event means the function was wired to a route by mistake, so it is refused.
  */
-function isHttpEvent(event: unknown): boolean {
+export function isHttpEvent(event: unknown): boolean {
   if (!event || typeof event !== 'object') return false;
   const record = event as Record<string, unknown>;
   return 'requestContext' in record || 'httpMethod' in record || 'routeKey' in record || 'rawPath' in record;
@@ -29,7 +31,15 @@ function isHttpEvent(event: unknown): boolean {
 
 function fail(error: unknown, operation: string): { error: InternalErrorBody } {
   if (error instanceof BaseError) {
-    return { error: { code: error.code, message: error.message, statusCode: error.statusCode } };
+    return {
+      error: {
+        code: error.code,
+        message: error.message,
+        statusCode: error.statusCode,
+        ...(error.retryable !== undefined ? { retryable: error.retryable } : {}),
+        ...(error.metadata ? { details: error.metadata } : {}),
+      },
+    };
   }
   if (error instanceof InvalidCursorError) {
     return { error: { code: 'VALIDATION_ERROR', message: error.message, statusCode: 400 } };
@@ -40,7 +50,7 @@ function fail(error: unknown, operation: string): { error: InternalErrorBody } {
   };
 }
 
-function internal<T extends Record<string, unknown>>(
+export function internal<T extends Record<string, unknown>>(
   operation: string,
   run: (input: T) => Promise<unknown>,
 ): (event: T | null) => Promise<InternalResponse> {

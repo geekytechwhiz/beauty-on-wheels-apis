@@ -64,8 +64,8 @@ provider:
           - Fn::ImportValue: ${self:custom.resourcePrefix}-identity-cognito-user-pool-id
           - /.well-known/jwks.json
     CATALOG_BASE_URL: ${env:CATALOG_BASE_URL, ''}
-    CATALOG_BOOKING_READINESS_FUNCTION: service-catalog-service-${self:provider.stage}-getBookingReadinessFacts
-    AVAILABILITY_BOOKING_READINESS_FUNCTION: availability-service-${self:provider.stage}-getBookingReadinessFacts
+    CATALOG_BOOKING_READINESS_FUNCTION: ${self:custom.services.catalog}-${self:provider.stage}-getBookingReadinessFacts
+    AVAILABILITY_BOOKING_READINESS_FUNCTION: ${self:custom.services.availability}-${self:provider.stage}-getBookingReadinessFacts
 
   iam:
     role:
@@ -124,6 +124,10 @@ provider:
             - !GetAtt VendorBookingReadinessEventDlq.Arn
 
 custom:
+  # Serverless service names of IAM-invoked dependencies (function name = ${service}-${stage}-${functionKey}).
+  services:
+    catalog: aps1dev-catalog-service
+    availability: aps1dev-availability-api
   # Split generated resources by CloudFormation type. Keep this strategy stable:
   # changing it for an existing stage can require recreating that stage.
   # stacks-map.js nests GatewayResponse / Permission for NEW resources.
@@ -8692,15 +8696,7 @@ functions:
   lookupCapacityCommitments:
     handler: src/handlers/internal.lookupCapacityCommitments
     description: Internal IAM invoke for capacity commitment facts used by Catalog sales-control enablement. No HTTP route.
-    events:
-      - http:
-          path: /internal/capacity-commitments
-          method: post
-          cors: ${self:custom.httpCors}
-          # authorizer: ${self:custom.securedAuthorizer}
-          summary: "Lookup capacity commitments"
-          description: "Lookup capacity commitments"
-          swaggerTags:
+
   getCapacityCommitmentSupply:
     handler: src/handlers/internal.getCapacityCommitmentSupply
     description: Internal IAM invoke. Committed crew-minute supply by commitmentId (+commitmentVersion), capacityPoolId or vendorId. No HTTP route.

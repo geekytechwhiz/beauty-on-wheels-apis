@@ -30,6 +30,8 @@ Per pool, per civil date in the pool timezone, per crew:
 |---|---|
 | `supplyMinutes` | Sellable minutes from the current revision (0 once retired) |
 | `heldMinutes`, `soldMinutes` | Demand. **Never reset by generation**; always carried forward |
+| `renewalReservedMinutes` | Phase 3: the part of `soldMinutes` reserved for unpaid future billing cycles |
+| `inventoryRevision` | Phase 3: revision that last changed this bucket's supply; unchanged buckets keep theirs, so holds are only invalidated by real changes |
 | `availableMinutes` | `max(0, supply − held − sold)` only while `status = active`, otherwise 0 |
 | `deficitMinutes` | `max(0, held + sold − supply)` |
 
@@ -113,10 +115,14 @@ GSI1 namespaces are sparse (keys removed when the condition clears). No scans in
 ## Assumptions (decisions not yet confirmed by product)
 
 1. Buffer is applied per crew-day per commitment, rounded down; block-level remainders go to the earliest block on ties.
-2. Earlier `effectiveFrom` wins when two commitments claim the same crew-minute; the later contribution is reduced, not rejected.
+2. Earlier `effectiveFrom` wins when two commitments claim the same crew-minute; the later contribution is reduced, not rejected. **Phase 3:** every block of that crew on that date is additionally `salesBlocked` with reason `supplyConflict`, and each overlapping interval is reported, until the duplicate supply is resolved.
 3. Max future start offset defaults to 7 days; block boundaries default to none (one block per productive interval).
 4. A cancelled commitment's future buckets are retired (`cancelled`); history and demand are kept.
 5. Past dates are never regenerated; generation starts at today in the pool timezone.
+
+## Phase 3
+
+Sold-capacity reservations (planning, hold, confirm, release, expiry, supply fences, allocation migration, audit) are documented in [CAPACITY_RESERVATIONS.md](./CAPACITY_RESERVATIONS.md). Phase 3 also hardened generation: bucket writes are version-conditioned and retried on conflict, and duplicate crew supply sales-blocks the affected crew-dates.
 
 ## Known limitations (Phase 3 inputs)
 

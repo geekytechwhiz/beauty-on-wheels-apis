@@ -1,0 +1,110 @@
+import type { Context } from 'aws-lambda';
+
+import { CAPACITY_ERROR, capacityError } from '../domain/reservation-errors';
+import { getCapacityReservationRepository } from '../repositories/capacity-reservation.repository';
+import { getAllocationMigrationService } from '../services/allocation-migration.service';
+import { getAllocationPlanningService, requiredText } from '../services/allocation-planning.service';
+import { CapacityConflictRecorder } from '../services/capacity-conflicts';
+import { getCapacityReservationService } from '../services/capacity-reservation.service';
+import { getReservationAuditService } from '../services/reservation-audit.service';
+import { getSupplyFenceService } from '../services/supply-fence.service';
+import { capacityInventoryConfig } from '../config';
+import { internal } from './capacity-internal';
+
+/*
+ * Phase 3 sold-capacity APIs. All are IAM-invoked Lambdas with no HTTP route;
+ * reservation writes additionally require CAPACITY_RESERVATION_MODE=nonProduction,
+ * which is refused at startup on production stages. No request field can
+ * bypass shadow-mode restrictions.
+ */
+
+export const prepareCapacityAllocation = internal('prepareCapacityAllocation', (input) =>
+  getAllocationPlanningService().prepare(input),
+);
+
+export const getCapacityAllocationManifest = internal<{ manifestId?: unknown }>('getCapacityAllocationManifest', (input) =>
+  getAllocationPlanningService().getManifest(input.manifestId),
+);
+
+export const holdPlanCapacity = internal('holdPlanCapacity', (input) => getCapacityReservationService().hold(input));
+
+export const confirmPlanCapacity = internal('confirmPlanCapacity', (input) => getCapacityReservationService().confirm(input));
+
+export const releasePlanCapacity = internal('releasePlanCapacity', (input) => getCapacityReservationService().release(input));
+
+export const getPlanCapacityReservation = internal<{ reservationId?: unknown; paymentAttemptId?: unknown }>(
+  'getPlanCapacityReservation',
+  (input) =>
+    input.paymentAttemptId !== undefined
+      ? getCapacityReservationService().getByPaymentAttempt(input.paymentAttemptId)
+      : getCapacityReservationService().get(input.reservationId),
+);
+
+export const listPlanCapacityReservations = internal<{ planId?: unknown; limit?: unknown; cursor?: unknown }>(
+  'listPlanCapacityReservations',
+  (input) =>
+    getCapacityReservationService().listForPlan(
+      input.planId,
+      typeof input.limit === 'number' ? input.limit : undefined,
+      typeof input.cursor === 'string' ? input.cursor : undefined,
+    ),
+);
+
+export const getReservationAllocations = internal<{ reservationId?: unknown }>('getReservationAllocations', (input) =>
+  getCapacityReservationService().listAllocations(input.reservationId),
+);
+
+export const acquireCapacitySupplyFence = internal('acquireCapacitySupplyFence', (input) => getSupplyFenceService().acquire(input));
+
+export const releaseCapacitySupplyFence = internal('releaseCapacitySupplyFence', (input) => getSupplyFenceService().release(input));
+
+export const migrateReservationAllocation = internal('migrateReservationAllocation', (input) =>
+  getAllocationMigrationService().migrate(input),
+);
+
+export const auditCapacityReservations = internal<{
+  capacityPoolId?: unknown;
+  fromDate?: unknown;
+  toDate?: unknown;
+  reservationId?: unknown;
+}>('auditCapacityReservations', async (input) =>
+  input.reservationId !== undefined
+    ? { reservationDrift: await getReservationAuditService().auditReservation(input.reservationId) }
+    : getReservationAuditService().auditPool(input),
+);
+
+export const updateCapacityConflict = internal<{
+  capacityPoolId?: unknown;
+  conflictId?: unknown;
+  action?: unknown;
+  actorId?: unknown;
+  resolution?: unknown;
+}>('updateCapacityConflict', async (input) => {
+  const capacityPoolId = requiredText(input.capacityPoolId, 'capacityPoolId');
+  const conflictId = requiredText(input.conflictId, 'conflictId');
+  const actorId = requiredText(input.actorId, 'actorId');
+  const recorder = new CapacityConflictRecorder(getCapacityReservationRepository());
+  const now = new Date().toISOString();
+  let result;
+  if (input.action === 'acknowledge') result = await recorder.acknowledge(capacityPoolId, conflictId, actorId, now);
+  else if (input.action === 'resolve') {
+    result = await recorder.resolveById(capacityPoolId, conflictId, now, `${actorId}: ${requiredText(input.resolution, 'resolution', 500)}`);
+  } else throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'action must be "acknowledge" or "resolve"');
+  if (!result) throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, `Conflict ${conflictId} not found`);
+  return result;
+});
+
+// ---------------------------------------------------------------------------
+// Scheduled workers
+// ---------------------------------------------------------------------------
+
+/** Scheduled: expires due holds (checkout holds only with a verified payment disposition). */
+export const expireCapacityHolds = async () => getCapacityReservationService().expireDue(capacityInventoryConfig().workerBatchSize);
+
+/** Scheduled: resumes or compensates reservation workflows whose lease expired, and clears stale supply fences. */
+export const recoverCapacityReservations = async (_event: unknown, _context?: Context) => {
+  const batch = capacityInventoryConfig().workerBatchSize;
+  const reservations = await getCapacityReservationService().recoverDue(batch);
+  const fences = await getSupplyFenceService().recoverExpired(batch);
+  return { reservations, fences };
+};

@@ -1,5 +1,6 @@
 import { INVENTORY_MODE, type InventoryMode } from './domain/constants';
 import { parseBlockBoundaries } from './domain/capacity-plan';
+import { RESERVATION_EXECUTION_MODE, type ReservationExecutionMode } from './domain/reservation-constants';
 import { formatClockMinutes } from '@api-hub/event-platform';
 
 export interface CapacityInventoryConfig {
@@ -20,6 +21,16 @@ export interface CapacityInventoryConfig {
   vendorSupplyTimeoutMs: number;
   vendorSupplyMaxAttempts: number;
   maxQueryDays: number;
+  deploymentStage: string;
+  reservationMode: ReservationExecutionMode;
+  reservationHoldSeconds: number;
+  reservationLeaseSeconds: number;
+  reservationWorkflowDeadlineSeconds: number;
+  reservationChunkMaxWrites: number;
+  supplyFenceSeconds: number;
+  catalogRequirementsFunctionName: string;
+  catalogRequirementsTimeoutMs: number;
+  catalogRequirementsMaxAttempts: number;
 }
 
 function integer(raw: string | undefined, fallback: number, min: number, max: number): number {
@@ -45,7 +56,27 @@ export function parseInventoryMode(raw: string | undefined): InventoryMode {
   throw new Error(`Unknown CAPACITY_INVENTORY_MODE "${value}"`);
 }
 
+/**
+ * Stages on which the shadow reservation engine may execute. Fail-closed: an
+ * unknown or production-like stage refuses `nonProduction` mode at startup, so
+ * no environment flag alone can run reservations against production data.
+ */
+export const NON_PRODUCTION_RESERVATION_STAGES: readonly string[] = ['dev', 'local', 'test', 'qa', 'sandbox'];
+
+export function parseReservationMode(raw: string | undefined, stage: string): ReservationExecutionMode {
+  const value = (raw ?? '').trim() || RESERVATION_EXECUTION_MODE.DISABLED;
+  if (value === RESERVATION_EXECUTION_MODE.DISABLED) return value;
+  if (value === RESERVATION_EXECUTION_MODE.NON_PRODUCTION) {
+    if (!NON_PRODUCTION_RESERVATION_STAGES.includes(stage) || /prod/i.test(stage)) {
+      throw new Error(`CAPACITY_RESERVATION_MODE=nonProduction is not permitted on stage "${stage || '(unset)'}"`);
+    }
+    return value;
+  }
+  throw new Error(`Unknown CAPACITY_RESERVATION_MODE "${value}" (live reservation is not available in Phase 3)`);
+}
+
 export function loadCapacityInventoryConfig(source: NodeJS.ProcessEnv = process.env): CapacityInventoryConfig {
+  const deploymentStage = (source.CAPACITY_DEPLOYMENT_STAGE ?? '').trim();
   return {
     tableName: source.DYNAMODB_TABLE_NAME ?? '',
     inventoryMode: parseInventoryMode(source.CAPACITY_INVENTORY_MODE),
@@ -62,6 +93,16 @@ export function loadCapacityInventoryConfig(source: NodeJS.ProcessEnv = process.
     vendorSupplyTimeoutMs: integer(source.VENDOR_CAPACITY_SUPPLY_TIMEOUT_MS, 5_000, 100, 30_000),
     vendorSupplyMaxAttempts: integer(source.VENDOR_CAPACITY_SUPPLY_MAX_ATTEMPTS, 3, 1, 5),
     maxQueryDays: integer(source.CAPACITY_MAX_QUERY_DAYS, 93, 1, 200),
+    deploymentStage,
+    reservationMode: parseReservationMode(source.CAPACITY_RESERVATION_MODE, deploymentStage),
+    reservationHoldSeconds: integer(source.CAPACITY_RESERVATION_HOLD_SECONDS, 900, 60, 3_600),
+    reservationLeaseSeconds: integer(source.CAPACITY_RESERVATION_LEASE_SECONDS, 60, 10, 600),
+    reservationWorkflowDeadlineSeconds: integer(source.CAPACITY_RESERVATION_WORKFLOW_DEADLINE_SECONDS, 600, 60, 3_600),
+    reservationChunkMaxWrites: integer(source.CAPACITY_RESERVATION_CHUNK_MAX_WRITES, 90, 4, 90),
+    supplyFenceSeconds: integer(source.CAPACITY_SUPPLY_FENCE_SECONDS, 300, 30, 3_600),
+    catalogRequirementsFunctionName: source.CATALOG_ALLOCATION_REQUIREMENTS_FUNCTION ?? '',
+    catalogRequirementsTimeoutMs: integer(source.CATALOG_ALLOCATION_REQUIREMENTS_TIMEOUT_MS, 5_000, 100, 30_000),
+    catalogRequirementsMaxAttempts: integer(source.CATALOG_ALLOCATION_REQUIREMENTS_MAX_ATTEMPTS, 3, 1, 5),
   };
 }
 

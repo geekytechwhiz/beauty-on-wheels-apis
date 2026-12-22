@@ -14,9 +14,25 @@ export const MIGRATION_VERDICT = {
 } as const;
 export type MigrationVerdict = (typeof MIGRATION_VERDICT)[keyof typeof MIGRATION_VERDICT];
 
+export const ACTIVATION_BLOCKER = {
+  OBLIGATION_COVERAGE_NOT_RECONCILED: 'obligationCoverageNotReconciled',
+  DUPLICATE_SUPPLY: 'duplicateSupply',
+  RESERVATION_BALANCE_DRIFT: 'reservationBalanceDrift',
+  SHADOW_NOT_CURRENT: 'shadowNotCurrent',
+} as const;
+export type ActivationBlocker = (typeof ACTIVATION_BLOCKER)[keyof typeof ACTIVATION_BLOCKER];
+
 export interface GeneratedPoolState {
   pool: CapacityPool | null;
   openConflictCount: number;
+  /** Bucket balance vs reservation ownership over the horizon (read-only audit). */
+  reservationAudit?: { bucketsChecked: number; driftBuckets: number };
+}
+
+export interface ReservationWorkflowHealth {
+  attentionRequired: number;
+  overdueWorkflows: number;
+  overdueExpiries: number;
 }
 
 export interface PoolMigrationAssessment {
@@ -33,7 +49,14 @@ export interface PoolMigrationAssessment {
   blockers: string[];
   duplicateContributions: number;
   horizon: DateRange;
-  expected: { productiveMinutes: number; sellableMinutes: number; bufferMinutes: number; crewDays: number };
+  expected: {
+    productiveMinutes: number;
+    sellableMinutes: number;
+    bufferMinutes: number;
+    crewDays: number;
+    /** Sellable minutes on crew-dates blocked by duplicate supply (not sellable until resolved). */
+    supplyConflictSellableMinutes: number;
+  };
   generated?: {
     exists: boolean;
     inventoryMode?: string;
@@ -43,10 +66,14 @@ export interface PoolMigrationAssessment {
     coverageFrom?: string;
     coverageThrough?: string;
     openConflictCount: number;
+    reservationBucketsChecked?: number;
+    reservationDriftBuckets?: number;
   };
   /** Legacy slot/visit obligations are not mapped to pools until Phase 3 reconciliation. */
   obligationCoverage: typeof OBLIGATION_COVERAGE.NOT_RECONCILED;
   verdict: MigrationVerdict;
+  /** Reasons the pool may not become authoritative; shadow verdicts are unaffected. */
+  activationBlockers: ActivationBlocker[];
 }
 
 export interface MigrationAssessmentReport {
@@ -62,6 +89,7 @@ export interface MigrationAssessmentReport {
     sellableMinutes: number;
   };
   pools: PoolMigrationAssessment[];
+  reservationWorkflows?: ReservationWorkflowHealth;
 }
 
 /** Latest supply per commitment; older versions in an export are superseded, not merged. */
@@ -83,6 +111,7 @@ export function buildCapacityMigrationAssessment(input: {
   horizon: DateRange;
   blockBoundaries: readonly number[];
   generated?: ReadonlyMap<string, GeneratedPoolState>;
+  reservationWorkflows?: ReservationWorkflowHealth;
   now: Date;
 }): MigrationAssessmentReport {
   const byPool = new Map<string, VendorCommitmentSupply[]>();
@@ -112,7 +141,7 @@ export function buildCapacityMigrationAssessment(input: {
     if (vendorIds.length > 1 || communityIds.length > 1 || timezones.size > 1) blockers.push('poolIdentityMismatch');
     if (live.length > MAX_ACTIVE_CONTRIBUTORS_PER_POOL) blockers.push('contributorLimitExceeded');
 
-    const expected = { productiveMinutes: 0, sellableMinutes: 0, bufferMinutes: 0, crewDays: 0 };
+    const expected = { productiveMinutes: 0, sellableMinutes: 0, bufferMinutes: 0, crewDays: 0, supplyConflictSellableMinutes: 0 };
     let duplicateContributions = 0;
     if (!blockers.includes('invalidSupply')) {
       const contributions: PoolContribution[] = supplies.map((supply) => ({
@@ -129,6 +158,7 @@ export function buildCapacityMigrationAssessment(input: {
           expected.productiveMinutes += block.productiveMinutes;
           expected.sellableMinutes += block.sellableMinutes;
           expected.bufferMinutes += block.bufferMinutes;
+          if (block.supplyConflict) expected.supplyConflictSellableMinutes += block.sellableMinutes;
           crewDays.add(block.crewId);
         }
         expected.crewDays += crewDays.size;
@@ -147,6 +177,12 @@ export function buildCapacityMigrationAssessment(input: {
           coverageFrom: pool?.coverageFrom,
           coverageThrough: pool?.coverageThrough,
           openConflictCount: state.openConflictCount,
+          ...(state.reservationAudit
+            ? {
+                reservationBucketsChecked: state.reservationAudit.bucketsChecked,
+                reservationDriftBuckets: state.reservationAudit.driftBuckets,
+              }
+            : {}),
         }
       : undefined;
 
@@ -162,6 +198,11 @@ export function buildCapacityMigrationAssessment(input: {
       verdict = current ? MIGRATION_VERDICT.SHADOW_CURRENT : MIGRATION_VERDICT.SHADOW_LAGGING;
     }
 
+    const activationBlockers: ActivationBlocker[] = [ACTIVATION_BLOCKER.OBLIGATION_COVERAGE_NOT_RECONCILED];
+    if (duplicateContributions > 0) activationBlockers.push(ACTIVATION_BLOCKER.DUPLICATE_SUPPLY);
+    if ((state?.reservationAudit?.driftBuckets ?? 0) > 0) activationBlockers.push(ACTIVATION_BLOCKER.RESERVATION_BALANCE_DRIFT);
+    if (verdict !== MIGRATION_VERDICT.SHADOW_CURRENT) activationBlockers.push(ACTIVATION_BLOCKER.SHADOW_NOT_CURRENT);
+
     pools.push({
       capacityPoolId,
       vendorIds,
@@ -174,6 +215,7 @@ export function buildCapacityMigrationAssessment(input: {
       generated,
       obligationCoverage: OBLIGATION_COVERAGE.NOT_RECONCILED,
       verdict,
+      activationBlockers,
     });
   }
 
@@ -191,5 +233,6 @@ export function buildCapacityMigrationAssessment(input: {
       sellableMinutes: pools.reduce((total, pool) => total + pool.expected.sellableMinutes, 0),
     },
     pools,
+    ...(input.reservationWorkflows ? { reservationWorkflows: input.reservationWorkflows } : {}),
   };
 }

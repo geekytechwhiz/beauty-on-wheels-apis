@@ -181,6 +181,41 @@ describe('vendor internal handlers', () => {
       expect(mockListSchedulingCrews).not.toHaveBeenCalled();
     });
 
+    it('rejects an inactive membership and a caller with no membership', async () => {
+      mockResolveOperationalAccess.mockResolvedValue({ role: 'staff', vendorId: 'vendor-1', staffId: 'staff-1', active: false });
+      await expect(partnerManagerRead({ actor, includeVendorContext: true })).resolves.toEqual({
+        error: expect.objectContaining({ statusCode: 403 }),
+      });
+      mockResolveOperationalAccess.mockResolvedValue({ role: 'none', active: false });
+      await expect(partnerManagerRead({ actor, includeCommitments: true })).resolves.toEqual({
+        error: expect.objectContaining({ statusCode: 403 }),
+      });
+      expect(mockGetMyVendor).not.toHaveBeenCalled();
+      expect(mockListCommitments).not.toHaveBeenCalled();
+    });
+
+    it('allows a platform admin to read crews for any vendor', async () => {
+      mockResolveOperationalAccess.mockResolvedValue({ role: 'none', active: false });
+      const result = await partnerManagerRead({
+        actor: { ...actor, userId: 'admin-1', roles: ['ADMIN'] },
+        includeCrews: true,
+      }) as { data: Record<string, unknown> };
+      expect(result.data).toMatchObject({ crews: [crew], access: { role: 'admin' } });
+    });
+
+    it('rejects vendor context that resolves to a different vendor', async () => {
+      mockGetMyVendor.mockResolvedValue({
+        hasVendor: true,
+        vendorId: 'vendor-2',
+        status: 'ACTIVE',
+        nextAction: 'OPEN_VENDOR_DASHBOARD',
+        membership: { role: 'owner', permissions: [] },
+      });
+      await expect(partnerManagerRead({ actor, includeVendorContext: true })).resolves.toEqual({
+        error: expect.objectContaining({ statusCode: 403 }),
+      });
+    });
+
     it('surfaces a crew read failure so the BFF can mark crews unavailable', async () => {
       const { BaseError } = jest.requireActual('@api-hub/utils');
       mockListSchedulingCrews.mockRejectedValue(new BaseError('Vendor table unavailable', 503, 'DEPENDENCY_UNAVAILABLE'));

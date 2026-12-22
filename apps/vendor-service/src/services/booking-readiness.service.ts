@@ -3,7 +3,7 @@ import {
   BookingReadinessFactUpdatedPayloadSchema,
   type BookingReadinessFactPayload,
 } from '@api-hub/event-platform';
-import { ConditionalWriteConflictError, ForbiddenError, LambdaRequest, NotFoundError } from '@api-hub/utils';
+import { BaseError, ConditionalWriteConflictError, ForbiddenError, LambdaRequest, NotFoundError } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { env } from '../configs/env.config';
@@ -114,8 +114,8 @@ export class BookingReadinessService {
     try {
       const [vendorFact, catalogFact, availabilityFact] = await Promise.all([
         this.publishVendor(vendorId, correlationId),
-        this.invokeFact(env.CATALOG_BOOKING_READINESS_FUNCTION, vendorId),
-        this.invokeFact(env.AVAILABILITY_BOOKING_READINESS_FUNCTION, vendorId),
+        this.invokeFact('CATALOG_BOOKING_READINESS_FUNCTION', vendorId),
+        this.invokeFact('AVAILABILITY_BOOKING_READINESS_FUNCTION', vendorId),
       ]);
       for (const fact of [vendorFact, catalogFact, availabilityFact]) {
         if (fact) await this.apply(fact);
@@ -165,9 +165,18 @@ export class BookingReadinessService {
     }
   }
 
-  private async invokeFact(functionName: string, vendorId: string): Promise<BookingReadinessFactPayload> {
-    const name = functionName.trim();
-    if (!name) throw new Error('Booking readiness fact function is not configured');
+  private async invokeFact(
+    setting: 'CATALOG_BOOKING_READINESS_FUNCTION' | 'AVAILABILITY_BOOKING_READINESS_FUNCTION',
+    vendorId: string,
+  ): Promise<BookingReadinessFactPayload> {
+    const name = (env[setting] ?? '').trim();
+    if (!name) {
+      throw new BaseError(
+        `Booking readiness dependency ${setting} is not configured`,
+        503,
+        'DEPENDENCY_NOT_CONFIGURED',
+      );
+    }
     const output = await this.lambda.send(new InvokeCommand({
       FunctionName: name,
       InvocationType: 'RequestResponse',
@@ -192,8 +201,7 @@ export class BookingReadinessService {
     if (record?.vendor?.staffUserIds.includes(userId)) return;
     const staff = await this.staff.findStaffByUserId(vendorId, userId);
     if (staff?.status === 'ACTIVE') return;
-    // throw new ForbiddenError('Not authorized to access this vendor');
-    return;
+    throw new ForbiddenError('Not authorized to access this vendor');
   }
 }
 

@@ -173,6 +173,11 @@ export interface CapacityCommitmentDdbItem {
    * the daily `quantity` alone. Absent on pre-migration rows (= 0).
    */
   claimedPeriodQuantity?: number;
+  /**
+   * Set by an approved reduction below sold obligations with a BLOCK_SALES decision.
+   * New holds, sales and visit debits skip the commitment; existing claims stay.
+   */
+  salesBlocked?: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

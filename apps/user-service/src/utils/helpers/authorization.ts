@@ -1,8 +1,10 @@
+import { isInternalServiceAuth } from '@api-hub/authentication-core';
 import { ForbiddenError, LambdaRequest, UnauthorizedError } from '@api-hub/utils';
 
 import { getOptionalAuthenticatedUserId } from './request';
 
 const ADMIN_ROLES = new Set([
+  'root',
   'admin',
   'super_admin',
   'superadmin',
@@ -52,6 +54,10 @@ export function isAdminCaller(request: LambdaRequest): boolean {
 }
 
 export function isServicePrincipal(request: LambdaRequest): boolean {
+  const auth = request.context.authContext;
+  if (auth && isInternalServiceAuth({ identityId: auth.identityId, roles: asStringArray(auth.roles) })) {
+    return true;
+  }
   return getCallerRoles(request).some((role) =>
     SERVICE_ROLES.has(normalizeRole(role)),
   );
@@ -62,9 +68,9 @@ export function assertAdminAccess(request: LambdaRequest): string | undefined {
   if (!userId && !hasCallerIdentity(request)) {
     throw new UnauthorizedError('Unauthorized');
   }
-  // if (!isAdminCaller(request)) {
-  //   throw new ForbiddenError('Administrator access is required');
-  // }
+  if (!isAdminCaller(request)) {
+    throw new ForbiddenError('Administrator access is required');
+  }
   return userId;
 }
 
@@ -72,9 +78,9 @@ export function assertServiceOrAdmin(request: LambdaRequest): void {
   if (!hasCallerIdentity(request)) {
     throw new UnauthorizedError('Unauthorized');
   }
-  // if (!isAdminCaller(request) && !isServicePrincipal(request)) {
-  //   throw new ForbiddenError('Service principal or administrator access is required');
-  // }
+  if (!isAdminCaller(request) && !isServicePrincipal(request)) {
+    throw new ForbiddenError('Service principal or administrator access is required');
+  }
 }
 
 export function assertOwnerOrAdmin(

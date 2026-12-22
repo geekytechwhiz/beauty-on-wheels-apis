@@ -39,6 +39,7 @@ describe('CapacityProposalsRepository.reserveSoldCapacity', () => {
                 ':delta': 4,
                 ':maxClaimed': 26,
                 ':holdingStatus0': CAPACITY_COMMITMENT_STATUS.ACTIVE,
+                ':salesNotBlocked': false,
               }),
             }),
           }),
@@ -126,10 +127,64 @@ describe('CapacityProposalsRepository.reserveVisitSoldCapacity', () => {
               }),
             }),
           }),
+          expect.objectContaining({
+            ConditionCheck: expect.objectContaining({
+              Key: {
+                PK: VendorKeyBuilder.vendorPk('vendor_1'),
+                SK: VendorKeyBuilder.capacityCommitmentSk('cmt_1'),
+              },
+              ConditionExpression: expect.stringContaining(
+                'attribute_not_exists(salesBlocked) OR salesBlocked = :salesNotBlocked',
+              ),
+              ExpressionAttributeValues: { ':salesNotBlocked': false },
+            }),
+          }),
         ]),
       }),
     );
 
     transactWrite.mockRestore();
+  });
+});
+
+describe('CapacityProposalsRepository salesBlocked guards', () => {
+  function capture(repo: CapacityProposalsRepository) {
+    return jest
+      .spyOn(repo as unknown as { transactWrite: () => Promise<void> }, 'transactWrite')
+      .mockResolvedValue(undefined);
+  }
+
+  it.each([false, true])('guards new plan claims (consumesDailySlots=%s)', async (consumesDailySlots) => {
+    const repo = new CapacityProposalsRepository();
+    const transactWrite = capture(repo);
+    await repo.reserveSoldCapacity({
+      vendorId: 'vendor_1',
+      commitmentId: 'cmt_1',
+      quantity: 1,
+      commitmentQuantity: 10,
+      periodSupply: 10,
+      consumesDailySlots,
+      idempotencyKey: 'plan-1',
+      planId: 'plan-1',
+    });
+    const items = (transactWrite.mock.calls[0] as unknown as [{ TransactItems: Array<{ Update?: { ConditionExpression: string; ExpressionAttributeValues: Record<string, unknown> } }> }])[0].TransactItems;
+    const update = items.find((item) => item.Update)?.Update;
+    expect(update?.ConditionExpression).toContain(
+      '(attribute_not_exists(salesBlocked) OR salesBlocked = :salesNotBlocked)',
+    );
+    expect(update?.ExpressionAttributeValues[':salesNotBlocked']).toBe(false);
+  });
+
+  it('does not guard releases, which must succeed on a sales-blocked commitment', async () => {
+    const repo = new CapacityProposalsRepository();
+    const transactWrite = capture(repo);
+    await repo.releaseSoldCapacity({
+      vendorId: 'vendor_1',
+      commitmentId: 'cmt_1',
+      quantity: 1,
+      planId: 'plan-1',
+      consumesDailySlots: false,
+    });
+    expect(JSON.stringify(transactWrite.mock.calls[0])).not.toContain('salesBlocked');
   });
 });

@@ -1,4 +1,9 @@
-import { LambdaRequest, UnauthorizedError, ValidationError } from '@api-hub/utils';
+import {
+  PLATFORM_VENDOR_MANAGER_ROLES,
+  hasApplicationRole,
+  isPlatformAdminRole,
+} from '@api-hub/authentication-core';
+import { ForbiddenError, LambdaRequest, UnauthorizedError, ValidationError } from '@api-hub/utils';
 
 import { WorkingHoursItem } from '../types/records';
 
@@ -11,14 +16,13 @@ const ADMIN_ROLES = new Set([
   'admin_staff',
 ]);
 
-const VENDOR_ROLES = new Set([
-  'vendor',
+/** Legacy vendor-manager aliases accepted alongside PLATFORM_VENDOR_MANAGER_ROLES. Never customer. */
+const LEGACY_VENDOR_ROLES = new Set([
   'vendor_owner',
   'vendorowner',
   'provider',
   'partner',
   'owner',
-  'customer',  // removed from the list of roles in the booking service
 ]);
 
 function asStringArray(value: unknown): string[] {
@@ -43,11 +47,14 @@ export function getCallerRoles(request: LambdaRequest): string[] {
 }
 
 export function isAdminCaller(request: LambdaRequest): boolean {
-  return getCallerRoles(request).some((role) => ADMIN_ROLES.has(role));
+  const roles = getCallerRoles(request);
+  return isPlatformAdminRole(roles) || roles.some((role) => ADMIN_ROLES.has(role));
 }
 
 export function hasVendorRole(request: LambdaRequest): boolean {
-  return getCallerRoles(request).some((role) => VENDOR_ROLES.has(role));
+  const roles = getCallerRoles(request);
+  return hasApplicationRole(roles, [...PLATFORM_VENDOR_MANAGER_ROLES])
+    || roles.some((role) => LEGACY_VENDOR_ROLES.has(role));
 }
 
 function identityId(request: LambdaRequest): string | undefined {
@@ -73,21 +80,41 @@ export function getAuthenticatedUserId(request: LambdaRequest): string {
   throw new UnauthorizedError('Unauthorized');
 }
 
+/**
+ * Platform admins manage any schedule. Otherwise the caller needs a vendor role and,
+ * when the schedule exists, must be its owner. A missing schedule (first write or a
+ * vendor-wide holiday) needs only the vendor role.
+ */
 export function assertCanManageSchedule(
   request: LambdaRequest,
   schedule: Pick<WorkingHoursItem, 'ownerUserId'> | null,
 ): string {
-  void schedule;
-  return getAuthenticatedUserId(request);
+  const userId = getAuthenticatedUserId(request);
+  if (isAdminCaller(request)) {
+    return userId;
+  }
+  if (!hasVendorRole(request)) {
+    throw new ForbiddenError('Vendor access is required');
+  }
+  if (schedule && schedule.ownerUserId !== userId) {
+    throw new ForbiddenError('Not authorized to access this vendor');
+  }
+  return userId;
 }
 
 export function isScheduleManager(
   request: LambdaRequest,
   schedule: Pick<WorkingHoursItem, 'ownerUserId'> | null,
 ): boolean {
-  void request;
-  void schedule;
-  return true;
+  if (isAdminCaller(request)) {
+    return true;
+  }
+  if (!schedule) {
+    return false;
+  }
+  const userId = request.context.authContext?.userId?.trim()
+    || request.context.userContext?.userId?.trim();
+  return Boolean(userId) && hasVendorRole(request) && schedule.ownerUserId === userId;
 }
 
 export function assertHoldOwnerOrManager(
@@ -95,9 +122,11 @@ export function assertHoldOwnerOrManager(
   hold: { customerId: string },
   schedule: Pick<WorkingHoursItem, 'ownerUserId'> | null,
 ): void {
-  void request;
-  void hold;
-  void schedule;
+  const userId = getAuthenticatedUserId(request);
+  if (hold.customerId === userId || isScheduleManager(request, schedule)) {
+    return;
+  }
+  throw new ForbiddenError('Not authorized to access this hold');
 }
 
 export function requirePathId(value: string, name: string): string {

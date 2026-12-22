@@ -60,6 +60,9 @@ function evalClause(
   values: Values,
 ): boolean {
   const text = clause.trim();
+  if (splitTopLevel(text, ' OR ').length > 1 || splitTopLevel(text, ' AND ').length > 1) {
+    return conditionPasses(text, item, names, values);
+  }
   const exists = text.match(/^attribute_exists\(([A-Za-z0-9_]+)\)$/);
   if (exists) {
     return Boolean(item) && item?.[exists[1]] !== undefined;

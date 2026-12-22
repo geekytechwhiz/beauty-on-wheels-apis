@@ -40,6 +40,8 @@ export interface PlannedBlock {
   commitmentId: string;
   commitmentVersion: number;
   salesBlocked: boolean;
+  /** Another commitment also claims minutes of this crew on this date. */
+  supplyConflict: boolean;
   primaryOfferingId: string;
   supportedOfferingIds: string[];
 }
@@ -49,6 +51,8 @@ export interface DuplicateContribution {
   crewId: string;
   commitmentId: string;
   overlappingCommitmentId: string;
+  overlapStartTime: string;
+  overlapEndTime: string;
 }
 
 export interface DatePlan {
@@ -150,13 +154,17 @@ export function planDate(
       for (const segment of productiveSegments(schedule)) {
         const { remaining, overlapped } = subtractIntervals(segment, crewClaims);
         if (overlapped) {
-          const other = crewClaims.find((taken) => taken.start < segment.end && taken.end > segment.start);
-          duplicates.push({
-            date,
-            crewId: schedule.crewId,
-            commitmentId: contribution.commitmentId,
-            overlappingCommitmentId: other?.commitmentId ?? contribution.commitmentId,
-          });
+          for (const other of crewClaims) {
+            if (!(other.start < segment.end && other.end > segment.start)) continue;
+            duplicates.push({
+              date,
+              crewId: schedule.crewId,
+              commitmentId: contribution.commitmentId,
+              overlappingCommitmentId: other.commitmentId,
+              overlapStartTime: formatClockMinutes(Math.max(other.start, segment.start)),
+              overlapEndTime: formatClockMinutes(Math.min(other.end, segment.end)),
+            });
+          }
         }
         for (const part of remaining) {
           const productiveIntervalId = blockIdFor(formatClockMinutes(part.start), formatClockMinutes(part.end));
@@ -193,11 +201,19 @@ export function planDate(
           commitmentId: contribution.commitmentId,
           commitmentVersion: contribution.commitmentVersion,
           salesBlocked: supply.salesBlocked,
+          supplyConflict: false,
           primaryOfferingId: supply.primaryOfferingId,
           supportedOfferingIds: [...supply.supportedOfferingIds],
         });
       });
     }
+  }
+
+  // Earlier-effective supply still counts each minute once, but the whole crew-date
+  // stays unsellable until the overlap is resolved: neither commitment is trusted.
+  const conflictedCrews = new Set(duplicates.map((duplicate) => duplicate.crewId));
+  for (const block of blocks) {
+    if (conflictedCrews.has(block.crewId)) block.supplyConflict = true;
   }
 
   blocks.sort((left, right) =>

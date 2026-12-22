@@ -88,8 +88,7 @@ export function assertVendorAccess(
   if (isVendorOwner(vendor, authenticatedUserId) || isAdminCaller(request)) {
     return authenticatedUserId;
   }
-  // throw new ForbiddenError('Not authorized to access this vendor');
-  return authenticatedUserId;
+  throw new ForbiddenError('Not authorized to access this vendor');
 }
 
 export interface VendorMembershipGrant {
@@ -116,23 +115,22 @@ export function assertVendorAction(
 ): string {
   assertActiveVendorRoute(request);
   const userId = getAuthenticatedUserId(request);
-  return userId;
-  // if (isVendorOwner(vendor, userId) || isAdminCaller(request)) {
-  //   return userId;
-  // }
-  // const roles = resolveApplicationRoles(getCallerRoles(request));
-  // const isPartnerTeamMember =
-  //   roles.includes(APPLICATION_ROLE.BUDDY) ||
-  //   roles.includes(APPLICATION_ROLE.STAFF);
-  // if (
-  //   isPartnerTeamMember &&
-  //   membership?.vendorId === vendor.vendorId &&
-  //   membership.status === 'ACTIVE' &&
-  //   STAFF_ACTIONS.has(action)
-  // ) {
-  //   return userId;
-  // }
-  // throw new ForbiddenError('Not authorized to perform this vendor action');
+  if (isVendorOwner(vendor, userId) || isAdminCaller(request)) {
+    return userId;
+  }
+  const roles = resolveApplicationRoles(getCallerRoles(request));
+  const isPartnerTeamMember =
+    roles.includes(APPLICATION_ROLE.BUDDY) ||
+    roles.includes(APPLICATION_ROLE.STAFF);
+  if (
+    isPartnerTeamMember &&
+    membership?.vendorId === vendor.vendorId &&
+    membership.status === 'ACTIVE' &&
+    STAFF_ACTIONS.has(action)
+  ) {
+    return userId;
+  }
+  throw new ForbiddenError('Not authorized to perform this vendor action');
 }
 
 /**
@@ -183,14 +181,13 @@ export function assertCanCreateVendor(request: LambdaRequest): string {
   ) {
     return userId;
   }
-  return userId;
-  // throw new ForbiddenError('Vendor creation role is required');
+  throw new ForbiddenError('Vendor creation role is required');
 }
 
 export function assertAdminAccess(request: LambdaRequest): string {
   const userId = getAuthenticatedUserId(request);
-  // if (!isAdminCaller(request)) {
-  //   throw new ForbiddenError('Administrator access is required');
-  // }
+  if (!isAdminCaller(request)) {
+    throw new ForbiddenError('Administrator access is required');
+  }
   return userId;
 }

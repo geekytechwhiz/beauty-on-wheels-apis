@@ -21,10 +21,20 @@ export type TransactAction = Record<string, Record<string, unknown>>;
 
 const INTERNAL_ATTRIBUTES = ['PK', 'SK', 'GSI1PK', 'GSI1SK', 'entityType', 'schemaVersion'] as const;
 
-function strip<T>(item: Record<string, unknown> | null | undefined): T | null {
+/** Records whose domain model owns `schemaVersion` (it is part of their checksum) keep it on read. */
+export const DOMAIN_SCHEMA_VERSION = { keepSchemaVersion: true } as const;
+
+interface StripOptions {
+  keepSchemaVersion?: boolean;
+}
+
+function strip<T>(item: Record<string, unknown> | null | undefined, options: StripOptions = {}): T | null {
   if (!item) return null;
   const copy = { ...item };
-  for (const attribute of INTERNAL_ATTRIBUTES) delete copy[attribute];
+  for (const attribute of INTERNAL_ATTRIBUTES) {
+    if (attribute === 'schemaVersion' && options.keepSchemaVersion) continue;
+    delete copy[attribute];
+  }
   return copy as T;
 }
 
@@ -82,18 +92,19 @@ export class CapacityInventoryRepository extends BaseRepository {
     await this.transactWrite({ TransactItems: actions as never });
   }
 
-  private conditionalPut(item: Record<string, unknown>, expectedVersion: number | null): TransactAction {
+  protected conditionalPut(item: Record<string, unknown>, expectedVersion: number | null): TransactAction {
     return { Put: { TableName: this.getTableName(), Item: item, ...versionCondition(expectedVersion) } };
   }
 
-  private async getItem<T>(key: Key, consistent = true): Promise<T | null> {
-    return strip<T>(await this.get<Record<string, unknown>>(this.getTableName(), key, { consistent }));
+  protected async getItem<T>(key: Key, consistent = true, options: StripOptions = {}): Promise<T | null> {
+    return strip<T>(await this.get<Record<string, unknown>>(this.getTableName(), key, { consistent }), options);
   }
 
-  private async page<T>(
+  protected async page<T>(
     params: Record<string, unknown>,
     limit: number,
     cursor?: string,
+    options: StripOptions = {},
   ): Promise<Page<T>> {
     const result = await this.queryPage<Record<string, unknown>>({
       TableName: this.getTableName(),
@@ -102,13 +113,13 @@ export class CapacityInventoryRepository extends BaseRepository {
       ...params,
     } as never);
     return {
-      items: result.items.map((item) => strip<T>(item) as T),
+      items: result.items.map((item) => strip<T>(item, options) as T),
       nextCursor: encodeCursor(result.lastEvaluatedKey),
     };
   }
 
   /** Bounded paging over one partition (`maxItems` guards against unbounded reads). */
-  private async collect<T>(params: Record<string, unknown>, maxItems: number): Promise<T[]> {
+  protected async collect<T>(params: Record<string, unknown>, maxItems: number): Promise<T[]> {
     const items: T[] = [];
     let cursor: string | undefined;
     do {
@@ -562,7 +573,7 @@ export class CapacityInventoryRepository extends BaseRepository {
         SK: CapacityKeys.conflictSk(conflict.conflictId),
         entityType: CAPACITY_ENTITY.CONFLICT,
         schemaVersion: CAPACITY_SCHEMA_VERSION,
-        ...(conflict.status === CONFLICT_STATUS.OPEN
+        ...(conflict.status !== CONFLICT_STATUS.RESOLVED
           ? {
               GSI1PK: CapacityKeys.conflictGsiPk(),
               GSI1SK: CapacityKeys.conflictGsiSk(conflict.detectedAt, conflict.capacityPoolId, conflict.conflictId),

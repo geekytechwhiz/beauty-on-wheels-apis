@@ -77,6 +77,7 @@ async function assertExists(input: {
   unknownMessage: string;
   inactiveMessage: string;
   enabled: boolean;
+  requireActiveFlag?: boolean;
 }): Promise<void> {
   let response: Response;
   try {
@@ -102,6 +103,9 @@ async function assertExists(input: {
   const active = await readActiveFlag(response);
   if (input.enabled && active === false) {
     throw new ValidationError(input.inactiveMessage);
+  }
+  if (input.requireActiveFlag && active === undefined) {
+    throw new CatalogUnavailableError();
   }
 }
 
@@ -137,18 +141,21 @@ export class HttpCatalogEntityLookup implements CatalogEntityLookup {
     if (packages.length === 0) {
       return;
     }
-    // const base = catalogBaseUrl();
-    // await Promise.all(
-    //   packages.map((pkg) =>
-    //     assertExists({
-    //       url: `${base}/offerings/${encodeURIComponent(pkg.packageId)}`,
-    //       authorizationHeader,
-    //       enabled: pkg.enabled,
-    //       unknownMessage: `Unknown catalog package: ${pkg.packageId}`,
-    //       inactiveMessage: `Catalog package is not active: ${pkg.packageId}`,
-    //     }),
-    //   ),
-    // );
+    const base = catalogBaseUrl();
+    // GET /packages/{id} requires communityId and an effective sales control, which
+    // capacity proposals precede; the admin read resolves any package by id.
+    await Promise.all(
+      packages.map((pkg) =>
+        assertExists({
+          url: `${base}/admin/packages/${encodeURIComponent(pkg.packageId)}`,
+          authorizationHeader,
+          enabled: pkg.enabled,
+          unknownMessage: `Unknown catalog package: ${pkg.packageId}`,
+          inactiveMessage: `Catalog package is not published: ${pkg.packageId}`,
+          requireActiveFlag: true,
+        }),
+      ),
+    );
   }
 }
 

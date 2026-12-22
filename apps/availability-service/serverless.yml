@@ -36,6 +36,16 @@ provider:
     VENDOR_CAPACITY_SUPPLY_FUNCTION: ${self:custom.capacityInventory.vendorSupplyFunction}
     VENDOR_CAPACITY_SUPPLY_TIMEOUT_MS: "5000"
     VENDOR_CAPACITY_SUPPLY_MAX_ATTEMPTS: "3"
+    CAPACITY_DEPLOYMENT_STAGE: ${self:provider.stage}
+    CAPACITY_RESERVATION_MODE: ${self:custom.capacityInventory.reservationMode}
+    CAPACITY_RESERVATION_HOLD_SECONDS: "900"
+    CAPACITY_RESERVATION_LEASE_SECONDS: "60"
+    CAPACITY_RESERVATION_WORKFLOW_DEADLINE_SECONDS: "600"
+    CAPACITY_RESERVATION_CHUNK_MAX_WRITES: "90"
+    CAPACITY_SUPPLY_FENCE_SECONDS: "300"
+    CATALOG_ALLOCATION_REQUIREMENTS_FUNCTION: ${self:custom.capacityInventory.catalogRequirementsFunction}
+    CATALOG_ALLOCATION_REQUIREMENTS_TIMEOUT_MS: "5000"
+    CATALOG_ALLOCATION_REQUIREMENTS_MAX_ATTEMPTS: "3"
     EVENT_BUS_NAME:
       Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
   iam:
@@ -62,7 +72,8 @@ provider:
             - logs:CreateLogStream
             - logs:PutLogEvents
           Resource:
-            - arn:aws:logs:${aws:region}:${aws:accountId}:*
+            - arn:aws:logs:${aws:region}:${aws:accountId}:log-group:/aws/lambda/aps1dev-availability-api-${self:provider.stage}-*
+            - arn:aws:logs:${aws:region}:${aws:accountId}:log-group:/aws/lambda/aps1dev-availability-api-${self:provider.stage}-*:*
         - Effect: Allow
           Action:
             - sqs:SendMessage
@@ -74,6 +85,7 @@ provider:
             - lambda:InvokeFunction
           Resource:
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorSupplyFunction}
+            - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.catalogRequirementsFunction}
         - Effect: Allow
           Action:
             - events:PutEvents
@@ -98,6 +110,10 @@ custom:
   capacityInventory:
     mode: ${param:capacityInventoryMode, 'shadow'}
     vendorSupplyFunction: aps1dev-carish-vendor-${self:provider.stage}-getCapacityCommitmentSupply
+    # Phase 3 reservation engine: `disabled` unless explicitly set to `nonProduction`,
+    # which the runtime refuses on any production stage. There is no live mode yet.
+    reservationMode: ${param:capacityReservationMode, 'disabled'}
+    catalogRequirementsFunction: aps1dev-catalog-service-${self:provider.stage}-getPackageAllocationRequirements
   esbuild:
     bundle: true
     minify: false
@@ -1079,6 +1095,99 @@ functions:
     handler: src/capacity-inventory/handlers/capacity-internal.getCapacityInventoryConflicts
     description: "Internal IAM invoke. Open capacity conflicts by pool or platform-wide. No HTTP route."
 
+  # Phase 3 sold-capacity engine. IAM invoke only (no HTTP routes); reservation writes
+  # require CAPACITY_RESERVATION_MODE=nonProduction and never touch live checkout.
+  prepareCapacityAllocation:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.prepareCapacityAllocation
+    description: "Internal IAM invoke. Plans a recurring allocation manifest from Catalog durations. Reserves nothing."
+    timeout: 30
+    memorySize: 1024
+
+  getCapacityAllocationManifest:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.getCapacityAllocationManifest
+    description: "Internal IAM invoke. Reads an immutable allocation manifest."
+    timeout: 15
+
+  holdPlanCapacity:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.holdPlanCapacity
+    description: "Internal IAM invoke. Transactionally holds a manifest's crew minutes (chunked, leased, idempotent)."
+    timeout: 60
+    memorySize: 1024
+
+  confirmPlanCapacity:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.confirmPlanCapacity
+    description: "Internal IAM invoke. Converts held minutes to sold and renewal-reserved minutes."
+    timeout: 60
+    memorySize: 1024
+
+  releasePlanCapacity:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.releasePlanCapacity
+    description: "Internal IAM invoke. Releases a held reservation."
+    timeout: 60
+    memorySize: 1024
+
+  getPlanCapacityReservation:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.getPlanCapacityReservation
+    description: "Internal IAM invoke. Reads a reservation by id or payment attempt."
+
+  listPlanCapacityReservations:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.listPlanCapacityReservations
+    description: "Internal IAM invoke. Lists a plan's reservations."
+
+  getReservationAllocations:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.getReservationAllocations
+    description: "Internal IAM invoke. Lists a reservation's bucket ownership records."
+    timeout: 15
+
+  acquireCapacitySupplyFence:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.acquireCapacitySupplyFence
+    description: "Internal IAM invoke. Fences a pool against new holds while a supply change is assessed."
+    timeout: 30
+    memorySize: 1024
+
+  releaseCapacitySupplyFence:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.releaseCapacitySupplyFence
+    description: "Internal IAM invoke. Releases a supply-change fence (applied or aborted)."
+
+  migrateReservationAllocation:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.migrateReservationAllocation
+    description: "Internal IAM invoke. Moves one allocation off withdrawn supply onto replacement supply."
+    timeout: 30
+
+  auditCapacityReservations:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.auditCapacityReservations
+    description: "Internal IAM invoke. Read-only bucket vs ownership balance audit; records drift conflicts."
+    timeout: 60
+    memorySize: 1024
+
+  updateCapacityConflict:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.updateCapacityConflict
+    description: "Internal IAM invoke. Acknowledges or resolves a capacity conflict with an actor id."
+
+  expireCapacityHolds:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.expireCapacityHolds
+    description: "Releases expired holds. Checkout holds are released only with a verified payment disposition. No TTL."
+    timeout: 120
+    reservedConcurrency: 1
+    environment:
+      CAPACITY_WORKER_BATCH_SIZE: "25"
+    events:
+      - schedule:
+          rate: rate(1 minute)
+          enabled: true
+
+  recoverCapacityReservations:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.recoverCapacityReservations
+    description: "Resumes or compensates reservation workflows with expired leases and closes stale supply fences."
+    timeout: 120
+    reservedConcurrency: 1
+    environment:
+      CAPACITY_WORKER_BATCH_SIZE: "25"
+    events:
+      - schedule:
+          rate: rate(1 minute)
+          enabled: true
+
   getworkinghours:
     handler: src/handlers/availability.handleGetworkinghours
     events:
@@ -1403,6 +1512,40 @@ resources:
             Value: !Ref RunCapacityGenerationWorkerLambdaFunction
         Statistic: Sum
         Period: 600
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityHoldExpiryWorkerErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-hold-expiry-errors
+        AlarmDescription: The capacity hold expiry worker is failing; expired holds keep capacity unsellable.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref ExpireCapacityHoldsLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    CapacityReservationRecoveryErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-availability-capacity-reservation-recovery-errors
+        AlarmDescription: Interrupted reservation workflows or supply fences are not being recovered.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref RecoverCapacityReservationsLambdaFunction
+        Statistic: Sum
+        Period: 300
         EvaluationPeriods: 2
         Threshold: 0
         ComparisonOperator: GreaterThanThreshold

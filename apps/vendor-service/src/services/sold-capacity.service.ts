@@ -107,6 +107,7 @@ interface PeriodCommitmentRejection {
   commitmentId: string;
   reason:
     | 'status_not_capacity_holding'
+    | 'sales_blocked'
     | 'daily_window_no_overlap'
     | 'preferred_days_not_covered'
     | 'insufficient_period_capacity';
@@ -288,7 +289,7 @@ export class SoldCapacityService {
       );
     }
 
-    const commitment = await this.selectCommitmentForVisit({
+    const { commitment, salesBlockedIds } = await this.selectCommitmentForVisit({
       vendorId,
       communityId,
       offeringId,
@@ -303,6 +304,13 @@ export class SoldCapacityService {
           + ` (demand=${demandQuantity}, date=${date}, vendor=${vendorId}, community=${communityId}, offering=${offeringId})`,
         409,
         'CAPACITY_UNAVAILABLE',
+        salesBlockedIds.length > 0
+          ? salesBlockedIds.map((commitmentId) => ({
+            code: 'sales_blocked',
+            field: commitmentId,
+            message: 'sales are blocked after an approved capacity reduction',
+          }))
+          : undefined,
       );
     }
 
@@ -580,6 +588,25 @@ export class SoldCapacityService {
         continue;
       }
 
+      if (item.salesBlocked === true) {
+        this.logger.info({
+          event: 'period_capacity_commitment_rejected',
+          commitmentId: item.commitmentId,
+          reason: 'sales_blocked',
+        });
+        if (
+          item.communityId === input.communityId
+          && packageScopeOfferingId(item.scope) === input.offeringId
+        ) {
+          rejections.push({
+            commitmentId: item.commitmentId,
+            reason: 'sales_blocked',
+            message: 'sales are blocked after an approved capacity reduction',
+          });
+        }
+        continue;
+      }
+
       const communityMatches = item.communityId === input.communityId;
       this.logger.info({
         event: 'period_capacity_community_evaluated',
@@ -731,12 +758,17 @@ export class SoldCapacityService {
     startTime: string;
     endTime: string;
     demandQuantity: number;
-  }): Promise<CapacityCommitmentDdbItem | null> {
+  }): Promise<{ commitment: CapacityCommitmentDdbItem | null; salesBlockedIds: string[] }> {
     const commitments = await this.repository.listCommitments(input.vendorId);
+    const salesBlockedIds: string[] = [];
     for (const item of commitments) {
       if (!CAPACITY_HOLDING_STATUSES.includes(item.status)) continue;
       if (item.communityId !== input.communityId) continue;
       if (packageScopeOfferingId(item.scope) !== input.offeringId) continue;
+      if (item.salesBlocked === true) {
+        salesBlockedIds.push(item.commitmentId);
+        continue;
+      }
       if (!windowServesDate(item.window, input.date)) continue;
       if (!visitFitsDailyWindow(item.window.dailyWindow, input.startTime, input.endTime)) continue;
       if (item.quantity < input.demandQuantity) continue;
@@ -747,10 +779,10 @@ export class SoldCapacityService {
       );
       const reserved = day?.reservedSoldQuantity ?? 0;
       if (item.quantity - reserved >= input.demandQuantity) {
-        return item;
+        return { commitment: item, salesBlockedIds };
       }
     }
-    return null;
+    return { commitment: null, salesBlockedIds };
   }
 }
 

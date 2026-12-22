@@ -59,14 +59,14 @@ export interface LambdaInvoker {
   invoke(functionName: string, payload: unknown, timeoutMs: number): Promise<{ functionError?: string; payload: string }>;
 }
 
-class SdkLambdaInvoker implements LambdaInvoker {
+export class SdkLambdaInvoker implements LambdaInvoker {
   constructor(private readonly client = new LambdaClient({ maxAttempts: 1 })) {}
 
   async invoke(functionName: string, payload: unknown, timeoutMs: number) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      // Lambda invoke of Vendor's internal API, not a DynamoDB call.
+      // Lambda invoke of another service's internal API, not a DynamoDB call.
       // eslint-disable-next-line mvrx/no-direct-dynamodb
       const output = await this.client.send(
         new InvokeCommand({

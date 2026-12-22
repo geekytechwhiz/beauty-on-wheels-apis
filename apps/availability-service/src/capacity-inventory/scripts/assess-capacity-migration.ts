@@ -18,11 +18,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { z } from 'zod';
 
 import { loadCapacityInventoryConfig } from '../config';
-import { isCivilDateString } from '../domain/calendar';
+import { addDays, isCivilDateString } from '../domain/calendar';
 import { parseBlockBoundaries } from '../domain/capacity-plan';
 import { CONFLICT_STATUS } from '../domain/constants';
 import { inventoryHorizon } from '../domain/horizon';
-import { buildCapacityMigrationAssessment, type GeneratedPoolState } from '../domain/migration-assessment';
+import {
+  buildCapacityMigrationAssessment,
+  type GeneratedPoolState,
+  type ReservationWorkflowHealth,
+} from '../domain/migration-assessment';
 
 const SupplyFileSchema = z.union([
   z.array(VendorCommitmentSupplySchema),
@@ -53,10 +57,31 @@ function parseArgs(argv: string[]) {
   };
 }
 
-async function readGeneratedState(table: string, poolIds: string[]): Promise<Map<string, GeneratedPoolState>> {
+/** Splits a horizon into windows the audit accepts (it bounds ranges by maxQueryDays). */
+export function auditWindows(from: string, to: string, maxDays: number): Array<{ fromDate: string; toDate: string }> {
+  const windows: Array<{ fromDate: string; toDate: string }> = [];
+  let start = from;
+  while (start <= to) {
+    const end = addDays(start, maxDays - 1);
+    const toDate = end < to ? end : to;
+    windows.push({ fromDate: start, toDate });
+    start = addDays(toDate, 1);
+  }
+  return windows;
+}
+
+async function readGeneratedState(
+  table: string,
+  poolIds: string[],
+  horizon: { from: string; to: string },
+  now: Date,
+): Promise<{ states: Map<string, GeneratedPoolState>; reservationWorkflows: ReservationWorkflowHealth }> {
   process.env.DYNAMODB_TABLE_NAME = table;
-  const { CapacityInventoryRepository } = await import('../repositories/capacity-inventory.repository');
-  const repository = new CapacityInventoryRepository();
+  const { CapacityReservationRepository } = await import('../repositories/capacity-reservation.repository');
+  const { ReservationAuditService } = await import('../services/reservation-audit.service');
+  const repository = new CapacityReservationRepository();
+  const config = loadCapacityInventoryConfig({ ...process.env, CAPACITY_INVENTORY_MODE: 'shadow' });
+  const audit = new ReservationAuditService(repository, config, { now: () => now });
   const states = new Map<string, GeneratedPoolState>();
   for (const capacityPoolId of poolIds) {
     const pool = await repository.getPool(capacityPoolId);
@@ -67,9 +92,33 @@ async function readGeneratedState(table: string, poolIds: string[]): Promise<Map
       openConflictCount += page.items.filter((conflict) => conflict.status === CONFLICT_STATUS.OPEN).length;
       cursor = page.nextCursor;
     } while (cursor);
-    states.set(capacityPoolId, { pool, openConflictCount });
+    const reservationAudit = { bucketsChecked: 0, driftBuckets: 0 };
+    if (pool) {
+      for (const window of auditWindows(horizon.from, horizon.to, config.maxQueryDays)) {
+        const result = await audit.auditPool({ capacityPoolId, ...window }, { recordConflicts: false });
+        reservationAudit.bucketsChecked += result.bucketsChecked;
+        reservationAudit.driftBuckets += result.drift.length;
+      }
+    }
+    states.set(capacityPoolId, { pool, openConflictCount, reservationAudit });
   }
-  return states;
+  const nowIso = now.toISOString();
+  const countAll = async (load: (cursor?: string) => Promise<{ items: unknown[]; nextCursor?: string }>) => {
+    let total = 0;
+    let cursor: string | undefined;
+    do {
+      const page = await load(cursor);
+      total += page.items.length;
+      cursor = page.nextCursor;
+    } while (cursor);
+    return total;
+  };
+  const reservationWorkflows: ReservationWorkflowHealth = {
+    attentionRequired: await countAll((cursor) => repository.listAttentionReservations(100, cursor)),
+    overdueWorkflows: (await repository.listDueReservations('work', nowIso, 1_000)).length,
+    overdueExpiries: (await repository.listDueReservations('expiry', nowIso, 1_000)).length,
+  };
+  return { states, reservationWorkflows };
 }
 
 async function main() {
@@ -79,14 +128,16 @@ async function main() {
   const config = loadCapacityInventoryConfig({ ...process.env, CAPACITY_INVENTORY_MODE: 'shadow' });
   const now = new Date();
   const today = args.today ?? now.toISOString().slice(0, 10);
-  const generated = args.table
-    ? await readGeneratedState(args.table, [...new Set(supplies.map((supply) => supply.capacityPoolId))])
+  const horizon = inventoryHorizon(today, config);
+  const tableState = args.table
+    ? await readGeneratedState(args.table, [...new Set(supplies.map((supply) => supply.capacityPoolId))], horizon, now)
     : undefined;
   const report = buildCapacityMigrationAssessment({
     supplies,
-    horizon: inventoryHorizon(today, config),
+    horizon,
     blockBoundaries: parseBlockBoundaries(config.blockBoundaries.join(',')),
-    generated,
+    generated: tableState?.states,
+    reservationWorkflows: tableState?.reservationWorkflows,
     now,
   });
   writeFileSync(args.out, JSON.stringify(report, null, 2));

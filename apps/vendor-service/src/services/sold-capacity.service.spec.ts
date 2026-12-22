@@ -448,6 +448,106 @@ describe('SoldCapacityService', () => {
     });
   });
 
+  describe('salesBlocked commitments', () => {
+    const planInput = {
+      vendorId: 'vendor-1',
+      communityId: 'com-1',
+      offeringId: 'pkg_car_wash',
+      demandQuantity: 1,
+      planId: 'plan_blocked',
+    };
+
+    it('rejects a new hold with a sales_blocked reason', async () => {
+      repository.listCommitments.mockResolvedValue([
+        commitment({ commitmentId: 'cmt_blocked', salesBlocked: true, quantity: 100 }),
+      ]);
+      await expect(
+        service.holdPlanCapacity({ ...planInput, expiresAt: '2026-11-01T01:00:00.000Z' }),
+      ).rejects.toMatchObject({
+        code: 'CAPACITY_UNAVAILABLE',
+        details: [expect.objectContaining({ code: 'sales_blocked', field: 'cmt_blocked' })],
+      });
+      expect(repository.reserveSoldCapacity).not.toHaveBeenCalled();
+    });
+
+    it('selects an open commitment when another matching one is sales-blocked', async () => {
+      const open = commitment({ commitmentId: 'cmt_open' });
+      repository.listCommitments.mockResolvedValue([
+        commitment({ commitmentId: 'cmt_blocked', salesBlocked: true }),
+        open,
+      ]);
+      repository.getCommitment.mockResolvedValue(open);
+      await expect(
+        service.holdPlanCapacity({ ...planInput, expiresAt: '2026-11-01T01:00:00.000Z' }),
+      ).resolves.toMatchObject({ commitmentId: 'cmt_open', kind: 'hold' });
+    });
+
+    it('rejects a sold reacquire when the original hold is gone', async () => {
+      repository.listCommitments.mockResolvedValue([
+        commitment({ commitmentId: 'cmt_blocked', salesBlocked: true }),
+      ]);
+      await expect(service.confirmPlanCapacity(planInput)).rejects.toMatchObject({
+        code: 'CAPACITY_UNAVAILABLE',
+      });
+      expect(repository.reserveSoldCapacity).not.toHaveBeenCalled();
+    });
+
+    it('still confirms an unexpired hold placed before the block', async () => {
+      const blocked = commitment({ commitmentId: 'cmt_blocked', salesBlocked: true, claimedPeriodQuantity: 1 });
+      repository.getSoldCapacityReservation.mockResolvedValue({
+        PK: 'PLAN_SOLD_CAPACITY#plan_blocked',
+        SK: 'RESERVE',
+        planId: 'plan_blocked',
+        vendorId: 'vendor-1',
+        commitmentId: 'cmt_blocked',
+        quantity: 1,
+        idempotencyKey: 'plan_blocked',
+        kind: 'hold',
+        expiresAt: '2999-01-01T00:00:00.000Z',
+        consumesDailySlots: false,
+        createdAt: '2026-11-01T00:00:00.000Z',
+        entityType: 'PlanSoldCapacityReservation',
+      });
+      repository.confirmCapacityHold.mockResolvedValue(undefined);
+      repository.getCommitment.mockResolvedValue(blocked);
+
+      await expect(service.confirmPlanCapacity(planInput)).resolves.toMatchObject({
+        commitmentId: 'cmt_blocked',
+        kind: 'sold',
+      });
+      expect(repository.confirmCapacityHold).toHaveBeenCalledWith({
+        planId: 'plan_blocked',
+        expectedCommitmentId: 'cmt_blocked',
+        expectedQuantity: 1,
+      });
+      expect(repository.reserveSoldCapacity).not.toHaveBeenCalled();
+      expect(repository.releaseSoldCapacity).not.toHaveBeenCalled();
+    });
+
+    it('rejects a new visit reservation on a sales-blocked commitment', async () => {
+      repository.listCommitments.mockResolvedValue([
+        commitment({ commitmentId: 'cmt_blocked', salesBlocked: true, quantity: 4 }),
+      ]);
+      await expect(
+        service.reserveVisitCapacity({
+          vendorId: 'vendor-1',
+          communityId: 'com-1',
+          offeringId: 'pkg_car_wash',
+          planId: 'plan_1',
+          visitId: 'visit_blocked',
+          date: '2026-11-01',
+          startTime: '09:00',
+          endTime: '09:30',
+          demandQuantity: 1,
+        }),
+      ).rejects.toMatchObject({
+        code: 'CAPACITY_UNAVAILABLE',
+        details: [expect.objectContaining({ code: 'sales_blocked', field: 'cmt_blocked' })],
+      });
+      expect(repository.reserveVisitSoldCapacity).not.toHaveBeenCalled();
+    });
+  });
+
   describe('visit day ledger (schedule / reschedule / cancel)', () => {
     it('reserves visit demand against the matching service day', async () => {
       const match = commitment({ commitmentId: 'cmt_day', quantity: 4 });

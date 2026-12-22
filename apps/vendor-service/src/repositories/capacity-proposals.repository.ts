@@ -37,6 +37,10 @@ import {
   VendorKeyBuilder,
 } from '../utils/constants/vendor-key-builder';
 
+/** New claims only; confirming an existing hold and releases must ignore salesBlocked. */
+const SALES_NOT_BLOCKED_CONDITION =
+  '(attribute_not_exists(salesBlocked) OR salesBlocked = :salesNotBlocked)';
+
 interface LookupItem {
   PK: string;
   SK: string;
@@ -814,6 +818,7 @@ export class CapacityProposalsRepository extends BaseRepository {
           commitmentQuantity,
           updatedAt: now,
         }),
+        this.commitmentSalesOpenCheck(vendorId, commitmentId),
       ] as never,
     });
   }
@@ -882,6 +887,7 @@ export class CapacityProposalsRepository extends BaseRepository {
     // Treat a missing claimedPeriodQuantity as 0 via attribute_not_exists + :zero <= :maxClaimed.
     const conditionExpression = isIncrement
       ? `#status IN (${statusPlaceholders})`
+        + ` AND ${SALES_NOT_BLOCKED_CONDITION}`
         + ' AND :zero <= :maxClaimed'
         + ' AND (attribute_not_exists(claimedPeriodQuantity) OR claimedPeriodQuantity <= :maxClaimed)'
       : `#status IN (${statusPlaceholders})`
@@ -890,6 +896,7 @@ export class CapacityProposalsRepository extends BaseRepository {
       ? {
         ':maxClaimed': (input.periodSupply as number) - absDelta,
         ':zero': 0,
+        ':salesNotBlocked': false,
       }
       : { ':qty': absDelta, ':zero': 0 };
     return {
@@ -997,6 +1004,7 @@ export class CapacityProposalsRepository extends BaseRepository {
      */
     const conditionExpression = isIncrement
       ? `#status IN (${statusPlaceholders})`
+        + ` AND ${SALES_NOT_BLOCKED_CONDITION}`
         + ' AND #quantity = :commitmentQuantity'
         + ' AND reservedSoldQuantity <= :maxReserved'
       : `#status IN (${statusPlaceholders}) AND reservedSoldQuantity >= :qty`;
@@ -1004,6 +1012,7 @@ export class CapacityProposalsRepository extends BaseRepository {
       ? {
         ':commitmentQuantity': input.commitmentQuantity as number,
         ':maxReserved': (input.commitmentQuantity as number) - absDelta,
+        ':salesNotBlocked': false,
       }
       : { ':qty': absDelta };
     return {
@@ -1058,6 +1067,21 @@ export class CapacityProposalsRepository extends BaseRepository {
       ConditionExpression: 'attribute_exists(PK) AND #version = :expectedVersion',
       ExpressionAttributeNames: { '#version': 'version' },
       ExpressionAttributeValues: { ':expectedVersion': expectedVersion },
+    };
+  }
+
+  /** Fails the transaction if the commitment was sales-blocked after it was selected. */
+  private commitmentSalesOpenCheck(vendorId: string, commitmentId: string): Record<string, unknown> {
+    return {
+      ConditionCheck: {
+        TableName: this.getTableName(),
+        Key: {
+          PK: VendorKeyBuilder.vendorPk(vendorId),
+          SK: VendorKeyBuilder.capacityCommitmentSk(commitmentId),
+        },
+        ConditionExpression: `attribute_exists(PK) AND ${SALES_NOT_BLOCKED_CONDITION}`,
+        ExpressionAttributeValues: { ':salesNotBlocked': false },
+      },
     };
   }
 

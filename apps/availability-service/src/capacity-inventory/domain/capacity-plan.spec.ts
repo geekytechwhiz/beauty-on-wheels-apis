@@ -131,13 +131,29 @@ describe('capacity plan', () => {
     const total = plan.blocks.reduce((sum, block) => sum + block.productiveMinutes, 0);
     // first: 09-13, 14-17; second (12-19) adds only the unclaimed 13-14 and 17-19
     expect(total).toBe(420 + 60 + 120);
+    // Phase 3: every overlapping claim is reported with its interval.
     expect(plan.duplicates).toEqual([
-      expect.objectContaining({ commitmentId: 'commitment-b', overlappingCommitmentId: 'commitment-a', crewId: 'crew-a' }),
+      expect.objectContaining({ commitmentId: 'commitment-b', overlappingCommitmentId: 'commitment-a', crewId: 'crew-a', overlapStartTime: '12:00', overlapEndTime: '13:00' }),
+      expect.objectContaining({ commitmentId: 'commitment-b', overlappingCommitmentId: 'commitment-a', crewId: 'crew-a', overlapStartTime: '14:00', overlapEndTime: '17:00' }),
     ]);
     const sorted = [...plan.blocks].sort((left, right) => (left.localStartTime < right.localStartTime ? -1 : 1));
     for (let index = 1; index < sorted.length; index += 1) {
       expect(sorted[index].localStartTime >= sorted[index - 1].localEndTime).toBe(true);
     }
+  });
+
+  it('P3-T14 blocks every block of a crew-date with duplicate supply until the overlap is resolved', () => {
+    const first = contribution({ commitmentId: 'commitment-a', effectiveFrom: '2027-01-01' });
+    const second = contribution({
+      commitmentId: 'commitment-b',
+      effectiveFrom: '2027-01-02',
+      workingIntervals: [{ startTime: '12:00', endTime: '19:00' }],
+      breakIntervals: [],
+    });
+    const plan = planDate([second, first], MONDAY, []);
+    expect(plan.blocks.length).toBeGreaterThan(0);
+    expect(plan.blocks.every((block) => block.crewId !== 'crew-a' || block.supplyConflict)).toBe(true);
+    expect(planDate([first], MONDAY, []).blocks.every((block) => !block.supplyConflict)).toBe(true);
   });
 
   it('P2-T15 excludes cancelled contributions and dates outside the effective range', () => {

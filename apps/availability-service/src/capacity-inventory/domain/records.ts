@@ -32,6 +32,12 @@ export interface CapacityPool {
   lastPublishedAt?: string;
   /** UTC instant of the pool's next local midnight, when the horizon should roll forward. */
   nextHorizonCheckAt?: string;
+  /**
+   * Active supply-change fence. While set and unexpired, new holds on this pool are
+   * refused (checked inside every hold transaction); confirm/release are unaffected.
+   */
+  supplyFenceId?: string;
+  supplyFenceExpiresAt?: string;
   version: number;
   createdAt: string;
   updatedAt: string;

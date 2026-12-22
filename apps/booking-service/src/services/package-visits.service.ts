@@ -273,10 +273,10 @@ export class PackageVisitsService {
     const visitId = pathParam(request, 'visitId');
     const idempotencyKey = requireIdempotency(request);
     const plan = await this.requirePlanAccess(planId, actor);
-    // if (actor.kind === 'customer' && actor.customerId !== plan.customerId) {
-    //   throw new ForbiddenError('Not authorized to reschedule this visit');
-    // }
-    // if (actor.kind === 'vendor') assertVendorStaffForPlan(actor, plan);
+    if (actor.kind === 'customer' && actor.customerId !== plan.customerId) {
+      throw new ForbiddenError('Not authorized to reschedule this visit');
+    }
+    if (actor.kind === 'vendor') assertVendorStaffForPlan(actor, plan);
     this.assertPlanPaid(plan);
 
     const body = (request.body ?? {}) as Record<string, unknown>;

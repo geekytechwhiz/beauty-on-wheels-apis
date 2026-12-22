@@ -451,7 +451,12 @@ export class CapacityGenerationService {
               date: duplicate.date,
               crewId: duplicate.crewId,
               commitmentId: duplicate.commitmentId,
-              details: { overlappingCommitmentId: duplicate.overlappingCommitmentId },
+              details: {
+                overlappingCommitmentId: duplicate.overlappingCommitmentId,
+                overlapStartTime: duplicate.overlapStartTime,
+                overlapEndTime: duplicate.overlapEndTime,
+                salesBlocked: true,
+              },
             },
             now,
           );

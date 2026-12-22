@@ -123,6 +123,99 @@ export const CapacityKeys = {
   pendingCommitmentGsiSk(updatedAt: string, commitmentId: string): string {
     return `${updatedAt}#${commitmentId}`;
   },
+
+  // ---------------------------------------------------------------------------
+  // Phase 3 reservation engine
+  // ---------------------------------------------------------------------------
+
+  manifestPk(manifestId: string): string {
+    return `CAPACITY_MANIFEST#${manifestId}`;
+  },
+  manifestMetaSk(): string {
+    return 'META';
+  },
+  manifestLineSk(ordinal: number): string {
+    return `LINE#${pad(ordinal, 5)}`;
+  },
+  manifestLinePrefix(): string {
+    return 'LINE#';
+  },
+
+  reservationPk(reservationId: string): string {
+    return `CAPACITY_RESERVATION#${reservationId}`;
+  },
+  reservationMetaSk(): string {
+    return 'META';
+  },
+  allocationSk(ordinal: number, part: number): string {
+    return `ALLOC#${pad(ordinal, 5)}#${pad(part, 2)}`;
+  },
+  allocationPrefix(): string {
+    return 'ALLOC#';
+  },
+  reservationChunkSk(operation: string, operationId: string, chunkIndex: number): string {
+    return `CHUNK#${operation}#${operationId}#${pad(chunkIndex, 4)}`;
+  },
+  reservationChunkPrefix(operation: string, operationId: string): string {
+    return `CHUNK#${operation}#${operationId}#`;
+  },
+  migrationSk(migrationId: string): string {
+    return `MIGRATION#${migrationId}`;
+  },
+
+  planPk(planId: string): string {
+    return `CAPACITY_PLAN#${planId}`;
+  },
+  planReservationSk(createdAt: string, reservationId: string): string {
+    return `RESERVATION#${createdAt}#${reservationId}`;
+  },
+  planReservationPrefix(): string {
+    return 'RESERVATION#';
+  },
+  paymentAttemptPk(paymentAttemptId: string): string {
+    return `CAPACITY_PAYMENT_ATTEMPT#${paymentAttemptId}`;
+  },
+  paymentAttemptSk(): string {
+    return 'RESERVATION';
+  },
+  idempotencyPk(scope: string, keyHash: string): string {
+    return `CAPACITY_IDEMPOTENCY#${scope}#${keyHash}`;
+  },
+  idempotencySk(): string {
+    return 'META';
+  },
+  supplyFenceSk(fenceId: string): string {
+    return `SUPPLY_FENCE#${fenceId}`;
+  },
+
+  /** GSI1: active ownership per pool-date, so a crew/date impact never scans reservations. */
+  ownerGsiPk(capacityPoolId: string, date: string): string {
+    return `CAPACITY_OWNER#${capacityPoolId}#${date}`;
+  },
+  ownerGsiSk(crewId: string, blockId: string, reservationId: string, ordinal: number, part: number): string {
+    return `${crewId}#${blockId}#${reservationId}#${pad(ordinal, 5)}#${pad(part, 2)}`;
+  },
+  ownerGsiBucketPrefix(crewId: string, blockId: string): string {
+    return `${crewId}#${blockId}#`;
+  },
+  reservationExpiryGsiPk(): string {
+    return 'CAPACITY_RESERVATION_EXPIRY';
+  },
+  reservationWorkGsiPk(): string {
+    return 'CAPACITY_RESERVATION_WORK';
+  },
+  reservationAttentionGsiPk(): string {
+    return 'CAPACITY_RESERVATION_ATTENTION';
+  },
+  reservationDueGsiSk(dueAt: string, reservationId: string): string {
+    return `${dueAt}#${reservationId}`;
+  },
+  supplyFenceGsiPk(): string {
+    return 'CAPACITY_SUPPLY_FENCE_ACTIVE';
+  },
+  supplyFenceGsiSk(expiresAt: string, capacityPoolId: string, fenceId: string): string {
+    return `${expiresAt}#${capacityPoolId}#${fenceId}`;
+  },
 };
 
 export function monthOf(date: string): string {

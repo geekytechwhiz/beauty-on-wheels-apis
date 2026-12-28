@@ -13,6 +13,7 @@ import type {
   CapacityPool,
   CapacityPoolContributor,
   CapacitySupplySnapshot,
+  CommercialUsage,
 } from '../domain/records';
 
 type Key = { PK: string; SK: string };
@@ -547,6 +548,22 @@ export class CapacityInventoryRepository extends BaseRepository {
       20_000,
     );
     return items;
+  }
+
+  /** Visits sold per date and commitment in one month partition. */
+  async listCommercialUsage(capacityPoolId: string, month: string, from: string, to: string): Promise<CommercialUsage[]> {
+    return this.collect<CommercialUsage>(
+      {
+        KeyConditionExpression: 'PK = :pk AND SK BETWEEN :from AND :to',
+        ExpressionAttributeValues: {
+          ':pk': CapacityKeys.bucketPk(capacityPoolId, month),
+          ':from': CapacityKeys.commercialUsageFrom(from),
+          ':to': CapacityKeys.commercialUsageTo(to),
+        },
+        ConsistentRead: true,
+      },
+      5_000,
+    );
   }
 
   async listOvercommittedBuckets(limit: number, cursor?: string): Promise<Page<CapacityBucket>> {

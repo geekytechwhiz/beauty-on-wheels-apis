@@ -21,6 +21,7 @@ import {
   visitFitsDailyWindow,
   windowServesDate,
 } from '../domain/capacity-commitment';
+import { isWorkforceCommitment } from '../domain/commitment-supply';
 import {
   CapacityProposalsRepository,
   getCapacityProposalsRepository,
@@ -550,7 +551,7 @@ export class SoldCapacityService {
 
     let commitments: CapacityCommitmentDdbItem[];
     try {
-      commitments = await this.repository.listCommitments(input.vendorId);
+      commitments = countedPerVisit(await this.repository.listCommitments(input.vendorId));
     } catch (error) {
       this.logger.error({
         event: 'period_capacity_commitments_load_failed',
@@ -782,7 +783,7 @@ export class SoldCapacityService {
     demandQuantity: number;
     fulfilmentCommitmentId?: string;
   }): Promise<{ commitment: CapacityCommitmentDdbItem | null; salesBlockedIds: string[] }> {
-    const listed = await this.repository.listCommitments(input.vendorId);
+    const listed = countedPerVisit(await this.repository.listCommitments(input.vendorId));
     const commitments = input.fulfilmentCommitmentId
       ? [
         ...listed.filter((item) => item.commitmentId === input.fulfilmentCommitmentId),
@@ -835,6 +836,11 @@ function periodCapacityUnavailableError(
     'CAPACITY_UNAVAILABLE',
     rejections.map((r) => ({ code: r.reason, field: r.commitmentId, message: r.message })),
   );
+}
+
+/** Workforce-based commitments are sold only through Availability inventory, never by visit count. */
+function countedPerVisit(commitments: CapacityCommitmentDdbItem[]): CapacityCommitmentDdbItem[] {
+  return commitments.filter((item) => !isWorkforceCommitment(item));
 }
 
 function toResult(commitment: CapacityCommitmentDdbItem) {

@@ -1,7 +1,9 @@
+import type { VendorCapacityReadiness } from '../clients/availability-internal.client';
 import type {
   CapacityCommitment,
   CommunityLabel,
   ManagerIssue,
+  ManagerPlanningPage,
   ManagerVisit,
   SchedulingCrew,
 } from '../clients/partner-internal.client';
@@ -172,9 +174,9 @@ function weekdayForDate(date: string): string {
 }
 
 /**
- * Vendor owns roster eligibility and the daily limit. A BFF can safely total
- * only eligible crews; inactive or understaffed crews are not operational
- * capacity even though they remain visible in the roster.
+ * Vendor owns roster eligibility and a per-crew daily visit limit. That limit is a
+ * legacy visit count, not crew minutes, so it is labelled as such and must not be
+ * compared with minute workloads. Inactive or understaffed crews are excluded.
  */
 export function configuredCrewCapacity(
   crews: readonly SchedulingCrew[] | undefined,
@@ -187,45 +189,89 @@ export function configuredCrewCapacity(
   const eligibleCrews = crews.filter(
     (crew) => crew.availabilityStatus === 'AVAILABLE',
   );
+  const legacyVisitLimitPerDay = eligibleCrews.reduce(
+    (total, crew) => total + crew.capacityPerDay,
+    0,
+  );
   return {
     status: 'AVAILABLE' as const,
-    capacityPerDay: eligibleCrews.reduce(
-      (total, crew) => total + crew.capacityPerDay,
-      0,
-    ),
     eligibleCrewCount: eligibleCrews.length,
     unavailableCrewCount: crews.length - eligibleCrews.length,
-    capacityUnit: 'THIRTY_MINUTE_SLOT' as const,
+    legacyVisitLimitPerDay,
+    /** @deprecated Same value as legacyVisitLimitPerDay; a visit count, not time. */
+    capacityPerDay: legacyVisitLimitPerDay,
+    capacityUnit: 'legacyVisitLimit' as const,
   };
 }
 
 /**
- * Booking owns actual assigned work. Keep this calculation at the aggregate
- * level so pagination and the selected planning tab cannot change capacity.
+ * Crew-minute operational capacity for one planning scope. Supply comes from
+ * Availability V2 buckets; workload comes from Booking. Unknown values are
+ * reported as unavailable (or null), never as zero.
  */
-export function effectiveCrewCapacity(
-  configured: ReturnType<typeof configuredCrewCapacity>,
-  assignedCapacityUnits: number | undefined,
+export function crewMinuteCapacity(
+  readiness: VendorCapacityReadiness | undefined,
+  workload: ManagerPlanningPage['capacityWorkload'],
 ) {
-  if (configured.status !== 'AVAILABLE') return configured;
-  if (
-    typeof assignedCapacityUnits !== 'number' ||
-    !Number.isInteger(assignedCapacityUnits) ||
-    assignedCapacityUnits < 0
-  ) {
-    return { status: 'UNAVAILABLE' as const, reason: 'NOT_SUPPORTED' as const };
-  }
+  if (!readiness)
+    return {
+      status: 'UNAVAILABLE' as const,
+      reason: 'DEPENDENCY_UNAVAILABLE' as const,
+      unit: 'minutes' as const,
+    };
+  if (readiness.pools.length === 0)
+    return {
+      status: 'UNAVAILABLE' as const,
+      reason: 'NOT_SUPPORTED' as const,
+      readinessStatus: readiness.status,
+      unit: 'minutes' as const,
+    };
+  const supply = readiness.pools.reduce(
+    (totals, pool) => ({
+      sellableMinutes: totals.sellableMinutes + pool.readiness.totals.sellableMinutes,
+      heldMinutes: totals.heldMinutes + pool.readiness.totals.heldMinutes,
+      soldMinutes: totals.soldMinutes + pool.readiness.totals.soldMinutes,
+      renewalReservedMinutes:
+        totals.renewalReservedMinutes + pool.readiness.totals.renewalReservedMinutes,
+      availableMinutes: totals.availableMinutes + pool.readiness.totals.availableMinutes,
+      deficitMinutes: totals.deficitMinutes + pool.readiness.totals.deficitMinutes,
+    }),
+    {
+      sellableMinutes: 0,
+      heldMinutes: 0,
+      soldMinutes: 0,
+      renewalReservedMinutes: 0,
+      availableMinutes: 0,
+      deficitMinutes: 0,
+    },
+  );
+  const minutes = workloadMinutes(workload);
   return {
     status: 'AVAILABLE' as const,
-    capacityPerDay: configured.capacityPerDay,
-    assignedCapacityUnits,
-    availableCapacityUnits: Math.max(
-      0,
-      configured.capacityPerDay - assignedCapacityUnits,
-    ),
-    eligibleCrewCount: configured.eligibleCrewCount,
-    capacityUnit: configured.capacityUnit,
+    unit: 'minutes' as const,
+    source: 'availabilityV2' as const,
+    readinessStatus: readiness.status,
+    reasonCodes: readiness.reasonCodes,
+    ...supply,
+    scheduledWorkloadMinutes: minutes?.scheduledWorkloadMinutes ?? null,
+    assignedWorkloadMinutes: minutes?.assignedWorkloadMinutes ?? null,
+    unassignedWorkloadMinutes: minutes?.unassignedWorkloadMinutes ?? null,
+    renewalReservedWorkloadMinutes: minutes?.renewalReservedWorkloadMinutes ?? null,
   };
+}
+
+function workloadMinutes(workload: ManagerPlanningPage['capacityWorkload']) {
+  if (workload?.unit !== 'minutes') return undefined;
+  const values = [
+    workload.scheduledWorkloadMinutes,
+    workload.assignedWorkloadMinutes,
+    workload.unassignedWorkloadMinutes,
+    workload.renewalReservedWorkloadMinutes,
+  ];
+  if (!values.every((value) => typeof value === 'number' && Number.isInteger(value) && value >= 0))
+    return undefined;
+  return workload as Required<Pick<NonNullable<ManagerPlanningPage['capacityWorkload']>,
+    'scheduledWorkloadMinutes' | 'assignedWorkloadMinutes' | 'unassignedWorkloadMinutes' | 'renewalReservedWorkloadMinutes'>>;
 }
 
 /** The unavailable shape is unchanged from before Vendor supplied contacts. */

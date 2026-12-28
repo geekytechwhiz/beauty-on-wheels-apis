@@ -236,6 +236,22 @@ export const validateAcceptVendorDetailsRequest = (
   return result.data;
 };
 
+export const AcceptPlatformTermsRequestSchema = z
+  .object({
+    version: z.string().trim().min(1).max(64),
+    documentSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  })
+  .strict();
+
+export const validateAcceptPlatformTermsRequest = (req: LambdaRequest) => {
+  const result = AcceptPlatformTermsRequestSchema.safeParse(req.body);
+  if (!result.success) {
+    throw new EventSchemaError('Request validation failed', result.error);
+  }
+  req.body = result.data;
+  return result.data;
+};
+
 /**
  * ---------------------------------------------------------
  * UpdateVendorStatusRequest

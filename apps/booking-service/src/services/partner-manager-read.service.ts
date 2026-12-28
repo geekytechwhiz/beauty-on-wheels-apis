@@ -7,6 +7,8 @@ import {
   visitIndexDate,
 } from '../domain/package-visit';
 import { isActiveVisitBlocker } from '../domain/vendor-issue';
+import { outlookDay, vendorException } from '../domain/manager-outlook';
+import { VisitActionEligibility, entitlementBlocker, evaluateVisitActions } from '../domain/visit-eligibility';
 import {
   resolveVendorTimezone,
 } from '../domain/vendor-operations-summary';
@@ -25,20 +27,22 @@ import {
   VisitValidationStatus,
 } from '../types/package-visit.types';
 import { CustomerPlanRecord } from '../types/customer-plan.types';
+import { capacityV2Config, type CapacityEngine } from '../configs/capacity-v2.config';
+import type { VisitEntitlementStatus } from '../types/plan-checkout.types';
 import { VendorIssueRecord } from '../types/vendor-issue.types';
 import { CustomerPlansRepository, getCustomerPlansRepository } from '../repositories/customer-plans.repository';
+import { getPlanScheduleRepository, type PlanScheduleRepository } from '../repositories/plan-schedule.repository';
 import { VendorIssuesRepository, getVendorIssuesRepository } from '../repositories/vendor-issues.repository';
 import { OperationalAccessGateway, getOperationalAccessGateway } from '../integrations/vendor.client';
-import {
-  VendorHomeSummaryService,
-  getVendorHomeSummaryService,
-} from './vendor-home-summary.service';
 
 /** How the vendor operations timezone was chosen for this read. */
 type TimezoneSource = 'SCHEDULE' | 'DEFAULT';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_DAYS = 4;
+/** Days of an outlook read at the same time. */
+const OUTLOOK_PARALLEL = 4;
+const MAX_EXCEPTIONS = 100;
 const MAX_VISITS = 1_500;
 const MAX_PAGE_SIZE = 50;
 const DEFAULT_PAGE_SIZE = 20;
@@ -70,7 +74,7 @@ export interface PartnerManagerReadEvent {
   query?: unknown;
 }
 
-type ReadAction = 'overview' | 'work' | 'planning' | 'homeSummary';
+type ReadAction = 'overview' | 'work' | 'planning' | 'outlook';
 type WorkView = 'all' | 'active' | 'completed';
 type PlanningTab = 'unassigned' | 'assigned' | 'availability';
 
@@ -104,14 +108,30 @@ interface ProjectedVisit {
   crewId?: string;
   vehicle?: { vehicleId?: string; registrationNumber?: string; displayName?: string; vehicleType?: string };
   service: { serviceId: string; name: string; estimatedMinutes: number };
+  capacityEngine: CapacityEngine;
+  entitlementStatus?: VisitEntitlementStatus;
+  /** Crew whose capacity holds the V2 allocation. May differ from crewId until assignment. */
+  allocatedCrewId?: string;
+  transferPending: boolean;
+  /** Advisory for the manager UI; every mutation re-checks on the server. */
+  allowedActions: VisitActionEligibility;
 }
 
 /**
- * Aggregate workload expressed in Vendor's 30-minute crew-capacity units.
- * This is deliberately separate from the paginated planning items: a BFF
- * must never infer the day's capacity from whichever page or tab was read.
+ * Aggregate workload for the whole filtered day, separate from the paginated
+ * planning items: a BFF must never infer the day's capacity from whichever
+ * page or tab was read. Minutes are the V2 crew-capacity unit.
  */
 interface PlanningCapacityWorkload {
+  unit: 'minutes';
+  scheduledWorkloadMinutes: number;
+  assignedWorkloadMinutes: number;
+  unassignedWorkloadMinutes: number;
+  /** Renewal-reserved V2 visits hold crew capacity but are not executable until paid. */
+  renewalReservedWorkloadMinutes: number;
+  scheduledVisitCount: number;
+  assignedVisitCount: number;
+  /** Legacy 30-minute slot units. Deprecated; use assignedWorkloadMinutes. */
   assignedCapacityUnits: number;
 }
 
@@ -131,6 +151,8 @@ interface Progress {
   unassigned: number;
   missed: number;
   cancelled: number;
+  /** Scheduled V2 visits whose renewal is not yet paid. Not part of expected. */
+  renewalReserved: number;
 }
 
 interface ProjectedIssue {
@@ -192,31 +214,49 @@ export class PartnerManagerReadService {
     private readonly issues: VendorIssuesRepository = getVendorIssuesRepository(),
     private readonly vendors: OperationalAccessGateway = getOperationalAccessGateway(),
     private readonly now: () => Date = () => new Date(),
-    private readonly homeSummary: VendorHomeSummaryService = getVendorHomeSummaryService(),
+    private readonly exceptions: () => Pick<PlanScheduleRepository, 'listVendorExceptions'> =
+      () => getPlanScheduleRepository(() => capacityV2Config().visitGeneration.shards),
+    private readonly planningHorizonDays: () => number = () => capacityV2Config().visitGeneration.planningHorizonDays,
   ) {}
 
   async read(event: PartnerManagerReadEvent | null): Promise<unknown> {
     const actor = parseActor(event?.actor);
     const action = parseAction(event?.action);
-    const query = parseQuery(event?.query);
+    const query = parseQuery(event?.query, action === 'outlook');
     await this.authorize(actor);
     if (action === 'overview') return this.overview(actor, query);
     if (action === 'work') return this.work(actor, query);
-    if (action === 'homeSummary') return this.homeSummaryRead(actor, query);
+    if (action === 'outlook') return this.outlook(actor, query);
     return this.planning(actor, query);
   }
 
-  /**
-   * Delegates to the public home-summary capability with the end-user actor.
-   * Authorization remains owner-or-admin (via actorDetails); staff are denied.
-   */
-  private async homeSummaryRead(actor: DelegatedPartnerActor, query: Query) {
-    return this.homeSummary.summary(delegatedRequest(actor, {
-      ...(query.date ? { date: query.date } : {}),
-      ...(query.upcomingDays !== undefined
-        ? { upcomingDays: String(query.upcomingDays) }
-        : {}),
-    }));
+  /** Workload of the crew planning horizon per crew, community and window, with the plans that need attention. */
+  private async outlook(actor: DelegatedPartnerActor, query: Query) {
+    const { timezone, timezoneSource } = await this.resolveTimezone(actor.vendorId);
+    const fromDate = query.date ? requireDate(query.date, 'date') : calendarDateInTimeZone(this.now(), timezone);
+    const horizon = this.planningHorizonDays();
+    const count = query.upcomingDays ?? horizon;
+    if (count > horizon) throw new ValidationError(`upcomingDays must be an integer from 1 to ${horizon}`);
+    const dates = Array.from({ length: count }, (_, index) => addCalendarDays(fromDate, index));
+    const days = [];
+    for (let i = 0; i < dates.length; i += OUTLOOK_PARALLEL) {
+      days.push(...await Promise.all(dates.slice(i, i + OUTLOOK_PARALLEL).map(
+        async (date) => outlookDay(date, filter(await this.loadDate(actor.vendorId, date), query)),
+      )));
+    }
+    const exceptions = await this.exceptions().listVendorExceptions(actor.vendorId, MAX_EXCEPTIONS);
+    return {
+      timezone,
+      timezoneSource,
+      fromDate,
+      toDate: dates[dates.length - 1],
+      days,
+      exceptions: exceptions.items
+        .filter((item) => !query.communityId || item.communityId === query.communityId)
+        .flatMap((item) => vendorException(item) ?? []),
+      exceptionsTruncated: Boolean(exceptions.lastEvaluatedKey),
+      sourceAsOf: this.now().toISOString(),
+    };
   }
 
   private async overview(actor: DelegatedPartnerActor, query: Query) {
@@ -235,7 +275,7 @@ export class PartnerManagerReadService {
       timezoneSource,
       days: days.map((day) => ({
         date: day.date,
-        visits: (day.visits ?? []).map((visit) => project(visit, day.date)),
+        visits: (day.visits ?? []).map((visit) => project(visit, day.date, this.now())),
         progress: progress(day.visits ?? [], issueResult.issues, issueResult.available),
       })),
       issues: issueResult.issues.map(projectIssue),
@@ -268,7 +308,7 @@ export class PartnerManagerReadService {
       date,
       summary: progress(visits, issueResult.issues, issueResult.available),
       crewSummaries: crewSummaries(visits, issueResult.issues, issueResult.available),
-      items: page.items.map((visit) => project(visit, date)),
+      items: page.items.map((visit) => project(visit, date, this.now())),
       issues: issueResult.issues
         .filter((issue) => issue.visitId && visitIds.has(issue.visitId))
         .map(projectIssue),
@@ -287,7 +327,7 @@ export class PartnerManagerReadService {
       : calendarDateInTimeZone(this.now(), timezone);
     const visits = filter(await this.loadDate(actor.vendorId, date), query);
     const tab = query.tab ?? 'unassigned';
-    const scheduled = visits.filter(isScheduledWork);
+    const scheduled = visits.filter((visit) => isScheduledWork(visit) && entitlementBlocker(visit) === null);
     const page = paginate(
       visits,
       pageScope(actor.vendorId, date, query, tab),
@@ -306,10 +346,11 @@ export class PartnerManagerReadService {
         scheduled: scheduled.length,
         assigned: scheduled.filter((visit) => Boolean(visit.crewAssignment?.crewId)).length,
         unassigned: scheduled.filter((visit) => !visit.crewAssignment?.crewId).length,
+        renewalReserved: visits.filter(isRenewalReserved).length,
       },
       capacityWorkload: planningCapacityWorkload(visits),
       summary: progress(visits, [], true),
-      items: page.items.map((visit) => project(visit, date)),
+      items: page.items.map((visit) => project(visit, date, this.now())),
       nextCursor: page.nextCursor,
       hasMore: Boolean(page.nextCursor),
       sourceAsOf: this.now().toISOString(),
@@ -371,11 +412,27 @@ export class PartnerManagerReadService {
  * crew's time. Vendor defines a capacity unit as 30 minutes.
  */
 function planningCapacityWorkload(visits: readonly PackageVisitRecord[]): PlanningCapacityWorkload {
+  const minutes = (rows: readonly PackageVisitRecord[]) =>
+    rows.reduce((total, visit) => total + Math.max(0, visit.durationMinutes ?? 0), 0);
+  const live = visits.filter((visit) => visit.status !== PACKAGE_VISIT_STATUS.CANCELLED);
+  const renewalReserved = live.filter(isRenewalReserved);
+  const executable = live.filter((visit) => entitlementBlocker(visit) === null);
+  const assigned = executable.filter((visit) => Boolean(visit.crewAssignment?.crewId));
+  const unassignedOpen = executable.filter((visit) => !visit.crewAssignment?.crewId && isScheduledWork(visit));
   return {
-    assignedCapacityUnits: visits
-      .filter((visit) => Boolean(visit.crewAssignment?.crewId) && visit.status !== PACKAGE_VISIT_STATUS.CANCELLED)
-      .reduce((total, visit) => total + Math.max(1, Math.ceil((visit.durationMinutes ?? 0) / 30)), 0),
+    unit: 'minutes',
+    scheduledWorkloadMinutes: minutes(executable),
+    assignedWorkloadMinutes: minutes(assigned),
+    unassignedWorkloadMinutes: minutes(unassignedOpen),
+    renewalReservedWorkloadMinutes: minutes(renewalReserved),
+    scheduledVisitCount: executable.length,
+    assignedVisitCount: assigned.length,
+    assignedCapacityUnits: assigned.reduce((total, visit) => total + Math.max(1, Math.ceil((visit.durationMinutes ?? 0) / 30)), 0),
   };
+}
+
+function isRenewalReserved(visit: PackageVisitRecord): boolean {
+  return visit.status === PACKAGE_VISIT_STATUS.SCHEDULED && entitlementBlocker(visit) !== null;
 }
 
 function parseActor(value: unknown): DelegatedPartnerActor {
@@ -401,13 +458,13 @@ function parseActor(value: unknown): DelegatedPartnerActor {
  
 
 function parseAction(value: unknown): ReadAction {
-  if (value === 'overview' || value === 'work' || value === 'planning' || value === 'homeSummary') {
+  if (value === 'overview' || value === 'work' || value === 'planning' || value === 'outlook') {
     return value;
   }
-  throw new ValidationError('action must be overview, work, planning, or homeSummary');
+  throw new ValidationError('action must be overview, work, planning, or outlook');
 }
 
-function parseQuery(value: unknown): Query {
+function parseQuery(value: unknown, outlook: boolean): Query {
   const input = record(value);
   const view = text(input.view);
   const tab = text(input.tab);
@@ -424,9 +481,9 @@ function parseQuery(value: unknown): Query {
       : Number(upcomingDaysRaw);
   if (
     upcomingDays !== undefined &&
-    (!Number.isInteger(upcomingDays) || upcomingDays < 1 || upcomingDays > 7)
+    (!Number.isInteger(upcomingDays) || upcomingDays < 1 || (!outlook && upcomingDays > 7))
   ) {
-    throw new ValidationError('upcomingDays must be an integer from 1 to 7');
+    throw new ValidationError(`upcomingDays must be an integer from 1${outlook ? '' : ' to 7'}`);
   }
   return {
     ...(text(input.date) ? { date: text(input.date) } : {}),
@@ -577,9 +634,12 @@ function progress(
     unassigned: 0,
     missed: 0,
     cancelled: 0,
+    renewalReserved: 0,
   };
   for (const visit of visits) {
-    if (visit.status === PACKAGE_VISIT_STATUS.CANCELLED) {
+    if (isRenewalReserved(visit)) {
+      result.renewalReserved += 1;
+    } else if (visit.status === PACKAGE_VISIT_STATUS.CANCELLED) {
       result.cancelled += 1;
     } else if (visit.status === PACKAGE_VISIT_STATUS.MISSED) {
       result.missed += 1;
@@ -707,7 +767,7 @@ function encodeCursor(value: CursorPayload): string {
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
 }
 
-function project(visit: PackageVisitRecord, onDate?: string): ProjectedVisit {
+function project(visit: PackageVisitRecord, onDate?: string, now: Date = new Date()): ProjectedVisit {
   if (!visitHasDatedCommitment(visit)) throw new ValidationError('Scheduled visit is missing a date');
   if (visit.status === PACKAGE_VISIT_STATUS.UNSCHEDULED) throw new ValidationError('Unscheduled visit cannot be projected');
   // Prefer the civil day being read (work/planning/overview); fall back to the commitment index date.
@@ -741,6 +801,11 @@ function project(visit: PackageVisitRecord, onDate?: string): ProjectedVisit {
       ...(visit.vehicleType ? { vehicleType: visit.vehicleType } : {}),
     },
     service: { serviceId: visit.serviceId, name: visit.serviceName, estimatedMinutes: visit.durationMinutes },
+    capacityEngine: visit.capacityEngine ?? 'legacy',
+    ...(visit.entitlementStatus ? { entitlementStatus: visit.entitlementStatus } : {}),
+    ...(visit.allocatedCrewId ? { allocatedCrewId: visit.allocatedCrewId } : {}),
+    transferPending: Boolean(visit.pendingTransfer),
+    allowedActions: evaluateVisitActions(visit, { kind: 'manager' }, now),
   };
 }
 

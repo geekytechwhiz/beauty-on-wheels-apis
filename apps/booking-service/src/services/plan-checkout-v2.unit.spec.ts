@@ -5,10 +5,8 @@ import { env } from '../configs/env.config';
 import { deterministicVisitId, visitsFromManifest } from '../domain/manifest-visits';
 import { entitledVisits } from '../domain/v2-visit-rules';
 import {
-  confirmPlanRenewalCycle,
   getPlanPaymentDisposition,
   handleRazorpayWebhook,
-  releasePlanRenewalCycles,
 } from '../handlers/plan-checkout-v2';
 import {
   CapacityOutcomeUnknownError,
@@ -180,8 +178,6 @@ describe('dispositionOf', () => {
 describe('internal V2 handlers', () => {
   const fake = {
     disposition: jest.fn().mockResolvedValue({ paymentAttemptId: 'PY-1', disposition: 'pending' }),
-    confirmRenewalCycle: jest.fn(),
-    releaseRenewalCycles: jest.fn(),
   };
 
   beforeEach(() => {
@@ -200,15 +196,6 @@ describe('internal V2 handlers', () => {
 
   it('returns {data} for a valid internal call', async () => {
     await expect(getPlanPaymentDisposition({ paymentAttemptId: 'PY-1' })).resolves.toEqual({ data: { paymentAttemptId: 'PY-1', disposition: 'pending' } });
-  });
-
-  it('validates renewal input before touching the service', async () => {
-    await expect(confirmPlanRenewalCycle({ planId: 'PL-1', billingCycle: 1, confirmationReference: 'x', idempotencyKey: 'k' }))
-      .resolves.toMatchObject({ error: { code: 'VALIDATION_ERROR', statusCode: 400, retryable: false } });
-    await expect(releasePlanRenewalCycles({ planId: 'PL-1', fromBillingCycle: 2, reason: 'because', idempotencyKey: 'k' }))
-      .resolves.toMatchObject({ error: { code: 'VALIDATION_ERROR', statusCode: 400 } });
-    expect(fake.confirmRenewalCycle).not.toHaveBeenCalled();
-    expect(fake.releaseRenewalCycles).not.toHaveBeenCalled();
   });
 
   it('maps unexpected failures to a retryable 503 without leaking internals', async () => {

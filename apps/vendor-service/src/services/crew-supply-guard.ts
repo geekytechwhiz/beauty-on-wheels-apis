@@ -4,7 +4,7 @@ import {
   CAPACITY_HOLDING_STATUSES,
   CapacityCommitmentDdbItem,
 } from '../domain/capacity-commitment';
-import { isCrewMinuteCommitment } from '../domain/commitment-supply';
+import { isCrewMinuteCommitment, isWorkforceCommitment } from '../domain/commitment-supply';
 import {
   CrewCapacityTerms,
   CrewOccupancy,
@@ -14,11 +14,15 @@ import {
   CapabilitiesRepository,
   getCapabilitiesRepository,
 } from '../repositories/capabilities.repository';
+import { crewUnitOccupancies, isOccupying } from '../domain/team-coverage';
+import { findOccupancyConflicts } from '../domain/team-overlap';
+import { assertNoTeamConflicts, overlapState } from '../domain/workforce-planning';
 import { CrewRepository, getCrewRepository } from '../repositories/crew.repository';
 import { StaffRepository, getStaffRepository } from '../repositories/staff.repository';
+import { WorkforceRepository, getWorkforceRepository } from '../repositories/workforce.repository';
 
-/** Same rule as scheduling availability: a crew works with at least two active members. */
-export const MIN_ACTIVE_CREW_MEMBERS = 2;
+/** Same rule as scheduling availability. Services that need more people state it in their requiredWorkers. */
+export const MIN_ACTIVE_CREW_MEMBERS = 1;
 
 function rejected(code: string, field: string, message: string): ValidationError {
   return new ValidationError(message, [{ code, field, message }]);
@@ -34,7 +38,22 @@ export class CrewSupplyGuard {
     private readonly crewRepository: CrewRepository = getCrewRepository(),
     private readonly staffRepository: StaffRepository = getStaffRepository(),
     private readonly capabilitiesRepository: CapabilitiesRepository = getCapabilitiesRepository(),
+    private readonly workforceRepository: Pick<WorkforceRepository, 'listCoverages' | 'loadState'> = getWorkforceRepository(),
   ) {}
+
+  /** A crew committed as one unit may not clash with recurring team coverage or its people. */
+  async assertClearOfTeamCoverage(
+    candidate: Pick<CapacityCommitmentDdbItem, 'commitmentId' | 'communityId' | 'vendorId' | 'window' | 'capacityTerms' | 'schemaVersion' | 'status'>,
+    today: string,
+  ): Promise<void> {
+    const coverages = await this.workforceRepository.listCoverages(candidate.vendorId);
+    if (!coverages.some(isOccupying)) return;
+    const state = await this.workforceRepository.loadState(candidate.vendorId);
+    // Clashes between two crew-unit commitments have their own check and error code.
+    const overlap = overlapState({ ...state, commitments: [] }, today);
+    assertNoTeamConflicts(crewUnitOccupancies(candidate as CapacityCommitmentDdbItem)
+      .flatMap((occupancy) => findOccupancyConflicts(occupancy, overlap)));
+  }
 
   /** Every crew exists on this vendor, is ACTIVE, and has enough ACTIVE members. */
   async assertCrewsAssignable(vendorId: string, crewIds: readonly string[]): Promise<void> {
@@ -56,7 +75,7 @@ export class CrewSupplyGuard {
         throw rejected(
           'CREW_UNDERSTAFFED',
           'crewIds',
-          `Crew ${crewId} needs at least ${MIN_ACTIVE_CREW_MEMBERS} active members`,
+          `Crew ${crewId} has no active members`,
         );
       }
     }
@@ -87,7 +106,7 @@ export class CrewSupplyGuard {
 
 /** Crew time held by a commitment, or null for legacy rows and statuses that hold nothing. */
 export function crewOccupancyOf(item: CapacityCommitmentDdbItem): CrewOccupancy | null {
-  if (!isCrewMinuteCommitment(item) || !CAPACITY_HOLDING_STATUSES.includes(item.status)) {
+  if (!isCrewMinuteCommitment(item) || isWorkforceCommitment(item) || !CAPACITY_HOLDING_STATUSES.includes(item.status)) {
     return null;
   }
   return {

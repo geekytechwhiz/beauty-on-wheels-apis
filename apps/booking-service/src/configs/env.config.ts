@@ -4,6 +4,34 @@ function positiveInt(value: string | undefined, fallback: number, max: number): 
   return Math.min(parsed, max);
 }
 
+/**
+ * Lambda env vars share a 4 KB limit, so deployed stacks set one name prefix per
+ * target service instead of one variable per function. An explicit
+ * `<NAME>_FUNCTION` variable still wins (local runs, tests, one-off overrides).
+ */
+export const FUNCTION_PREFIX_KEY = {
+  VENDOR: 'VENDOR_FUNCTION_PREFIX',
+  AVAILABILITY: 'AVAILABILITY_FUNCTION_PREFIX',
+} as const;
+type FunctionPrefixKey = (typeof FUNCTION_PREFIX_KEY)[keyof typeof FUNCTION_PREFIX_KEY];
+
+export function resolveFunctionName(
+  source: NodeJS.ProcessEnv,
+  explicitKey: string,
+  prefixKey: FunctionPrefixKey,
+  suffix: string,
+): string {
+  const explicit = (source[explicitKey] ?? '').trim();
+  if (explicit) return explicit;
+  const prefix = (source[prefixKey] ?? '').trim();
+  return prefix ? `${prefix}${suffix}` : '';
+}
+
+const vendorFn = (key: string, suffix: string) =>
+  resolveFunctionName(process.env, key, FUNCTION_PREFIX_KEY.VENDOR, suffix);
+const availabilityFn = (key: string, suffix: string) =>
+  resolveFunctionName(process.env, key, FUNCTION_PREFIX_KEY.AVAILABILITY, suffix);
+
 export const env = {
   SERVICE_NAME: process.env.SERVICE_NAME || '',
   LOG_LEVEL: process.env.LOG_LEVEL || 'info',
@@ -11,24 +39,23 @@ export const env = {
   EVENT_BUS_NAME: process.env.EVENT_BUS_NAME || '',
   CATALOG_BASE_URL: process.env.CATALOG_BASE_URL || '',
   VENDOR_BASE_URL: process.env.VENDOR_BASE_URL || '',
-  VENDOR_CHECKOUT_ELIGIBILITY_FUNCTION: process.env.VENDOR_CHECKOUT_ELIGIBILITY_FUNCTION || '',
-  VENDOR_OPERATIONAL_ACCESS_FUNCTION: process.env.VENDOR_OPERATIONAL_ACCESS_FUNCTION || '',
-  VENDOR_SCHEDULING_CREWS_FUNCTION: process.env.VENDOR_SCHEDULING_CREWS_FUNCTION || '',
-  VENDOR_COMMUNITY_DIRECTORY_FUNCTION: process.env.VENDOR_COMMUNITY_DIRECTORY_FUNCTION || '',
-  VENDOR_RESERVE_CAPACITY_FUNCTION: process.env.VENDOR_RESERVE_CAPACITY_FUNCTION || '',
-  VENDOR_HOLD_CAPACITY_FUNCTION: process.env.VENDOR_HOLD_CAPACITY_FUNCTION || '',
-  VENDOR_CONFIRM_CAPACITY_FUNCTION: process.env.VENDOR_CONFIRM_CAPACITY_FUNCTION || '',
-  VENDOR_RELEASE_CAPACITY_FUNCTION: process.env.VENDOR_RELEASE_CAPACITY_FUNCTION || '',
-  VENDOR_RESERVE_VISIT_CAPACITY_FUNCTION: process.env.VENDOR_RESERVE_VISIT_CAPACITY_FUNCTION || '',
-  VENDOR_RELEASE_VISIT_CAPACITY_FUNCTION: process.env.VENDOR_RELEASE_VISIT_CAPACITY_FUNCTION || '',
-  /** Minutes required between a crew's communities. Not a driving-time estimate. */
-  TRAVEL_BUFFER_MINUTES: process.env.TRAVEL_BUFFER_MINUTES || '30',
+  VENDOR_CHECKOUT_ELIGIBILITY_FUNCTION: vendorFn('VENDOR_CHECKOUT_ELIGIBILITY_FUNCTION', 'getCheckoutEligibility'),
+  VENDOR_OPERATIONAL_ACCESS_FUNCTION: vendorFn('VENDOR_OPERATIONAL_ACCESS_FUNCTION', 'getOperationalAccess'),
+  VENDOR_SCHEDULING_CREWS_FUNCTION: vendorFn('VENDOR_SCHEDULING_CREWS_FUNCTION', 'listSchedulingCrews'),
+  VENDOR_RESERVE_CAPACITY_FUNCTION: vendorFn('VENDOR_RESERVE_CAPACITY_FUNCTION', 'reserveSoldCapacity'),
+  VENDOR_HOLD_CAPACITY_FUNCTION: vendorFn('VENDOR_HOLD_CAPACITY_FUNCTION', 'holdSoldCapacity'),
+  VENDOR_CONFIRM_CAPACITY_FUNCTION: vendorFn('VENDOR_CONFIRM_CAPACITY_FUNCTION', 'confirmSoldCapacity'),
+  VENDOR_RELEASE_CAPACITY_FUNCTION: vendorFn('VENDOR_RELEASE_CAPACITY_FUNCTION', 'releaseSoldCapacity'),
+  VENDOR_RESERVE_VISIT_CAPACITY_FUNCTION: vendorFn('VENDOR_RESERVE_VISIT_CAPACITY_FUNCTION', 'reserveVisitSoldCapacity'),
+  VENDOR_RELEASE_VISIT_CAPACITY_FUNCTION: vendorFn('VENDOR_RELEASE_VISIT_CAPACITY_FUNCTION', 'releaseVisitSoldCapacity'),
+  VISIT_RESCHEDULE_MAX_SHIFT_DAYS: process.env.VISIT_RESCHEDULE_MAX_SHIFT_DAYS || '7',
+  VISIT_TRANSFER_MAX_ATTEMPTS: process.env.VISIT_TRANSFER_MAX_ATTEMPTS || '6',
   USER_BASE_URL: process.env.USER_BASE_URL || '',
   VEHICLE_BASE_URL: process.env.VEHICLE_BASE_URL || '',
   AVAILABILITY_BASE_URL: process.env.AVAILABILITY_BASE_URL || '',
-  AVAILABILITY_RESERVE_BOOKING_FUNCTION: process.env.AVAILABILITY_RESERVE_BOOKING_FUNCTION || '',
-  AVAILABILITY_CONSUME_HOLD_FUNCTION: process.env.AVAILABILITY_CONSUME_HOLD_FUNCTION || '',
-  AVAILABILITY_RELEASE_ALLOCATION_FUNCTION: process.env.AVAILABILITY_RELEASE_ALLOCATION_FUNCTION || '',
+  AVAILABILITY_RESERVE_BOOKING_FUNCTION: availabilityFn('AVAILABILITY_RESERVE_BOOKING_FUNCTION', 'reserveBooking'),
+  AVAILABILITY_CONSUME_HOLD_FUNCTION: availabilityFn('AVAILABILITY_CONSUME_HOLD_FUNCTION', 'consumeHold'),
+  AVAILABILITY_RELEASE_ALLOCATION_FUNCTION: availabilityFn('AVAILABILITY_RELEASE_ALLOCATION_FUNCTION', 'releaseAllocation'),
   /**
    * When true, community bookings require an active offering-community mapping.
    * Leave false until GSI3 is ACTIVE and the backfill has been verified.

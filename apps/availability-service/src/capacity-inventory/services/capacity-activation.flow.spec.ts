@@ -33,6 +33,7 @@ import { CapacityGenerationService } from './capacity-generation.service';
 import { CapacityReservationService } from './capacity-reservation.service';
 import { CommitmentIntakeService, INTAKE_OUTCOME } from './commitment-intake.service';
 import { LegacyMigrationService, type MigrationAssessment } from './legacy-migration.service';
+import { RenewalCapacityService } from './renewal-capacity.service';
 import { ReservationAuditService } from './reservation-audit.service';
 
 jest.setTimeout(180_000);
@@ -215,7 +216,7 @@ async function activate(run?: MigrationRun) {
   return activation.transition({ scopeId: SCOPE, toState: ACTIVATION_STATE.AUTHORITATIVE, actor: 'operator-a', approvedBy: 'operator-b' });
 }
 
-async function prepareManifest(suffix: string): Promise<AllocationManifest> {
+async function prepareManifest(suffix: string, autoRenew = false): Promise<AllocationManifest> {
   return planning.prepare({
     planId: `plan-${suffix}`,
     customerId: `customer-${suffix}`,
@@ -224,7 +225,7 @@ async function prepareManifest(suffix: string): Promise<AllocationManifest> {
     vehicleType: 'sedan',
     visitWindowId: 'morning',
     planningStartDate: '2027-01-04',
-    autoRenew: false,
+    autoRenew,
     idempotencyKey: `prepare-${suffix}`,
   });
 }
@@ -513,6 +514,28 @@ describe('Phase 6 activation registry', () => {
     expect(drift.drift).toHaveLength(0);
     const buckets = await repository.listBuckets(POOL, '2027-01', '2027-01-04', '2027-01-31');
     expect(buckets.reduce((sum, bucket) => sum + bucket.heldMinutes, 0)).toBe(0);
+  });
+
+  it('EG-S08 EG-N08 a pause refuses new holds while a held checkout finishes and an existing plan renews', async () => {
+    wire({ reservationMode: 'scoped' });
+    await createScope(ACTIVATION_STRATEGY.FRESH_INIT);
+    await activation.transition({ scopeId: SCOPE, toState: ACTIVATION_STATE.MIGRATION_PENDING, actor: 'operator-a' });
+    await activation.recordFreshInitAssessment({ scopeId: SCOPE, actor: 'operator-a' });
+    await activate();
+    const input = holdInput(await prepareManifest('held', true));
+    const held = await reservations.hold(input);
+    const refused = await prepareManifest('new');
+    await activation.transition({ scopeId: SCOPE, toState: ACTIVATION_STATE.SALES_PAUSED, actor: 'operator-a', reason: 'sales closed' });
+
+    expect(await rejectionCode(reservations.hold(holdInput(refused)))).toBe('CAPACITY_SALES_CLOSED');
+    await reservations.confirm({
+      reservationId: held.reservationId, paymentAttemptId: input.paymentAttemptId, confirmationReference: 'order-1',
+      paidBillingCycles: [1], idempotencyKey: 'confirm-held',
+    });
+    const renewed = await new RenewalCapacityService(repository, config, clock).confirmCycle({
+      reservationId: held.reservationId, billingCycle: 2, confirmationReference: 'order-2', idempotencyKey: 'renew-2',
+    });
+    expect(renewed).toMatchObject({ status: 'confirmed', paidBillingCycles: [1, 2], renewalReservedMinutes: 0 });
   });
 
   it('allows rollback to legacy before the first V2 sale and refuses it after (P6-T23, P6-T24)', async () => {

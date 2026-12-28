@@ -76,6 +76,20 @@ export function toReservationView(reservation: PlanCapacityReservation): Reserva
   return view as ReservationView;
 }
 
+export function assertPoolAcceptsHolds(pool: Awaited<ReturnType<CapacityReservationRepository['getPool']>>, capacityPoolId: string, nowIso: string): void {
+  if (!pool) throw capacityError(CAPACITY_ERROR.INVENTORY_NOT_READY, `Pool ${capacityPoolId} not found`);
+  if (pool.inventoryMode !== INVENTORY_MODE.SHADOW) {
+    throw capacityError(CAPACITY_ERROR.INVENTORY_NOT_READY, 'Reservations run only against shadow inventory in this phase');
+  }
+  if (pool.activeInventoryRevision === 0) throw capacityError(CAPACITY_ERROR.INVENTORY_NOT_READY, 'Pool has no published inventory');
+  if (pool.activeInventoryRevision !== pool.desiredInventoryRevision) {
+    throw capacityError(CAPACITY_ERROR.INVENTORY_GENERATION_IN_PROGRESS, 'Pool inventory is being regenerated');
+  }
+  if (pool.supplyFenceId && pool.supplyFenceExpiresAt && pool.supplyFenceExpiresAt >= nowIso) {
+    throw capacityError(CAPACITY_ERROR.SUPPLY_CHANGE_IN_PROGRESS, 'A supply change is in progress for this pool');
+  }
+}
+
 class LeaseLostError extends Error {}
 
 /** A permanent hold rejection discovered inside a chunk transaction. */
@@ -116,6 +130,17 @@ function groupByBucket(items: readonly WorkItem[]): Map<string, WorkItem[]> {
     groups.set(key, [...(groups.get(key) ?? []), item]);
   }
   return groups;
+}
+
+/** Commercial count used by this item: from its manifest line before a hold, from its ownership record afterwards. */
+function commercialOf(item: WorkItem): { commitmentId: string; maxVisitsPerDay?: number } | undefined {
+  if (item.line) return item.line.bucketAllocations[item.part].commercial;
+  const commitmentId = item.allocation?.commercialCommitmentId;
+  return commitmentId ? { commitmentId } : undefined;
+}
+
+function commercialVisits(items: readonly WorkItem[]) {
+  return items.map((item) => ({ capacityPoolId: item.ref.capacityPoolId, date: item.ref.date, ...commercialOf(item) }));
 }
 
 export function spanTokenFor(reservationId: string, ordinal: number): string {
@@ -234,13 +259,13 @@ export class CapacityReservationService {
     }
     const work = this.holdWork(manifest.manifestId, lines);
     const chunks = partitionChunks(
-      work.map((item) => ({ ordinal: item.ordinal, part: item.part, ...item.ref })),
+      work.map((item) => ({ ordinal: item.ordinal, part: item.part, ...item.ref, commercial: commercialOf(item) !== undefined })),
       this.config.reservationChunkMaxWrites,
     );
     if (!chunks) throw capacityError(CAPACITY_ERROR.MANIFEST_INVALID, 'Manifest has a bucket group too large for one transaction');
 
     const pool = await this.repository.getPool(manifest.capacityPoolId);
-    this.assertPoolAcceptsHolds(pool, manifest.capacityPoolId);
+    assertPoolAcceptsHolds(pool, manifest.capacityPoolId, this.nowIso());
     const activation = await this.activationFor(manifest.capacityPoolId);
 
     const now = this.nowIso();
@@ -337,20 +362,6 @@ export class CapacityReservationService {
     return toReservationView(reservation);
   }
 
-  private assertPoolAcceptsHolds(pool: Awaited<ReturnType<CapacityReservationRepository['getPool']>>, capacityPoolId: string): void {
-    if (!pool) throw capacityError(CAPACITY_ERROR.INVENTORY_NOT_READY, `Pool ${capacityPoolId} not found`);
-    if (pool.inventoryMode !== INVENTORY_MODE.SHADOW) {
-      throw capacityError(CAPACITY_ERROR.INVENTORY_NOT_READY, 'Reservations run only against shadow inventory in this phase');
-    }
-    if (pool.activeInventoryRevision === 0) throw capacityError(CAPACITY_ERROR.INVENTORY_NOT_READY, 'Pool has no published inventory');
-    if (pool.activeInventoryRevision !== pool.desiredInventoryRevision) {
-      throw capacityError(CAPACITY_ERROR.INVENTORY_GENERATION_IN_PROGRESS, 'Pool inventory is being regenerated');
-    }
-    if (pool.supplyFenceId && pool.supplyFenceExpiresAt && pool.supplyFenceExpiresAt >= this.nowIso()) {
-      throw capacityError(CAPACITY_ERROR.SUPPLY_CHANGE_IN_PROGRESS, 'A supply change is in progress for this pool');
-    }
-  }
-
   /**
    * Enrolled pools follow their activation scope: holds need V2 to own sales at
    * a pinned activation version, re-checked inside every chunk. Unenrolled pools
@@ -422,7 +433,7 @@ export class CapacityReservationService {
 
   private chunksOf(items: readonly WorkItem[]): WorkItem[][] {
     const partition = partitionChunks(
-      items.map((item) => ({ ordinal: item.ordinal, part: item.part, ...item.ref })),
+      items.map((item) => ({ ordinal: item.ordinal, part: item.part, ...item.ref, commercial: commercialOf(item) !== undefined })),
       this.config.reservationChunkMaxWrites,
     );
     if (!partition) throw new BalanceDriftError('bucket group exceeds the transaction size');
@@ -487,6 +498,7 @@ export class CapacityReservationService {
           crewMinutes: item.minutes,
           expectedSupplyRevision: item.expectedSupplyRevision,
           spanOut: Boolean(item.spanOutToken),
+          ...(commercialOf(item) ? { commercialCommitmentId: commercialOf(item)!.commitmentId } : {}),
           chunkIndex,
           status: ALLOCATION_STATUS.HELD,
           version: 1,
@@ -494,6 +506,8 @@ export class CapacityReservationService {
         }),
       );
     }
+    const commercialStart = actions.length;
+    actions.push(...this.repository.commercialUsageActions(commercialVisits(chunk), 1, now));
 
     for (let attempt = 0; ; attempt += 1) {
       try {
@@ -518,6 +532,9 @@ export class CapacityReservationService {
         }
         const bucketIndex = failed.find((index) => index >= bucketStart && index < bucketStart + groups.length);
         if (bucketIndex !== undefined) throw await this.bucketRejection(groups[bucketIndex - bucketStart]);
+        if (failed.some((index) => index >= commercialStart)) {
+          throw new HoldRejectedError(CAPACITY_ERROR.CAPACITY_UNAVAILABLE, 'The commitment has reached its daily visit limit');
+        }
         throw new HoldRejectedError(CAPACITY_ERROR.RESERVATION_STATE_CONFLICT, 'Allocation ownership already exists');
       }
     }
@@ -526,7 +543,7 @@ export class CapacityReservationService {
   private async poolRejection(capacityPoolId: string): Promise<HoldRejectedError> {
     const pool = await this.repository.getPool(capacityPoolId);
     try {
-      this.assertPoolAcceptsHolds(pool, capacityPoolId);
+      assertPoolAcceptsHolds(pool, capacityPoolId, this.nowIso());
     } catch (error) {
       if (error instanceof CapacityReservationError) return new HoldRejectedError(error.reservationCode, error.message);
     }
@@ -956,6 +973,7 @@ export class CapacityReservationService {
           ),
         );
       }
+      actions.push(...this.repository.commercialUsageActions(commercialVisits(chunk), -1, now));
       try {
         await this.repository.transact(actions);
         return;

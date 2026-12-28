@@ -6,6 +6,12 @@ import {
   CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE,
   CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION,
   CustomerPlanActivatedEvent,
+  CUSTOMER_PLAN_CANCELLED_EVENT_TYPE,
+  CUSTOMER_PLAN_CANCELLED_EVENT_VERSION,
+  CustomerPlanCancelledEvent,
+  CUSTOMER_PLAN_SCHEDULE_CHANGED_EVENT_TYPE,
+  CUSTOMER_PLAN_SCHEDULE_CHANGED_EVENT_VERSION,
+  CustomerPlanScheduleChangedEvent,
   EventBridgeAdapter,
 } from '@api-hub/event-platform';
 
@@ -27,6 +33,12 @@ export function ensureBookingEventPlatform(): void {
       },
       [CUSTOMER_PLAN_ACTIVATED_EVENT_TYPE]: {
         [CUSTOMER_PLAN_ACTIVATED_EVENT_VERSION]: CustomerPlanActivatedEvent,
+      },
+      [CUSTOMER_PLAN_CANCELLED_EVENT_TYPE]: {
+        [CUSTOMER_PLAN_CANCELLED_EVENT_VERSION]: CustomerPlanCancelledEvent,
+      },
+      [CUSTOMER_PLAN_SCHEDULE_CHANGED_EVENT_TYPE]: {
+        [CUSTOMER_PLAN_SCHEDULE_CHANGED_EVENT_VERSION]: CustomerPlanScheduleChangedEvent,
       },
     },
   });

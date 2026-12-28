@@ -1,6 +1,7 @@
 import { LambdaRequest, ValidationError } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
+import { authorizationHeader } from '../auth/access';
 import { assertAdmin } from '../auth/admin';
 import {
   DemandBucket,
@@ -11,10 +12,13 @@ import {
   requireIsoDate,
   visitSlotUnits,
 } from '../domain/ops-supply-demand';
+import { staffVisitStatusAt } from '../domain/staff-assigned-work';
 import { decodeVisitToken, encodeVisitToken } from '../domain/vendor-package-visits';
 import { requestQuery } from '../http/request-query';
+import { UserGateway, getUserGateway } from '../integrations/user.client';
 import { CustomerPlansRepository, getCustomerPlansRepository } from '../repositories/customer-plans.repository';
 import { PACKAGE_VISIT_STATUS, PackageVisitRecord, PackageVisitStatus } from '../types/package-visit.types';
+import { DispatchCustomer, readDispatchCustomers } from './dispatch-customers';
 
 const baseLogger = createLogger({ service: 'ops-dispatch', redactPII: true });
 const PAGE_READ = 100;
@@ -32,6 +36,7 @@ export class OpsDispatchService {
 
   constructor(
     private readonly plans: CustomerPlansRepository = getCustomerPlansRepository(),
+    private readonly users: Pick<UserGateway, 'getProfile'> = getUserGateway(),
   ) {}
 
   async listDispatch(request: LambdaRequest) {
@@ -46,11 +51,11 @@ export class OpsDispatchService {
     const search = optional(query.search)?.toUpperCase();
     const limit = parseLimit(query.limit);
     const cursor = decodeVisitToken(query.cursor ?? query.nextToken);
-    const items: ReturnType<typeof toDispatchVisit>[] = [];
+    const visits: PackageVisitRecord[] = [];
     let exclusiveStartKey = cursor;
     let nextCursor: string | null = null;
 
-    for (let read = 0; read < MAX_READS && items.length < limit; read += 1) {
+    for (let read = 0; read < MAX_READS && visits.length < limit; read += 1) {
       const page = await this.plans.queryOpsSchedule({
         date,
         ...(communityId ? { communityId } : {}),
@@ -62,8 +67,8 @@ export class OpsDispatchService {
       for (let index = 0; index < page.items.length; index += 1) {
         const visit = page.items[index].record;
         if (!matchesDispatch(visit, { vendorId, status, search })) continue;
-        items.push(toDispatchVisit(visit));
-        if (items.length >= limit) {
+        visits.push(visit);
+        if (visits.length >= limit) {
           const moreInPage = index < page.items.length - 1;
           nextCursor = moreInPage
             ? encodeVisitToken(page.items[index]?.resumeKey)
@@ -81,6 +86,13 @@ export class OpsDispatchService {
       nextCursor = encodeVisitToken(page.lastEvaluatedKey);
     }
 
+    const customers = await readDispatchCustomers(
+      visits.map((visit) => visit.customerId),
+      this.users,
+      authorizationHeader(request),
+    );
+    const items = visits.map((visit) => toDispatchVisit(visit, customers.get(visit.customerId)));
+
     this.logger.info({
       event: 'ops_dispatch_listed',
       correlationId: correlationIdOf(request),
@@ -89,6 +101,7 @@ export class OpsDispatchService {
       outcome: 'success',
       durationMs: Date.now() - started,
       count: items.length,
+      customersUnavailable: [...customers.values()].filter((item) => item.profile === 'unavailable').length,
       actorId: adminId,
       date,
       communityId,
@@ -195,7 +208,8 @@ function matchesDispatch(
   return haystack.includes(filters.search);
 }
 
-function toDispatchVisit(visit: PackageVisitRecord) {
+function toDispatchVisit(visit: PackageVisitRecord, customer?: DispatchCustomer) {
+  const statusChangedAt = staffVisitStatusAt(visit);
   return {
     visitId: visit.visitId,
     planId: visit.planId,
@@ -204,6 +218,8 @@ function toDispatchVisit(visit: PackageVisitRecord) {
     ...(visit.visitWindowId ? { visitWindowId: visit.visitWindowId } : {}),
     ...(visit.visitWindowName ? { visitWindowName: visit.visitWindowName } : {}),
     status: visit.status,
+    ...(statusChangedAt ? { statusChangedAt } : {}),
+    ...(customer ? { customer } : {}),
     scheduledDate: visit.schedule?.date ?? visit.scheduleStartDate,
     ...(visit.scheduleStartDate ? { scheduleStartDate: visit.scheduleStartDate } : {}),
     ...(visit.scheduleEndDate ? { scheduleEndDate: visit.scheduleEndDate } : {}),
@@ -213,6 +229,8 @@ function toDispatchVisit(visit: PackageVisitRecord) {
     durationMinutes: visit.durationMinutes,
     slotUnits: visitSlotUnits(visit.durationMinutes),
     ...(visit.registrationNumber ? { registrationNumber: visit.registrationNumber } : {}),
+    ...(visit.vehicleDisplayName ? { vehicleDisplayName: visit.vehicleDisplayName } : {}),
+    ...(visit.parkingBay ? { parkingBay: visit.parkingBay } : {}),
     assignedCrew: visit.crewAssignment
       ? { crewId: visit.crewAssignment.crewId, assignedAt: visit.crewAssignment.assignedAt }
       : null,

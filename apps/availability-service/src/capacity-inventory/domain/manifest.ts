@@ -12,9 +12,13 @@ export function checksumOf(value: unknown): string {
   return sha256(canonicalJson(value));
 }
 
-/** Stable across re-preparation of the same plan: (plan, service, billing cycle, nth occurrence). */
-export function occurrenceIdFor(planId: string, serviceId: string, billingCycle: number, cycleOccurrence: number): string {
-  return sha256([planId, serviceId, billingCycle, cycleOccurrence].join('|')).slice(0, 32);
+/**
+ * Identity of one planned wash: plan, service and the date it was first planned for. A service has at
+ * most one live visit per date; the ordinal only rises when an earlier visit on that date was given back. Crew, schedule version and later rescheduling are
+ * deliberately not part of it: the same wash keeps its identity whoever does it and wherever it moves.
+ */
+export function occurrenceIdFor(planId: string, serviceId: string, originalDate: string, ordinal = 1): string {
+  return sha256([planId, serviceId, originalDate, ordinal].join('|')).slice(0, 32);
 }
 
 /** Fields covered by the manifest checksum: everything except the checksum itself. */
@@ -32,13 +36,16 @@ export interface ChunkAllocationRef {
   date: string;
   crewId: string;
   blockId: string;
+  /** The allocation also updates a commercial usage counter. */
+  commercial?: boolean;
 }
 
 /**
  * Deterministic partition of a reservation's allocations into transaction chunks.
  * Allocations sharing a bucket always land in the same chunk (a transaction may
  * not touch one item twice and a bucket update must aggregate all of its minutes).
- * A chunk costs one write per distinct bucket plus one per ownership record.
+ * A chunk costs one write per distinct bucket plus one per ownership record and at most
+ * one per commercially counted visit.
  * Returns chunk index per `ordinal#part`, or null when one bucket group alone exceeds the limit.
  */
 export function partitionChunks(allocations: readonly ChunkAllocationRef[], maxWrites: number): Map<string, number> | null {
@@ -58,7 +65,7 @@ export function partitionChunks(allocations: readonly ChunkAllocationRef[], maxW
   let chunk = 0;
   let used = 0;
   for (const group of ordered) {
-    const cost = 1 + group.length;
+    const cost = 1 + group.length + group.filter((item) => item.commercial).length;
     if (cost > maxWrites) return null;
     if (used + cost > maxWrites) {
       chunk += 1;

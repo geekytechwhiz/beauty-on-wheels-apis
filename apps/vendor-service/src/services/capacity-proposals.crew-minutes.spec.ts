@@ -164,7 +164,7 @@ describe('CapacityProposalsService: crew-minute commitments', () => {
       crews,
       staff,
       { assertPackagesExist: jest.fn().mockResolvedValue(undefined) } as unknown as CatalogEntityLookup,
-      { now: () => NOW, capabilitiesRepository: capabilities },
+      { now: () => NOW, capabilitiesRepository: capabilities, workforceRepository: { listCoverages: jest.fn().mockResolvedValue([]), loadState: jest.fn(), getSettings: jest.fn() } },
     );
   }
 
@@ -271,7 +271,7 @@ describe('CapacityProposalsService: crew-minute commitments', () => {
     });
 
     it('rejects inactive and understaffed crews', async () => {
-      crews.listAllCrews.mockResolvedValue([crew('a', 'INACTIVE'), crew('b', 'ACTIVE', ['s1'])]);
+      crews.listAllCrews.mockResolvedValue([crew('a', 'INACTIVE'), crew('b', 'ACTIVE', [])]);
       expect(await codeOf(accept({ crewIds: ['a'] }))).toBe('CREW_NOT_ACTIVE');
       expect(await codeOf(accept({ crewIds: ['b'] }, 'key-2'))).toBe('CREW_UNDERSTAFFED');
     });
@@ -458,6 +458,23 @@ describe('CapacityProposalsService: crew-minute commitments', () => {
           serviceWindow: { startDate: '2026-11-02', endDate: '2026-11-08', dailyWindow: { startTime: '08:00', endTime: '18:00' } },
         }),
       })))).toBe('SERVICE_WINDOW_TERMS_MISMATCH');
+    });
+
+    it('rejects offerings the vendor has not enabled, so the proposal cannot dead-end at accept', async () => {
+      capabilities.getCapabilities.mockResolvedValueOnce({ packages: [], packageIds: [] } as never);
+      expect(await codeOf(service.createcapacityproposal(request({ user: 'admin', body: createBody() }))))
+        .toBe('OFFERING_NOT_SUPPORTED');
+      expect(repository.createProposal).not.toHaveBeenCalled();
+    });
+
+    it('rejects a draft send once the vendor no longer supports an offering', async () => {
+      repository.getProposalById.mockResolvedValue(proposal({ status: 'DRAFT' }));
+      capabilities.getCapabilities.mockResolvedValueOnce({
+        packages: [{ packageId: 'pkg_car_wash', enabled: true }],
+      } as never);
+      expect(await codeOf(service.sendcapacityproposal(request({ user: 'admin', proposalId: 'cpr_1', body: {} }))))
+        .toBe('OFFERING_NOT_SUPPORTED');
+      expect(repository.transitionProposal).not.toHaveBeenCalled();
     });
 
     it('T05: rejects invalid breaks at create', async () => {

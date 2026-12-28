@@ -10,8 +10,9 @@ import {
   PlanPaymentIdempotencyItem,
   PlanPaymentRecord,
 } from '../types/customer-plan.types';
+import type { PlanQuoteDdbItem, PlanQuoteRecord } from '../types/plan-quote.types';
 import { addCalendarDays } from '../domain/vendor-package-visits';
-import { visitCoversDate, visitIndexDate } from '../domain/package-visit';
+import { currentAssignmentSnapshot, visitCoversDate, visitIndexDate } from '../domain/package-visit';
 import {
   PackageVisitAssignmentHistoryDdbItem,
   PackageVisitAssignmentHistoryRecord,
@@ -36,6 +37,7 @@ export const MAX_RANGE_SCHEDULE_DAYS = 7;
  *                     listVendorVisitsForDate also overlaps GSI1 lookback for range coverage
  *   assignment hist PK VISIT#{visitId}  SK ASSIGNMENT_HISTORY#{eventId}
  *                   (base-table query by visitId; no new GSI)
+ *   plan quote      PK PLAN_QUOTE#{quoteId}  SK PLAN_QUOTE  (expiresAt = epoch-seconds cleanup; validUntil decides use)
  *   plan idempotency  PK PLAN_IDEMPOTENCY#{customerId}#{key}  SK PLAN_IDEMPOTENCY
  * The customer GSI1 prefix `PLAN#` never collides with the `BOOKING#` and
  * `PAYMENT#` prefixes already used on `CUSTOMER#{customerId}`.
@@ -46,8 +48,10 @@ export class CustomerPlansRepository extends BaseRepository {
     return env.DYNAMODB_TABLE_NAME;
   }
 
-  async getPlan(planId: string): Promise<CustomerPlanRecord | null> {
-    const item = await this.get<CustomerPlanDdbItem>(this.getTableName(), planKey(planId));
+  async getPlan(planId: string, options: { consistent?: boolean } = {}): Promise<CustomerPlanRecord | null> {
+    const item = options.consistent
+      ? await this.get<CustomerPlanDdbItem>(this.getTableName(), planKey(planId), { consistent: true })
+      : await this.get<CustomerPlanDdbItem>(this.getTableName(), planKey(planId));
     return item ? toPlanRecord(item) : null;
   }
 
@@ -107,6 +111,26 @@ export class CustomerPlansRepository extends BaseRepository {
     };
   }
 
+  async getQuote(quoteId: string): Promise<PlanQuoteRecord | null> {
+    const item = await this.get<PlanQuoteDdbItem>(this.getTableName(), quoteKey(quoteId));
+    if (!item) return null;
+    const { PK: _pk, SK: _sk, entityType: _type, expiresAt: _ttl, ...record } = item;
+    return record;
+  }
+
+  async createQuote(record: PlanQuoteRecord): Promise<void> {
+    const item: PlanQuoteDdbItem = {
+      ...quoteKey(record.quoteId),
+      ...record,
+      entityType: 'CustomerPlanQuote',
+      expiresAt: Math.floor(Date.parse(record.validUntil) / 1000) + QUOTE_CLEANUP_SECONDS,
+    };
+    await this.transactWrite({
+      TransactItems: [{ Put: { TableName: this.getTableName(), Item: item, ConditionExpression: 'attribute_not_exists(PK)' } }],
+    });
+  }
+
+  /** With a quoteId the quote is consumed in the same transaction, so it can back one plan only. */
   async createPlan(record: CustomerPlanRecord, requestHash: string, idempotencyKey: string): Promise<CustomerPlanRecord> {
     const idempotency: CustomerPlanIdempotencyItem = {
       PK: `PLAN_IDEMPOTENCY#${record.customerId}#${idempotencyKey}`,
@@ -132,6 +156,17 @@ export class CustomerPlansRepository extends BaseRepository {
             ConditionExpression: 'attribute_not_exists(PK)',
           },
         },
+        ...(record.quoteId
+          ? [{
+              Update: {
+                TableName: this.getTableName(),
+                Key: quoteKey(record.quoteId),
+                UpdateExpression: 'SET planId = :planId',
+                ConditionExpression: 'attribute_exists(PK) AND customerId = :customerId AND attribute_not_exists(planId)',
+                ExpressionAttributeValues: { ':planId': record.planId, ':customerId': record.customerId },
+              },
+            }]
+          : []),
       ],
     });
     return record;
@@ -221,9 +256,10 @@ export class CustomerPlansRepository extends BaseRepository {
 
   // --- Package visits ----------------------------------------------------
 
-  async listVisits(planId: string): Promise<PackageVisitRecord[]> {
+  async listVisits(planId: string, options: { consistent?: boolean } = {}): Promise<PackageVisitRecord[]> {
     const params: QueryCommandInput = {
       TableName: this.getTableName(),
+      ...(options.consistent ? { ConsistentRead: true } : {}),
       KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
       ExpressionAttributeValues: {
         ':pk': `CUSTOMER_PLAN#${planId}`,
@@ -266,6 +302,16 @@ export class CustomerPlansRepository extends BaseRepository {
     // Fallback for pre-GSI rows: scan plan visits (bounded).
     const visits = await this.listVisits(planId);
     return visits.find((visit) => visit.visitId === visitId) ?? null;
+  }
+
+  /** Strongly consistent base-table read when the plan and ordinal are known (fence checks). */
+  async getVisitByKey(planId: string, ordinal: number, visitId: string): Promise<PackageVisitRecord | null> {
+    const item = await this.get<PackageVisitDdbItem>(
+      this.getTableName(),
+      { PK: `CUSTOMER_PLAN#${planId}`, SK: visitSk({ ordinal, visitId }) },
+      { consistent: true },
+    );
+    return item ? toVisitRecord(item) : null;
   }
 
   /** Access pattern: visit by id via GSI2. */
@@ -546,55 +592,6 @@ export class CustomerPlansRepository extends BaseRepository {
     });
   }
 
-  /**
-   * Bulk schedule-and-assign with one history item per visit in the same transaction.
-   * Keeps total items ≤ 25 (max 12 visit updates when history is included).
-   */
-  async saveScheduleAssignmentsWithHistory(input: {
-    updates: Array<{
-      next: PackageVisitRecord;
-      expectedVersion: number;
-      fromStatus: 'UNSCHEDULED' | 'SCHEDULED';
-      history: PackageVisitAssignmentHistoryRecord;
-    }>;
-    idempotency?: VisitScheduleIdempotencyItem;
-  }): Promise<void> {
-    if (input.updates.length === 0 && !input.idempotency) return;
-    const visitAndHistory = input.updates.flatMap((update) => [
-      {
-        Put: {
-          TableName: this.getTableName(),
-          Item: toVisitItem(update.next),
-          ConditionExpression: 'version = :expectedVersion AND #status = :fromStatus',
-          ExpressionAttributeNames: { '#status': 'status' },
-          ExpressionAttributeValues: {
-            ':expectedVersion': update.expectedVersion,
-            ':fromStatus': update.fromStatus,
-          },
-        },
-      },
-      {
-        Put: {
-          TableName: this.getTableName(),
-          Item: toAssignmentHistoryItem(update.history),
-          ConditionExpression: 'attribute_not_exists(PK)',
-        },
-      },
-    ]);
-    const idempotencyItems = input.idempotency
-      ? [{
-        Put: {
-          TableName: this.getTableName(),
-          Item: input.idempotency,
-          ConditionExpression: 'attribute_not_exists(PK)',
-        },
-      }]
-      : [];
-    await this.transactWrite({
-      TransactItems: [...visitAndHistory, ...idempotencyItems],
-    });
-  }
-
   async saveVisit(next: PackageVisitRecord, expectedVersion: number): Promise<PackageVisitRecord> {
     await this.transactWrite({
       TransactItems: [
@@ -631,51 +628,6 @@ export class CustomerPlansRepository extends BaseRepository {
           },
         },
       })),
-    });
-  }
-
-  /**
-   * Bulk schedule-and-assign: UNSCHEDULED → SCHEDULED or reschedule while SCHEDULED.
-   * Optional idempotency row is written in the same transaction.
-   */
-  async saveScheduleAssignments(input: {
-    updates: Array<{ next: PackageVisitRecord; expectedVersion: number; fromStatus: 'UNSCHEDULED' | 'SCHEDULED' }>;
-    idempotency?: VisitScheduleIdempotencyItem;
-  }): Promise<void> {
-    if (input.updates.length === 0 && !input.idempotency) return;
-    const visitItems = input.updates.map((update) => ({
-      Put: {
-        TableName: this.getTableName(),
-        Item: toVisitItem(update.next),
-        ConditionExpression: 'version = :expectedVersion AND #status = :fromStatus',
-        ExpressionAttributeNames: { '#status': 'status' },
-        ExpressionAttributeValues: {
-          ':expectedVersion': update.expectedVersion,
-          ':fromStatus': update.fromStatus,
-        },
-      },
-    }));
-    const idempotencyItems = input.idempotency
-      ? [{
-        Put: {
-          TableName: this.getTableName(),
-          Item: input.idempotency,
-          ConditionExpression: 'attribute_not_exists(PK)',
-        },
-      }]
-      : [];
-    await this.transactWrite({
-      TransactItems: [...visitItems, ...idempotencyItems],
-    });
-  }
-
-  async getScheduleIdempotency(
-    vendorId: string,
-    idempotencyKey: string,
-  ): Promise<VisitScheduleIdempotencyItem | null> {
-    return this.get<VisitScheduleIdempotencyItem>(this.getTableName(), {
-      PK: `VISIT_SCHEDULE_IDEMPOTENCY#${vendorId}#${idempotencyKey}`,
-      SK: 'IDEMPOTENCY',
     });
   }
 
@@ -780,6 +732,13 @@ function toPlanItem(record: CustomerPlanRecord): CustomerPlanDdbItem {
   };
 }
 
+/** Used-up quotes stay readable for a day of support queries; `validUntil` is the business expiry. */
+const QUOTE_CLEANUP_SECONDS = 86_400;
+
+function quoteKey(quoteId: string) {
+  return { PK: `PLAN_QUOTE#${quoteId}`, SK: 'PLAN_QUOTE' };
+}
+
 function toPlanRecord(item: CustomerPlanDdbItem): CustomerPlanRecord {
   const {
     PK: _pk,
@@ -818,8 +777,10 @@ function toPaymentRecord(item: PlanPaymentDdbItem): PlanPaymentRecord {
   return record;
 }
 
-function visitSk(visit: PackageVisitRecord): string {
-  return `VISIT#${String(visit.ordinal).padStart(3, '0')}#${visit.visitId}`;
+/** Three digits sort up to 999. Later ordinals of a long-lived plan follow after `~`, which sorts behind every digit. */
+export function visitSk(visit: Pick<PackageVisitRecord, 'ordinal' | 'visitId'>): string {
+  const ordinal = visit.ordinal > 999 ? `~${String(visit.ordinal).padStart(6, '0')}` : String(visit.ordinal).padStart(3, '0');
+  return `VISIT#${ordinal}#${visit.visitId}`;
 }
 
 function toVisitItem(record: PackageVisitRecord): PackageVisitDdbItem {
@@ -836,7 +797,7 @@ function toVisitItem(record: PackageVisitRecord): PackageVisitDdbItem {
     entityType: 'PackageVisit',
     ...record,
   };
-  // GSI3 is the vendor/date work index for home-summary and day lists.
+  // GSI3 is the vendor/date work index for day lists.
   // Range commitments are indexed under scheduleStartDate; readers overlap-query
   // via GSI1 lookback so every day in the window remains discoverable.
   // Omit attributes on Put so DynamoDB drops stale GSI3 entries (e.g. cancel).
@@ -867,36 +828,6 @@ export function opsScheduleIndex(
   return {
     GSI4PK: `OPS_SCHEDULE#${date}`,
     GSI4SK: `${communityId}#${visitWindowId}#${record.vendorId}#${record.status}#${startTime}#${record.visitId}`,
-  };
-}
-
-export interface VisitScheduleIdempotencyItem {
-  PK: string;
-  SK: string;
-  vendorId: string;
-  idempotencyKey: string;
-  requestHash: string;
-  result: Record<string, unknown>;
-  entityType: 'VisitScheduleIdempotency';
-  createdAt: string;
-}
-
-export function buildScheduleIdempotencyItem(input: {
-  vendorId: string;
-  idempotencyKey: string;
-  requestHash: string;
-  result: Record<string, unknown>;
-  createdAt: string;
-}): VisitScheduleIdempotencyItem {
-  return {
-    PK: `VISIT_SCHEDULE_IDEMPOTENCY#${input.vendorId}#${input.idempotencyKey}`,
-    SK: 'IDEMPOTENCY',
-    vendorId: input.vendorId,
-    idempotencyKey: input.idempotencyKey,
-    requestHash: input.requestHash,
-    result: input.result,
-    entityType: 'VisitScheduleIdempotency',
-    createdAt: input.createdAt,
   };
 }
 
@@ -965,13 +896,7 @@ export function buildInitializedAssignmentHistory(
     event: 'INITIALIZED',
     at: visit.createdAt,
     by: 'system',
-    to: {
-      status: 'UNASSIGNED',
-      crewId: null,
-      assignedStaffIds: [],
-      assignedAt: null,
-      assignedBy: null,
-    },
+    to: currentAssignmentSnapshot(visit),
   };
 }
 

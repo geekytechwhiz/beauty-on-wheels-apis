@@ -5,9 +5,15 @@ import type {
   CapacityInternalError,
   CapacityManifestWithLines,
   CapacityPrepareRequest,
+  CapacityQuote,
+  CapacityQuoteRequest,
   CapacityReleaseRequest,
   CapacityRenewalConfirmRequest,
   CapacityRenewalReleaseRequest,
+  CapacityPlanReleaseRequest,
+  CapacityScheduleRevisionRequest,
+  CapacityScheduleRevisionResult,
+  CapacityRenewalExtensionResult,
   CapacityReservation,
   CapacityReservationAllocation,
   CapacityManifest,
@@ -42,8 +48,41 @@ export class CapacityOutcomeUnknownError extends BookingError {
   }
 }
 
+export interface CapacityAllocationTransferRequest {
+  reservationId: string;
+  ordinal: number;
+  /** Booking's operation id. Availability treats a retry with the same id as a no-op. */
+  transferId: string;
+  targetCrewId: string;
+  targetDate?: string;
+  reason: string;
+}
+
+export interface CapacityAllocationTransfer {
+  transferId: string;
+  reservationId: string;
+  ordinal: number;
+  fromBucket: { capacityPoolId: string; date: string; crewId: string; blockId: string };
+  toBucket: { capacityPoolId: string; date: string; crewId: string; blockId: string };
+  crewMinutes: number;
+  recordedAt: string;
+  idempotent: boolean;
+}
+
+export interface CapacityTransferTargets {
+  reservationId: string;
+  ordinal: number;
+  capacityPoolId: string;
+  source: { crewId: string; blockId: string; date: string };
+  date: string;
+  crewMinutes: number;
+  targets: Array<{ crewId: string; blockId: string; date: string; localStartTime: string; localEndTime: string; freeMinutes: number }>;
+}
+
 export interface CapacityReservationGateway {
   prepare(input: CapacityPrepareRequest): Promise<CapacityManifest>;
+  /** Read-only; reserves nothing. */
+  quote(input: CapacityQuoteRequest): Promise<CapacityQuote>;
   getManifest(manifestId: string): Promise<CapacityManifestWithLines>;
   hold(input: CapacityHoldRequest): Promise<CapacityReservation>;
   confirm(input: CapacityConfirmRequest): Promise<CapacityReservation>;
@@ -54,8 +93,17 @@ export interface CapacityReservationGateway {
   listAllocations(reservationId: string): Promise<CapacityReservationAllocation[]>;
   confirmRenewalCycle(input: CapacityRenewalConfirmRequest): Promise<CapacityReservation>;
   releaseRenewalCycles(input: CapacityRenewalReleaseRequest): Promise<CapacityReservation>;
+  /** Reserves missing cycles inside the rolling horizon; safe to repeat. */
+  extendRenewalCycles(input: { reservationId: string }): Promise<CapacityRenewalExtensionResult>;
+  /** Gives back everything from a day on, paid or not. Safe to repeat. */
+  releasePlan(input: CapacityPlanReleaseRequest): Promise<CapacityReservation>;
+  /** Moves later cycles to other weekdays; new capacity is reserved before the old is given back. Safe to repeat. */
+  reviseSchedule(input: CapacityScheduleRevisionRequest): Promise<CapacityScheduleRevisionResult>;
   /** Phase 6 activation routing for a community's new sales. */
   resolveEngine(input: { communityId: string; vendorId?: string }): Promise<CapacityEngineRoute>;
+  /** Phase 8.4: atomically moves one confirmed allocation to another crew/date of the same pool. */
+  transferAllocation(input: CapacityAllocationTransferRequest): Promise<CapacityAllocationTransfer>;
+  listTransferTargets(input: { reservationId: string; ordinal: number; targetDate?: string }): Promise<CapacityTransferTargets>;
 }
 
 type FunctionKey = keyof CapacityV2Config['functions'];
@@ -69,6 +117,10 @@ export class LambdaCapacityReservationGateway implements CapacityReservationGate
 
   prepare(input: CapacityPrepareRequest) {
     return this.call<CapacityManifest>('prepare', input);
+  }
+
+  quote(input: CapacityQuoteRequest) {
+    return this.call<CapacityQuote>('quote', input);
   }
 
   resolveEngine(input: { communityId: string; vendorId?: string }) {
@@ -114,6 +166,28 @@ export class LambdaCapacityReservationGateway implements CapacityReservationGate
 
   releaseRenewalCycles(input: CapacityRenewalReleaseRequest) {
     return this.call<CapacityReservation>('releaseRenewalCycles', input);
+  }
+
+  extendRenewalCycles(input: { reservationId: string }) {
+    return this.call<CapacityRenewalExtensionResult>('extendRenewalCycles', input);
+  }
+
+  /** Availability answers both release requests in one function; `fromDate` selects this one. */
+  releasePlan(input: CapacityPlanReleaseRequest) {
+    return this.call<CapacityReservation>('releaseRenewalCycles', input);
+  }
+
+  /** Shares the extension function; `preferredDays` selects this operation. */
+  reviseSchedule(input: CapacityScheduleRevisionRequest) {
+    return this.call<CapacityScheduleRevisionResult>('extendRenewalCycles', input);
+  }
+
+  transferAllocation(input: CapacityAllocationTransferRequest) {
+    return this.call<CapacityAllocationTransfer>('transferAllocation', input);
+  }
+
+  listTransferTargets(input: { reservationId: string; ordinal: number; targetDate?: string }) {
+    return this.call<CapacityTransferTargets>('listTransferTargets', input);
   }
 
   private async call<T>(key: FunctionKey, payload: object): Promise<T> {

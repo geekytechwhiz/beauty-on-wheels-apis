@@ -1,5 +1,6 @@
 import { EventSchemaError } from '@api-hub/middleware';
 import { BaseError, LambdaRequest } from '@api-hub/utils';
+import { ENTITLEMENT_POLICY, MAX_RECURRENCE_INTERVAL_WEEKS, RECURRENCE_FREQUENCY, SERVICE_WEEKDAYS } from '@api-hub/event-platform';
 import { z } from 'zod';
 
 import { assertCatalogName, assertVehicleType } from '../domain/catalog-validation';
@@ -23,12 +24,38 @@ const packageStatus = z.enum([
 const vehiclePrice = z
   .object({
     vehicleType: id,
-    /** Integer minor units (INR paise). */
+    /** Whole rupees: ₹649 is 649. Booking converts to paise only for the payment provider. */
     price: z.number().int().positive(),
     /** Total package duration for this vehicle, across visits in the billing period. */
     durationMinutes: z.number().int().positive().max(24 * 60 * 366),
   })
   .strict();
+
+/** Largest group that may be required for one visit. */
+export const MAX_REQUIRED_WORKERS = 10;
+
+const weekday = z.enum(SERVICE_WEEKDAYS);
+
+/** Omitted: `visitsPerPeriod` visits per billing cycle, as before this field existed. */
+const serviceRecurrence = z
+  .object({
+    frequency: z.literal(RECURRENCE_FREQUENCY.WEEKLY),
+    /** 1 = every week, 2 = alternate weeks. */
+    interval: z.number().int().min(1).max(MAX_RECURRENCE_INTERVAL_WEEKS).default(1),
+    visitsPerWeek: z.number().int().min(1).max(7),
+    /** Omitted: the customer chooses `visitsPerWeek` days of the visit window. */
+    daysOfWeek: z.array(weekday).min(1).max(7).optional(),
+    entitlementPolicy: z.enum([ENTITLEMENT_POLICY.EVERY_OCCURRENCE, ENTITLEMENT_POLICY.FIXED_PER_BILLING_CYCLE]),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!value.daysOfWeek) return;
+    if (new Set(value.daysOfWeek).size !== value.daysOfWeek.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['daysOfWeek'], message: 'daysOfWeek must not repeat a day' });
+    } else if (value.daysOfWeek.length !== value.visitsPerWeek) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['daysOfWeek'], message: 'daysOfWeek must list exactly visitsPerWeek days' });
+    }
+  });
 
 const includedService = z
   .object({
@@ -36,13 +63,15 @@ const includedService = z
     serviceKey: id,
     categoryId: id,
     description: z.string().trim().max(500).optional(),
-    visitsPerPeriod: z.number().int().positive(),
+    /** Required for a fixed count. With an `everyOccurrence` rule the server derives it. */
+    visitsPerPeriod: z.number().int().positive().optional(),
+    /** Workers who must be present at the same time. Omitted = 1. */
+    requiredWorkers: z.number().int().min(1).max(MAX_REQUIRED_WORKERS).optional(),
     /** Duration of one visit of this included service. */
     durationMinutes: z.number().int().positive().max(24 * 60),
+    recurrence: serviceRecurrence.optional(),
   })
   .strict();
-
-const preferredDay = z.enum(['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']);
 
 const visitWindow = z
   .object({
@@ -51,7 +80,7 @@ const visitWindow = z
     allDay: z.boolean().optional(),
     startTime: time.optional(),
     endTime: time.optional(),
-    preferredDays: z.array(preferredDay).min(1).max(7).optional(),
+    preferredDays: z.array(weekday).min(1).max(7).optional(),
     timezone: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
@@ -76,7 +105,27 @@ const visitWindow = z
     }
   });
 
+/** Civil date in the business timezone (Asia/Kolkata). */
+const civilDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date must be YYYY-MM-DD').refine(
+  (value) => {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  },
+  'date must be a real calendar date',
+);
+
+/** Commercial availability. Neither field limits a subscription that is already sold. */
+const lifecycleFields = {
+  /** First day the package may be bought. null or omitted: from publication. */
+  effectiveFrom: civilDate.nullable().optional(),
+  /** Last day the package may be bought, inclusive. null or omitted: evergreen. */
+  effectiveUntil: civilDate.nullable().optional(),
+  /** false refuses auto-renewing plans. Omitted: supported, as before this field existed. */
+  autoRenewSupported: z.boolean().optional(),
+};
+
 const packageFields = {
+  ...lifecycleFields,
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(2000).optional(),
   categoryId: id,
@@ -89,6 +138,15 @@ const packageFields = {
   visitWindows: z.array(visitWindow).max(20).optional(),
 };
 
+function assertDateOrder(
+  value: { effectiveFrom?: string | null; effectiveUntil?: string | null },
+  ctx: z.RefinementCtx,
+): void {
+  if (value.effectiveFrom && value.effectiveUntil && value.effectiveUntil < value.effectiveFrom) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['effectiveUntil'], message: 'effectiveUntil must not be before effectiveFrom' });
+  }
+}
+
 export const CreatePlatformPackageSchema = z
   .object({
     ...packageFields,
@@ -96,7 +154,8 @@ export const CreatePlatformPackageSchema = z
     displayOrder: packageFields.displayOrder.default(0),
     status: z.literal(OFFERING_STATUS.DRAFT).default(OFFERING_STATUS.DRAFT),
   })
-  .strict();
+  .strict()
+  .superRefine(assertDateOrder);
 
 export const UpdatePlatformPackageSchema = z
   .object({
@@ -110,9 +169,11 @@ export const UpdatePlatformPackageSchema = z
     includedServices: packageFields.includedServices.optional(),
     vehiclePricing: packageFields.vehiclePricing.optional(),
     visitWindows: packageFields.visitWindows,
+    ...lifecycleFields,
     expectedVersion: z.number().int().positive(),
   })
-  .strict();
+  .strict()
+  .superRefine(assertDateOrder);
 
 const optionalIsoDatetime = z
   .union([z.string().datetime(), z.null()])
@@ -126,13 +187,19 @@ export const SalesControlSchema = z.object({
   /** Portal clients send null to clear an optional window bound. */
   effectiveFrom: optionalIsoDatetime,
   effectiveUntil: optionalIsoDatetime,
-  /** Vendors assigned by operations; never exposed as package ownership. */
-  fulfilmentVendorIds: z.array(id).min(1).max(25),
-  /** References to Vendor Service accepted capacity commitments that still hold supply. */
-  capacityCommitmentIds: z.array(id).min(1).max(25),
+  /** Vendors assigned by operations; never exposed as package ownership. Empty while awaiting supply. */
+  fulfilmentVendorIds: z.array(id).max(25).default([]),
+  /**
+   * References to Vendor Service accepted capacity commitments that still hold supply.
+   * Empty records the commercial decision only; the package is not sellable until one is linked.
+   */
+  capacityCommitmentIds: z.array(id).max(25).default([]),
 }).strict().superRefine((value, ctx) => {
   if (value.effectiveFrom && value.effectiveUntil && value.effectiveUntil <= value.effectiveFrom) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['effectiveUntil'], message: 'effectiveUntil must be after effectiveFrom' });
+  }
+  if (value.capacityCommitmentIds.length > 0 && value.fulfilmentVendorIds.length === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['fulfilmentVendorIds'], message: 'fulfilmentVendorIds is required when capacityCommitmentIds are linked' });
   }
 });
 

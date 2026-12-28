@@ -2,7 +2,13 @@ import { createHash } from 'crypto';
 
 import { ConflictError, ValidationError } from '@api-hub/utils';
 
-import type { PackageScope, PayoutRate, ServiceWindow } from './capacity-commitment';
+import {
+  toServiceWindowDto,
+  type PackageScope,
+  type PayoutRate,
+  type ServiceWindow,
+  type ServiceWindowDto,
+} from './capacity-commitment';
 import { calculateCommittedCapacity, type CommittedCapacitySummary, type CrewCapacityTerms } from './crew-capacity';
 
 export const CAPACITY_PROPOSAL_STATUS = {
@@ -226,7 +232,7 @@ export interface CapacityProposalDto {
   vendorId: string;
   communityId: string;
   packageScope: PackageScope;
-  serviceWindow: ServiceWindow;
+  serviceWindow: ServiceWindowDto;
   quantity: number;
   responseDeadline: string;
   proposedPayoutRate: PayoutRate;
@@ -253,7 +259,7 @@ export function toProposalDto(
     vendorId: item.vendorId,
     communityId: item.communityId,
     packageScope: item.packageScope,
-    serviceWindow: item.serviceWindow,
+    serviceWindow: toServiceWindowDto(item.serviceWindow),
     quantity: item.quantity,
     responseDeadline: item.responseDeadline,
     proposedPayoutRate: item.proposedPayoutRate,

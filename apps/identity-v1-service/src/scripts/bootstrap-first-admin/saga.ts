@@ -147,6 +147,109 @@ export async function runFirstAdminBootstrap(
       };
     }
 
+    // A failure while linking the application user happens after the ADMIN
+    // transaction committed. Finish that same run without granting ADMIN again.
+    if (deps.args.resumeRunId && journal.adminMappingWritten) {
+      if (mode === 'apply') {
+        await acquireBootstrapLock(deps.db, deps.args.table, {
+          runId: journal.runId,
+          executedBy: deps.args.executedBy,
+          nowIso: now(),
+        });
+      }
+
+      const committedUserId = journal.userId;
+      const marker = await loadBootstrapMarker(deps.db, deps.args.table);
+      const destinationUserId = await findUserIdByDestination(
+        deps.db,
+        deps.args.table,
+        deps.args.destination,
+        destinationKind,
+      );
+      if (
+        !committedUserId ||
+        destinationUserId !== committedUserId ||
+        marker?.runId !== journal.runId ||
+        marker?.targetUserId !== committedUserId ||
+        journal.stage !== deps.args.stage ||
+        journal.tableName !== deps.args.table ||
+        journal.accountId !== preflight.accountId ||
+        journal.region !== preflight.region
+      ) {
+        throw new BootstrapError(
+          'Committed bootstrap does not match the requested user, run, or environment',
+          'BOOTSTRAP_RESUME_MISMATCH',
+          { recoverable: false },
+        );
+      }
+
+      await verifyAdminMapping(deps.db, deps.args.table, committedUserId);
+      const committedUser = await loadUserMeta(
+        deps.db,
+        deps.args.table,
+        committedUserId,
+      );
+      if (
+        !committedUser ||
+        String(committedUser.status ?? '').toLowerCase() !== 'active'
+      ) {
+        throw new BootstrapError(
+          'Target identity is missing or inactive',
+          'IDENTITY_INACTIVE',
+        );
+      }
+
+      if (mode !== 'apply') {
+        return {
+          mode,
+          runId: journal.runId,
+          state: journal.state,
+          userId: committedUserId,
+          message:
+            'Dry run only. ADMIN mapping already exists for this run. Re-run with --apply --confirm "BOOTSTRAP FIRST ADMIN" to finish linking the application user.',
+        };
+      }
+
+      const linkResult = await linkApplicationUserForBootstrap({
+        deps,
+        userId: committedUserId,
+        user: committedUser,
+        nowIso: now(),
+        log,
+      });
+      await verifyApplicationUserLinked(
+        deps.db,
+        deps.args.table,
+        committedUserId,
+      );
+      journal = await persist(
+        deps,
+        advanceJournal(
+          journal,
+          SAGA_STATE.COMPLETED,
+          { applicationUserLinked: true },
+          now(),
+        ),
+        mode,
+      );
+      log({
+        event: 'application_user_linked',
+        runId: journal.runId,
+        userId: committedUserId,
+        ...linkResult,
+      });
+      await releaseBootstrapLock(deps.db, deps.args.table, journal.runId);
+
+      return {
+        mode,
+        runId: journal.runId,
+        state: SAGA_STATE.COMPLETED,
+        userId: committedUserId,
+        message:
+          'First admin mapping and application user LINKED and verified. The user must sign in again so Cognito pre-token generation issues a fresh access token with ADMIN.',
+      };
+    }
+
     const needsSnapshot =
       journal.state === SAGA_STATE.PREFLIGHT ||
       journal.state === SAGA_STATE.LOCKED ||

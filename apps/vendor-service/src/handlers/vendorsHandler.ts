@@ -5,6 +5,7 @@ import {
 } from "../controllers/vendors.controller";
 
 import {
+  validateAcceptPlatformTermsRequest,
   validateAcceptVendorDetailsRequest,
   validateApproveVendorRequest,
   validateCreateVendorRequest,
@@ -13,6 +14,10 @@ import {
   validateUpdateVendorRequest,
   validateUpdateVendorStatusRequest
 } from "../schemas/vendors.schema";
+import {
+  validateRequestVendorChangesRequest,
+  validateSetVendorRestrictionRequest,
+} from "../schemas/vendor-review.schema";
 import { withApiHandler } from "@api-hub/middleware";
 
 const controller =
@@ -74,6 +79,31 @@ export const handleAcceptVendorDetails = withApiHandler(
   async (request: LambdaRequest) => controller.handleAcceptVendorDetails(request),
 );
 
+function routeOf(request: LambdaRequest): string {
+  return request.event?.resource ?? request.event?.path ?? '';
+}
+
+/**
+ * One function serves vendor confirmations: details acceptance and versioned platform
+ * terms (GET status, POST acceptance). Routing uses the API Gateway resource template.
+ */
+export const handleVendorConfirmations = withApiHandler(
+  {
+    operation: 'vendorconfirmations',
+    validator: (request: LambdaRequest) => {
+      const resource = routeOf(request);
+      if (resource.endsWith('/platform-terms/acceptance')) validateAcceptPlatformTermsRequest(request);
+      else if (resource.endsWith('/details-acceptance')) validateAcceptVendorDetailsRequest(request);
+    },
+  },
+  async (request: LambdaRequest) => {
+    const resource = routeOf(request);
+    if (resource.endsWith('/platform-terms/acceptance')) return controller.handleAcceptPlatformTerms(request);
+    if (resource.endsWith('/platform-terms')) return controller.handleGetPlatformTerms(request);
+    return controller.handleAcceptVendorDetails(request);
+  },
+);
+
 export const handleUpdatevendorstatus =
     withApiHandler(
         {
@@ -112,6 +142,33 @@ export const handleRejectvendor = withApiHandler(
     },
   },
   async (request: LambdaRequest) => controller.handleRejectvendor(request),
+);
+
+/**
+ * One function serves the administrator review decisions: reject, request changes and the
+ * temporary restriction (PUT sets it, DELETE lifts it). The service checks the admin role.
+ */
+export const handleVendorReviewDecisions = withApiHandler(
+  {
+    operation: 'vendorreviewdecisions',
+    validator: (request: LambdaRequest) => {
+      const resource = routeOf(request);
+      if (resource.endsWith('/request-changes')) validateRequestVendorChangesRequest(request);
+      else if (resource.endsWith('/restriction')) {
+        if (request.event?.httpMethod === 'PUT') validateSetVendorRestrictionRequest(request);
+      } else validateRejectVendorRequest(request);
+    },
+  },
+  async (request: LambdaRequest) => {
+    const resource = routeOf(request);
+    if (resource.endsWith('/request-changes')) return controller.handleRequestChanges(request);
+    if (resource.endsWith('/restriction')) {
+      return request.event?.httpMethod === 'PUT'
+        ? controller.handleSetRestriction(request)
+        : controller.handleLiftRestriction(request);
+    }
+    return controller.handleRejectvendor(request);
+  },
 );
 
 export const handleGetvendorstatushistory = withApiHandler(

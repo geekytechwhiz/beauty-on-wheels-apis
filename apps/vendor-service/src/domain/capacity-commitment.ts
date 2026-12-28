@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 
+import { OPEN_ENDED_SUPPLY_DATE } from '@api-hub/event-platform';
 import { ConflictError, ValidationError } from '@api-hub/utils';
 
 import { DayOfWeek } from '../types/api-types';
@@ -75,7 +76,10 @@ export interface DailyWindow {
 }
 
 export interface ServiceWindow {
-  /** YYYY-MM-DD civil dates, inclusive. */
+  /**
+   * YYYY-MM-DD civil dates, inclusive. endDate 9999-12-31 = until discontinued
+   * (workforce-based commitments only); API responses return it as null.
+   */
   startDate: string;
   endDate: string;
   dailyWindow: DailyWindow;
@@ -178,6 +182,8 @@ export interface CapacityCommitmentDdbItem {
    * New holds, sales and visit debits skip the commitment; existing claims stay.
    */
   salesBlocked?: boolean;
+  /** True while salesBlocked comes only from a suspended coverage, vendor or community approval; it is lifted with the cause. */
+  salesBlockedByCoverage?: boolean;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -390,7 +396,7 @@ export function validateServiceWindow(window: ServiceWindow): ServiceWindow {
   if (end < start) {
     throw new ValidationError('Service window endDate must not be before startDate');
   }
-  if ((end - start) / DAY_MS + 1 > MAX_WINDOW_DAYS) {
+  if (window.endDate !== OPEN_ENDED_SUPPLY_DATE && (end - start) / DAY_MS + 1 > MAX_WINDOW_DAYS) {
     throw new ValidationError(`Service window cannot exceed ${MAX_WINDOW_DAYS} days`);
   }
   const from = toMinutes(window.dailyWindow.startTime);
@@ -413,10 +419,12 @@ export function validateServiceWindow(window: ServiceWindow): ServiceWindow {
   return normalized;
 }
 
-/** Every civil date the window serves, honouring daysOfWeek. */
+/** Every civil date the window serves, honouring daysOfWeek. An open-ended window yields its first MAX_WINDOW_DAYS. */
 export function expandWindowDates(window: ServiceWindow): string[] {
   const start = parseDate(window.startDate);
-  const end = parseDate(window.endDate);
+  const end = window.endDate === OPEN_ENDED_SUPPLY_DATE
+    ? start + (MAX_WINDOW_DAYS - 1) * DAY_MS
+    : parseDate(window.endDate);
   const days = window.daysOfWeek?.length ? new Set<DayOfWeek>(window.daysOfWeek) : undefined;
   const dates: string[] = [];
   for (let ms = start; ms <= end; ms += DAY_MS) {
@@ -486,8 +494,14 @@ export function windowsOverlap(a: ServiceWindow, b: ServiceWindow): boolean {
   if (!dailyWindowsOverlap(a.dailyWindow, b.dailyWindow)) {
     return false;
   }
-  const bDates = new Set(expandWindowDates(b));
-  return expandWindowDates(a).some((date) => bDates.has(date));
+  // Both windows repeat weekly, so the first seven common days decide.
+  const from = parseDate(a.startDate > b.startDate ? a.startDate : b.startDate);
+  const to = parseDate(a.endDate < b.endDate ? a.endDate : b.endDate);
+  for (let ms = from; ms <= Math.min(to, from + 6 * DAY_MS); ms += DAY_MS) {
+    const date = new Date(ms).toISOString().slice(0, 10);
+    if (windowServesDate(a, date) && windowServesDate(b, date)) return true;
+  }
+  return false;
 }
 
 export interface CommittedLoad {
@@ -630,4 +644,11 @@ export function assertCapacityAvailable(input: {
       },
     ]);
   }
+}
+
+/** Wire form of a service window: open-ended validity is null instead of the stored sentinel. */
+export type ServiceWindowDto = Omit<ServiceWindow, 'endDate'> & { endDate: string | null };
+
+export function toServiceWindowDto(window: ServiceWindow): ServiceWindowDto {
+  return { ...window, endDate: window.endDate === OPEN_ENDED_SUPPLY_DATE ? null : window.endDate };
 }

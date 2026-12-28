@@ -18,7 +18,7 @@ Authentication is the existing Cognito custom authorizer on each service. These 
 | Proposals | `GET /capacity-proposals` | create, send, revise, accept-counter, decline | Vendor |
 | Allocation | sales controls + the commitments they reference | `PUT /admin/packages/{packageId}/sales-controls/{communityId}` | Catalog + Vendor |
 | Sales controls | `GET /admin/sales-controls` | the same PUT | Catalog |
-| Dispatch | `GET /ops/dispatch/package-visits` | existing `PUT /vendors/{vendorId}/package-visits/assignments` | Booking |
+| Dispatch | `GET /ops/dispatch/package-visits` | automatic assignment; `/reassign` for exceptions | Booking |
 | Open issues | `GET /ops/issues` | triage, assign, request-action, resolve | Booking |
 
 ## Overview metrics
@@ -112,11 +112,9 @@ Model: `OpsCapacityCommitmentListResponse` in `docs/contracts/supply-fulfillment
 - `POST /ops/package-visits/{visitId}/completion-review`
 - `GET /vendors/{vendorId}/package-visits`
 - `GET /vendors/{vendorId}/package-visits/summary`
-- `GET /vendors/{vendorId}/package-visits/assignments`
-- `PUT /vendors/{vendorId}/package-visits/assignments`
 - `DELETE /vendors/{vendorId}/package-visits/{visitId}/assignment`
 
-Platform admins already pass the vendor operations check, so dispatch assignment stays on the vendor assignment route. No second assignment API was added. Crew assignment does not create or change a capacity commitment.
+Crew assignment does not create or change a capacity commitment.
 
 `GET /ops/issues` now returns `pagination.total` only when every selected status partition was fully read. Otherwise `total` is null and `totalAvailability` is `unavailable`.
 
@@ -326,4 +324,3 @@ These are bookable time, not committed vendor supply. No operations supply route
 2. Load each tab from the owning service in the table above.
 3. Treat commitment and demand totals as unavailable while `includesLegacyRows` or `includesVisitsWrittenBeforeIndex` says older rows are missing. Rewriting a commitment (accept, change-request decision) or a package visit puts that row on the new index.
 4. Deploy Booking with `GSI4` before relying on dispatch or demand. New and updated package visits populate the index; older visits do not until they are saved again.
-5. Keep crew assignment on `PUT /vendors/{vendorId}/package-visits/assignments`.

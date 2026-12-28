@@ -112,7 +112,8 @@ export class VendorsRepository extends BaseRepository {
               PK: VendorKeyBuilder.vendorPk(vendorId),
               SK: VendorKeyBuilder.vendorSk(),
             },
-            ConditionExpression: 'attribute_exists(PK) AND attribute_exists(SK)',
+            ConditionExpression:
+              'attribute_exists(PK) AND attribute_exists(SK)',
           },
         },
         {
@@ -128,7 +129,10 @@ export class VendorsRepository extends BaseRepository {
   async putOperatingPreferences(
     item: VendorOperatingPreferencesDdbItem,
   ): Promise<void> {
-    await this.replaceVendorChild(item.vendorId, item as unknown as Record<string, unknown>);
+    await this.replaceVendorChild(
+      item.vendorId,
+      item as unknown as Record<string, unknown>,
+    );
   }
 
   async getIndicativeCapacity(
@@ -156,6 +160,11 @@ export class VendorsRepository extends BaseRepository {
       PK: VendorKeyBuilder.vendorPk(vendorId),
       SK: VendorKeyBuilder.ownerSk(),
     });
+  }
+
+  async getVendorByOwnerUserId(userId: string): Promise<VendorDdbItem | null> {
+    const vendorId = await this.getOwnershipVendorId(userId);
+    return vendorId ? this.getVendorById(vendorId) : null;
   }
 
   async getAddress(vendorId: string): Promise<VendorAddressDdbItem | null> {
@@ -202,6 +211,18 @@ export class VendorsRepository extends BaseRepository {
     return item?.vendorId ?? null;
   }
 
+  /** Identity writes USER#<userId> / ROLE#VENDOR with the vendorId as the last provisioning step. */
+  async getIdentityVendorRoleVendorId(userId: string): Promise<string | null> {
+    if (!env.IDENTITY_TABLE) {
+      return null;
+    }
+    const item = await this.get<{ vendorId?: string }>(env.IDENTITY_TABLE, {
+      PK: `USER#${userId}`,
+      SK: 'ROLE#VENDOR',
+    });
+    return item?.vendorId?.trim() || null;
+  }
+
   async putOwnershipIfAbsent(item: VendorOwnershipDdbItem): Promise<void> {
     await this.put(
       this.getTableName(),
@@ -244,14 +265,19 @@ export class VendorsRepository extends BaseRepository {
       {
         Put: {
           TableName: this.getTableName(),
-            Item: VendorsMapper.withDiscoveryKeys(profile),
-          ConditionExpression: expectedRevision === undefined
-            ? 'attribute_exists(PK) AND attribute_exists(SK)'
-            : 'attribute_exists(PK) AND attribute_exists(SK) AND (#revision = :expectedRevision OR attribute_not_exists(#revision))',
-          ...(expectedRevision === undefined ? {} : {
-            ExpressionAttributeNames: { '#revision': 'revision' },
-            ExpressionAttributeValues: { ':expectedRevision': expectedRevision },
-          }),
+          Item: VendorsMapper.withDiscoveryKeys(profile),
+          ConditionExpression:
+            expectedRevision === undefined
+              ? 'attribute_exists(PK) AND attribute_exists(SK)'
+              : 'attribute_exists(PK) AND attribute_exists(SK) AND (#revision = :expectedRevision OR attribute_not_exists(#revision))',
+          ...(expectedRevision === undefined
+            ? {}
+            : {
+                ExpressionAttributeNames: { '#revision': 'revision' },
+                ExpressionAttributeValues: {
+                  ':expectedRevision': expectedRevision,
+                },
+              }),
         },
       },
       ...sectionItems.map((sectionItem) => ({
@@ -267,7 +293,9 @@ export class VendorsRepository extends BaseRepository {
     });
   }
 
-  async listVendors(params: VendorListQueryParams = {}): Promise<VendorPageResult> {
+  async listVendors(
+    params: VendorListQueryParams = {},
+  ): Promise<VendorPageResult> {
     const queryParams: QueryCommandInput = {
       TableName: this.getTableName(),
       IndexName: GSI1_INDEX,
@@ -395,7 +423,10 @@ export class VendorsRepository extends BaseRepository {
     expectedRevision?: number;
     expectedStatus?: VendorStatus;
     puts?: Array<{
-      item: Record<string, unknown> | VendorCommunityDdbItem | VendorStatusHistoryDdbItem;
+      item:
+        | Record<string, unknown>
+        | VendorCommunityDdbItem
+        | VendorStatusHistoryDdbItem;
       condition?: 'exists' | 'not_exists';
     }>;
     deletes?: Array<{ PK: string; SK: string }>;
@@ -417,7 +448,9 @@ export class VendorsRepository extends BaseRepository {
     if (input.expectedRevision !== undefined) {
       names['#revision'] = 'revision';
       values[':expectedRevision'] = input.expectedRevision;
-      conditions.push('(#revision = :expectedRevision OR attribute_not_exists(#revision))');
+      conditions.push(
+        '(#revision = :expectedRevision OR attribute_not_exists(#revision))',
+      );
     }
 
     const profilePut: Record<string, unknown> = {
@@ -443,7 +476,8 @@ export class VendorsRepository extends BaseRepository {
         entry.ConditionExpression =
           'attribute_not_exists(PK) AND attribute_not_exists(SK)';
       } else if (put.condition === 'exists') {
-        entry.ConditionExpression = 'attribute_exists(PK) AND attribute_exists(SK)';
+        entry.ConditionExpression =
+          'attribute_exists(PK) AND attribute_exists(SK)';
       }
       transactItems.push({ Put: entry });
     }

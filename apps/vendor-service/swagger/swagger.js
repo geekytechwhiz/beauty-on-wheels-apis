@@ -407,6 +407,58 @@
         }
       }
     },
+    "/vendors/{vendorId}/platform-terms": {
+      "get": {
+        "summary": "acceptvendordetails",
+        "description": "",
+        "operationId": "acceptvendordetails.get./vendors/{vendorId}/platform-terms",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/platform-terms/acceptance": {
+      "post": {
+        "summary": "acceptvendordetails",
+        "description": "",
+        "operationId": "acceptvendordetails.post./vendors/{vendorId}/platform-terms/acceptance",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
     "/vendors/{vendorId}/details-acceptance": {
       "post": {
         "summary": "Accept vendor details",
@@ -677,6 +729,82 @@
           },
           "409": {
             "description": "Invalid status transition"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/request-changes": {
+      "post": {
+        "summary": "rejectvendor",
+        "description": "",
+        "operationId": "rejectvendor.post./vendors/{vendorId}/request-changes",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/restriction": {
+      "put": {
+        "summary": "rejectvendor",
+        "description": "",
+        "operationId": "rejectvendor.put./vendors/{vendorId}/restriction",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "rejectvendor",
+        "description": "",
+        "operationId": "rejectvendor.delete./vendors/{vendorId}/restriction",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
           }
         }
       }
@@ -2657,6 +2785,676 @@
         }
       }
     },
+    "/vendors/{vendorId}/staff/{staffId}/reactivate": {
+      "post": {
+        "summary": "Reactivate vendor staff member",
+        "description": "Phase 8.4. Sets an INACTIVE staff member back to ACTIVE on the same record (phone and history kept). Crew membership is never restored. Idempotent for ACTIVE staff.",
+        "tags": [
+          "Staff"
+        ],
+        "operationId": "deactivatevendorstaff.post./vendors/{vendorId}/staff/{staffId}/reactivate",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/workforce-settings": {
+      "get": {
+        "summary": "Get workforce settings",
+        "description": "Vendor owner, active staff with the read permission, or administrator. Defaults apply until changed.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.get./vendors/{vendorId}/workforce-settings",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get workforce settings",
+            "schema": {
+              "$ref": "#/definitions/WorkforceSettingsResponse"
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update workforce settings",
+        "description": "Vendor owner, manager or administrator. Applies to later decisions. Existing coverage that now breaks a limit is listed in meta.conflicts.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.put./vendors/{vendorId}/workforce-settings",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UpdateWorkforceSettingsRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Update workforce settings",
+            "schema": {
+              "$ref": "#/definitions/WorkforceSettingsResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/workforce-summary": {
+      "get": {
+        "summary": "Get workforce summary",
+        "description": "Vendor owner, active staff with the read permission, or administrator. Teams, memberships, coverage, conflicts and shortfalls. Sold and free minutes come from the Availability service.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.get./vendors/{vendorId}/workforce-summary",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get workforce summary",
+            "schema": {
+              "$ref": "#/definitions/WorkforceSummaryResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/workforce-changes": {
+      "get": {
+        "summary": "List workforce changes",
+        "description": "Vendor owner, active staff with the read permission, or administrator. Audit trail, newest first.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.get./vendors/{vendorId}/workforce-changes",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List workforce changes",
+            "schema": {
+              "$ref": "#/definitions/WorkforceChangeListResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/crews/{crewId}/members": {
+      "post": {
+        "summary": "Add team member",
+        "description": "Vendor owner, manager or administrator. 409 lists conflicts with other teams, communities, equipment or working hours. Commitments of the team are republished with the new workforce.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.post./vendors/{vendorId}/crews/{crewId}/members",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/AddTeamMemberRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "crewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Add team member",
+            "schema": {
+              "$ref": "#/definitions/TeamWorkforceResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/crews/{crewId}/members/{staffId}": {
+      "patch": {
+        "summary": "Change team membership",
+        "description": "Vendor owner, manager or administrator. Ends or reschedules a membership. Past periods are kept. Paid visits are never cancelled.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.patch./vendors/{vendorId}/crews/{crewId}/members/{staffId}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UpdateTeamMemberRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "crewId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Change team membership",
+            "schema": {
+              "$ref": "#/definitions/TeamWorkforceResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/staff/{staffId}/work-schedule": {
+      "put": {
+        "summary": "Set staff work schedule",
+        "description": "Vendor owner, manager or administrator. Recurring personal hours. Dated leave stays in the Availability service.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.put./vendors/{vendorId}/staff/{staffId}/work-schedule",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UpdateStaffWorkScheduleRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "staffId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Set staff work schedule",
+            "schema": {
+              "$ref": "#/definitions/StaffWorkScheduleResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/team-coverages": {
+      "get": {
+        "summary": "List team coverages",
+        "description": "Vendor owner, active staff with the read permission, or administrator.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.get./vendors/{vendorId}/team-coverages",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List team coverages",
+            "schema": {
+              "$ref": "#/definitions/TeamCoverageListResponse"
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create team coverage",
+        "description": "Vendor owner, manager or administrator. The community must be approved for the vendor. 409 lists every conflict. Idempotency-Key header is required.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.post./vendors/{vendorId}/team-coverages",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateTeamCoverageRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Create team coverage",
+            "schema": {
+              "$ref": "#/definitions/TeamCoverageResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/team-coverages/validate": {
+      "post": {
+        "summary": "Validate team coverage",
+        "description": "Dry run of the overlap and capacity checks. Writes nothing.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.post./vendors/{vendorId}/team-coverages/validate",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ValidateTeamCoverageRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Validate team coverage",
+            "schema": {
+              "$ref": "#/definitions/TeamFeasibilityResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/team-coverages/{coverageId}": {
+      "get": {
+        "summary": "Get team coverage",
+        "description": "Vendor owner, active staff with the read permission, or administrator.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.get./vendors/{vendorId}/team-coverages/{coverageId}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "coverageId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get team coverage",
+            "schema": {
+              "$ref": "#/definitions/TeamCoverageDetailResponse"
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update team coverage",
+        "description": "Vendor owner, manager or administrator. Commitments on the coverage follow the new hours. Reducing hours with commitments needs an administrator and confirmImpact.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.patch./vendors/{vendorId}/team-coverages/{coverageId}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UpdateTeamCoverageRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "coverageId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Update team coverage",
+            "schema": {
+              "$ref": "#/definitions/TeamCoverageResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/team-coverages/{coverageId}/actions/{action}": {
+      "post": {
+        "summary": "Suspend, resume or terminate team coverage",
+        "description": "Vendor owner, manager or administrator. Suspend stops new sales and keeps paid visits. Terminate needs all commitments ended.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.post./vendors/{vendorId}/team-coverages/{coverageId}/actions/{action}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/TeamCoverageActionRequest"
+            }
+          },
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "coverageId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "action",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suspend, resume or terminate team coverage",
+            "schema": {
+              "$ref": "#/definitions/TeamCoverageResponse"
+            }
+          }
+        }
+      }
+    },
+    "/communities/{communityId}/team-coverages": {
+      "get": {
+        "summary": "List team coverages of a community",
+        "description": "Administrators only. All vendors.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.get./communities/{communityId}/team-coverages",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "communityId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List team coverages of a community",
+            "schema": {
+              "$ref": "#/definitions/TeamCoverageListResponse"
+            }
+          }
+        }
+      }
+    },
+    "/capacity-proposals/feasibility": {
+      "post": {
+        "summary": "Preview proposal feasibility",
+        "description": "Administrators only. Evaluates every active team of the vendor for a workforce-based proposal. Stores nothing.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.post./capacity-proposals/feasibility",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/ProposalFeasibilityRequest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preview proposal feasibility",
+            "schema": {
+              "$ref": "#/definitions/TeamFeasibilityResponse"
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/capacity-proposals/{proposalId}/feasibility": {
+      "get": {
+        "summary": "Get proposal feasibility",
+        "description": "Vendor owner or active staff with communities:manage. Evaluates the teams for a workforce-based proposal that was received.",
+        "tags": [
+          "Workforce"
+        ],
+        "operationId": "workforce.get./vendors/{vendorId}/capacity-proposals/{proposalId}/feasibility",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "proposalId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get proposal feasibility",
+            "schema": {
+              "$ref": "#/definitions/TeamFeasibilityResponse"
+            }
+          }
+        }
+      }
+    },
     "/vendors/{vendorId}/crews": {
       "get": {
         "summary": "List vendor crews",
@@ -2699,7 +3497,7 @@
       },
       "post": {
         "summary": "Create vendor crew",
-        "description": "Creates an active crew of at least two active staff members of this vendor. Owner or admin only. A van label is stored as text; this is not a fleet record.",
+        "description": "Creates an active crew from active staff members of this vendor. Members can also be added later. Owner or admin only. A van label is stored as text; this is not a fleet record.",
         "tags": [
           "Crews"
         ],
@@ -5777,6 +6575,11 @@
           "$ref": "#/definitions/DocumentStatus",
           "title": "VendorDocument.status"
         },
+        "reviewComment": {
+          "title": "VendorDocument.reviewComment",
+          "description": "Why Carish did not accept the file. Present only while status is REJECTED.",
+          "type": "string"
+        },
         "uploadUrl": {
           "title": "VendorDocument.uploadUrl",
           "type": "string"
@@ -5942,6 +6745,137 @@
         "recommendedNextStep": {
           "$ref": "#/definitions/OnboardingSection",
           "title": "OnboardingResponse.recommendedNextStep"
+        },
+        "changeRequest": {
+          "properties": {
+            "requestedAt": {
+              "title": "OnboardingResponse.changeRequest.requestedAt",
+              "type": "string"
+            },
+            "note": {
+              "title": "OnboardingResponse.changeRequest.note",
+              "type": "string"
+            },
+            "issues": {
+              "items": {
+                "properties": {
+                  "issueId": {
+                    "title": "issueId",
+                    "type": "string"
+                  },
+                  "section": {
+                    "$ref": "#/definitions/OnboardingSection",
+                    "title": "section"
+                  },
+                  "documentId": {
+                    "title": "documentId",
+                    "type": "string"
+                  },
+                  "documentType": {
+                    "$ref": "#/definitions/DocumentType",
+                    "title": "documentType"
+                  },
+                  "message": {
+                    "title": "message",
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "open",
+                      "updated"
+                    ],
+                    "title": "status",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "issueId",
+                  "section",
+                  "message",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "type": "object"
+              },
+              "title": "OnboardingResponse.changeRequest.issues",
+              "type": "array"
+            }
+          },
+          "required": [
+            "requestedAt",
+            "issues"
+          ],
+          "additionalProperties": false,
+          "title": "OnboardingResponse.changeRequest",
+          "description": "Corrections Carish asked for. Present only while status is CHANGES_REQUESTED.",
+          "type": "object"
+        },
+        "operationalRequirements": {
+          "properties": {
+            "operationallyReady": {
+              "title": "OnboardingResponse.operationalRequirements.operationallyReady",
+              "type": "boolean"
+            },
+            "requirements": {
+              "items": {
+                "properties": {
+                  "code": {
+                    "enum": [
+                      "applicationSubmitted",
+                      "vendorApproved",
+                      "detailsAccepted",
+                      "platformTermsAccepted",
+                      "communityCoverageApproved",
+                      "eligibleCrew",
+                      "activeCapacityCommitment"
+                    ],
+                    "title": "code",
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "complete",
+                      "pending",
+                      "blocked",
+                      "notApplicable"
+                    ],
+                    "title": "status",
+                    "type": "string"
+                  },
+                  "blocksDashboard": {
+                    "title": "blocksDashboard",
+                    "type": "boolean"
+                  },
+                  "actor": {
+                    "enum": [
+                      "vendor",
+                      "platform"
+                    ],
+                    "title": "actor",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "status",
+                  "blocksDashboard",
+                  "actor"
+                ],
+                "additionalProperties": false,
+                "type": "object"
+              },
+              "title": "OnboardingResponse.operationalRequirements.requirements",
+              "type": "array"
+            }
+          },
+          "required": [
+            "operationallyReady",
+            "requirements"
+          ],
+          "additionalProperties": false,
+          "title": "OnboardingResponse.operationalRequirements",
+          "description": "GET only (Phase 8.4 G-15). Backend-evaluated steps from submission to taking work.\nCodes and statuses are camelCase; blocksDashboard marks what gates nextAction.",
+          "type": "object"
         },
         "sections": {
           "properties": {
@@ -6247,6 +7181,11 @@
           "$ref": "#/definitions/VendorStatusReview",
           "title": "Vendor.latestReview"
         },
+        "restriction": {
+          "$ref": "#/definitions/VendorRestriction",
+          "title": "Vendor.restriction",
+          "description": "Temporary restriction. The vendor stays ACTIVE and paid visits continue."
+        },
         "createdAt": {
           "title": "Vendor.createdAt",
           "type": "string"
@@ -6269,6 +7208,52 @@
       "title": "Vendor",
       "type": "object"
     },
+    "VendorRestriction": {
+      "properties": {
+        "restrictionId": {
+          "title": "VendorRestriction.restrictionId",
+          "type": "string"
+        },
+        "reason": {
+          "title": "VendorRestriction.reason",
+          "type": "string"
+        },
+        "restrictedFunctions": {
+          "items": {
+            "enum": [
+              "proposalAcceptance",
+              "capacityChanges",
+              "communityCoverage"
+            ],
+            "type": "string"
+          },
+          "title": "VendorRestriction.restrictedFunctions",
+          "type": "array"
+        },
+        "requiredActions": {
+          "items": {
+            "title": "VendorRestriction.requiredActions.[]",
+            "type": "string"
+          },
+          "title": "VendorRestriction.requiredActions",
+          "type": "array"
+        },
+        "imposedAt": {
+          "title": "VendorRestriction.imposedAt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "restrictionId",
+        "reason",
+        "restrictedFunctions",
+        "requiredActions",
+        "imposedAt"
+      ],
+      "additionalProperties": false,
+      "title": "VendorRestriction",
+      "type": "object"
+    },
     "VendorNextAction": {
       "enum": [
         "START_ONBOARDING",
@@ -6277,6 +7262,7 @@
         "OPEN_VENDOR_DASHBOARD",
         "COMPLETE_VENDOR_SETUP",
         "ACCEPT_VENDOR_DETAILS",
+        "ACCEPT_PLATFORM_TERMS",
         "VIEW_ACCOUNT_STATUS",
         "CORRECT_APPLICATION"
       ],
@@ -6396,6 +7382,11 @@
           "$ref": "#/definitions/VendorDetailsAcceptance",
           "title": "VendorSelfLookup.detailsAcceptance",
           "description": "Owner confirmation of the support-prepared business details."
+        },
+        "platformTerms": {
+          "$ref": "#/definitions/PlatformTermsView",
+          "title": "VendorSelfLookup.platformTerms",
+          "description": "Owner only. Versioned platform terms status; `notConfigured` when no version is published."
         }
       },
       "required": [
@@ -6404,6 +7395,117 @@
       ],
       "additionalProperties": false,
       "title": "VendorSelfLookup",
+      "type": "object"
+    },
+    "PlatformTermsView": {
+      "properties": {
+        "status": {
+          "enum": [
+            "notConfigured",
+            "acceptanceRequired",
+            "accepted"
+          ],
+          "title": "PlatformTermsView.status",
+          "type": "string"
+        },
+        "enforcement": {
+          "enum": [
+            "advisory",
+            "required"
+          ],
+          "title": "PlatformTermsView.enforcement",
+          "type": "string"
+        },
+        "current": {
+          "anyOf": [
+            {
+              "properties": {
+                "version": {
+                  "title": "PlatformTermsView.current.version",
+                  "type": "string"
+                },
+                "documentUrl": {
+                  "title": "PlatformTermsView.current.documentUrl",
+                  "type": "string"
+                },
+                "documentSha256": {
+                  "title": "PlatformTermsView.current.documentSha256",
+                  "type": "string"
+                },
+                "effectiveFrom": {
+                  "title": "PlatformTermsView.current.effectiveFrom",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "documentUrl"
+              ],
+              "additionalProperties": false,
+              "title": "PlatformTermsView.current",
+              "type": "object"
+            },
+            {
+              "title": "PlatformTermsView.current",
+              "nullable": true
+            }
+          ],
+          "title": "PlatformTermsView.current"
+        },
+        "accepted": {
+          "anyOf": [
+            {
+              "properties": {
+                "version": {
+                  "title": "PlatformTermsView.accepted.version",
+                  "type": "string"
+                },
+                "acceptedAt": {
+                  "title": "PlatformTermsView.accepted.acceptedAt",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version"
+              ],
+              "additionalProperties": false,
+              "title": "PlatformTermsView.accepted",
+              "type": "object"
+            },
+            {
+              "title": "PlatformTermsView.accepted",
+              "nullable": true
+            }
+          ],
+          "title": "PlatformTermsView.accepted"
+        }
+      },
+      "required": [
+        "status",
+        "enforcement",
+        "current",
+        "accepted"
+      ],
+      "additionalProperties": false,
+      "title": "PlatformTermsView",
+      "type": "object"
+    },
+    "AcceptPlatformTermsRequest": {
+      "properties": {
+        "version": {
+          "title": "AcceptPlatformTermsRequest.version",
+          "type": "string"
+        },
+        "documentSha256": {
+          "title": "AcceptPlatformTermsRequest.documentSha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "title": "AcceptPlatformTermsRequest",
       "type": "object"
     },
     "VendorResponse": {
@@ -6750,6 +7852,16 @@
             "type": "string"
           },
           "title": "CreateCrewRequest.staffIds",
+          "description": "May be empty: people can join later.",
+          "type": "array"
+        },
+        "equipmentIds": {
+          "items": {
+            "title": "CreateCrewRequest.equipmentIds.[]",
+            "type": "string"
+          },
+          "title": "CreateCrewRequest.equipmentIds",
+          "description": "Exclusive equipment; teams sharing an item cannot work at the same time.",
           "type": "array"
         }
       },
@@ -6778,6 +7890,14 @@
             "type": "string"
           },
           "title": "UpdateCrewRequest.staffIds",
+          "type": "array"
+        },
+        "equipmentIds": {
+          "items": {
+            "title": "UpdateCrewRequest.equipmentIds.[]",
+            "type": "string"
+          },
+          "title": "UpdateCrewRequest.equipmentIds",
           "type": "array"
         },
         "status": {
@@ -6855,6 +7975,19 @@
           "title": "Crew.members",
           "type": "array"
         },
+        "isDefault": {
+          "title": "Crew.isDefault",
+          "description": "The team created together with the vendor.",
+          "type": "boolean"
+        },
+        "equipmentIds": {
+          "items": {
+            "title": "Crew.equipmentIds.[]",
+            "type": "string"
+          },
+          "title": "Crew.equipmentIds",
+          "type": "array"
+        },
         "status": {
           "$ref": "#/definitions/CrewStatus",
           "title": "Crew.status"
@@ -6884,6 +8017,7 @@
         "vanLabel",
         "staffIds",
         "members",
+        "isDefault",
         "status",
         "revision",
         "createdAt",

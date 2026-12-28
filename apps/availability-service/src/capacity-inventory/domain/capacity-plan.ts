@@ -4,12 +4,14 @@ import {
   formatClockMinutes,
   productiveSegments,
   resolveCrewDaySchedules,
+  resolveWorkforceLanes,
   zonedTimeToUtcMs,
   type MinuteInterval,
+  type CommitmentWorkforce,
   type VendorCommitmentSupply,
 } from '@api-hub/event-platform';
 
-import { blockIdFor } from './keys';
+import { blockIdFor, laneBlockId, resourceKey } from './keys';
 
 /** One commitment version feeding a pool. Cancelled contributions supply nothing. */
 export interface PoolContribution {
@@ -17,6 +19,13 @@ export interface PoolContribution {
   commitmentVersion: number;
   cancelled: boolean;
   supply: VendorCommitmentSupply;
+}
+
+/** Commercial ceiling of one commitment: visits of its offerings that may be sold per date (null = no ceiling). */
+export interface CommercialLimit {
+  commitmentId: string;
+  offeringIds: string[];
+  maxVisitsPerDay: number | null;
 }
 
 /**
@@ -44,6 +53,14 @@ export interface PlannedBlock {
   supplyConflict: boolean;
   primaryOfferingId: string;
   supportedOfferingIds: string[];
+  /**
+   * Workforce-based supply only: the member this block belongs to. Each member is an
+   * independent worker, so blocks of different lanes may overlap in time.
+   */
+  laneId?: string;
+  /** Workforce-based supply only: every commitment sharing these minutes. */
+  commitmentIds?: string[];
+  commercialLimits?: CommercialLimit[];
 }
 
 export interface DuplicateContribution {
@@ -130,15 +147,146 @@ export function contributionOrder(left: PoolContribution, right: PoolContributio
   return left.commitmentId < right.commitmentId ? -1 : left.commitmentId > right.commitmentId ? 1 : 0;
 }
 
+type WorkforceSupply = VendorCommitmentSupply & { workforce: CommitmentWorkforce };
+type WorkforceContribution = PoolContribution & { supply: WorkforceSupply };
+
+export function isWorkforceContribution(contribution: PoolContribution): contribution is WorkforceContribution {
+  return contribution.supply.workforce !== undefined;
+}
+
+/** `date#memberId` pairs of staff who declared themselves unavailable. */
+export function staffDateKey(date: string, memberId: string): string {
+  return `${date}#${memberId}`;
+}
+
+export interface PlanOptions {
+  unavailableStaff?: ReadonlySet<string>;
+}
+
+function covers(segments: readonly MinuteInterval[], start: number, end: number): boolean {
+  return segments.some((segment) => segment.start <= start && segment.end >= end);
+}
+
 /**
- * Inventory blocks for one civil date. Contributions are applied in a fixed
+ * Workforce blocks of one team on one date. Commitments of a team share its members:
+ * a member's day is cut at every point where the set of commitments changes and each
+ * piece is counted once, sellable to the offerings of every commitment covering it.
+ * The member's sellable budget is floor(productive x (100 - buffer) / 100), using the
+ * largest buffer among the commitments, so visits are never assumed to be split
+ * between members.
+ */
+function planTeamDate(
+  contributions: readonly WorkforceContribution[],
+  crewId: string,
+  date: string,
+  boundaries: readonly number[],
+  options: PlanOptions,
+): PlannedBlock[] {
+  const lanes = new Map<string, Array<{ contribution: WorkforceContribution; segments: MinuteInterval[]; offeringIds: string[] }>>();
+  const breaks: MinuteInterval[] = [];
+  for (const contribution of contributions) {
+    const teamLanes = resolveWorkforceLanes(contribution.supply, date);
+    if (teamLanes.length > 0) breaks.push(...resolveCrewDaySchedules(contribution.supply, [crewId], date)[0].breaks);
+    for (const lane of teamLanes) {
+      if (options.unavailableStaff?.has(staffDateKey(date, lane.memberId))) continue;
+      const list = lanes.get(lane.memberId) ?? [];
+      list.push({ contribution, segments: lane.segments, offeringIds: lane.offeringIds });
+      lanes.set(lane.memberId, list);
+    }
+  }
+
+  const blocks: PlannedBlock[] = [];
+  for (const laneId of [...lanes.keys()].sort()) {
+    const sources = lanes.get(laneId)!;
+    const cuts = [
+      ...new Set([...sources.flatMap((source) => source.segments), ...breaks].flatMap((segment) => [segment.start, segment.end]).concat(boundaries)),
+    ].sort((left, right) => left - right);
+    const pieces: Array<MinuteInterval & { sources: typeof sources; minutes: number; runStart: number }> = [];
+    for (let index = 0; index + 1 < cuts.length; index += 1) {
+      const [start, end] = [cuts[index], cuts[index + 1]];
+      if (breaks.some((pause) => pause.start < end && pause.end > start)) continue;
+      const covering = sources.filter((source) => covers(source.segments, start, end));
+      if (covering.length === 0) continue;
+      const timezone = covering[0].contribution.supply.timezone;
+      const minutes = elapsedZonedMinutes(date, { start, end }, timezone);
+      if (minutes <= 0) continue;
+      const previous = pieces[pieces.length - 1];
+      pieces.push({ start, end, sources: covering, minutes, runStart: previous && previous.end === start ? previous.runStart : start });
+    }
+    if (pieces.length === 0) continue;
+
+    const buffer = Math.max(...pieces.flatMap((piece) => piece.sources.map((source) => source.contribution.supply.operationalBufferPercent)));
+    const productive = pieces.reduce((sum, piece) => sum + piece.minutes, 0);
+    const shares = allocateProportionally(sellableCrewMinutes(productive, buffer), pieces.map((piece) => piece.minutes));
+    pieces.forEach((piece, index) => {
+      const open = piece.sources.filter((source) => !source.contribution.supply.salesBlocked);
+      const selling = open.length > 0 ? open : piece.sources;
+      const lead = selling[0];
+      const offerings = [...new Set(selling.flatMap((source) => source.offeringIds))];
+      const runEnd = Math.max(...pieces.filter((other) => other.runStart === piece.runStart).map((other) => other.end));
+      const localStartTime = formatClockMinutes(piece.start);
+      const localEndTime = formatClockMinutes(piece.end);
+      const { supply } = lead.contribution;
+      const commercialLimits = selling.map((source) => ({
+        commitmentId: source.contribution.commitmentId,
+        offeringIds: [...source.contribution.supply.supportedOfferingIds],
+        maxVisitsPerDay: source.contribution.supply.workforce.maxVisitsPerDay,
+      }));
+      blocks.push({
+        date,
+        crewId,
+        laneId,
+        blockId: laneBlockId(localStartTime, localEndTime, laneId),
+        localStartTime,
+        localEndTime,
+        startAt: new Date(zonedTimeToUtcMs(date, piece.start, supply.timezone)).toISOString(),
+        endAt: new Date(zonedTimeToUtcMs(date, piece.end, supply.timezone)).toISOString(),
+        productiveIntervalId: laneBlockId(formatClockMinutes(piece.runStart), formatClockMinutes(runEnd), laneId),
+        productiveMinutes: piece.minutes,
+        sellableMinutes: shares[index],
+        bufferMinutes: piece.minutes - shares[index],
+        commitmentId: lead.contribution.commitmentId,
+        commitmentVersion: lead.contribution.commitmentVersion,
+        salesBlocked: open.length === 0,
+        supplyConflict: false,
+        primaryOfferingId: offerings.includes(supply.primaryOfferingId) ? supply.primaryOfferingId : offerings[0],
+        supportedOfferingIds: offerings,
+        commitmentIds: piece.sources.map((source) => source.contribution.commitmentId).sort(),
+        commercialLimits,
+      });
+    });
+  }
+  return blocks;
+}
+
+function planWorkforce(
+  contributions: readonly PoolContribution[],
+  date: string,
+  boundaries: readonly number[],
+  options: PlanOptions,
+): PlannedBlock[] {
+  const byTeam = new Map<string, WorkforceContribution[]>();
+  for (const contribution of [...contributions].sort(contributionOrder)) {
+    if (!isWorkforceContribution(contribution) || contribution.cancelled) continue;
+    if (date < contribution.supply.effectiveFrom || date > contribution.supply.effectiveTo) continue;
+    const { teamId } = contribution.supply.workforce;
+    byTeam.set(teamId, [...(byTeam.get(teamId) ?? []), contribution]);
+  }
+  return [...byTeam].flatMap(([crewId, team]) => planTeamDate(team, crewId, date, boundaries, options));
+}
+
+/**
+ * Inventory blocks for one civil date. Crew-unit contributions are applied in a fixed
  * order (earliest effective start, then id); minutes a crew already contributes
  * on that date are not counted again and are reported as duplicates.
+ * Workforce-based contributions are planned per member (see planTeamDate). A crew that
+ * supplies both kinds at overlapping times is a supply conflict.
  */
 export function planDate(
   contributions: readonly PoolContribution[],
   date: string,
   boundaries: readonly number[],
+  options: PlanOptions = {},
 ): DatePlan {
   const blocks: PlannedBlock[] = [];
   const duplicates: DuplicateContribution[] = [];
@@ -146,6 +294,7 @@ export function planDate(
 
   for (const contribution of [...contributions].sort(contributionOrder)) {
     const { supply } = contribution;
+    if (isWorkforceContribution(contribution)) continue;
     if (contribution.cancelled || date < supply.effectiveFrom || date > supply.effectiveTo) continue;
 
     for (const schedule of resolveCrewDaySchedules(supply, supply.crewIds, date)) {
@@ -209,6 +358,23 @@ export function planDate(
     }
   }
 
+  for (const block of planWorkforce(contributions, date, boundaries, options)) {
+    const clash = (claimed.get(block.crewId) ?? []).find(
+      (other) => other.start < clockMinutes(block.localEndTime) && other.end > clockMinutes(block.localStartTime),
+    );
+    if (clash) {
+      duplicates.push({
+        date,
+        crewId: block.crewId,
+        commitmentId: block.commitmentId,
+        overlappingCommitmentId: clash.commitmentId,
+        overlapStartTime: formatClockMinutes(Math.max(clash.start, clockMinutes(block.localStartTime))),
+        overlapEndTime: formatClockMinutes(Math.min(clash.end, clockMinutes(block.localEndTime))),
+      });
+    }
+    blocks.push(block);
+  }
+
   // Earlier-effective supply still counts each minute once, but the whole crew-date
   // stays unsellable until the overlap is resolved: neither commitment is trusted.
   const conflictedCrews = new Set(duplicates.map((duplicate) => duplicate.crewId));
@@ -216,11 +382,11 @@ export function planDate(
     if (conflictedCrews.has(block.crewId)) block.supplyConflict = true;
   }
 
-  blocks.sort((left, right) =>
-    left.crewId === right.crewId
-      ? left.localStartTime < right.localStartTime ? -1 : 1
-      : left.crewId < right.crewId ? -1 : 1,
-  );
+  blocks.sort((left, right) => {
+    const [a, b] = [resourceKey(left), resourceKey(right)];
+    if (a !== b) return a < b ? -1 : 1;
+    return left.localStartTime < right.localStartTime ? -1 : 1;
+  });
   return { blocks, duplicates };
 }
 

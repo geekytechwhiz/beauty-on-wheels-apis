@@ -10,6 +10,7 @@ import {
 
 import { randomUUID } from 'crypto';
 
+import { RESTRICTED_FUNCTION, assertFunctionNotRestricted } from '../domain/vendor-restriction';
 import {
   COVERAGE_APPROVAL_LABELS,
   MAX_VENDOR_COMMUNITIES,
@@ -66,6 +67,7 @@ import {
   isVendorOwner,
   parseLimit,
 } from '../utils/helpers';
+import { getWorkforceService, type WorkforceService } from './workforce.service';
 
 const baseLogger = createLogger({
   service: 'communities-service',
@@ -81,6 +83,7 @@ export class CommunitiesService {
     private readonly communitiesRepository: CommunitiesRepository = getCommunitiesRepository(),
     private readonly vendorsRepository: VendorsRepository = getVendorsRepository(),
     private readonly staffRepository: StaffRepository = getStaffRepository(),
+    private readonly workforce: () => Pick<WorkforceService, 'syncSalesState'> = getWorkforceService,
   ) {}
 
   async listvendorcommunities(
@@ -218,6 +221,7 @@ export class CommunitiesService {
     const vendorId = getVendorId(request);
     const vendor = await this.requireVendor(vendorId);
     const userId = await this.requireDirectoryAccess(request, vendor, 'manage');
+    if (!isAdminCaller(request)) assertFunctionNotRestricted(vendor, RESTRICTED_FUNCTION.COMMUNITY_COVERAGE);
     const body = request.body as { communityIds?: string[]; expectedUpdatedAt?: string };
     if (!body.expectedUpdatedAt || body.expectedUpdatedAt !== vendor.updatedAt) {
       throw new ConflictError('Vendor community assignment conflict');
@@ -249,7 +253,14 @@ export class CommunitiesService {
     }
 
     const fromStatus = resolveCoverageApprovalStatus(coverage);
+    const followApproval = () => this.workforce().syncSalesState({
+      vendorId,
+      actorId: userId,
+      reason: body.reason?.trim() || `community ${communityId} ${body.status}`,
+    });
     if (fromStatus === body.status) {
+      // Repeating a request that failed after the decision was saved finishes the job.
+      await followApproval();
       return { data: toApprovalResult(coverage, undefined) };
     }
 
@@ -304,6 +315,7 @@ export class CommunitiesService {
       toStatus: body.status,
     });
 
+    await followApproval();
     return { data: toApprovalResult(updated, history) };
   }
 

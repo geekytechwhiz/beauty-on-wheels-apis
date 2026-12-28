@@ -1,3 +1,5 @@
+import type { ServiceRecurrence } from '@api-hub/event-platform';
+
 import type {
   AllocationStatus,
   BillingPeriod,
@@ -27,6 +29,11 @@ export interface BucketAllocation {
   expectedSupplyRevision: number;
   /** True when the occurrence continues into the next contiguous block (claims the boundary). */
   spanOut: boolean;
+  /**
+   * First part of an occurrence on workforce-based supply: the commitment whose daily visit
+   * count it uses. `maxVisitsPerDay` is enforced when present; renewals are only counted.
+   */
+  commercial?: { commitmentId: string; maxVisitsPerDay?: number };
 }
 
 /** Immutable planned service occurrence (`CAPACITY_MANIFEST#{id}` / `LINE#{ordinal}`). */
@@ -34,7 +41,7 @@ export interface AllocationManifestLine {
   manifestId: string;
   ordinal: number;
   allocationLineId: string;
-  /** Stable for (plan, service, billing cycle, nth occurrence): survives re-preparation. */
+  /** Stable for (plan, service, originally planned date): survives re-preparation and rescheduling. */
   occurrenceId: string;
   billingCycle: number;
   cycleOccurrence: number;
@@ -54,6 +61,9 @@ export interface ManifestServiceSnapshot {
   visitsPerPeriod: number;
   /** Catalog per-visit duration at preparation; later Catalog changes never alter this manifest. */
   durationMinutes: number;
+  requiredWorkers?: number;
+  /** Admin rule at preparation. Absent = `visitsPerPeriod` visits per cycle. */
+  recurrence?: ServiceRecurrence;
 }
 
 export interface ManifestBillingCycle {
@@ -185,9 +195,46 @@ export interface PlanCapacityReservation extends ReservationCounters {
   renewalReleasedFromCycle?: number;
   renewalReleaseReason?: RenewalReleaseReason;
   renewalReleaseIdempotencyKeyHash?: string;
+  /** Set when the plan was cancelled: paid capacity was given back from this date too. */
+  releasedFromDate?: string;
+  /** Weekday changes, oldest first. Cycles before the first one use the original manifest's days. */
+  scheduleRevisions?: ScheduleRevision[];
+  /** Cycles reserved after the first horizon, oldest first. Each has its own manifest. */
+  renewalExtensions?: RenewalExtension[];
   version: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface RenewalExtension {
+  billingCycle: number;
+  startDate: string;
+  endDateExclusive: string;
+  manifestId: string;
+}
+
+export interface ScheduleRevision {
+  revision: number;
+  fromBillingCycle: number;
+  preferredDays: string[];
+  revisedAt: string;
+}
+
+/** Weekdays a billing cycle is planned on: the latest revision that covers it, otherwise the days bought. */
+export function preferredDaysForCycle(
+  reservation: Pick<PlanCapacityReservation, 'scheduleRevisions'>,
+  billingCycle: number,
+  boughtDays: readonly string[],
+): readonly string[] {
+  return (reservation.scheduleRevisions ?? []).filter((item) => item.fromBillingCycle <= billingCycle).pop()?.preferredDays ?? boughtDays;
+}
+
+/** Manifest that planned a billing cycle: an extension's own, otherwise the original. */
+export function manifestIdForCycle(
+  reservation: Pick<PlanCapacityReservation, 'manifestId' | 'renewalExtensions'>,
+  billingCycle: number,
+): string {
+  return reservation.renewalExtensions?.find((item) => item.billingCycle === billingCycle)?.manifestId ?? reservation.manifestId;
 }
 
 export interface RenewalOperation {
@@ -196,6 +243,9 @@ export interface RenewalOperation {
   idempotencyKeyHash: string;
   confirmationReference?: string;
   reason?: RenewalReleaseReason;
+  /** Plan release only: first date given back, and visits left alone. */
+  fromDate?: string;
+  keepOrdinals?: number[];
   startedAt: string;
 }
 
@@ -224,6 +274,8 @@ export interface ReservationAllocation {
   chunkIndex: number;
   status: AllocationStatus;
   migrationId?: string;
+  /** Commitment whose daily commercial count this visit uses (first part of the visit only). */
+  commercialCommitmentId?: string;
   version: number;
   updatedAt: string;
 }

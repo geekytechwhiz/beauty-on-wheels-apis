@@ -16,6 +16,12 @@ describe('PackageStatusService', () => {
     ]);
   });
 
+  it('states the most demanding visit so Vendor can check that a team can deliver the package', async () => {
+    const includedServices = [{ durationMinutes: 10 }, { durationMinutes: 45, requiredWorkers: 2 }];
+    const service = new PackageStatusService(repository({ 'pkg-1': { status: 'published', includedServices } as never }) as never);
+    expect((await service.lookup({ packageIds: ['pkg-1'] })).packages[0].workload).toEqual({ visitDurationMinutes: 45, requiredWorkers: 2 });
+  });
+
   it('rejects malformed and oversized requests', async () => {
     const service = new PackageStatusService(repository({}) as never);
     await expect(service.lookup({})).rejects.toBeInstanceOf(PackageStatusLookupError);

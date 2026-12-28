@@ -72,7 +72,7 @@ function vendor(): VendorDdbItem {
 }
 
 function crew(id: string, status: 'ACTIVE' | 'INACTIVE' = 'ACTIVE'): CrewDdbItem {
-  return { crewId: id, vendorId: 'vendor-1', status } as unknown as CrewDdbItem;
+  return { crewId: id, vendorId: 'vendor-1', status, staffIds: ['s1'] } as unknown as CrewDdbItem;
 }
 
 function proposal(overrides: Partial<CapacityProposalDdbItem> = {}): CapacityProposalDdbItem {
@@ -175,7 +175,7 @@ describe('CapacityProposalsService', () => {
       crews,
       staff,
       catalog,
-      { now: () => NOW },
+      { now: () => NOW, workforceRepository: { listCoverages: jest.fn().mockResolvedValue([]), loadState: jest.fn(), getSettings: jest.fn() } },
     );
   });
 

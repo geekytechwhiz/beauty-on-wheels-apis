@@ -52,6 +52,21 @@ export const handleDeactivatevendorstaff = withVendorApiHandler(
     controller.handleDeactivatevendorstaff(request),
 );
 
+/** Deactivate (DELETE /staff/{staffId}) and reactivate (POST /staff/{staffId}/reactivate) share one function. */
+export const handleStaffLifecycle = withVendorApiHandler(
+  {
+    operation: 'staffLifecycle',
+  },
+  async (request: LambdaRequest) => {
+    const event = request.event as { httpMethod?: string; resource?: string; path?: string } | undefined;
+    const route = event?.resource ?? event?.path ?? '';
+    if (event?.httpMethod?.toUpperCase() === 'POST' && route.endsWith('/reactivate')) {
+      return controller.handleReactivatevendorstaff(request);
+    }
+    return controller.handleDeactivatevendorstaff(request);
+  },
+);
+
 export const handleGetStaffByUserId = withVendorApiHandler(
   {
     operation: 'getstaffbyuserid',

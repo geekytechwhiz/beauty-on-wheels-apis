@@ -42,18 +42,12 @@ If the date or slot needs to change later:
 POST /customer-plans/{planId}/visits/{visitId}/reschedule
 ```
 
-### 3. Vendor assigns the visit to a crew
+### 3. Visit is assigned to a crew
 
-Scheduling and crew assignment are separate. After scheduling, the vendor manager assigns one or more visits to a crew:
-
-```http
-PUT /vendors/{vendorId}/package-visits/assignments
-```
-
-The crew sees its assigned jobs through:
+Capacity V2 assigns visits to the crew whose capacity was sold. A vendor manager can move a visit to another crew:
 
 ```http
-GET /staff/me/package-visits
+POST /vendors/{vendorId}/package-visits/{visitId}/reassign
 ```
 
 ### 4. Crew performs and completes the visit
@@ -61,13 +55,13 @@ GET /staff/me/package-visits
 The crew starts the assigned visit:
 
 ```http
-POST /staff/me/package-visits/{visitId}/start
+POST /customer-plans/{planId}/visits/{visitId}/start
 ```
 
 The visit moves from `SCHEDULED` to `IN_PROGRESS`. After the service, the crew submits the required checklist and any configured evidence:
 
 ```http
-POST /staff/me/package-visits/{visitId}/complete
+POST /customer-plans/{planId}/visits/{visitId}/complete
 ```
 
 The visit becomes `COMPLETED`; the entitlement is consumed once. The API contract says completion is initially `PENDING_REVIEW`, and payout eligibility waits for operations approval.

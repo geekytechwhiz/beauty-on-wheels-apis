@@ -1,5 +1,5 @@
 $kind: http-request
-url: "{{bookingBaseUrl}}/staff/me/package-visits/{{visitId}}/complete"
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}/visits/{{visitId}}/complete"
 method: POST
 headers:
   Content-Type: application/json

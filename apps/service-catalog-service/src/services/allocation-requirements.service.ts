@@ -1,3 +1,6 @@
+import type { ServiceRecurrence } from '@api-hub/event-platform';
+
+import { awaitingSupply, purchasableOn, servedVisitWindows } from '../domain/sales-supply';
 import {
   getPlatformPackagesRepository,
   type PlatformPackageRevision,
@@ -46,6 +49,10 @@ export interface AllocationServiceRequirement {
   visitsPerPeriod: number;
   /** Crew minutes for one visit of this service (identical for every supported vehicle type). */
   durationMinutes: number;
+  /** Workers needed at the same time. Absent = 1. */
+  requiredWorkers?: number;
+  /** Absent = `visitsPerPeriod` visits per billing cycle on any preferred day. */
+  recurrence?: ServiceRecurrence;
 }
 
 /**
@@ -117,7 +124,7 @@ export class AllocationRequirementsService {
     if (!current) {
       throw new AllocationRequirementsError(ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_FOUND, `Package ${packageId} not found`, 404);
     }
-    if (!salesOpen(control, this.now()) || current.status === 'paused' || current.status === 'archived' || !current.publishedVersion) {
+    if (!salesOpen(control, this.now()) || awaitingSupply(control) || current.status === 'paused' || current.status === 'archived' || !current.publishedVersion) {
       throw new AllocationRequirementsError(
         ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_SELLABLE,
         `Package ${packageId} is not on sale in community ${communityId}`,
@@ -132,6 +139,13 @@ export class AllocationRequirementsService {
       );
     }
     const revision: PlatformPackageRevision | null = await this.packages.getRevision(packageId, current.publishedVersion);
+    if (revision && !purchasableOn(revision, this.now())) {
+      throw new AllocationRequirementsError(
+        ALLOCATION_REQUIREMENTS_ERROR.PACKAGE_NOT_SELLABLE,
+        `Package ${packageId} is outside its sale dates`,
+        409,
+      );
+    }
     return buildAllocationRequirements(
       { packageId, packageRevision: current.publishedVersion, communityId, vehicleType, visitWindowId },
       revision,
@@ -165,7 +179,8 @@ export function buildAllocationRequirements(
       422,
     );
   }
-  const window = (revision.visitWindows ?? []).find((item) => item.visitWindowId === visitWindowId);
+  // Same narrowing customers see, so discovery, quote and checkout plan the same days.
+  const window = (servedVisitWindows(revision, control.supply) ?? []).find((item) => item.visitWindowId === visitWindowId);
   if (!window || !window.preferredDays?.length || (!window.allDay && (!window.startTime || !window.endTime))) {
     throw new AllocationRequirementsError(
       ALLOCATION_REQUIREMENTS_ERROR.VISIT_WINDOW_NOT_SUPPORTED,
@@ -187,6 +202,8 @@ export function buildAllocationRequirements(
       categoryId: service.categoryId,
       visitsPerPeriod: service.visitsPerPeriod,
       durationMinutes: service.durationMinutes,
+      ...(service.requiredWorkers && service.requiredWorkers > 1 ? { requiredWorkers: service.requiredWorkers } : {}),
+      ...(service.recurrence ? { recurrence: service.recurrence } : {}),
     };
   });
   if (services.length === 0) {

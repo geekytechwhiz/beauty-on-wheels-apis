@@ -4,6 +4,7 @@ import {
   parseSummaryRange,
   parseVendorVisitQuery,
   summarizeVendorVisits,
+  toVendorPackageVisit,
   visitMatchesFilters,
 } from './vendor-package-visits';
 
@@ -145,6 +146,7 @@ describe('summarizeVendorVisits', () => {
       missed: 1,
       cancelled: 1,
       completionPercent: 25,
+      renewalReserved: 0,
     });
     expect(summary.metrics.expected).toBe(
       summary.metrics.completed + summary.metrics.inProgress + summary.metrics.waiting + summary.metrics.missed,
@@ -184,5 +186,32 @@ describe('summarizeVendorVisits', () => {
     expect(empty.metrics.completionPercent).toBe(0);
     expect(empty.demand.totalScheduled).toBe(0);
     expect(empty.demand.nextGroup).toBeNull();
+  });
+});
+
+describe('renewal-reserved V2 visits (G-05)', () => {
+  const v2 = (overrides: Partial<PackageVisitRecord>) => visit({ capacityEngine: 'v2', allocatedCrewId: 'crew-1', ...overrides });
+
+  it('counts unpaid renewal visits separately from expected and waiting work', () => {
+    const summary = summarizeVendorVisits({
+      visits: [
+        v2({ visitId: 'paid', entitlementStatus: 'paid' }),
+        v2({ visitId: 'renewal', entitlementStatus: 'renewalReserved' }),
+      ],
+      today: '2026-10-29',
+      fromDate: '2026-10-29',
+      toDate: '2026-10-29',
+    });
+    expect(summary.metrics).toMatchObject({ expected: 1, waiting: 1, renewalReserved: 1 });
+    expect(summary.demand.totalScheduled).toBe(1);
+    expect(summary.demand.groups[0]).toMatchObject({ scheduled: 1, waiting: 1, renewalReserved: 1 });
+    expect(summary.needsAttention[0].waiting).toBe(1);
+  });
+
+  it('projects V2 facts and advisory manager actions on list items', () => {
+    const item = toVendorPackageVisit(v2({ entitlementStatus: 'renewalReserved' }), new Date('2026-10-29T00:00:00.000Z'));
+    expect(item).toMatchObject({ capacityEngine: 'v2', entitlementStatus: 'renewalReserved', allocatedCrewId: 'crew-1', transferPending: false });
+    expect(item.allowedActions.reassign).toEqual({ allowed: false, reasonCode: 'entitlementUnpaid' });
+    expect(toVendorPackageVisit(visit()).capacityEngine).toBe('legacy');
   });
 });

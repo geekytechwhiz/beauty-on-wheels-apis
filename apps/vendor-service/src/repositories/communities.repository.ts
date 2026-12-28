@@ -98,6 +98,7 @@ export class CommunitiesRepository extends BaseRepository {
     if (!coverage || !isCoverageApproved(coverage)) {
       throw new ConflictError(
         'Community coverage must be approved before capacity can be proposed or committed',
+        [{ code: 'COMMUNITY_NOT_APPROVED', field: 'communityId', message: 'The vendor is not approved for this community', communityId }],
       );
     }
     return coverage;

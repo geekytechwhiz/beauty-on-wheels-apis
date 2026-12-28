@@ -106,6 +106,53 @@ describe('package visit domain', () => {
     expect(visits[2].ordinal).toBe(3);
   });
 
+  it('never books one service twice on a day when visits outnumber preferred days', () => {
+    // DEV case, 27 Dec 2026 (Sun): 10 monthly visits, but SAT/SUN fall only 9 times before 27 Jan.
+    const visits = materializePackageVisits({
+      plan: {
+        ...plan,
+        billingPeriod: 'monthly',
+        entitlements: [{ serviceId: 'exterior-wash', quantity: 10 }],
+        visitWindow: { ...plan.visitWindow, preferredDays: ['SAT', 'SUN'] },
+      } as CustomerPlanRecord,
+      now: '2026-12-27T16:59:20.206Z',
+    });
+    expect(visits.map((v) => v.serviceDate)).toEqual([
+      '2026-12-27', '2027-01-02', '2027-01-03', '2027-01-09', '2027-01-10',
+      '2027-01-16', '2027-01-17', '2027-01-23', '2027-01-24', '2027-01-30',
+    ]);
+  });
+
+  it('lets different services share a day when visits outnumber preferred-day occurrences', () => {
+    // Weekly horizon Thu 1 – Wed 7 Jan with only SAT preferred: the second exterior wash moves a week on.
+    const visits = materializePackageVisits({
+      plan: {
+        ...plan,
+        billingPeriod: 'weekly',
+        visitWindow: { ...plan.visitWindow, preferredDays: ['SAT'] },
+      } as CustomerPlanRecord,
+      now: '2026-01-01T00:00:00.000Z',
+    });
+    expect(visits).toHaveLength(3);
+    expect(visits.map((v) => v.serviceDate)).toEqual(['2026-01-03', '2026-01-10', '2026-01-03']);
+
+    // Monthly horizon with MON/WED/FRI (13 dates) and 15 visits → last two wrap to the first dates.
+    const monthly = materializePackageVisits({
+      plan: {
+        ...plan,
+        billingPeriod: 'monthly',
+        entitlements: [
+          { serviceId: 'exterior-wash', quantity: 10 },
+          { serviceId: 'interior-wash', quantity: 5 },
+        ],
+      } as CustomerPlanRecord,
+      now: '2026-01-01T00:00:00.000Z',
+    });
+    expect(monthly).toHaveLength(15);
+    expect(monthly[13].serviceDate).toBe(monthly[0].serviceDate);
+    expect(monthly[14].serviceDate).toBe(monthly[1].serviceDate);
+  });
+
   it('rejects materialization when preferredDays are missing', () => {
     expect(() => materializePackageVisits({
       plan: {

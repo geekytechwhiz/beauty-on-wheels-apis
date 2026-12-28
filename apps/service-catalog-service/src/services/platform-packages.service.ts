@@ -7,6 +7,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '@api-hub/utils';
+import { ENTITLEMENT_POLICY, type ServiceRecurrence } from '@api-hub/event-platform';
 import { createLogger } from '@api-hub/observability';
 
 import { env } from '../configs/env.config';
@@ -16,15 +17,31 @@ import {
 } from '../repositories/categories.repository';
 import {
   getPlatformPackagesRepository,
+  PlatformPackageIncludedService,
   PlatformPackageRecord,
   PlatformPackagesRepository,
   PlatformPackageSalesControl,
+  PlatformPackageSalesControlRevision,
 } from '../repositories/platform-packages.repository';
+import { assertFixedCountsFit, assertNoEntitlementConflict, assertPackageRecurrence, entitlementRange, withDerivedEntitlement } from '../domain/package-recurrence';
+import {
+  awaitingSupply,
+  businessDay,
+  evaluateReadiness,
+  longestVisitMinutes,
+  OPERATIONAL_READINESS,
+  purchasableOn,
+  SERVICE_DAYS,
+  type SalesControlSupply,
+  servedVisitWindows,
+  windowFitsVisit,
+} from '../domain/sales-supply';
 import {
   CommunityDirectorySource,
   getCommunityDirectorySource,
 } from '../integrations/community-directory';
 import {
+  type CapacityCommitmentFact,
   VendorCapacityCommitmentSource,
   getVendorCapacityCommitmentSource,
 } from '../integrations/vendor-capacity-commitments';
@@ -137,6 +154,8 @@ export class PlatformPackagesService {
   async create(request: LambdaRequest) {
     assertCatalogAdmin(request);
     const body = validatePlatformPackage(request);
+    const includedServices = resolveEntitlements(body.includedServices, body.billingPeriod);
+    assertPackageRecurrence({ ...body, includedServices });
     await this.assertCategories(body);
     const actor = approvalActor(request);
     const now = this.now();
@@ -153,9 +172,12 @@ export class PlatformPackagesService {
       currency: body.currency,
       displayOrder: body.displayOrder,
       status: body.status,
-      includedServices: body.includedServices,
+      includedServices,
       vehiclePricing: body.vehiclePricing,
       ...(body.visitWindows === undefined ? {} : { visitWindows: body.visitWindows }),
+      ...(body.effectiveFrom ? { effectiveFrom: body.effectiveFrom } : {}),
+      ...(body.effectiveUntil ? { effectiveUntil: body.effectiveUntil } : {}),
+      ...(body.autoRenewSupported === undefined ? {} : { autoRenewSupported: body.autoRenewSupported }),
       version: 1,
       createdAt: now,
       createdBy: actor,
@@ -169,14 +191,28 @@ export class PlatformPackagesService {
   async get(request: LambdaRequest) {
     assertCatalogAdmin(request);
     const record = await this.requirePackage(id(request, 'packageId'));
-    const [history, salesControls] = await Promise.all([
+    const historyCommunityId = text(
+      { ...(request.query ?? {}), ...(request.params ?? {}) }.salesHistoryCommunityId,
+    );
+    const [history, salesControls, salesControlHistory] = await Promise.all([
       this.packages.listRevisions(record.packageId),
       this.packages.listSalesControls(record.packageId),
+      historyCommunityId
+        ? this.packages.listSalesControlHistory(record.packageId, historyCommunityId)
+        : undefined,
     ]);
+    const published = history.find((row) => row.version === record.publishedVersion) ?? null;
+    const now = this.now();
     return {
       ...toResponse(record),
       history: history.sort((a, b) => b.version - a.version).map(toResponse),
-      salesControls: salesControls.map(toSalesResponse),
+      salesControls: salesControls.map((control) => ({
+        ...toSalesResponse(control),
+        operationalReadiness: readinessOf(published, control, now),
+      })),
+      ...(salesControlHistory
+        ? { salesControlHistory: salesControlHistory.map(toSalesResponse) }
+        : {}),
     };
   }
 
@@ -199,6 +235,7 @@ export class PlatformPackagesService {
     //   );
     await this.assertCategories(patch);
     const next = this.merge(current, patch, approvalActor(request));
+    assertPackageRecurrence(next);
     await this.save(next, current.version);
     return toResponse(next);
   }
@@ -254,11 +291,13 @@ export class PlatformPackagesService {
       throw salesVersionConflict();
     if (!current && input.expectedVersion !== undefined)
       throw salesVersionConflict();
-    if (input.enabled) {
-      await this.assertSalesPrerequisites(packageId, communityId, input);
-    }
+    const published = await this.publishedRevision(packageRow);
+    const supply = input.enabled
+      ? await this.assertSalesPrerequisites(packageId, communityId, input, published)
+      : retainedSupply(current, input.capacityCommitmentIds);
     const now = this.now();
-    const vendorId = input.fulfilmentVendorIds[0];
+    const vendorId = input.fulfilmentVendorIds[0] as string | undefined;
+    const closing = current?.enabled === true && !input.enabled;
     const sales: PlatformPackageSalesControl = {
       PK: packageRow.PK,
       SK: CatalogKeyBuilder.platformPackageSalesSk(communityId),
@@ -268,9 +307,15 @@ export class PlatformPackagesService {
       communityId,
       enabled: input.enabled,
       reason: input.reason,
-      vendorId,
+      ...(vendorId ? { vendorId } : {}),
       fulfilmentVendorIds: input.fulfilmentVendorIds,
       capacityCommitmentIds: input.capacityCommitmentIds,
+      ...(supply ? { supply } : {}),
+      ...(closing
+        ? { closedAt: now, closedBy: actor }
+        : !input.enabled && current?.closedAt
+          ? { closedAt: current.closedAt, ...(current.closedBy ? { closedBy: current.closedBy } : {}) }
+          : {}),
       ...(input.effectiveFrom ? { effectiveFrom: input.effectiveFrom } : {}),
       ...(input.effectiveUntil ? { effectiveUntil: input.effectiveUntil } : {}),
       version: (current?.version ?? 0) + 1,
@@ -278,7 +323,8 @@ export class PlatformPackagesService {
       createdBy: current?.createdBy ?? actor,
       updatedAt: now,
       updatedBy: actor,
-      ...(input.enabled
+      // Customer index only holds rows that can sell; one awaiting supply stays out of it.
+      ...(input.enabled && input.capacityCommitmentIds.length > 0
         ? {
             GSI3PK: CatalogKeyBuilder.communityGsi3Pk(communityId),
             GSI3SK: CatalogKeyBuilder.platformPackageCommunityGsi3Sk(
@@ -294,7 +340,26 @@ export class PlatformPackagesService {
       if (error instanceof ConditionalWriteConflictError) throw salesVersionConflict();
       throw error;
     }
-    return toSalesResponse(sales);
+    salesLogger.info({
+      event: closing ? 'sales_control_closed' : 'sales_control_saved',
+      correlationId: (request.context as { correlationId?: string } | undefined)?.correlationId,
+      packageId,
+      communityId,
+      enabled: sales.enabled,
+      salesControlVersion: sales.version,
+      linkedCommitments: sales.capacityCommitmentIds.length,
+    });
+    return {
+      ...toSalesResponse(sales),
+      operationalReadiness: readinessOf(published, sales, now),
+    };
+  }
+
+  /** Revision customers buy: the published one, which may be older than the open draft. */
+  private async publishedRevision(record: PlatformPackageRecord) {
+    if (!record.publishedVersion) return null;
+    if (record.status === 'published' && record.version === record.publishedVersion) return record;
+    return this.packages.getRevision(record.packageId, record.publishedVersion);
   }
 
   /**
@@ -326,7 +391,7 @@ export class PlatformPackagesService {
     const controls = (
       await Promise.all(packages.map(async (row) => {
         const rows = await this.packages.listSalesControls(row.packageId);
-        return rows.map((control) => ({ control, packageName: row.name }));
+        return rows.map((control) => ({ control, package: row }));
       }))
     ).flat();
     const now = this.now();
@@ -342,6 +407,13 @@ export class PlatformPackagesService {
       });
     const page = filtered.slice(offset, offset + limit);
     const hasMore = offset + page.length < filtered.length;
+    const publishedById = new Map(
+      await Promise.all(
+        [...new Map(page.map((row) => [row.package.packageId, row.package])).values()].map(
+          async (row) => [row.packageId, await this.publishedRevision(row)] as const,
+        ),
+      ),
+    );
     salesLogger.info({
       event: 'admin_sales_controls_listed',
       correlationId: (request.context as { correlationId?: string } | undefined)?.correlationId,
@@ -357,8 +429,13 @@ export class PlatformPackagesService {
     return {
       items: page.map((row) => ({
         ...toSalesResponse(row.control),
-        packageName: row.packageName,
+        packageName: row.package.name,
         eligibility: salesEligibility(row.control, now),
+        operationalReadiness: readinessOf(
+          publishedById.get(row.control.packageId) ?? null,
+          row.control,
+          now,
+        ),
       })),
       total: filtered.length,
       pagination: {
@@ -393,7 +470,7 @@ export class PlatformPackagesService {
         .filter((item) => item.enabled === true && effective(item, now))
         .map(async (control) => {
           const vendorId = salesVendorId(control);
-          if (!vendorId) return null;
+          if (!vendorId || awaitingSupply(control)) return null;
           const current = await this.packages.getPackage(control.packageId);
           if (
             !current ||
@@ -406,9 +483,11 @@ export class PlatformPackagesService {
             current.packageId,
             current.publishedVersion,
           );
-          if (!published || published.status !== 'published') return null;
+          if (!published || published.status !== 'published' || !purchasableOn(published, now)) return null;
+          const offered = withServedWindows(published, control);
+          if (!offered) return null;
           return {
-            package: published,
+            package: offered,
             packageRevision: current.publishedVersion,
             control,
             vendorId,
@@ -453,16 +532,17 @@ export class PlatformPackagesService {
       packageId,
       current.publishedVersion,
     );
-    if (!published || published.status !== 'published')
+    if (!published || published.status !== 'published' || !purchasableOn(published, this.now()))
       throw new NotFoundError(`Package not available: ${packageId}`);
     const vendorId = salesVendorId(control);
-    if (!vendorId)
+    const offered = withServedWindows(published, control);
+    if (!vendorId || awaitingSupply(control) || !offered)
       throw new NotFoundError(`Package not available: ${packageId}`);
     const availability = await this.availability.annotate(availabilityQuery, [
-      { packageId, packageRevision: current.publishedVersion, revision: published, control },
+      { packageId, packageRevision: current.publishedVersion, revision: offered, control },
     ]);
     return {
-      ...toCustomerResponse(published),
+      ...toCustomerResponse(offered),
       ...customerVendorFields(vendorId, control.fulfilmentVendorIds),
       ...withAvailability(availability, packageId),
     };
@@ -485,6 +565,7 @@ export class PlatformPackagesService {
   }
   private async assertPublishable(record: PlatformPackageRecord) {
     await this.assertCategories(record);
+    assertPackageRecurrence(record);
     if (!record.includedServices.length || !record.vehiclePricing.length) {
       throw new ConflictError('Package is incomplete and cannot be published');
     }
@@ -499,18 +580,30 @@ export class PlatformPackagesService {
           `visitWindow ${window.visitWindowId} requires preferredDays before publish`,
         );
       }
+      const visitMinutes = longestVisitMinutes(record.includedServices);
+      if (!windowFitsVisit(window, visitMinutes)) {
+        throw new ConflictError(
+          `visitWindow ${window.visitWindowId} is shorter than the longest visit (${visitMinutes} minutes)`,
+        );
+      }
     }
+    assertFixedCountsFit(record);
   }
   /**
    * Opening checkout requires an active community, approved vendor coverage, and
    * linked commitments that still hold supply for this community. Proposal accept
    * alone never enables sales; this gate is the only write path that opens them.
+   *
+   * With no linked commitment the operator records the commercial decision only:
+   * the control is saved but stays out of discovery and checkout. Returns the
+   * linked supply facts to store on the control.
    */
   private async assertSalesPrerequisites(
     packageId: string,
     communityId: string,
     input: SalesControlInput,
-  ) {
+    published: Pick<PlatformPackageRecord, 'includedServices' | 'visitWindows'> | null,
+  ): Promise<SalesControlSupply[] | undefined> {
     const active = await this.directory.activeCommunityIds([communityId]);
     if (!active.includes(communityId))
       throw salesPrerequisiteFailed(`Community is not active: ${communityId}`);
@@ -522,6 +615,7 @@ export class PlatformPackagesService {
           `Vendor ${vendorId} has no approved community coverage`,
         );
     }
+    if (input.capacityCommitmentIds.length === 0) return undefined;
     const facts = await this.commitments.lookup(input.capacityCommitmentIds);
     const byId = new Map(facts.map((fact) => [fact.commitmentId, fact]));
     for (const commitmentId of input.capacityCommitmentIds) {
@@ -572,16 +666,39 @@ export class PlatformPackagesService {
         );
       }
     }
+    const supply = facts.map(toSupply);
+    assertSupplyMatchesPackage(published, supply, businessDay(this.now()));
+    return supply;
   }
   private merge(
     current: PlatformPackageRecord,
     patch: PlatformPackagePatch,
     actor: string,
   ): PlatformPackageRecord {
-    const { expectedVersion: _expected, status: _status, ...changes } = patch;
+    const {
+      expectedVersion: _expected,
+      status: _status,
+      effectiveFrom,
+      effectiveUntil,
+      includedServices,
+      ...changes
+    } = patch;
+    const { effectiveFrom: currentFrom, effectiveUntil: currentUntil, ...rest } = current;
+    // null clears a bound; undefined keeps it.
+    const from = effectiveFrom === undefined ? currentFrom : effectiveFrom;
+    const until = effectiveUntil === undefined ? currentUntil : effectiveUntil;
+    if (from && until && until < from)
+      throw new ValidationError('effectiveUntil must not be before effectiveFrom');
+    const billingPeriod = changes.billingPeriod ?? current.billingPeriod;
     return {
-      ...current,
+      ...rest,
       ...changes,
+      // A new billing period changes how many visits an unchanged rule guarantees.
+      includedServices: includedServices
+        ? resolveEntitlements(includedServices, billingPeriod)
+        : current.includedServices.map((service) => withDerivedEntitlement(service, billingPeriod)),
+      ...(from ? { effectiveFrom: from } : {}),
+      ...(until ? { effectiveUntil: until } : {}),
       status:
         current.status === 'published' || current.status === 'paused'
           ? 'draft'
@@ -664,8 +781,11 @@ function effective(control: PlatformPackageSalesControl, now: string) {
 }
 
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
-/** Matches Availability's CAPACITY_MAX_FUTURE_START_DAYS; bounds distinct projections a caller can create. */
-const MAX_FUTURE_START_DAYS = 7;
+/** Bounds distinct projections a caller can create. Same setting as Availability. */
+export function maxFutureStartDays(raw: string = env.CAPACITY_MAX_FUTURE_START_DAYS): number {
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 && value <= 92 ? value : 7;
+}
 
 /**
  * Optional discovery inputs for advisory availability. Durations and counts
@@ -681,7 +801,7 @@ function parseAvailabilityQuery(
   const startDate = text(query.startDate);
   if (startDate) {
     const today = businessDay(now);
-    const latest = businessDay(new Date(Date.parse(now) + MAX_FUTURE_START_DAYS * 86_400_000).toISOString());
+    const latest = businessDay(new Date(Date.parse(now) + maxFutureStartDays() * 86_400_000).toISOString());
     if (!CIVIL_DATE.test(startDate) || startDate < today || startDate > latest) {
       throw new ValidationError(`startDate must be a YYYY-MM-DD date from ${today} to ${latest}`);
     }
@@ -698,6 +818,87 @@ function parseAvailabilityQuery(
     autoRenew: autoRenew !== 'false',
     ...(correlationId ? { correlationId } : {}),
   };
+}
+
+/** Drops windows no linked commitment can serve and narrows days to served ones. Null when none is left. */
+function withServedWindows<T extends Pick<PlatformPackageRecord, 'includedServices' | 'visitWindows'>>(
+  revision: T,
+  control: PlatformPackageSalesControl,
+): T | null {
+  if (!revision.visitWindows?.length) return revision;
+  const visitWindows = servedVisitWindows(
+    { includedServices: revision.includedServices, visitWindows: revision.visitWindows },
+    control.supply,
+  );
+  return visitWindows?.length ? { ...revision, visitWindows } : null;
+}
+
+function toSupply(fact: CapacityCommitmentFact): SalesControlSupply {
+  return {
+    commitmentId: fact.commitmentId,
+    vendorId: fact.vendorId,
+    startDate: fact.window.startDate,
+    endDate: fact.window.endDate,
+    ...(fact.window.daysOfWeek ? { daysOfWeek: fact.window.daysOfWeek } : {}),
+    ...(fact.window.dailyWindow ? { dailyWindow: fact.window.dailyWindow } : {}),
+  };
+}
+
+/** A held control keeps its supply facts only while the same commitments stay linked. */
+function retainedSupply(
+  current: PlatformPackageSalesControl | null,
+  commitmentIds: readonly string[],
+): SalesControlSupply[] | undefined {
+  if (!current?.supply) return undefined;
+  const linked = new Set(commitmentIds);
+  const known = current.supply.filter((entry) => linked.has(entry.commitmentId));
+  return known.length === linked.size && linked.size > 0 ? known : undefined;
+}
+
+function readinessOf(
+  published: Pick<PlatformPackageRecord, 'includedServices' | 'visitWindows'> | null,
+  control: PlatformPackageSalesControl,
+  nowIso: string,
+) {
+  return {
+    ...evaluateReadiness({
+      published,
+      commitmentIds: control.capacityCommitmentIds,
+      supply: control.supply,
+      today: businessDay(nowIso),
+    }),
+    evaluatedAt: control.updatedAt,
+  };
+}
+
+/** Refuses to open sales when no visit window could ever be served by the linked commitments. */
+function assertSupplyMatchesPackage(
+  published: Pick<PlatformPackageRecord, 'includedServices' | 'visitWindows'> | null,
+  supply: readonly SalesControlSupply[],
+  today: string,
+) {
+  if (!published?.visitWindows?.length) return;
+  const readiness = evaluateReadiness({ published, commitmentIds: supply.map((entry) => entry.commitmentId), supply, today });
+  if (readiness.status === OPERATIONAL_READINESS.COMPATIBLE) return;
+  const days = readiness.status === OPERATIONAL_READINESS.INCOMPATIBLE_SERVICE_DAYS;
+  const served = supply
+    .map((entry) => `${entry.commitmentId}: ${entry.daysOfWeek?.join(', ') ?? 'every day'}${entry.dailyWindow ? ` ${entry.dailyWindow.startTime}-${entry.dailyWindow.endTime}` : ''}`)
+    .join('; ');
+  const wanted = published.visitWindows
+    .map((window) => `${window.visitWindowId}: ${window.preferredDays?.join(', ') ?? 'no days'}${window.startTime && window.endTime ? ` ${window.startTime}-${window.endTime}` : ''}`)
+    .join('; ');
+  throw salesPrerequisiteFailed(
+    days
+      ? 'Linked commitments do not serve any day this package offers'
+      : 'Linked commitments do not serve the hours this package offers',
+    [
+      {
+        code: days ? 'INCOMPATIBLE_SERVICE_DAYS' : 'INCOMPATIBLE_SERVICE_WINDOW',
+        field: 'capacityCommitmentIds',
+        message: `Package offers ${wanted}. Commitments serve ${served}.`,
+      },
+    ],
+  );
 }
 
 function withAvailability(
@@ -719,15 +920,6 @@ function salesVendorId(
   return typeof first === 'string' && first.trim() ? first.trim() : undefined;
 }
 
-/** Civil YYYY-MM-DD in the product business timezone (Asia/Kolkata). */
-function businessDay(iso: string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(iso));
-}
 function toResponse(
   row:
     | PlatformPackageRecord
@@ -792,6 +984,8 @@ function toResponse(
       ...(item.description === undefined ? {} : { description: item.description }),
       visitsPerPeriod: item.visitsPerPeriod ?? item.visitsPerCadence ?? 0,
       durationMinutes: item.durationMinutes,
+      requiredWorkers: item.requiredWorkers ?? 1,
+      ...(item.recurrence ? { recurrence: item.recurrence } : {}),
     };
   });
   return {
@@ -799,6 +993,40 @@ function toResponse(
     billingPeriod: stored.billingPeriod ?? stored.billingCadence,
     includedServices,
     vehiclePricing,
+    /** Platform package prices are whole rupees, unlike vendor offerings (paise). */
+    priceUnit: 'rupees' as const,
+    recurrence: recurrenceView(includedServices, stored.billingPeriod ?? stored.billingCadence ?? '', stored.visitWindows),
+  };
+}
+
+function resolveEntitlements(
+  services: ReadonlyArray<Omit<PlatformPackageIncludedService, 'visitsPerPeriod'> & { visitsPerPeriod?: number }>,
+  billingPeriod: string,
+): PlatformPackageIncludedService[] {
+  return services.map((service) => {
+    assertNoEntitlementConflict(service, billingPeriod);
+    return withDerivedEntitlement(service, billingPeriod);
+  });
+}
+
+/** Package summary, derived and never stored. The per-service rule is on each included service. */
+function recurrenceView(
+  services: ReadonlyArray<{ serviceKey: string; visitsPerPeriod: number; recurrence?: ServiceRecurrence }>,
+  billingPeriod: string,
+  windows: PlatformPackageRecord['visitWindows'],
+) {
+  const days = new Set((windows ?? []).flatMap((window) => window.preferredDays ?? []));
+  const policies = new Set(services.map((service) => service.recurrence?.entitlementPolicy ?? ENTITLEMENT_POLICY.FIXED_PER_BILLING_CYCLE));
+  const ranges = services.map((service) => ({ serviceKey: service.serviceKey, ...entitlementRange(service, billingPeriod) }));
+  const total = (field: 'min' | 'max') => ranges.reduce((sum, range) => sum + range[field], 0);
+  return {
+    entitlementPolicy: policies.size > 1 ? ('mixed' as const) : ([...policies][0] ?? ENTITLEMENT_POLICY.FIXED_PER_BILLING_CYCLE),
+    visitsPerBillingCycle: total('min'),
+    /** Only when the calendar decides the count: the price does not change with it. */
+    ...(policies.has(ENTITLEMENT_POLICY.EVERY_OCCURRENCE)
+      ? { maxVisitsPerBillingCycle: total('max'), visitsPerCycleByService: ranges }
+      : {}),
+    eligibleDays: SERVICE_DAYS.filter((day) => days.has(day)),
   };
 }
 /** Stale expectedVersion only; clients reload and retry on this code. */
@@ -812,12 +1040,12 @@ function salesVersionConflict() {
   );
 }
 /** Business-rule rejection; reloading does not help, the operator must change the input. */
-function salesPrerequisiteFailed(message: string) {
-  return new BaseError(message, 409, 'SALES_PREREQUISITE_FAILED', undefined, {
+function salesPrerequisiteFailed(message: string, details?: Array<{ code: string; field: string; message: string }>) {
+  return new BaseError(message, 409, 'SALES_PREREQUISITE_FAILED', details, {
     retryable: false,
   });
 }
-function toSalesResponse(row: PlatformPackageSalesControl) {
+function toSalesResponse(row: PlatformPackageSalesControl | PlatformPackageSalesControlRevision) {
   const {
     PK: _pk,
     SK: _sk,
@@ -825,7 +1053,7 @@ function toSalesResponse(row: PlatformPackageSalesControl) {
     GSI3PK: _gsiPk,
     GSI3SK: _gsiSk,
     ...data
-  } = row;
+  } = row as PlatformPackageSalesControl;
   return data;
 }
 function toCustomerResponse(

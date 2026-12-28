@@ -46,6 +46,19 @@ export function isCrewMinuteCommitment(
   return item?.schemaVersion === COMMITMENT_SCHEMA_VERSION.CREW_MINUTES && Boolean(item.capacityTerms);
 }
 
+/** Commitment served by the members of one team through a team coverage. */
+export type WorkforceCommitment = CrewMinuteCommitment & {
+  capacityTerms: CrewMinuteCommitment['capacityTerms'] & {
+    workforce: NonNullable<CrewCapacityTerms['workforce']>;
+  };
+};
+
+export function isWorkforceCommitment(
+  item: Pick<CapacityCommitmentDdbItem, 'schemaVersion' | 'capacityTerms'> | null | undefined,
+): item is WorkforceCommitment {
+  return isCrewMinuteCommitment(item) && Boolean(item.capacityTerms.workforce);
+}
+
 export function commitmentSchemaVersion(item: Pick<CapacityCommitmentDdbItem, 'schemaVersion'>): number {
   return item.schemaVersion ?? COMMITMENT_SCHEMA_VERSION.LEGACY_SLOT_UNITS;
 }
@@ -153,6 +166,7 @@ export function toCommitmentSupply(item: CrewMinuteCommitment): VendorCommitment
       dailyWindow: item.window.dailyWindow,
       daysOfWeek: item.window.daysOfWeek ?? [],
     },
+    ...(terms.workforce ? { workforce: terms.workforce } : {}),
   };
 }
 

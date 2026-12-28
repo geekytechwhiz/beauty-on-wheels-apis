@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 
-import type { CapacityManifestLine, CapacityManifestWithLines } from '@api-hub/event-platform';
+import type { CapacityManifestLine, CapacityManifestWithLines, CapacityReservationAllocation } from '@api-hub/event-platform';
 
 import { CAPACITY_ENGINE } from '../configs/capacity-v2.config';
 import { BookingError } from '../errors';
@@ -23,8 +23,11 @@ export function entitlementFor(billingCycle: number, paidBillingCycles: readonly
     : VISIT_ENTITLEMENT_STATUS.RENEWAL_RESERVED;
 }
 
+/** Recorded as the actor when the sold allocation, not a person, decided the crew. */
+export const CAPACITY_ALLOCATION_ACTOR = 'capacityAllocation';
+
 /**
- * One SCHEDULED, UNASSIGNED visit per manifest line. Dates, ordinals and crew come
+ * One SCHEDULED visit per manifest line, assigned to the crew whose capacity was sold. Dates, ordinals and crew come
  * from the sold allocation, never from the clock, so a retry writes identical rows.
  */
 export function visitsFromManifest(input: {
@@ -33,57 +36,109 @@ export function visitsFromManifest(input: {
   reservationId: string;
   paidBillingCycles: readonly number[];
   now: string;
+  /** Later cycles continue the plan's visit numbering. */
+  firstOrdinal?: number;
 }): PackageVisitRecord[] {
   const { plan, manifest, reservationId, paidBillingCycles, now } = input;
   const lines = [...manifest.lines].sort((a, b) => a.ordinal - b.ordinal);
-  assertManifestComplete(manifest, lines);
-  if (lines.length > 999) {
-    throw new BookingError('VISIT_HORIZON_TOO_LARGE', 'Manifest exceeds the per-plan visit ordinal limit', 409, undefined, false);
-  }
+  const firstOrdinal = input.firstOrdinal ?? 1;
+  assertManifestComplete(manifest, lines, firstOrdinal);
+  const sold = new Map((manifest.manifest.services ?? []).map((service) => [service.serviceId, service]));
   const names = new Map((plan.includedServices ?? []).map((entry) => [entry.serviceKey ?? entry.name, entry.name]));
   const sequenceByService = new Map<string, number>();
+  if (firstOrdinal > 1) {
+    // Every cycle holds the same visits per service, so numbering continues without reading earlier visits.
+    const earlierCycles = Math.min(...lines.map((line) => line.billingCycle)) - 1;
+    for (const line of lines) {
+      const perCycle = lines.filter((item) => item.serviceId === line.serviceId && item.billingCycle === line.billingCycle).length;
+      sequenceByService.set(line.serviceId, earlierCycles * perCycle);
+    }
+  }
   return lines.map((line) => {
     const sequence = (sequenceByService.get(line.serviceId) ?? 0) + 1;
     sequenceByService.set(line.serviceId, sequence);
-    return {
-      visitId: deterministicVisitId(plan.planId, line.occurrenceId, line.serviceDate),
-      planId: plan.planId,
-      customerId: plan.customerId,
+    const work = sold.get(line.serviceId);
+    return allocatedVisit({
+      plan,
       vendorId: line.vendorId,
-      ...operationalSnapshot(plan),
-      serviceId: line.serviceId,
       serviceName: names.get(line.serviceId) ?? line.serviceId,
       sequence,
-      ordinal: line.ordinal,
-      status: PACKAGE_VISIT_STATUS.SCHEDULED,
-      serviceDate: line.serviceDate,
-      scheduleStartDate: line.serviceDate,
-      scheduleEndDate: line.serviceDate,
-      assignmentStatus: VISIT_ASSIGNMENT_STATUS.UNASSIGNED,
-      durationMinutes: line.requiredCrewMinutes,
-      scheduleHistory: [],
-      entitlementConsumed: false,
-      version: 1,
-      createdAt: now,
-      updatedAt: now,
-      capacityEngine: CAPACITY_ENGINE.V2,
+      // requiredCrewMinutes counts every simultaneous worker; the visit itself lasts one duration.
+      durationMinutes: work?.durationMinutes ?? line.requiredCrewMinutes,
+      requiredWorkers: work?.requiredWorkers,
+      allocation: { ...line, crewId: line.crewResourceId },
       manifestId: line.manifestId,
-      occurrenceId: line.occurrenceId,
-      allocationLineId: line.allocationLineId,
       reservationId,
-      billingCycle: line.billingCycle,
-      entitlementStatus: entitlementFor(line.billingCycle, paidBillingCycles),
-      allocatedCrewId: line.crewResourceId,
-      capacityPoolId: line.capacityPoolId,
-    };
+      paidBillingCycles,
+      now,
+    });
   });
 }
 
-function assertManifestComplete(manifest: CapacityManifestWithLines, lines: CapacityManifestLine[]): void {
+/** The one shape of a visit whose crew and date were sold by Availability. */
+export function allocatedVisit(input: {
+  plan: CustomerPlanRecord;
+  /** Owner of the sold capacity. */
+  vendorId: string;
+  serviceName: string;
+  sequence: number;
+  durationMinutes: number;
+  requiredWorkers?: number;
+  allocation: Pick<CapacityReservationAllocation, 'ordinal' | 'occurrenceId' | 'allocationLineId' | 'serviceId' | 'serviceDate' | 'billingCycle' | 'crewId' | 'capacityPoolId'>;
+  manifestId?: string;
+  reservationId: string;
+  paidBillingCycles: readonly number[];
+  schedule?: { scheduleId: string; version: number };
+  now: string;
+}): PackageVisitRecord {
+  const { plan, allocation, now } = input;
+  return {
+    visitId: deterministicVisitId(plan.planId, allocation.occurrenceId, allocation.serviceDate),
+    planId: plan.planId,
+    customerId: plan.customerId,
+    vendorId: input.vendorId,
+    ...operationalSnapshot(plan),
+    serviceId: allocation.serviceId,
+    serviceName: input.serviceName,
+    sequence: input.sequence,
+    ordinal: allocation.ordinal,
+    status: PACKAGE_VISIT_STATUS.SCHEDULED,
+    serviceDate: allocation.serviceDate,
+    scheduleStartDate: allocation.serviceDate,
+    scheduleEndDate: allocation.serviceDate,
+    assignmentStatus: VISIT_ASSIGNMENT_STATUS.ASSIGNED,
+    crewAssignment: { crewId: allocation.crewId, assignedAt: now, assignedBy: CAPACITY_ALLOCATION_ACTOR },
+    durationMinutes: input.durationMinutes,
+    ...((input.requiredWorkers ?? 1) > 1 ? { requiredWorkers: input.requiredWorkers } : {}),
+    scheduleHistory: [],
+    entitlementConsumed: false,
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    capacityEngine: CAPACITY_ENGINE.V2,
+    ...(input.manifestId ? { manifestId: input.manifestId } : {}),
+    occurrenceId: allocation.occurrenceId,
+    allocationLineId: allocation.allocationLineId,
+    reservationId: input.reservationId,
+    billingCycle: allocation.billingCycle,
+    entitlementStatus: entitlementFor(allocation.billingCycle, input.paidBillingCycles),
+    allocatedCrewId: allocation.crewId,
+    capacityPoolId: allocation.capacityPoolId,
+    ...(input.schedule
+      ? {
+          planScheduleId: input.schedule.scheduleId,
+          scheduleVersion: input.schedule.version,
+          originalOccurrenceDate: allocation.serviceDate,
+        }
+      : {}),
+  };
+}
+
+function assertManifestComplete(manifest: CapacityManifestWithLines, lines: CapacityManifestLine[], firstOrdinal: number): void {
   const header = manifest.manifest;
   const ordinals = new Set(lines.map((line) => line.ordinal));
   const occurrences = new Set(lines.map((line) => line.occurrenceId));
-  const contiguous = lines.every((line, index) => line.ordinal === index + 1);
+  const contiguous = lines.every((line, index) => line.ordinal === index + firstOrdinal);
   if (
     lines.length !== header.lineCount
     || ordinals.size !== lines.length

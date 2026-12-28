@@ -4,13 +4,15 @@ import {
     VendorsService,
     getVendorsService
 } from "../services/vendors.service";
+import { VendorReviewService, getVendorReviewService } from "../services/vendor-review.service";
 
 export class VendorsController {
 
     constructor(
 
         private readonly service: VendorsService =
-            getVendorsService()
+            getVendorsService(),
+        private readonly review: VendorReviewService = getVendorReviewService(),
 
     ) {}
 
@@ -51,7 +53,7 @@ export class VendorsController {
     }
 
     async handleGetMyVendor(request: LambdaRequest) {
-        return this.service.getMyVendor(request);
+        return this.service.getVendorByOwnerUserId(request);
     }
 
 
@@ -68,6 +70,14 @@ export class VendorsController {
 
     async handleAcceptVendorDetails(request: LambdaRequest) {
         return this.service.acceptVendorDetails(request);
+    }
+
+    async handleGetPlatformTerms(request: LambdaRequest) {
+        return this.service.getPlatformTerms(request);
+    }
+
+    async handleAcceptPlatformTerms(request: LambdaRequest) {
+        return this.service.acceptPlatformTerms(request);
     }
 
 
@@ -100,6 +110,18 @@ export class VendorsController {
 
     async handleRejectvendor(request: LambdaRequest) {
         return this.service.rejectvendor(request);
+    }
+
+    async handleRequestChanges(request: LambdaRequest) {
+        return this.review.requestChanges(request);
+    }
+
+    async handleSetRestriction(request: LambdaRequest) {
+        return this.review.setRestriction(request);
+    }
+
+    async handleLiftRestriction(request: LambdaRequest) {
+        return this.review.liftRestriction(request);
     }
 
     async handleGetvendorstatushistory(request: LambdaRequest) {

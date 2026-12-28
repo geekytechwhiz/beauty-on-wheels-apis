@@ -41,17 +41,21 @@ export class VendorAvailabilityService {
   ) {}
 
   async get(actor: PartnerActor, query: VendorAvailabilityRequest): Promise<VendorPackageAvailabilityView> {
-    if (!isPlatformAdminActor(actor.roles)) {
-      const context = await this.client.readVendor(actor, { includeVendorContext: true });
-      const membership = context.vendorContext?.membership;
-      if (!context.vendorContext) {
-        throw new BaseError('Vendor context is unavailable', 502, 'DEPENDENCY_UNAVAILABLE', undefined, { retryable: true });
-      }
-      const grants = new Set([...actor.permissions, ...(membership?.permissions ?? [])]);
-      if (membership?.role !== 'owner' && !grants.has(CAPACITY_PERMISSION)) {
-        throw new ForbiddenError('Vendor capacity access is required');
-      }
-    }
+    await assertVendorCapacityAccess(this.client, actor);
     return this.source.getVendorPackageAvailability({ ...query, vendorId: actor.vendorId });
+  }
+}
+
+/** Owner, holder of `communities:manage`, or platform admin. Fails closed without vendor context. */
+export async function assertVendorCapacityAccess(client: PartnerInternalClient, actor: PartnerActor): Promise<void> {
+  if (isPlatformAdminActor(actor.roles)) return;
+  const context = await client.readVendor(actor, { includeVendorContext: true });
+  const membership = context.vendorContext?.membership;
+  if (!context.vendorContext) {
+    throw new BaseError('Vendor context is unavailable', 502, 'DEPENDENCY_UNAVAILABLE', undefined, { retryable: true });
+  }
+  const grants = new Set([...actor.permissions, ...(membership?.permissions ?? [])]);
+  if (membership?.role !== 'owner' && !grants.has(CAPACITY_PERMISSION)) {
+    throw new ForbiddenError('Vendor capacity access is required');
   }
 }

@@ -1,9 +1,15 @@
 import { ValidationError } from '@api-hub/utils';
 
 import type {
+  AvailabilityInternalClient,
+  VendorCapacityReadiness,
+  VendorStaffAvailability,
+} from '../../clients/availability-internal.client';
+import type {
   ManagerPlanningPage,
   PartnerActor,
   PartnerInternalClient,
+  SchedulingCrew,
   VendorManagerData,
 } from '../../clients/partner-internal.client';
 import {
@@ -15,7 +21,7 @@ import {
   commitmentsForDate,
   configuredCrewCapacity,
   crewMap,
-  effectiveCrewCapacity,
+  crewMinuteCapacity,
   labelMap,
   members,
   pointOfContactView,
@@ -59,6 +65,7 @@ export class ManagerPlanningService {
   constructor(
     private readonly client: PartnerInternalClient,
     private readonly now: () => Date = () => new Date(),
+    private readonly availability?: AvailabilityInternalClient,
   ) {}
 
   async get(
@@ -73,6 +80,14 @@ export class ManagerPlanningService {
       }),
     ]);
     if (planningResult.status === 'rejected') throw planningResult.reason;
+    // Booking's planning read is owner-or-admin; staff data loads only after it succeeds.
+    const [readinessResult, staffResult] = await Promise.allSettled([
+      this.readiness(actor, query),
+      query.tab === 'availability' ? this.staffAvailability(actor, query) : Promise.resolve(undefined),
+    ]);
+    const readiness = readinessResult.status === 'fulfilled' ? readinessResult.value : undefined;
+    const staffAvailability = staffResult.status === 'fulfilled' ? staffResult.value : undefined;
+    const staffDay = staffAvailability?.days.find((day) => day.date === query.date);
     const planning = planningResult.value as ManagerPlanningPage;
     const vendor =
       vendorResult.status === 'fulfilled'
@@ -95,9 +110,9 @@ export class ManagerPlanningService {
     const crews = crewMap(vendor?.crews);
     const communityLabels = labelMap(labels?.communities);
     const configuredCapacity = configuredCrewCapacity(vendor?.crews);
-    const effectiveOperationalCapacity = effectiveCrewCapacity(
-      configuredCapacity,
-      planning.capacityWorkload?.assignedCapacityUnits,
+    const effectiveOperationalCapacity = crewMinuteCapacity(
+      readiness,
+      planning.capacityWorkload,
     );
     const commitmentsAvailable =
       Boolean(vendor?.commitments) &&
@@ -108,12 +123,8 @@ export class ManagerPlanningService {
             crewId: crew.crewId,
             displayName: crew.name,
             vanLabel: crew.vanLabel,
-            members: members(crew),
-            // Dated attendance confirmation is not a Vendor capability.
-            datedAvailabilityConfirmation: {
-              status: 'UNAVAILABLE',
-              reason: 'DATED_CONFIRMATION_NOT_SUPPORTED',
-            },
+            members: membersWithDay(crew, staffDay),
+            datedAvailabilityConfirmation: crewDayConfirmation(crew, staffDay, query.date),
             // Roster eligibility from Vendor (not dated confirmation).
             availabilityStatus: crew.availabilityStatus,
             pointOfContact: pointOfContactView(crew),
@@ -132,6 +143,11 @@ export class ManagerPlanningService {
       configuredCapacity,
       effectiveOperationalCapacity,
     };
+    const staffAvailabilitySection = query.tab !== 'availability'
+      ? undefined
+      : staffDay
+        ? { available: true }
+        : { available: false, reason: 'DEPENDENCY_UNAVAILABLE' as const };
     const appliedFilters: ManagerPlanningQuery = { ...query, date: planning.date };
     return {
       schemaVersion: '1.0',
@@ -151,16 +167,10 @@ export class ManagerPlanningService {
           ? { available: true, sourceAsOf: vendor.sourceAsOf }
           : { available: false, reason: 'DEPENDENCY_UNAVAILABLE' },
         capacity:
-          configuredCapacity.status === 'AVAILABLE' &&
           effectiveOperationalCapacity.status === 'AVAILABLE'
             ? { available: true, sourceAsOf: planning.sourceAsOf }
-            : {
-                available: false,
-                reason:
-                  configuredCapacity.status === 'UNAVAILABLE'
-                    ? 'DEPENDENCY_UNAVAILABLE'
-                    : 'NOT_SUPPORTED',
-              },
+            : { available: false, reason: effectiveOperationalCapacity.reason },
+        ...(staffAvailabilitySection ? { staffAvailability: staffAvailabilitySection } : {}),
         capacityCommitments: commitmentsAvailable
           ? { available: true, sourceAsOf: vendor!.sourceAsOf }
           : { available: false, reason: 'DEPENDENCY_UNAVAILABLE' },
@@ -174,7 +184,19 @@ export class ManagerPlanningService {
               }
             : { available: false, reason: 'DEPENDENCY_UNAVAILABLE' },
       },
-      data: { counts: planning.counts, tab: query.tab, items, capacity },
+      data: {
+        counts: planning.counts,
+        tab: query.tab,
+        items,
+        capacity,
+        ...(query.tab === 'availability'
+          ? {
+              staffAvailability: staffDay
+                ? { date: staffDay.date, rosterAvailable: staffAvailability!.rosterAvailable, summary: staffDay.summary }
+                : null,
+            }
+          : {}),
+      },
       pagination: {
         nextCursor: planning.nextCursor,
         hasMore: planning.hasMore,
@@ -183,6 +205,63 @@ export class ManagerPlanningService {
       },
     };
   }
+
+  private async readiness(actor: PartnerActor, query: ManagerPlanningQuery): Promise<VendorCapacityReadiness | undefined> {
+    if (!this.availability) return undefined;
+    return this.availability.getVendorCapacityReadiness({
+      vendorId: actor.vendorId,
+      fromDate: query.date,
+      toDate: query.date,
+      ...(query.communityId ? { communityId: query.communityId } : {}),
+    });
+  }
+
+  private async staffAvailability(actor: PartnerActor, query: ManagerPlanningQuery): Promise<VendorStaffAvailability | undefined> {
+    if (!this.availability) return undefined;
+    return this.availability.getVendorStaffAvailability({
+      vendorId: actor.vendorId,
+      fromDate: query.date,
+      toDate: query.date,
+    });
+  }
+}
+
+type StaffDay = VendorStaffAvailability['days'][number];
+
+function membersWithDay(crew: SchedulingCrew, day: StaffDay | undefined) {
+  const byStaff = new Map((day?.staff ?? []).map((entry) => [entry.staffId, entry]));
+  return members(crew).map((member) => {
+    const entry = byStaff.get(member.staffId);
+    return {
+      ...member,
+      dayAvailability: entry
+        ? { status: entry.status, ...(entry.reason ? { reason: entry.reason } : {}) }
+        : { status: 'UNKNOWN' as const },
+    };
+  });
+}
+
+/**
+ * Staff declarations, not attendance: a crew is confirmed only when every active
+ * member declared available. Unknown never counts as available.
+ */
+function crewDayConfirmation(crew: SchedulingCrew, day: StaffDay | undefined, date: string) {
+  if (!day) return { status: 'UNAVAILABLE' as const, reason: 'DEPENDENCY_UNAVAILABLE' as const };
+  const byStaff = new Map(day.staff.map((entry) => [entry.staffId, entry.status]));
+  const active = crew.staff.filter((member) => member.status === 'ACTIVE');
+  const count = (status: string) => active.filter((member) => byStaff.get(member.staffId) === status).length;
+  const available = count('available');
+  const unavailable = count('unavailable');
+  const notConfirmed = active.length - available - unavailable;
+  return {
+    status: 'AVAILABLE' as const,
+    date,
+    activeMemberCount: active.length,
+    available,
+    unavailable,
+    notConfirmed,
+    confirmed: active.length > 0 && available === active.length,
+  };
 }
 
 export function parseManagerPlanningQuery(

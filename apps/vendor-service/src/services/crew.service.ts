@@ -1,15 +1,14 @@
 import { EntityIdGenerator, LambdaRequest } from '@api-hub/utils';
 import {
   ConflictError,
-  ConditionalWriteConflictError,
   NotFoundError,
   ValidationError,
-  isConditionalWriteConflictAtIndex,
 } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { assertCrewComposition } from '../domain/crew';
 import { VENDOR_CAPABILITY, VendorCapability } from '../domain/vendor-self';
+import { replaceRoster, teamMembers } from '../domain/workforce';
 import { CrewMapper } from '../mappers/crew.mapper';
 import {
   CrewRepository,
@@ -44,6 +43,7 @@ import {
   isVendorOwner,
   parseLimit,
 } from '../utils/helpers';
+import { WorkforceService, getWorkforceService } from './workforce.service';
 
 const baseLogger = createLogger({
   service: 'crew-service',
@@ -52,6 +52,11 @@ const baseLogger = createLogger({
 
 const CREW_STATUSES: CrewStatus[] = ['ACTIVE', 'INACTIVE'];
 
+/** The caller decided on `loaded`; a newer team must be read again first. */
+function assertUnchanged(current: CrewDdbItem | null, loaded: CrewDdbItem): asserts current is CrewDdbItem {
+  if (current?.revision !== loaded.revision) throw new ConflictError('Crew was updated by someone else');
+}
+
 export class CrewService {
   private readonly logger = createChildLogger(baseLogger, { service: 'CrewService' });
 
@@ -59,6 +64,7 @@ export class CrewService {
     private readonly repository: CrewRepository = getCrewRepository(),
     private readonly vendorsRepository: VendorsRepository = getVendorsRepository(),
     private readonly staffRepository: StaffRepository = getStaffRepository(),
+    private readonly workforce: Pick<WorkforceService, 'saveTeam' | 'today'> = getWorkforceService(),
   ) {}
 
   async listvendorcrews(request: LambdaRequest): Promise<CrewListResponse> {
@@ -92,18 +98,18 @@ export class CrewService {
       vendorId,
       EntityIdGenerator.TeamId(),
     );
-    try {
-      await this.repository.createCrew(item);
-    } catch (error) {
-      if (isConditionalWriteConflictAtIndex(error, 0)) {
-        throw new NotFoundError('Vendor not found');
-      }
-      if (error instanceof ConditionalWriteConflictError) {
-        throw new ConflictError('Crew already exists');
-      }
-      throw error;
-    }
-    return this.present(vendorId, item);
+    const saved = await this.workforce.saveTeam({
+      vendorId,
+      actorId: getAuthenticatedUserId(request),
+      correlationId: request.context?.correlationId,
+      teamId: item.crewId,
+      joiningStaffIds: () => composed.staffIds,
+      build: (current) => {
+        if (current) throw new ConflictError('Crew already exists');
+        return item;
+      },
+    });
+    return this.present(vendorId, saved);
   }
 
   async getvendorcrew(request: LambdaRequest): Promise<Crew> {
@@ -129,28 +135,28 @@ export class CrewService {
       staffIds: body.staffIds ?? existing.staffIds,
       status: body.status ?? existing.status,
     });
-    const next: CrewDdbItem = {
-      ...existing,
-      name: composed.name,
-      vanLabel: composed.vanLabel,
-      staffIds: composed.staffIds,
-      status: body.status ?? existing.status,
-      ...(body.planningVisitLimit !== undefined
-        ? { planningVisitLimit: body.planningVisitLimit }
-        : existing.planningVisitLimit !== undefined
-          ? { planningVisitLimit: existing.planningVisitLimit }
-          : {}),
-      updatedAt: new Date().toISOString(),
-    };
-    try {
-      await this.repository.updateCrew(next, existing.revision);
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) {
-        throw new ConflictError('Crew was updated by someone else');
-      }
-      throw error;
-    }
-    return this.present(vendorId, { ...next, revision: existing.revision + 1 });
+    const saved = await this.workforce.saveTeam({
+      vendorId,
+      actorId: getAuthenticatedUserId(request),
+      correlationId: request.context?.correlationId,
+      teamId: crewId,
+      joiningStaffIds: (current) => composed.staffIds.filter((staffId) => !current?.staffIds.includes(staffId)),
+      build: (current) => {
+        assertUnchanged(current, existing);
+        return {
+          ...current,
+          name: composed.name,
+          vanLabel: composed.vanLabel,
+          status: body.status ?? current.status,
+          ...(body.staffIds
+            ? { members: replaceRoster(teamMembers(current), composed.staffIds, this.workforce.today()) }
+            : {}),
+          ...(body.equipmentIds ? { equipmentIds: body.equipmentIds } : {}),
+          ...(body.planningVisitLimit !== undefined ? { planningVisitLimit: body.planningVisitLimit } : {}),
+        };
+      },
+    });
+    return this.present(vendorId, saved);
   }
 
   async deactivatevendorcrew(request: LambdaRequest): Promise<void> {
@@ -158,19 +164,17 @@ export class CrewService {
     const crewId = getPathParam(request, 'crewId');
     await this.requireAction(request, vendorId, VENDOR_CAPABILITY.CREW_MANAGE);
     const existing = await this.requireCrew(vendorId, crewId);
-    const next: CrewDdbItem = {
-      ...existing,
-      status: 'INACTIVE',
-      updatedAt: new Date().toISOString(),
-    };
-    try {
-      await this.repository.updateCrew(next, existing.revision);
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) {
-        throw new ConflictError('Crew was updated by someone else');
-      }
-      throw error;
-    }
+    await this.workforce.saveTeam({
+      vendorId,
+      actorId: getAuthenticatedUserId(request),
+      correlationId: request.context?.correlationId,
+      teamId: crewId,
+      joiningStaffIds: () => [],
+      build: (current) => {
+        assertUnchanged(current, existing);
+        return { ...current, status: 'INACTIVE' };
+      },
+    });
   }
 
   private async compose(

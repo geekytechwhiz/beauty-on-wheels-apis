@@ -9,8 +9,10 @@ import {
   NotFoundError,
   ValidationError,
 } from '@api-hub/utils';
+import { OPEN_ENDED_SUPPLY_DATE, civilDateInTimezone } from '@api-hub/event-platform';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
+import { RESTRICTED_FUNCTION, assertFunctionNotRestricted } from '../domain/vendor-restriction';
 import {
   CAPACITY_CHANGE_STATUS,
   CHANGEABLE_COMMITMENT_STATUSES,
@@ -24,12 +26,14 @@ import {
   currentSupplyState,
   evaluateApproval,
   evaluateSupplyApproval,
-  legacyObligationValidator,
+  reductionValidatorWithInventory,
+  assertChangeAllowed,
   obligationsOf,
   proposedSupplyState,
   toChangeResponse,
 } from '../domain/capacity-change';
 import {
+  CAPACITY_BUSINESS_TIMEZONE,
   CAPACITY_COMMITMENT_STATUS,
   CapacityCommitmentDdbItem,
   CapacityCommitmentStatus,
@@ -37,7 +41,18 @@ import {
   ServiceWindow,
   assertCapacityAvailable,
 } from '../domain/capacity-commitment';
-import { CrewMinuteCommitment, buildSupplyRecords, isCrewMinuteCommitment } from '../domain/commitment-supply';
+import {
+  CrewMinuteCommitment,
+  WorkforceCommitment,
+  buildSupplyRecords,
+  isCrewMinuteCommitment,
+  isWorkforceCommitment,
+  toCommitmentSupply,
+} from '../domain/commitment-supply';
+import { demandOf, findCommittedShortfall, holdingWorkforceCommitments, patternDates, toOpenEnded } from '../domain/team-coverage';
+import { TEAM_CONFLICT } from '../domain/team-overlap';
+import { CatalogEntityLookup, getCatalogEntityLookup } from '../integrations/catalog-entity-lookup';
+import { AvailabilitySupplyImpactClient } from '../integrations/availability-supply-impact';
 import {
   CAPACITY_CHANGE_KIND,
   CapacityChangeKind,
@@ -59,6 +74,7 @@ import {
 } from '../repositories/capacity-proposals.repository';
 import { CrewRepository, getCrewRepository } from '../repositories/crew.repository';
 import { VendorsRepository, getVendorsRepository } from '../repositories/vendors.repository';
+import { WorkforceRepository, getWorkforceRepository } from '../repositories/workforce.repository';
 import {
   ApproveCapacityChangeSchema,
   CreateCapacityChangeRequestSchema,
@@ -93,8 +109,10 @@ export class CapacityChangeRequestsService {
     private readonly vendors: Pick<VendorsRepository, 'getVendorById'> = getVendorsRepository(),
     private readonly crews: Pick<CrewRepository, 'listAllCrews'> = getCrewRepository(),
     private readonly now: () => Date = () => new Date(),
-    private readonly crewSupply: Pick<CrewSupplyGuard, 'assertCrewsAssignable' | 'assertOfferingsSupported'> = getCrewSupplyGuard(),
-    private readonly reductionValidator: SupplyReductionValidator = legacyObligationValidator,
+    private readonly crewSupply: Pick<CrewSupplyGuard, 'assertCrewsAssignable' | 'assertOfferingsSupported' | 'assertClearOfTeamCoverage'> = getCrewSupplyGuard(),
+    private readonly reductionValidator: SupplyReductionValidator = reductionValidatorWithInventory(new AvailabilitySupplyImpactClient()),
+    private readonly workforce: Pick<WorkforceRepository, 'loadState'> = getWorkforceRepository(),
+    private readonly catalog: Pick<CatalogEntityLookup, 'packageWorkload'> = getCatalogEntityLookup(),
   ) {}
 
   async create(request: LambdaRequest): Promise<CapacityChangeRequestResponse> {
@@ -108,6 +126,7 @@ export class CapacityChangeRequestsService {
     const requestHash = hashOf({ vendorId, ...body });
     const existing = await this.requests.getIdempotency(vendorId, key);
     if (existing) return this.replay(existing, requestHash);
+    if (!isAdmin) assertFunctionNotRestricted(vendor, RESTRICTED_FUNCTION.CAPACITY_CHANGES);
 
     const commitment = await this.capacity.getCommitment(vendorId, body.commitmentId) as ChangeAwareCommitment | null;
     if (!commitment) throw new NotFoundError('Capacity commitment not found');
@@ -118,20 +137,22 @@ export class CapacityChangeRequestsService {
       throw conflict('COMMITMENT_NOT_CHANGEABLE', `A ${commitment.status} commitment cannot be changed`);
     }
     const crewMinute = isCrewMinuteCommitment(commitment);
-    if ((body.requestedTerms || body.requestedEffectiveTo) && !crewMinute) {
+    if ((body.requestedTerms || body.requestedEffectiveTo !== undefined) && !crewMinute) {
       throw new ValidationError('Terms and validity changes need a crew-minute commitment', [{
         code: 'TERMS_CHANGE_NOT_SUPPORTED',
         field: 'requestedTerms',
         message: 'Legacy commitments only support requestedQuantity or cancel',
       }]);
     }
+    const requestedEffectiveTo = body.requestedEffectiveTo === null ? OPEN_ENDED_SUPPLY_DATE : body.requestedEffectiveTo;
     const requestedQuantity = body.requestedQuantity ?? commitment.quantity;
+    if (crewMinute) assertChangeAllowed(commitment, { requestedTerms: body.requestedTerms, requestedEffectiveTo });
     const preview = body.cancel
       ? { changeKinds: [CAPACITY_CHANGE_KIND.CANCELLED], reducesSupply: true }
       : crewMinute
         ? assessSupplyChange(
           currentSupplyState(commitment),
-          proposedSupplyState(commitment, { ...body, requestedQuantity }),
+          proposedSupplyState(commitment, { requestedTerms: body.requestedTerms, requestedEffectiveTo, requestedQuantity }),
         )
         : undefined;
     const unchanged = !body.cancel
@@ -157,7 +178,7 @@ export class CapacityChangeRequestsService {
       currentQuantity: commitment.quantity,
       requestedQuantity,
       ...(body.requestedTerms ? { requestedTerms: body.requestedTerms } : {}),
-      ...(body.requestedEffectiveTo ? { requestedEffectiveTo: body.requestedEffectiveTo } : {}),
+      ...(requestedEffectiveTo ? { requestedEffectiveTo } : {}),
       ...(body.cancel ? { cancel: true } : {}),
       ...(crewMinute ? { commitmentVersionAtRequest: commitment.commitmentVersion } : {}),
       ...(preview ? { changeKinds: preview.changeKinds, reducesSupply: preview.reducesSupply } : {}),
@@ -416,17 +437,19 @@ export class CapacityChangeRequestsService {
       throw conflict('CHANGE_NO_LONGER_APPLIES', 'The commitment already matches the requested change');
     }
 
+    const workforceBased = isWorkforceCommitment(commitment);
     const window = {
       startDate: after.effectiveFrom,
       endDate: after.effectiveTo,
       ...legacyDailyEnvelope(after.terms),
     };
     if (!change.cancel) {
-      await this.crewSupply.assertCrewsAssignable(commitment.vendorId, after.terms.crewIds);
+      if (!workforceBased) await this.crewSupply.assertCrewsAssignable(commitment.vendorId, after.terms.crewIds);
       const addedOfferings = after.terms.supportedOfferingIds
         .filter((id) => !commitment.capacityTerms.supportedOfferingIds.includes(id));
       if (addedOfferings.length > 0) {
         await this.crewSupply.assertOfferingsSupported(commitment.vendorId, addedOfferings);
+        if (workforceBased) after.terms.workload = await this.catalog.packageWorkload(after.terms.supportedOfferingIds);
       }
       const others = await this.capacity.listCommitments(commitment.vendorId);
       assertCrewsFree({
@@ -436,37 +459,45 @@ export class CapacityChangeRequestsService {
         effectiveTo: after.effectiveTo,
         terms: after.terms,
       }, others);
-      const legacyGrowth = change.requestedQuantity > commitment.quantity
-        || assessment.changeKinds.some((kind) => LEGACY_WINDOW_GROWTH.includes(kind));
+      const legacyGrowth = !workforceBased && (change.requestedQuantity > commitment.quantity
+        || assessment.changeKinds.some((kind) => LEGACY_WINDOW_GROWTH.includes(kind)));
       if (legacyGrowth) {
         await this.assertCanGrow(commitment, change.requestedQuantity, window, others);
       }
     }
 
-    const atRisk = await this.reductionValidator.obligationsAtRisk({
-      commitment,
-      obligations: obligationsOf(commitment),
-      reducesSupply: assessment.reducesSupply,
-      cancel: change.cancel === true,
-      requestedQuantity: change.requestedQuantity,
-    });
-    const gate = evaluateSupplyApproval({ atRisk, decision });
     const newStatus = change.cancel
       ? CAPACITY_COMMITMENT_STATUS.CANCELLED
       : assessment.reducesSupply
         ? CAPACITY_COMMITMENT_STATUS.REDUCED
         : CAPACITY_COMMITMENT_STATUS.ACTIVE;
     const newQuantity = change.cancel ? commitment.quantity : change.requestedQuantity;
-    const nextCommitment: CrewMinuteCommitment = {
+    const proposed: CrewMinuteCommitment = {
       ...commitment,
       status: newStatus,
       quantity: newQuantity,
-      salesBlocked: commitment.salesBlocked === true || gate.salesBlocked,
       commitmentVersion: commitment.commitmentVersion + 1,
       capacityTerms: after.terms,
       capacitySummary: calculateCommittedCapacity(after.terms, after),
       window,
       updatedAt: context.at,
+    };
+    if (!change.cancel && !workforceBased) {
+      await this.crewSupply.assertClearOfTeamCoverage(proposed, this.today());
+    }
+    if (!change.cancel && isWorkforceCommitment(proposed)) await this.assertTeamCanDeliver(commitment, proposed);
+    const atRisk = await this.reductionValidator.obligationsAtRisk({
+      commitment,
+      obligations: obligationsOf(commitment),
+      reducesSupply: assessment.reducesSupply,
+      cancel: change.cancel === true,
+      requestedQuantity: change.requestedQuantity,
+      proposedSupply: toCommitmentSupply(proposed),
+    });
+    const gate = evaluateSupplyApproval({ atRisk, decision });
+    const nextCommitment: CrewMinuteCommitment = {
+      ...proposed,
+      salesBlocked: commitment.salesBlocked === true || gate.salesBlocked,
     };
     const records = buildSupplyRecords({
       commitment: nextCommitment,
@@ -488,7 +519,7 @@ export class CapacityChangeRequestsService {
         expectedCommitmentVersion: commitment.commitmentVersion,
         next: nextCommitment,
         // Cancellation releases crews, so it must not depend on them still being ACTIVE.
-        write: { ...records, crewIds: change.cancel ? [] : after.terms.crewIds },
+        write: { ...records, crewIds: change.cancel || workforceBased ? [] : after.terms.crewIds },
       },
     };
   }
@@ -568,6 +599,41 @@ export class CapacityChangeRequestsService {
     return toChangeResponse(found);
   }
 
+  private today(): string {
+    return civilDateInTimezone(this.now(), CAPACITY_BUSINESS_TIMEZONE);
+  }
+
+  /** A workforce-based commitment may only grow into time its coverage and team really have. */
+  private async assertTeamCanDeliver(current: CrewMinuteCommitment, proposed: WorkforceCommitment): Promise<void> {
+    const state = await this.workforce.loadState(proposed.vendorId);
+    const { coverageId, teamId } = proposed.capacityTerms.workforce;
+    const coverage = state.coverages.find((item) => item.coverageId === coverageId);
+    const until = toOpenEnded(proposed.window.endDate);
+    if (coverage && coverage.effectiveTo !== null && (until === null || until > coverage.effectiveTo)) {
+      throw conflict('COVERAGE_ENDS_EARLIER', `The team coverage ends on ${coverage.effectiveTo}; extend it first`);
+    }
+    const grows = proposed.quantity > current.quantity
+      || proposed.capacityTerms.operationalBufferPercent > current.capacityTerms.operationalBufferPercent
+      || JSON.stringify(proposed.capacityTerms.workload) !== JSON.stringify(current.capacityTerms.workload);
+    const team = state.teams.find((item) => item.crewId === teamId);
+    if (!grows || !team) return;
+    const today = this.today();
+    const demands = [
+      ...holdingWorkforceCommitments(state.commitments, today).filter((item) =>
+        item.commitmentId !== proposed.commitmentId
+        && item.capacityTerms.workforce.teamId === teamId
+        && item.communityId === proposed.communityId),
+      proposed,
+    ].map(demandOf).filter((demand): demand is NonNullable<typeof demand> => demand !== null);
+    const shortfall = findCommittedShortfall(demands, patternDates({ from: proposed.window.startDate, to: proposed.window.endDate, team, today }));
+    if (shortfall) {
+      throw conflict(
+        TEAM_CONFLICT.COMMITTED_CAPACITY_SHORTFALL,
+        `On ${shortfall.date} ${shortfall.unplacedVisits} of the committed visits do not fit into the team's ${shortfall.availableMinutes} planned minutes`,
+      );
+    }
+  }
+
   /** Growing a commitment must still fit the vendor's crew capacity, like a new commitment. */
   private async assertCanGrow(
     commitment: CapacityCommitmentDdbItem,
@@ -581,7 +647,7 @@ export class CapacityChangeRequestsService {
     ]);
     const activeCrewCount = crews.filter((crew) => crew.status === 'ACTIVE').length;
     assertCapacityAvailable({
-      commitments: commitments.filter((item) => item.commitmentId !== commitment.commitmentId),
+      commitments: commitments.filter((item) => item.commitmentId !== commitment.commitmentId && !isWorkforceCommitment(item)),
       window,
       quantity: requestedQuantity,
       activeCrewCount,

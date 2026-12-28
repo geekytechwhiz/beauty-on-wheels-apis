@@ -2,6 +2,194 @@
   "openapi": "3.0.4",
   "components": {
     "schemas": {
+      "VendorCapacityReadinessResponse": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "asOf",
+          "vendorId",
+          "status",
+          "reasonCodes",
+          "pools",
+          "truncated"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "type": "string",
+            "enum": [
+              "1.0"
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vendorId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "attention",
+              "notReady",
+              "notConfigured"
+            ]
+          },
+          "reasonCodes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "noPools",
+                "notGenerated",
+                "generating",
+                "generationFailed",
+                "coverageGap",
+                "noSellableSupply",
+                "openConflicts",
+                "overcommitted",
+                "supplyConflict",
+                "pendingMigration",
+                "salesBlocked",
+                "obligationsNotReconciled"
+              ]
+            }
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "More than 50 pools; only the first 50 are evaluated."
+          },
+          "pools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "capacityPoolId": {
+                  "type": "string"
+                },
+                "communityId": {
+                  "type": "string"
+                },
+                "crewIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "inventoryMode": {
+                  "type": "string"
+                },
+                "generationStatus": {
+                  "type": "string",
+                  "enum": [
+                    "notGenerated",
+                    "generating",
+                    "ready",
+                    "failed"
+                  ]
+                },
+                "consistent": {
+                  "type": "boolean"
+                },
+                "coverageFrom": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "coverageThrough": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "obligationCoverage": {
+                  "type": "string",
+                  "enum": [
+                    "notReconciled",
+                    "reconciled"
+                  ]
+                },
+                "range": {
+                  "type": "object",
+                  "properties": {
+                    "fromDate": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "toDate": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  }
+                },
+                "readiness": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ready",
+                        "attention",
+                        "notReady"
+                      ]
+                    },
+                    "reasonCodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "openConflicts": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "properties": {
+                        "sellableMinutes": {
+                          "type": "integer"
+                        },
+                        "heldMinutes": {
+                          "type": "integer"
+                        },
+                        "soldMinutes": {
+                          "type": "integer"
+                        },
+                        "renewalReservedMinutes": {
+                          "type": "integer"
+                        },
+                        "availableMinutes": {
+                          "type": "integer"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        },
+                        "salesBlockedMinutes": {
+                          "type": "integer"
+                        },
+                        "supplyConflictMinutes": {
+                          "type": "integer"
+                        },
+                        "pendingMigrationMinutes": {
+                          "type": "integer"
+                        },
+                        "overcommittedBuckets": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "VendorPackageAvailabilityResponse": {
         "type": "object",
         "required": [
@@ -174,6 +362,7 @@
               "vendor",
               "home",
               "capacity",
+              "operations",
               "meta"
             ],
             "properties": {
@@ -354,6 +543,114 @@
                   }
                 }
               },
+              "operations": {
+                "type": "object",
+                "required": [
+                  "capacityReadiness",
+                  "staffAvailability"
+                ],
+                "properties": {
+                  "capacityReadiness": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ready",
+                          "attention",
+                          "notReady",
+                          "notConfigured"
+                        ]
+                      },
+                      "reasonCodes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "pools": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "capacityPoolId": {
+                              "type": "string"
+                            },
+                            "communityId": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ready",
+                                "attention",
+                                "notReady"
+                              ]
+                            },
+                            "reasonCodes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "range": {
+                              "type": "object"
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "minutes"
+                              ]
+                            },
+                            "sellableMinutes": {
+                              "type": "integer"
+                            },
+                            "soldMinutes": {
+                              "type": "integer"
+                            },
+                            "heldMinutes": {
+                              "type": "integer"
+                            },
+                            "renewalReservedMinutes": {
+                              "type": "integer"
+                            },
+                            "availableMinutes": {
+                              "type": "integer"
+                            },
+                            "openConflictCount": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "staffAvailability": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "rosterAvailable": {
+                        "type": "boolean"
+                      },
+                      "available": {
+                        "type": "integer"
+                      },
+                      "unavailable": {
+                        "type": "integer"
+                      },
+                      "notConfirmed": {
+                        "type": "integer",
+                        "nullable": true
+                      }
+                    }
+                  }
+                }
+              },
               "meta": {
                 "type": "object",
                 "required": [
@@ -377,7 +674,9 @@
                       "enum": [
                         "home",
                         "capacity.pendingProposals",
-                        "capacity.commitments"
+                        "capacity.commitments",
+                        "operations.capacityReadiness",
+                        "operations.staffAvailability"
                       ]
                     }
                   },
@@ -587,6 +886,660 @@
           }
         }
       },
+      "PartnerManagerOutlookResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "asOf",
+              "timezone",
+              "fromDate",
+              "toDate",
+              "sections",
+              "days",
+              "shortages",
+              "exceptions",
+              "exceptionsTruncated"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "type": "string",
+                "example": "1.0"
+              },
+              "asOf": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timezone": {
+                "type": "string",
+                "example": "Asia/Kolkata"
+              },
+              "fromDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "toDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "sections": {
+                "type": "object"
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "visits": {
+                      "type": "integer",
+                      "description": "Paid open visits"
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    },
+                    "paymentPendingVisits": {
+                      "type": "integer"
+                    },
+                    "paymentPendingMinutes": {
+                      "type": "integer"
+                    },
+                    "unassignedVisits": {
+                      "type": "integer"
+                    },
+                    "capacity": {
+                      "type": "object",
+                      "nullable": true,
+                      "properties": {
+                        "sellableMinutes": {
+                          "type": "integer"
+                        },
+                        "committedMinutes": {
+                          "type": "integer"
+                        },
+                        "availableMinutes": {
+                          "type": "integer"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "crewId": {
+                            "type": "string"
+                          },
+                          "crewName": {
+                            "type": "string"
+                          },
+                          "communityId": {
+                            "type": "string"
+                          },
+                          "communityName": {
+                            "type": "string"
+                          },
+                          "visitWindowId": {
+                            "type": "string"
+                          },
+                          "visitWindowName": {
+                            "type": "string"
+                          },
+                          "visits": {
+                            "type": "integer"
+                          },
+                          "minutes": {
+                            "type": "integer"
+                          },
+                          "paymentPendingVisits": {
+                            "type": "integer"
+                          },
+                          "paymentPendingMinutes": {
+                            "type": "integer"
+                          },
+                          "unassignedVisits": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "shortages": {
+                "type": "array",
+                "nullable": true,
+                "items": {
+                  "type": "object"
+                }
+              },
+              "exceptions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "planId": {
+                      "type": "string"
+                    },
+                    "communityId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "coverageMissing",
+                        "generationFailed",
+                        "visitMismatch",
+                        "scheduleChangeIncomplete"
+                      ]
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "affectedFromDate": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "openedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              },
+              "exceptionsTruncated": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
+      "VendorCapacityOverviewResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "asOf",
+              "vendorId",
+              "fromDate",
+              "toDate",
+              "totals",
+              "dates",
+              "pools",
+              "truncated",
+              "issues",
+              "issuesTruncated"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "type": "string",
+                "enum": [
+                  "1.0"
+                ]
+              },
+              "asOf": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "vendorId": {
+                "type": "string"
+              },
+              "communityId": {
+                "type": "string"
+              },
+              "fromDate": {
+                "type": "string"
+              },
+              "toDate": {
+                "type": "string"
+              },
+              "totals": {
+                "type": "object",
+                "required": [
+                  "productiveMinutes",
+                  "bufferMinutes",
+                  "sellableMinutes",
+                  "heldMinutes",
+                  "soldMinutes",
+                  "renewalReservedMinutes",
+                  "availableMinutes",
+                  "blockedMinutes",
+                  "deficitMinutes",
+                  "utilizationPercent"
+                ],
+                "properties": {
+                  "productiveMinutes": {
+                    "type": "integer"
+                  },
+                  "bufferMinutes": {
+                    "type": "integer"
+                  },
+                  "sellableMinutes": {
+                    "type": "integer"
+                  },
+                  "heldMinutes": {
+                    "type": "integer"
+                  },
+                  "soldMinutes": {
+                    "type": "integer",
+                    "description": "Paid visits plus renewalReservedMinutes"
+                  },
+                  "renewalReservedMinutes": {
+                    "type": "integer"
+                  },
+                  "availableMinutes": {
+                    "type": "integer"
+                  },
+                  "blockedMinutes": {
+                    "type": "integer",
+                    "description": "Planned but not sellable now"
+                  },
+                  "deficitMinutes": {
+                    "type": "integer"
+                  },
+                  "utilizationPercent": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Held and sold share of sellable minutes. null without supply"
+                  }
+                }
+              },
+              "dates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "state",
+                    "workers",
+                    "productiveMinutes",
+                    "bufferMinutes",
+                    "sellableMinutes",
+                    "heldMinutes",
+                    "soldMinutes",
+                    "renewalReservedMinutes",
+                    "availableMinutes",
+                    "blockedMinutes",
+                    "deficitMinutes",
+                    "utilizationPercent"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "description": "YYYY-MM-DD"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "notGenerated",
+                        "supplied",
+                        "zeroSupply"
+                      ]
+                    },
+                    "workers": {
+                      "type": "integer",
+                      "description": "Team members with planned time"
+                    },
+                    "productiveMinutes": {
+                      "type": "integer"
+                    },
+                    "bufferMinutes": {
+                      "type": "integer"
+                    },
+                    "sellableMinutes": {
+                      "type": "integer"
+                    },
+                    "heldMinutes": {
+                      "type": "integer"
+                    },
+                    "soldMinutes": {
+                      "type": "integer",
+                      "description": "Paid visits plus renewalReservedMinutes"
+                    },
+                    "renewalReservedMinutes": {
+                      "type": "integer"
+                    },
+                    "availableMinutes": {
+                      "type": "integer"
+                    },
+                    "blockedMinutes": {
+                      "type": "integer",
+                      "description": "Planned but not sellable now"
+                    },
+                    "deficitMinutes": {
+                      "type": "integer"
+                    },
+                    "utilizationPercent": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "Held and sold share of sellable minutes. null without supply"
+                    }
+                  }
+                }
+              },
+              "pools": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "capacityPoolId",
+                    "vendorId",
+                    "communityId",
+                    "timezone",
+                    "crewIds",
+                    "inventoryMode",
+                    "generationStatus",
+                    "consistent",
+                    "workforceBased",
+                    "teamIds",
+                    "totals",
+                    "openShortages",
+                    "openConflicts",
+                    "commitments"
+                  ],
+                  "properties": {
+                    "capacityPoolId": {
+                      "type": "string"
+                    },
+                    "vendorId": {
+                      "type": "string"
+                    },
+                    "communityId": {
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "type": "string"
+                    },
+                    "crewIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "inventoryMode": {
+                      "type": "string"
+                    },
+                    "sellable": {
+                      "type": "boolean"
+                    },
+                    "generationStatus": {
+                      "type": "string",
+                      "enum": [
+                        "notGenerated",
+                        "generating",
+                        "ready",
+                        "failed"
+                      ]
+                    },
+                    "consistent": {
+                      "type": "boolean"
+                    },
+                    "activeInventoryRevision": {
+                      "type": "integer"
+                    },
+                    "desiredInventoryRevision": {
+                      "type": "integer"
+                    },
+                    "coverageFrom": {
+                      "type": "string"
+                    },
+                    "coverageThrough": {
+                      "type": "string",
+                      "description": "Last generated day of the rolling horizon"
+                    },
+                    "obligationCoverage": {
+                      "type": "string"
+                    },
+                    "lastPublishedAt": {
+                      "type": "string"
+                    },
+                    "workforceBased": {
+                      "type": "boolean"
+                    },
+                    "teamIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "required": [
+                        "productiveMinutes",
+                        "bufferMinutes",
+                        "sellableMinutes",
+                        "heldMinutes",
+                        "soldMinutes",
+                        "renewalReservedMinutes",
+                        "availableMinutes",
+                        "blockedMinutes",
+                        "deficitMinutes",
+                        "utilizationPercent"
+                      ],
+                      "properties": {
+                        "productiveMinutes": {
+                          "type": "integer"
+                        },
+                        "bufferMinutes": {
+                          "type": "integer"
+                        },
+                        "sellableMinutes": {
+                          "type": "integer"
+                        },
+                        "heldMinutes": {
+                          "type": "integer"
+                        },
+                        "soldMinutes": {
+                          "type": "integer",
+                          "description": "Paid visits plus renewalReservedMinutes"
+                        },
+                        "renewalReservedMinutes": {
+                          "type": "integer"
+                        },
+                        "availableMinutes": {
+                          "type": "integer"
+                        },
+                        "blockedMinutes": {
+                          "type": "integer",
+                          "description": "Planned but not sellable now"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        },
+                        "utilizationPercent": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "Held and sold share of sellable minutes. null without supply"
+                        }
+                      }
+                    },
+                    "openShortages": {
+                      "type": "integer"
+                    },
+                    "openConflicts": {
+                      "type": "integer"
+                    },
+                    "commitments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "commitmentId",
+                          "status",
+                          "salesBlocked",
+                          "offeringIds",
+                          "effectiveFrom",
+                          "effectiveTo",
+                          "maxVisitsPerDay",
+                          "usedVisits"
+                        ],
+                        "properties": {
+                          "commitmentId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "salesBlocked": {
+                            "type": "boolean"
+                          },
+                          "offeringIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "effectiveFrom": {
+                            "type": "string"
+                          },
+                          "effectiveTo": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "null = until discontinued"
+                          },
+                          "maxVisitsPerDay": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "Commercial ceiling per day. null = limited by the workforce only"
+                          },
+                          "usedVisits": {
+                            "type": "integer",
+                            "description": "Visits counted against the ceiling in the range"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "More than 50 pools exist"
+              },
+              "issues": {
+                "type": "array",
+                "description": "Unresolved shortages and conflicts",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "conflictId",
+                    "capacityPoolId",
+                    "vendorId",
+                    "communityId",
+                    "kind",
+                    "status",
+                    "details",
+                    "occurrences",
+                    "detectedAt",
+                    "lastSeenAt"
+                  ],
+                  "properties": {
+                    "conflictId": {
+                      "type": "string"
+                    },
+                    "capacityPoolId": {
+                      "type": "string"
+                    },
+                    "vendorId": {
+                      "type": "string"
+                    },
+                    "communityId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "overcommitted",
+                        "supplyIntegrity",
+                        "duplicateCrewContribution",
+                        "blockLayoutChanged",
+                        "poolMismatch",
+                        "generationFailed",
+                        "contributorLimit",
+                        "insufficientReplacementCapacity",
+                        "missingAllocationOwnership",
+                        "reservationBalanceDrift",
+                        "pendingAllocationMigration",
+                        "unresolvedLegacyObligations",
+                        "stuckSupplyFence",
+                        "reservationWorkflow",
+                        "capacityShortfall"
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "crewId": {
+                      "type": "string"
+                    },
+                    "blockId": {
+                      "type": "string"
+                    },
+                    "commitmentId": {
+                      "type": "string"
+                    },
+                    "commitmentVersion": {
+                      "type": "integer"
+                    },
+                    "details": {
+                      "type": "object"
+                    },
+                    "occurrences": {
+                      "type": "integer"
+                    },
+                    "detectedAt": {
+                      "type": "string"
+                    },
+                    "lastSeenAt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "issuesTruncated": {
+                "type": "boolean"
+              }
+            }
+          },
+          "meta": {
+            "type": "object"
+          }
+        }
+      },
       "ErrorResponse": {
         "type": "object",
         "properties": {
@@ -662,6 +1615,12 @@
           "availability"
         ]
       },
+      "days": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 14,
+        "default": 14
+      },
       "capacityPoolId": {
         "type": "string"
       },
@@ -672,6 +1631,421 @@
       "toDate": {
         "type": "string",
         "format": "date"
+      },
+      "fromDate-bfa0a375-7615-4f7f-a892-3699c20fcf39": {
+        "type": "string"
+      },
+      "toDate-be817e1b-aed7-440e-b6f2-707ae54b3987": {
+        "type": "string"
+      },
+      "PartnerManagerInsightsResponse": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "schemaVersion",
+              "asOf",
+              "timezone",
+              "fromDate",
+              "toDate",
+              "sections",
+              "issues",
+              "capacityShortage",
+              "growth"
+            ],
+            "properties": {
+              "schemaVersion": {
+                "type": "string",
+                "example": "1.0"
+              },
+              "asOf": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "timezone": {
+                "type": "string",
+                "example": "Asia/Kolkata"
+              },
+              "fromDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "toDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "sections": {
+                "type": "object",
+                "description": "Availability of issues, capacity, staffAvailability, crews and proposals"
+              },
+              "issues": {
+                "type": "object",
+                "required": [
+                  "total",
+                  "bySeverity",
+                  "items",
+                  "visitsCheckedThrough"
+                ],
+                "properties": {
+                  "total": {
+                    "type": "integer"
+                  },
+                  "visitsCheckedThrough": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "bySeverity": {
+                    "type": "object",
+                    "properties": {
+                      "critical": {
+                        "type": "integer"
+                      },
+                      "high": {
+                        "type": "integer"
+                      },
+                      "medium": {
+                        "type": "integer"
+                      },
+                      "low": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "severity",
+                        "recommendedAction",
+                        "date"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "blockedVisits",
+                            "overdueVisits",
+                            "crewUnavailable",
+                            "unassignedVisits",
+                            "capacityShortage",
+                            "staffUnavailable",
+                            "workRejected",
+                            "missedVisits",
+                            "pendingReview"
+                          ]
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "high",
+                            "medium",
+                            "low"
+                          ]
+                        },
+                        "recommendedAction": {
+                          "type": "string",
+                          "enum": [
+                            "resolveIssue",
+                            "openVisits",
+                            "assignCrew",
+                            "reviewCrew",
+                            "reviewCapacity",
+                            "waitForPlatform"
+                          ]
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "toDate": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "visitCount": {
+                          "type": "integer"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        },
+                        "community": {
+                          "type": "object",
+                          "properties": {
+                            "communityId": {
+                              "type": "string"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "crew": {
+                          "type": "object",
+                          "properties": {
+                            "crewId": {
+                              "type": "string"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "staff": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "staffId": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "issueId": {
+                          "type": "string"
+                        },
+                        "issueType": {
+                          "type": "string"
+                        },
+                        "reportedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "capacityShortage": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "hasShortage": {
+                    "type": "boolean"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "minutes"
+                    ]
+                  },
+                  "deficitMinutes": {
+                    "type": "integer"
+                  },
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "requiredMinutes": {
+                          "type": "integer"
+                        },
+                        "workingMinutes": {
+                          "type": "integer"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        },
+                        "unavailableStaff": {
+                          "type": "integer",
+                          "nullable": true
+                        }
+                      }
+                    }
+                  },
+                  "communities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "communityId": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        },
+                        "openShortages": {
+                          "type": "integer"
+                        },
+                        "crews": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "crewId": {
+                                "type": "string"
+                              },
+                              "displayName": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        },
+                        "commitments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "commitmentId": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "effectiveFrom": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "effectiveTo": {
+                                "type": "string",
+                                "format": "date",
+                                "nullable": true
+                              },
+                              "maxVisitsPerDay": {
+                                "type": "integer",
+                                "nullable": true
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "growth": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "openProposals": {
+                    "type": "integer"
+                  },
+                  "awaitingYourReply": {
+                    "type": "integer"
+                  },
+                  "showAfterIssues": {
+                    "type": "boolean",
+                    "description": "True while a critical or high issue is open"
+                  },
+                  "earningEstimate": {
+                    "type": "object",
+                    "nullable": true,
+                    "description": "Always null: pay per visit depends on the car's category and a proposal carries one rate"
+                  },
+                  "proposals": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "proposalId": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "SENT",
+                            "COUNTERED"
+                          ]
+                        },
+                        "community": {
+                          "type": "object",
+                          "properties": {
+                            "communityId": {
+                              "type": "string"
+                            },
+                            "displayName": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "quantity": {
+                          "type": "integer"
+                        },
+                        "responseDeadline": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "requiredMinutesPerDay": {
+                          "type": "integer",
+                          "nullable": true
+                        },
+                        "payoutBasis": {
+                          "type": "string",
+                          "enum": ["perVisit"]
+                        },
+                        "proposedPayoutRate": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "amountMinor": {
+                              "type": "integer"
+                            },
+                            "currency": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "utilization": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "percent": {
+                        "type": "number",
+                        "nullable": true
+                      },
+                      "workingMinutes": {
+                        "type": "integer"
+                      },
+                      "availableMinutes": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "workforce": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "availableCrews": {
+                        "type": "integer"
+                      },
+                      "unavailableCrews": {
+                        "type": "integer"
+                      },
+                      "activeCrewMembers": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1222,7 +2596,7 @@
     "/partner/{vendorId}/manager/planning": {
       "get": {
         "summary": "Read work planning",
-        "description": "Returns only the requested planning tab. Availability is explicitly unavailable when dated attendance data is not supported. Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.",
+        "description": "Returns only the requested planning tab. On tab=availability each crew member carries dayAvailability (available, unavailable, notConfirmed, or UNKNOWN when Availability cannot answer) from staff self-declarations, and datedAvailabilityConfirmation summarises the crew (confirmed only when every active member declared available); declarations never cancel or move visits. data.capacity.effectiveOperationalCapacity is in crew minutes (Availability V2 supply, Booking workload minutes) or UNAVAILABLE with a reason, never zero for unknown. configuredCapacity.capacityPerDay is the deprecated legacy per-crew visit limit (capacityUnit legacyVisitLimit). Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.\n",
         "operationId": "managerPlanning",
         "parameters": [
           {
@@ -1319,6 +2693,152 @@
           },
           "400": {
             "description": "Invalid filters or cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid application authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks manager membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partner/{vendorId}/manager/outlook": {
+      "get": {
+        "summary": "Read the crew planning outlook",
+        "description": "Open work per day for the crew planning horizon (14 days by default), grouped by crew, community and visit window, beside the working minutes Availability holds for the same day. Visits reserved for a renewal that is not paid yet are counted apart as paymentPending and may not be started. exceptions lists plans that need attention, shortages lists open capacity problems. capacity and shortages are null, never zero, when Availability cannot answer. Vendor owner or administrator.\n",
+        "operationId": "getManagerOutlook",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "First day, YYYY-MM-DD. Default today in the vendor operations timezone.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/date"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Number of days, up to the planning horizon.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/days"
+            }
+          },
+          {
+            "name": "communityId",
+            "in": "query",
+            "description": "Optional community scope.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/communityId"
+            }
+          }
+        ],
+        "tags": [
+          "Partner Manager"
+        ],
+        "responses": {
+          "200": {
+            "description": "Crew planning outlook",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerManagerOutlookResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters",
             "content": {
               "application/json": {
                 "schema": {
@@ -1537,6 +3057,441 @@
           },
           "502": {
             "description": "Availability Service or vendor context unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partner/{vendorId}/capacity": {
+      "get": {
+        "summary": "Get vendor capacity overview",
+        "description": "Owner, staff with communities:manage or administrator. Minutes per day, team and community, commercial limits and open issues. Same access rule as /availability. Read-only.",
+        "operationId": "getVendorCapacityOverview",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "vendorId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "YYYY-MM-DD. Default today",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fromDate-bfa0a375-7615-4f7f-a892-3699c20fcf39"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "YYYY-MM-DD. Default 14 days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/toDate-be817e1b-aed7-440e-b6f2-707ae54b3987"
+            }
+          },
+          {
+            "name": "communityId",
+            "in": "query",
+            "description": "Only this community",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/communityId"
+            }
+          }
+        ],
+        "tags": [
+          "Vendor Home"
+        ],
+        "responses": {
+          "200": {
+            "description": "Get vendor capacity overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCapacityOverviewResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Availability Service or vendor context unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partner/{vendorId}/capacity-readiness": {
+      "get": {
+        "summary": "Get vendor commitment inventory readiness",
+        "description": "Per-pool readiness of the vendor's crew-minute inventory (Availability getVendorCapacityReadiness): generation, coverage, open conflicts, blocked minutes and whether legacy obligations are reconciled, each with camelCase reason codes. A vendor without V2 pools is notConfigured, never zero capacity. Same access rule as /availability. Advisory and read-only.\n",
+        "operationId": "capacityReadiness",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Target vendor selector; must match the caller's membership.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "YYYY-MM-DD; with toDate. Defaults to today in each pool timezone.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fromDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "YYYY-MM-DD; with fromDate. Defaults to fromDate plus 6 days; at most 31 days.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/toDate"
+            }
+          },
+          {
+            "name": "communityId",
+            "in": "query",
+            "description": "Optional community filter.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/communityId"
+            }
+          }
+        ],
+        "tags": [
+          "Vendor Home"
+        ],
+        "responses": {
+          "200": {
+            "description": "Readiness",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorCapacityReadinessResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range or filters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks vendor capacity access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Availability Service or vendor context unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/partner/{vendorId}/manager/insights": {
+      "get": {
+        "summary": "Read issues, capacity shortages and growth for the manager Home",
+        "description": "Ranked operational issues, dates short of capacity and open growth proposals, for the working Home. Visits are checked for the days Booking returns in its overview; capacity for 14 days. Read only. capacityShortage and growth are null, never zero, when their source cannot answer. Vendor owner or administrator.",
+        "operationId": "getManagerInsights",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          }
+        ],
+        "tags": [
+          "Partner Manager"
+        ],
+        "responses": {
+          "200": {
+            "description": "Manager Home insights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerManagerInsightsResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid application authentication",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks manager membership",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Booking is unavailable",
             "content": {
               "application/json": {
                 "schema": {

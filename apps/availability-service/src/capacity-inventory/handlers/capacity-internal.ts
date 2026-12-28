@@ -1,7 +1,8 @@
 import { createLogger } from '@api-hub/observability';
-import { BaseError } from '@api-hub/utils';
+import { BaseError, ValidationError } from '@api-hub/utils';
 
 import { InvalidCursorError } from '../repositories/capacity-inventory.repository';
+import { getCapacityOverviewService } from '../services/capacity-overview.service';
 import { getCapacityQueryService } from '../services/capacity-query.service';
 import { getCapacityReconciliationService } from '../services/capacity-reconciliation.service';
 import { getSupplyImpactService } from '../services/supply-impact.service';
@@ -81,6 +82,24 @@ export const getCommunityCapacityInventory = internal('getCommunityCapacityInven
 
 export const getVendorCapacityUtilization = internal('getVendorCapacityUtilization', (input) =>
   getCapacityQueryService().getVendorUtilization(input),
+);
+
+export const getVendorCapacityReadiness = internal('getVendorCapacityReadiness', (input) =>
+  getCapacityQueryService().getVendorReadiness(input),
+);
+
+/** One vendor's capacity, open issues included. The caller authorizes the vendor. */
+export const getVendorCapacityOverview = internal<{ vendorId?: unknown; communityId?: unknown; fromDate?: unknown; toDate?: unknown }>(
+  'getVendorCapacityOverview',
+  async ({ vendorId, communityId, fromDate, toDate }) => {
+    if (typeof vendorId !== 'string' || !vendorId.trim()) throw new ValidationError('vendorId is required');
+    const service = getCapacityOverviewService();
+    const [overview, issues] = await Promise.all([
+      service.getOverview({ vendorId, communityId, fromDate, toDate }),
+      service.listIssues({ vendorId, communityId }),
+    ]);
+    return { ...overview, issues: issues.items, issuesTruncated: issues.truncated };
+  },
 );
 
 export const getCapacityGenerationStatus = internal('getCapacityGenerationStatus', (input) =>

@@ -56,7 +56,19 @@ export function sanitizeForLog(value: unknown, depth = 0): unknown {
   if (typeof value === 'object') {
     const out: Record<string, unknown> = {};
     for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
-      if (isSecretKey(key)) {
+      if (
+        key === 'accountId' &&
+        typeof nested === 'string' &&
+        /^\d{12}$/.test(nested)
+      ) {
+        out[key] = nested;
+      } else if (
+        key === 'code' &&
+        typeof nested === 'string' &&
+        /^[A-Z][A-Z0-9_]*$/.test(nested)
+      ) {
+        out[key] = nested;
+      } else if (isSecretKey(key)) {
         out[key] = '[redacted]';
       } else {
         out[key] = sanitizeForLog(nested, depth + 1);

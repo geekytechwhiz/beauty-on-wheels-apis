@@ -9,7 +9,8 @@ import {
   type BlockReason,
   type BucketStatus,
 } from './constants';
-import type { PlannedBlock } from './capacity-plan';
+import type { CommercialLimit, PlannedBlock } from './capacity-plan';
+import { resourceKey } from './keys';
 
 /**
  * Stored inventory for one (pool, date, crew, block). Generation owns the
@@ -54,6 +55,10 @@ export interface CapacityBucket {
   blockReasons: BlockReason[];
   /** Supply withdrawn: a later plan no longer contains this block. */
   retired: boolean;
+  /** Workforce-based supply: member lane, sharing commitments and their commercial ceilings. */
+  laneId?: string;
+  commitmentIds?: string[];
+  commercialLimits?: CommercialLimit[];
   inventoryRevision: number;
   version: number;
   createdAt: string;
@@ -157,10 +162,21 @@ const COMPARED_FIELDS: ReadonlyArray<keyof CapacityBucket> = [
   'timezone',
 ];
 
+function limitsKey(limits: readonly CommercialLimit[] | undefined): string {
+  return (limits ?? []).map((limit) => `${limit.commitmentId}:${limit.maxVisitsPerDay}:${limit.offeringIds.join(',')}`).join('|');
+}
+
+/** Every commitment whose supply is in the bucket. */
+export function bucketCommitmentIds(bucket: Pick<CapacityBucket, 'commitmentId' | 'commitmentIds'>): string[] {
+  return bucket.commitmentIds ?? [bucket.commitmentId];
+}
+
 export function bucketChanged(previous: CapacityBucket, next: CapacityBucket): boolean {
   return (
     COMPARED_FIELDS.some((field) => previous[field] !== next[field]) ||
     previous.supportedOfferingIds.join(',') !== next.supportedOfferingIds.join(',') ||
+    JSON.stringify(previous.commitmentIds ?? []) !== JSON.stringify(next.commitmentIds ?? []) ||
+    limitsKey(previous.commercialLimits) !== limitsKey(next.commercialLimits) ||
     [...previous.blockReasons].sort().join(',') !== [...next.blockReasons].sort().join(',')
   );
 }
@@ -180,6 +196,8 @@ function adjustmentKind(previous: CapacityBucket | undefined, next: CapacityBuck
  *   so balances and history survive; any demand on them becomes a deficit.
  * - A new block overlapping a retired block that still carries demand is
  *   blocked from sale until that demand is migrated (no double-selling).
+ * - Members of a workforce-based team stand in for each other, so unplaced or excess
+ *   demand on one member's lane blocks new sales on the whole team for that time.
  * Returns only buckets whose stored representation would change.
  */
 export function reconcileDate(
@@ -194,6 +212,16 @@ export function reconcileDate(
     (bucket) => !plannedKeys.has(bucketKey(bucket)) && demand(bucket) > 0,
   );
 
+  const laneShortfalls: Array<Pick<CapacityBucket, 'crewId' | 'localStartTime' | 'localEndTime'> & { key: string }> = [
+    ...retiredWithDemand.filter((bucket) => bucket.laneId !== undefined),
+    ...planned
+      .filter((block) => block.laneId !== undefined)
+      .flatMap((block) => {
+        const previous = storedByKey.get(bucketKey(block));
+        return previous && demand(previous) > block.sellableMinutes ? [{ ...previous }] : [];
+      }),
+  ].map((bucket) => ({ crewId: bucket.crewId, localStartTime: bucket.localStartTime, localEndTime: bucket.localEndTime, key: bucketKey(bucket) }));
+
   const changes: BucketChange[] = [];
 
   for (const block of planned) {
@@ -201,7 +229,13 @@ export function reconcileDate(
     const blockReasons: BlockReason[] = [];
     if (block.salesBlocked) blockReasons.push(BLOCK_REASON.COMMITMENT_SALES_BLOCKED);
     if (block.supplyConflict) blockReasons.push(BLOCK_REASON.SUPPLY_CONFLICT);
-    if (retiredWithDemand.some((old) => old.crewId === block.crewId && overlaps(old, block))) {
+    const blockedByCrewUnit = retiredWithDemand.some(
+      (old) => (old.laneId === undefined || block.laneId === undefined) && old.crewId === block.crewId && overlaps(old, block),
+    );
+    const blockedByTeam =
+      block.laneId !== undefined &&
+      laneShortfalls.some((lane) => lane.key !== bucketKey(block) && lane.crewId === block.crewId && overlaps(lane, block));
+    if (blockedByCrewUnit || blockedByTeam) {
       blockReasons.push(BLOCK_REASON.PENDING_ALLOCATION_MIGRATION);
     }
     const base = {
@@ -225,6 +259,9 @@ export function reconcileDate(
       bufferMinutes: block.bufferMinutes,
       heldMinutes: previous?.heldMinutes ?? 0,
       soldMinutes: previous?.soldMinutes ?? 0,
+      ...(block.laneId !== undefined ? { laneId: block.laneId } : {}),
+      ...(block.commitmentIds ? { commitmentIds: block.commitmentIds } : {}),
+      ...(block.commercialLimits ? { commercialLimits: block.commercialLimits } : {}),
       ...(previous?.renewalReservedMinutes !== undefined ? { renewalReservedMinutes: previous.renewalReservedMinutes } : {}),
       ...(previous?.spanOutLineId !== undefined ? { spanOutLineId: previous.spanOutLineId } : {}),
       blockReasons,
@@ -242,7 +279,7 @@ export function reconcileDate(
 
   for (const previous of stored) {
     if (plannedKeys.has(bucketKey(previous))) continue;
-    const reason = context.cancelledCommitmentIds.has(previous.commitmentId)
+    const reason = bucketCommitmentIds(previous).every((id) => context.cancelledCommitmentIds.has(id))
       ? BLOCK_REASON.COMMITMENT_CANCELLED
       : BLOCK_REASON.SUPPLY_REMOVED;
     const base = {
@@ -255,7 +292,7 @@ export function reconcileDate(
       inventoryRevision: context.revision,
       updatedAt: context.now,
     };
-    const overlapsNewSupply = planned.some((block) => block.crewId === previous.crewId && overlaps(previous, block));
+    const overlapsNewSupply = planned.some((block) => resourceKey(block) === resourceKey(previous) && overlaps(previous, block));
     const next: CapacityBucket = { ...base, ...deriveBalances(base, overlapsNewSupply) };
     if (bucketChanged(previous, next)) {
       changes.push({ previous, next, kind: adjustmentKind(previous, next) });

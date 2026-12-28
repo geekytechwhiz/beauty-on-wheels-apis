@@ -44,6 +44,8 @@ provider:
     PACKAGE_AVAILABILITY_TIMEOUT_MS: "2500"
     # include (deprecated) | omit: customer package reads drop vendorId/fulfilmentVendorIds when omit.
     CUSTOMER_PACKAGE_VENDOR_FIELDS: ${param:customerPackageVendorFields, 'include'}
+    # Keep equal to CAPACITY_MAX_FUTURE_START_DAYS in availability-service.
+    CAPACITY_MAX_FUTURE_START_DAYS: "7"
     STAGE: ${self:provider.stage}
     ASSET_URL: https://dev-use1-bw-static-assets.s3.us-east-1.amazonaws.com/dev
     
@@ -350,6 +352,11 @@ custom:
                       visitsPerPeriod:
                         type: integer
                         minimum: 1
+                      requiredWorkers:
+                        type: integer
+                        minimum: 1
+                        maximum: 10
+                        description: Workers one visit needs at the same time. Omitted means 1.
                       durationMinutes:
                         type: integer
                         minimum: 1
@@ -473,6 +480,11 @@ custom:
                         type: string
                       visitsPerPeriod:
                         type: integer
+                      requiredWorkers:
+                        type: integer
+                        minimum: 1
+                        maximum: 10
+                        description: Workers one visit needs at the same time.
                       durationMinutes:
                         type: integer
                       categoryId:
@@ -609,6 +621,11 @@ custom:
                         description: Stable entitlement identity when set on the included service
                       visitsPerPeriod:
                         type: integer
+                      requiredWorkers:
+                        type: integer
+                        minimum: 1
+                        maximum: 10
+                        description: Workers one visit needs at the same time.
                       durationMinutes:
                         type: integer
                         description: Duration of one visit
@@ -1609,7 +1626,7 @@ custom:
           application/json:
             schema:
               type: object
-              required: [name, serviceKey, categoryId, visitsPerPeriod, durationMinutes]
+              required: [name, serviceKey, categoryId, durationMinutes]
               properties:
                 name:
                   type: string
@@ -1628,6 +1645,31 @@ custom:
                 visitsPerPeriod:
                   type: integer
                   minimum: 1
+                  description: Washes per billing cycle. Required without a rule or with fixedPerBillingCycle, and must fit the service days of the shortest cycle. Omit it with everyOccurrence; the response then holds the fewest washes any cycle delivers.
+                recurrence:
+                  type: object
+                  additionalProperties: false
+                  description: Service rule set by the administrator, independent of billing. Omitted means visitsPerPeriod washes per billing cycle on the days of the visit window.
+                  required: [frequency, visitsPerWeek, entitlementPolicy]
+                  properties:
+                    frequency: { type: string, enum: [weekly] }
+                    interval: { type: integer, minimum: 1, maximum: 4, default: 1, description: 1 is every week and 2 is alternate weeks. }
+                    visitsPerWeek: { type: integer, minimum: 1, maximum: 7 }
+                    daysOfWeek:
+                      type: array
+                      minItems: 1
+                      maxItems: 7
+                      description: Exactly visitsPerWeek different days. Omitted means the customer chooses that many days of the visit window.
+                      items: { type: string, enum: [MON, TUE, WED, THU, FRI, SAT, SUN] }
+                    entitlementPolicy:
+                      type: string
+                      enum: [fixedPerBillingCycle, everyOccurrence]
+                      description: fixedPerBillingCycle delivers exactly visitsPerPeriod washes. everyOccurrence delivers every date of the rule in the paid cycle, so the number follows the calendar and the price does not.
+                requiredWorkers:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                  description: Workers one visit needs at the same time. Omitted means 1.
                 durationMinutes:
                   type: integer
                   minimum: 1
@@ -1646,7 +1688,7 @@ custom:
                 price:
                   type: integer
                   minimum: 1
-                  description: Integer minor units (paise for INR)
+                  description: Whole rupees. A ₹649 package is 649, not 64900.
                 durationMinutes:
                   type: integer
                   minimum: 1
@@ -1671,6 +1713,17 @@ custom:
                 endTime:
                   type: string
                   pattern: '^([01]\\d|2[0-3]):[0-5]\\d$'
+                preferredDays:
+                  type: array
+                  minItems: 1
+                  maxItems: 7
+                  description: Alternative service days, required to publish. A vendor serving one of them is enough. Customer reads list only days a linked commitment serves.
+                  items:
+                    type: string
+                    enum: [MON, TUE, WED, THU, FRI, SAT, SUN]
+                timezone:
+                  type: string
+                  default: Asia/Kolkata
       - name: CreatePlatformPackageRequest
         description: Create a Carish platform package draft
         content:
@@ -1717,6 +1770,19 @@ custom:
                   maxItems: 20
                   items:
                     $ref: "#/components/schemas/PlatformPackageVisitWindow"
+                effectiveFrom:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: First day the package may be bought (Asia/Kolkata). null or omitted means from publication.
+                effectiveUntil:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: Last day the package may be bought, inclusive. null or omitted means evergreen. Never ends a subscription already sold.
+                autoRenewSupported:
+                  type: boolean
+                  description: false refuses auto-renewing plans. Omitted means supported.
               example:
                 name: Interior Care
                 description: Routine cabin cleaning for a tidy, comfortable interior.
@@ -1734,19 +1800,19 @@ custom:
                     durationMinutes: 30
                 vehiclePricing:
                   - vehicleType: HATCHBACK
-                    price: 64900
+                    price: 649
                     durationMinutes: 120
                   - vehicleType: SEDAN
-                    price: 74900
+                    price: 749
                     durationMinutes: 140
                   - vehicleType: SUV
-                    price: 84900
+                    price: 849
                     durationMinutes: 160
                   - vehicleType: MUV
-                    price: 89900
+                    price: 899
                     durationMinutes: 160
                   - vehicleType: LUXURY
-                    price: 119900
+                    price: 1199
                     durationMinutes: 180
                 visitWindows:
                   - visitWindowId: win-weekday-morn
@@ -1754,6 +1820,7 @@ custom:
                     allDay: false
                     startTime: '06:30'
                     endTime: '09:30'
+                    preferredDays: [MON, TUE, WED, THU, FRI]
       - name: UpdatePlatformPackageRequest
         description: Partial update of a Carish platform package. expectedVersion is required.
         content:
@@ -1793,6 +1860,19 @@ custom:
                   type: array
                   items:
                     $ref: "#/components/schemas/PlatformPackageVisitWindow"
+                effectiveFrom:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: First day the package may be bought (Asia/Kolkata). null or omitted means from publication.
+                effectiveUntil:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: Last day the package may be bought, inclusive. null or omitted means evergreen. Never ends a subscription already sold.
+                autoRenewSupported:
+                  type: boolean
+                  description: false refuses auto-renewing plans. Omitted means supported.
                 expectedVersion:
                   type: integer
                   minimum: 1
@@ -1835,6 +1915,41 @@ custom:
                   type: array
                   items:
                     $ref: "#/components/schemas/PlatformPackageVisitWindow"
+                effectiveFrom:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: First day the package may be bought (Asia/Kolkata). null or omitted means from publication.
+                effectiveUntil:
+                  type: string
+                  format: date
+                  nullable: true
+                  description: Last day the package may be bought, inclusive. null or omitted means evergreen. Never ends a subscription already sold.
+                autoRenewSupported:
+                  type: boolean
+                  description: false refuses auto-renewing plans. Omitted means supported.
+                priceUnit:
+                  type: string
+                  enum: [rupees]
+                recurrence:
+                  type: object
+                  description: Derived from includedServices and visitWindows; read-only.
+                  properties:
+                    entitlementPolicy: { type: string, enum: [fixedPerBillingCycle, everyOccurrence, mixed] }
+                    visitsPerBillingCycle: { type: integer, description: Fewest washes in any billing cycle, all services together. }
+                    maxVisitsPerBillingCycle: { type: integer, description: Present when a service uses everyOccurrence. }
+                    visitsPerCycleByService:
+                      type: array
+                      description: Present when a service uses everyOccurrence.
+                      items:
+                        type: object
+                        properties:
+                          serviceKey: { type: string }
+                          min: { type: integer }
+                          max: { type: integer }
+                    eligibleDays:
+                      type: array
+                      items: { type: string, enum: [MON, TUE, WED, THU, FRI, SAT, SUN] }
                 version:
                   type: integer
                 publishedVersion:
@@ -1903,7 +2018,7 @@ custom:
             schema:
               type: object
               additionalProperties: false
-              required: [enabled, reason, fulfilmentVendorIds, capacityCommitmentIds]
+              required: [enabled, reason]
               properties:
                 enabled:
                   type: boolean
@@ -1927,17 +2042,15 @@ custom:
                   description: ISO datetime, or null/omit for an unbounded end.
                 fulfilmentVendorIds:
                   type: array
-                  minItems: 1
                   maxItems: 25
                   items:
                     type: string
                 capacityCommitmentIds:
                   type: array
-                  minItems: 1
                   maxItems: 25
                   items:
                     type: string
-                  description: Vendor Service commitment ids that still hold supply for this community.
+                  description: Vendor Service commitment ids that still hold supply for this community. Omit or send an empty list to save the commercial decision before supply exists; the package stays unsellable until a commitment is linked.
               example:
                 enabled: false
                 expectedVersion: 2
@@ -2844,7 +2957,8 @@ functions:
             summary: Create a Carish package draft
             description: |
               Creates a Carish-owned package. billingPeriod is oneTime, weekly, monthly, or yearly.
-              vehiclePricing.price is integer minor units (paise). New packages are stored as draft.
+              vehiclePricing.price is whole rupees (₹649 is 649). New packages are stored as draft.
+              Omit effectiveUntil for an evergreen package.
             tags: [Platform packages]
             requestBody:
               description: Platform package
@@ -2873,8 +2987,13 @@ functions:
           swaggerTags: [Platform packages]
           documentation:
             summary: Get Carish package and revision history
-            description: Returns the platform package using billingPeriod, includedServices, vehiclePricing, and visitWindows.
+            description: Returns the platform package using billingPeriod, includedServices, vehiclePricing, and visitWindows. Each sales control carries operationalReadiness.
             tags: [Platform packages]
+            queryParams:
+              - name: salesHistoryCommunityId
+                required: false
+                description: Adds salesControlHistory, the newest 50 saved versions for this community.
+                schema: { type: string }
             pathParams:
               - name: packageId
                 required: true
@@ -3091,6 +3210,10 @@ functions:
               Creates or replaces the sales-control row. expectedVersion is required when the row already exists.
               enabled=true validates community activity, approved vendor coverage, and linked holding commitments
               via Vendor Service. effectiveFrom/effectiveUntil may be null. Proposal acceptance alone does not open sales.
+              With no commitment the row is saved but nothing is sellable (operationalReadiness.status noVendorCommitment).
+              409 SALES_PREREQUISITE_FAILED carries error.details[].code INCOMPATIBLE_SERVICE_DAYS or
+              INCOMPATIBLE_SERVICE_WINDOW when no linked commitment can serve any published visit window.
+              Each save is kept as an immutable history version.
             tags: [Sales controls]
             requestBody:
               description: Sales control

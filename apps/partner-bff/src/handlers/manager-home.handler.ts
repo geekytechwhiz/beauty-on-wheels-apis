@@ -1,6 +1,7 @@
 import { withApiHandler } from '@api-hub/middleware';
 import { LambdaRequest } from '@api-hub/utils';
 
+import { LambdaAvailabilityInternalClient } from '../clients/availability-internal.client';
 import { HttpPartnerInternalClient } from '../clients/partner-internal.client';
 import {
   assertVendorId,
@@ -10,7 +11,7 @@ import { VendorHomeService } from '../features/vendor-home/vendor-home.service';
 import { resolvePartnerActor } from '../shared/actor';
 
 const client = new HttpPartnerInternalClient();
-const service = new VendorHomeService(client);
+const service = new VendorHomeService(client, () => new Date(), new LambdaAvailabilityInternalClient());
 
 /**
  * Approved vendor-home BFF surface.

@@ -40,7 +40,6 @@ export function assessSupplyImpact(input: {
   proposed: readonly PlannedBlock[];
   obligationCoverage: ObligationCoverage;
 }): SupplyImpactAssessment {
-  const proposedByKey = new Map(input.proposed.map((block) => [bucketKey(block), block]));
   const perDate = new Map<string, SupplyImpactDate>();
   const touch = (date: string): SupplyImpactDate => {
     let entry = perDate.get(date);
@@ -59,22 +58,31 @@ export function assessSupplyImpact(input: {
     return entry;
   };
 
-  const storedKeys = new Set<string>();
+  // Members of one team can take over each other's visits, so they are compared as one group per interval.
+  const groupOf = (block: { date: string; crewId: string; blockId: string; laneId?: string }) =>
+    block.laneId === undefined ? bucketKey(block) : `${block.date}|${block.crewId}|${block.blockId.split('~')[0]}`;
+  const groups = new Map<string, { date: string; proposed: number; stored: number; held: number; sold: number }>();
+  const group = (block: Parameters<typeof groupOf>[0]) => {
+    const key = groupOf(block);
+    const entry = groups.get(key) ?? { date: block.date, proposed: 0, stored: 0, held: 0, sold: 0 };
+    groups.set(key, entry);
+    return entry;
+  };
+  for (const block of input.proposed) group(block).proposed += block.sellableMinutes;
   for (const bucket of input.stored) {
-    storedKeys.add(bucketKey(bucket));
-    const entry = touch(bucket.date);
-    const proposedSellable = proposedByKey.get(bucketKey(bucket))?.sellableMinutes ?? 0;
-    const demand = bucket.heldMinutes + bucket.soldMinutes;
-    entry.currentSellableMinutes += bucket.sellableMinutes;
-    entry.proposedSellableMinutes += proposedSellable;
-    entry.reducedMinutes += Math.max(0, bucket.sellableMinutes - proposedSellable);
-    entry.heldMinutes += bucket.heldMinutes;
-    entry.soldMinutes += bucket.soldMinutes;
-    entry.deficitMinutes += Math.max(0, demand - proposedSellable);
+    const entry = group(bucket);
+    entry.stored += bucket.sellableMinutes;
+    entry.held += bucket.heldMinutes;
+    entry.sold += bucket.soldMinutes;
   }
-  for (const block of input.proposed) {
-    if (storedKeys.has(bucketKey(block))) continue;
-    touch(block.date).proposedSellableMinutes += block.sellableMinutes;
+  for (const item of groups.values()) {
+    const entry = touch(item.date);
+    entry.currentSellableMinutes += item.stored;
+    entry.proposedSellableMinutes += item.proposed;
+    entry.reducedMinutes += Math.max(0, item.stored - item.proposed);
+    entry.heldMinutes += item.held;
+    entry.soldMinutes += item.sold;
+    entry.deficitMinutes += Math.max(0, item.held + item.sold - item.proposed);
   }
 
   const reducedDates = [...perDate.values()]

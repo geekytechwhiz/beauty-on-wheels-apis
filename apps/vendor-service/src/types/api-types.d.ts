@@ -344,6 +344,8 @@ export interface VendorDocument {
   fileSize?: number;
   objectKey: string;
   status: DocumentStatus;
+  /** Why Carish did not accept the file. Present only while status is REJECTED. */
+  reviewComment?: string;
   uploadUrl?: string;
   downloadUrl?: string;
   expiresIn?: number;
@@ -380,6 +382,39 @@ export interface OnboardingResponse {
   requiredSections?: OnboardingSection[];
   incompleteSections?: OnboardingSection[];
   recommendedNextStep?: OnboardingSection;
+  /** Corrections Carish asked for. Present only while status is CHANGES_REQUESTED. */
+  changeRequest?: {
+    requestedAt: string;
+    note?: string;
+    issues: Array<{
+      issueId: string;
+      section: OnboardingSection;
+      documentId?: string;
+      documentType?: DocumentType;
+      message: string;
+      status: 'open' | 'updated';
+    }>;
+  };
+  /**
+   * GET only (Phase 8.4 G-15). Backend-evaluated steps from submission to taking work.
+   * Codes and statuses are camelCase; blocksDashboard marks what gates nextAction.
+   */
+  operationalRequirements?: {
+    operationallyReady: boolean;
+    requirements: Array<{
+      code:
+        | 'applicationSubmitted'
+        | 'vendorApproved'
+        | 'detailsAccepted'
+        | 'platformTermsAccepted'
+        | 'communityCoverageApproved'
+        | 'eligibleCrew'
+        | 'activeCapacityCommitment';
+      status: 'complete' | 'pending' | 'blocked' | 'notApplicable';
+      blocksDashboard: boolean;
+      actor: 'vendor' | 'platform';
+    }>;
+  };
   sections: {
     BUSINESS_INFO?: BusinessInfoData;
     OWNER_DETAILS?: VendorOwner;
@@ -443,8 +478,18 @@ export interface Vendor {
   communityIds: string[];
   onboarding?: VendorOnboardingSnapshot;
   latestReview?: VendorStatusReview;
+  /** Temporary restriction. The vendor stays ACTIVE and paid visits continue. */
+  restriction?: VendorRestriction;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface VendorRestriction {
+  restrictionId: string;
+  reason: string;
+  restrictedFunctions: Array<'proposalAcceptance' | 'capacityChanges' | 'communityCoverage'>;
+  requiredActions: string[];
+  imposedAt: string;
 }
 
 export type VendorNextAction =
@@ -454,6 +499,7 @@ export type VendorNextAction =
   | 'OPEN_VENDOR_DASHBOARD'
   | 'COMPLETE_VENDOR_SETUP'
   | 'ACCEPT_VENDOR_DETAILS'
+  | 'ACCEPT_PLATFORM_TERMS'
   | 'VIEW_ACCOUNT_STATUS'
   | 'CORRECT_APPLICATION';
 
@@ -483,6 +529,25 @@ export interface VendorSelfLookup {
   membership?: VendorMembership;
   /** Owner confirmation of the support-prepared business details. */
   detailsAcceptance?: VendorDetailsAcceptance;
+  /** Owner only. Versioned platform terms status; `notConfigured` when no version is published. */
+  platformTerms?: PlatformTermsView;
+}
+
+export interface PlatformTermsView {
+  status: 'notConfigured' | 'acceptanceRequired' | 'accepted';
+  enforcement: 'advisory' | 'required';
+  current: {
+    version: string;
+    documentUrl: string;
+    documentSha256?: string;
+    effectiveFrom?: string;
+  } | null;
+  accepted: { version: string; acceptedAt?: string } | null;
+}
+
+export interface AcceptPlatformTermsRequest {
+  version: string;
+  documentSha256?: string;
 }
 
 export interface VendorResponse {
@@ -567,13 +632,17 @@ export interface StaffListResponse {
 export interface CreateCrewRequest {
   name: string;
   vanLabel: string;
+  /** May be empty: people can join later. */
   staffIds: string[];
+  /** Exclusive equipment; teams sharing an item cannot work at the same time. */
+  equipmentIds?: string[];
 }
 
 export interface UpdateCrewRequest {
   name?: string;
   vanLabel?: string;
   staffIds?: string[];
+  equipmentIds?: string[];
   status?: CrewStatus;
   /**
    * Optional manager planning ceiling for this crew. This is not a committed
@@ -596,6 +665,9 @@ export interface Crew {
   vanLabel: string;
   staffIds: string[];
   members: CrewMember[];
+  /** The team created together with the vendor. */
+  isDefault: boolean;
+  equipmentIds?: string[];
   status: CrewStatus;
   /**
    * Optional manager planning ceiling for this crew. It is advisory only and

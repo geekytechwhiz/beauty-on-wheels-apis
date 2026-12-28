@@ -10,10 +10,17 @@ import type {
   CapacityReleaseRequest,
   CapacityRenewalConfirmRequest,
   CapacityRenewalReleaseRequest,
+  CapacityRenewalExtension,
+  CapacityRenewalExtensionResult,
   CapacityReservation,
   CapacityReservationAllocation,
   CapacityEngineRoute,
+  CapacityPlanReleaseRequest,
+  CapacityScheduleRevisionRequest,
+  CapacityScheduleRevisionResult,
+  ServiceWeekday,
 } from '@api-hub/event-platform';
+import { serviceWeekdayOf } from '@api-hub/event-platform';
 
 import { BookingError } from '../errors';
 import {
@@ -31,9 +38,24 @@ interface FakeReservation extends CapacityReservation {
   keys: Set<string>;
 }
 
+export interface FakeShape {
+  cycles: number;
+  perCycle: number;
+  minutesPerVisit: number;
+  /** Weekday rule: every matching day of each billing cycle. Absent: `perCycle` visits on consecutive days. */
+  days?: ServiceWeekday[];
+}
+
 function addDays(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+/** Test plans start early in a month, so no clamping is needed. */
+function addMonths(date: string, months: number): string {
+  const value = new Date(`${date}T00:00:00Z`);
+  value.setUTCMonth(value.getUTCMonth() + months);
   return value.toISOString().slice(0, 10);
 }
 
@@ -56,7 +78,7 @@ export class FakeAvailability implements CapacityReservationGateway {
   constructor(
     private readonly clock: () => Date,
     readonly poolMinutes: number,
-    readonly shape = { cycles: 4, perCycle: 12, minutesPerVisit: 10 },
+    readonly shape: FakeShape = { cycles: 4, perCycle: 12, minutesPerVisit: 10 },
     readonly holdTtlMs = 15 * 60 * 1000,
   ) {}
 
@@ -66,6 +88,22 @@ export class FakeAvailability implements CapacityReservationGateway {
   async resolveEngine(input: { communityId: string; vendorId?: string }): Promise<CapacityEngineRoute> {
     void input;
     return this.route;
+  }
+
+  async quote(): Promise<never> {
+    throw new Error('quote is not modelled by FakeAvailability');
+  }
+
+  /** Moves planned dates by this many days, as a change in real supply would. */
+  shiftDays = 0;
+  readonly prepared: CapacityPrepareRequest[] = [];
+
+  async transferAllocation(): Promise<never> {
+    throw new Error('transferAllocation is not modelled by FakeAvailability');
+  }
+
+  async listTransferTargets(): Promise<never> {
+    throw new Error('listTransferTargets is not modelled by FakeAvailability');
   }
 
   private fault(op: Op): Fault | undefined {
@@ -80,16 +118,19 @@ export class FakeAvailability implements CapacityReservationGateway {
 
   async prepare(input: CapacityPrepareRequest) {
     const fault = this.fault('prepare');
+    if (this.salesClosed) this.reject('CAPACITY_SALES_CLOSED');
     if (fault?.mode === 'unknownBefore') throw new CapacityOutcomeUnknownError('prepare');
     if (fault?.mode === 'reject') this.reject(fault.code ?? 'CAPACITY_UNAVAILABLE');
     const known = this.prepareKeys.get(input.idempotencyKey);
     if (known) return this.manifests.get(known)!.manifest;
+    this.prepared.push(input);
     this.sequence += 1;
     const manifestId = `man-${this.sequence}`;
     const cycles = input.autoRenew ? this.shape.cycles : 1;
     const lines: CapacityManifestLine[] = [];
     for (let cycle = 1; cycle <= cycles; cycle += 1) {
-      for (let k = 1; k <= this.shape.perCycle; k += 1) {
+      const dates = this.ruleDates(addMonths(input.planningStartDate, cycle - 1), input.preferredDays as ServiceWeekday[] | undefined);
+      for (let k = 1; k <= (dates?.length ?? this.shape.perCycle); k += 1) {
         const ordinal = lines.length + 1;
         lines.push({
           manifestId,
@@ -99,7 +140,7 @@ export class FakeAvailability implements CapacityReservationGateway {
           billingCycle: cycle,
           cycleOccurrence: k,
           serviceId: 'exterior-wash',
-          serviceDate: addDays(input.planningStartDate, ordinal),
+          serviceDate: dates ? dates[k - 1] : addDays(input.planningStartDate, ordinal + this.shiftDays),
           visitWindowId: input.visitWindowId,
           vendorId: 'vendor-1',
           capacityPoolId: 'pool-1',
@@ -127,8 +168,8 @@ export class FakeAvailability implements CapacityReservationGateway {
       billingCycleCount: cycles,
       billingCycles: Array.from({ length: cycles }, (_, i) => ({
         billingCycle: i + 1,
-        startDate: input.planningStartDate,
-        endDateExclusive: input.planningStartDate,
+        startDate: addMonths(input.planningStartDate, i),
+        endDateExclusive: addMonths(input.planningStartDate, i + 1),
         serviceOccurrences: this.shape.perCycle,
         crewMinutes: this.shape.perCycle * this.shape.minutesPerVisit,
       })),
@@ -229,6 +270,7 @@ export class FakeAvailability implements CapacityReservationGateway {
       confirmationReference: input.confirmationReference,
       version: reservation.version + 1,
     });
+    this.allocate(reservation, this.manifests.get(reservation.manifestId)!.lines, input.paidBillingCycles);
     reservation.keys.add(input.idempotencyKey);
     if (fault?.mode === 'unknownAfter') throw new CapacityOutcomeUnknownError('confirm');
     return this.view(reservation);
@@ -254,35 +296,182 @@ export class FakeAvailability implements CapacityReservationGateway {
     return id ? this.view(this.reservations.get(id)!) : null;
   }
 
-  async listAllocations(_reservationId: string): Promise<CapacityReservationAllocation[]> {
-    return [];
+  readonly allocations = new Map<string, CapacityReservationAllocation[]>();
+  /** Fails the next reads, as an unavailable Availability would. */
+  allocationFaults = 0;
+
+  async listAllocations(reservationId: string): Promise<CapacityReservationAllocation[]> {
+    if (this.allocationFaults > 0) {
+      this.allocationFaults -= 1;
+      throw new CapacityOutcomeUnknownError('listAllocations');
+    }
+    return (this.allocations.get(reservationId) ?? []).map((allocation) => ({ ...allocation }));
+  }
+
+  private allocate(reservation: FakeReservation, lines: readonly CapacityManifestLine[], paid: readonly number[]): void {
+    const all = this.allocations.get(reservation.reservationId) ?? [];
+    this.allocations.set(reservation.reservationId, all);
+    all.push(...lines.map((line): CapacityReservationAllocation => ({
+      reservationId: reservation.reservationId, ordinal: line.ordinal, part: 0, allocationLineId: line.allocationLineId,
+      occurrenceId: line.occurrenceId, billingCycle: line.billingCycle, serviceId: line.serviceId, serviceDate: line.serviceDate,
+      capacityPoolId: line.capacityPoolId, date: line.serviceDate, crewId: line.crewResourceId, blockId: 'block-1',
+      crewMinutes: line.requiredCrewMinutes, status: paid.includes(line.billingCycle) ? 'confirmed' : 'renewalReserved',
+    })));
+  }
+
+  private ruleDates(start: string, preferred?: readonly ServiceWeekday[]): string[] | undefined {
+    if (!this.shape.days) return undefined;
+    const days = preferred?.length ? preferred : this.shape.days;
+    const dates: string[] = [];
+    for (let date = start; date < addMonths(start, 1); date = addDays(date, 1)) if (days.includes(serviceWeekdayOf(date))) dates.push(date);
+    return dates;
+  }
+
+  /** Gives allocations back and moves every balance with them. */
+  private giveBack(reservation: FakeReservation, match: (allocation: CapacityReservationAllocation) => boolean): void {
+    for (const allocation of this.allocations.get(reservation.reservationId) ?? []) {
+      if ((allocation.status !== 'confirmed' && allocation.status !== 'renewalReserved') || !match(allocation)) continue;
+      const minutes = allocation.crewMinutes;
+      if (allocation.status === 'renewalReserved') {
+        this.renewal -= minutes;
+        reservation.renewalReservedMinutes -= minutes;
+      }
+      this.sold -= minutes;
+      reservation.confirmedMinutes -= minutes;
+      reservation.releasedMinutes += minutes;
+      reservation.minutesByCycle.set(allocation.billingCycle, reservation.minutesByCycle.get(allocation.billingCycle)! - minutes);
+      allocation.status = 'released';
+    }
+  }
+
+  planReleaseFaults = 0;
+  readonly planReleases: CapacityPlanReleaseRequest[] = [];
+
+  async releasePlan(input: CapacityPlanReleaseRequest) {
+    if (this.planReleaseFaults > 0) {
+      this.planReleaseFaults -= 1;
+      throw new CapacityOutcomeUnknownError('releaseRenewalCycles');
+    }
+    this.planReleases.push(input);
+    const reservation = this.require(input.reservationId);
+    this.giveBack(reservation, (allocation) => allocation.date >= input.fromDate && !(input.keepOrdinals ?? []).includes(allocation.ordinal));
+    reservation.renewalReleasedFromCycle ??= (reservation.paidBillingCycles?.length ?? 1) + 1;
+    return this.view(reservation);
+  }
+
+  /** Days nobody has capacity for. */
+  readonly fullDays = new Set<string>();
+
+  async reviseSchedule(input: CapacityScheduleRevisionRequest): Promise<CapacityScheduleRevisionResult> {
+    const reservation = this.require(input.reservationId);
+    if (input.preferredDays.some((day) => this.fullDays.has(day))) this.reject('CAPACITY_UNAVAILABLE');
+    const allocations = this.allocations.get(input.reservationId)!;
+    const { manifest, lines } = this.manifests.get(reservation.manifestId)!;
+    const billingCycles: CapacityScheduleRevisionResult['billingCycles'] = [];
+    for (let cycle = input.fromBillingCycle; cycle <= reservation.billingCycleCount; cycle += 1) {
+      const wanted = this.ruleDates(addMonths(manifest.planningStartDate, cycle - 1), input.preferredDays as ServiceWeekday[])!;
+      const active = () => allocations.filter((item) => item.billingCycle === cycle && (item.status === 'confirmed' || item.status === 'renewalReserved'));
+      if (active().map((item) => item.date).sort().join() !== wanted.join()) {
+        this.giveBack(reservation, (item) => item.billingCycle === cycle);
+        const paid = (reservation.paidBillingCycles ?? []).includes(cycle);
+        const next = Math.max(...allocations.map((item) => item.ordinal)) + 1;
+        this.allocate(reservation, wanted.map((date, index) => ({
+          ...lines[0], ordinal: next + index, billingCycle: cycle, cycleOccurrence: index + 1, serviceDate: date,
+          allocationLineId: `${reservation.reservationId}-moved-${next + index}`, occurrenceId: `${reservation.planId}-c${cycle}-moved-${next + index}`,
+        })), paid ? [cycle] : []);
+        const minutes = wanted.length * this.shape.minutesPerVisit;
+        this.sold += minutes;
+        reservation.confirmedMinutes += minutes;
+        if (!paid) {
+          this.renewal += minutes;
+          reservation.renewalReservedMinutes += minutes;
+        }
+        reservation.minutesByCycle.set(cycle, minutes);
+      }
+      billingCycles.push({ billingCycle: cycle, visitsByService: { [lines[0].serviceId]: wanted.length } });
+    }
+    return { reservationId: input.reservationId, preferredDays: input.preferredDays, billingCycles };
   }
 
   async confirmRenewalCycle(input: CapacityRenewalConfirmRequest) {
+    if (this.renewalFault === 'unknownBefore') {
+      this.renewalFault = undefined;
+      throw new CapacityOutcomeUnknownError('confirmRenewalCycle');
+    }
     const reservation = this.require(input.reservationId);
     const paid = reservation.paidBillingCycles ?? [];
+    const owner = this.renewalKeys.get(`${input.reservationId}#${input.billingCycle}`);
+    if (owner && owner !== input.idempotencyKey) this.reject('IDEMPOTENCY_CONFLICT');
+    if (reservation.renewalReleasedFromCycle !== undefined && input.billingCycle >= reservation.renewalReleasedFromCycle) this.reject('RENEWAL_CYCLE_RELEASED');
+    this.renewalKeys.set(`${input.reservationId}#${input.billingCycle}`, input.idempotencyKey);
     if (!paid.includes(input.billingCycle)) {
       const minutes = reservation.minutesByCycle.get(input.billingCycle) ?? 0;
       this.renewal -= minutes;
       reservation.renewalReservedMinutes -= minutes;
       reservation.paidBillingCycles = [...paid, input.billingCycle].sort((a, b) => a - b);
+      for (const allocation of this.allocations.get(input.reservationId) ?? []) {
+        if (allocation.billingCycle === input.billingCycle && allocation.status === 'renewalReserved') allocation.status = 'confirmed';
+      }
     }
     return this.view(reservation);
+  }
+
+  /** Closed sales refuse new preparation only; existing holds and plans carry on. */
+  salesClosed = false;
+  renewalFault?: 'unknownBefore';
+  private readonly renewalKeys = new Map<string, string>();
+  /** Cycles Availability would add on the next extension call, and why it cannot add more. */
+  extendable = 0;
+  extendBlocked?: CapacityRenewalExtensionResult['blocked'];
+  nextEligibleDate = '2099-01-01';
+  private readonly extensions = new Map<string, CapacityRenewalExtension[]>();
+
+  async extendRenewalCycles(input: { reservationId: string }): Promise<CapacityRenewalExtensionResult> {
+    const reservation = this.require(input.reservationId);
+    if (reservation.renewalReleasedFromCycle !== undefined) this.reject('RENEWAL_CYCLE_RELEASED');
+    const added = this.extensions.get(input.reservationId) ?? [];
+    this.extensions.set(input.reservationId, added);
+    for (; this.extendable > 0; this.extendable -= 1) {
+      const original = this.manifests.get(reservation.manifestId)!;
+      const billingCycle = reservation.billingCycleCount + 1;
+      const manifestId = `${reservation.manifestId}-c${billingCycle}`;
+      const startDate = addMonths(original.manifest.planningStartDate, billingCycle - 1);
+      const dates = this.ruleDates(startDate);
+      const last = Math.max(...this.allocations.get(input.reservationId)!.map((item) => item.ordinal));
+      const template = original.lines.filter((line) => line.billingCycle === 1);
+      const lines = (dates ?? template).map((_, index) => {
+        const line = template[index] ?? template[0];
+        const ordinal = last + index + 1;
+        return {
+          ...line, manifestId, ordinal, billingCycle, allocationLineId: `${manifestId}-line-${ordinal}`,
+          occurrenceId: `${reservation.planId}-c${billingCycle}-o${index + 1}`, serviceDate: dates ? dates[index] : addDays(startDate, index),
+        };
+      });
+      this.manifests.set(manifestId, { manifest: { ...original.manifest, manifestId, lineCount: lines.length, checksum: `chk-${manifestId}` }, lines });
+      this.allocate(reservation, lines, []);
+      const minutes = lines.length * this.shape.minutesPerVisit;
+      this.sold += minutes;
+      this.renewal += minutes;
+      reservation.confirmedMinutes += minutes;
+      reservation.renewalReservedMinutes += minutes;
+      reservation.minutesByCycle.set(billingCycle, minutes);
+      reservation.billingCycleCount = billingCycle;
+      added.push({ billingCycle, startDate, endDateExclusive: addMonths(startDate, 1), manifestId });
+    }
+    return {
+      reservationId: input.reservationId,
+      billingCycleCount: reservation.billingCycleCount,
+      extensions: [...added],
+      nextEligibleDate: this.nextEligibleDate,
+      ...(this.extendBlocked ? { blocked: this.extendBlocked } : {}),
+    };
   }
 
   async releaseRenewalCycles(input: CapacityRenewalReleaseRequest) {
     const reservation = this.require(input.reservationId);
     if (reservation.renewalReleasedFromCycle !== undefined) return this.view(reservation);
     const paid = reservation.paidBillingCycles ?? [];
-    let minutes = 0;
-    for (const [cycle, cycleMinutes] of reservation.minutesByCycle) {
-      if (cycle >= input.fromBillingCycle && !paid.includes(cycle)) minutes += cycleMinutes;
-    }
-    this.renewal -= minutes;
-    this.sold -= minutes;
-    reservation.renewalReservedMinutes -= minutes;
-    reservation.confirmedMinutes -= minutes;
-    reservation.releasedMinutes += minutes;
+    this.giveBack(reservation, (allocation) => allocation.billingCycle >= input.fromBillingCycle && !paid.includes(allocation.billingCycle));
     reservation.renewalReleasedFromCycle = input.fromBillingCycle;
     return this.view(reservation);
   }

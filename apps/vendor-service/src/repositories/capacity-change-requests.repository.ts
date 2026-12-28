@@ -257,7 +257,8 @@ export class CapacityChangeRequestsRepository extends BaseRepository {
               'SET quantity = :newQuantity, #status = :newStatus, previousQuantity = :quantity,'
               + ' lastChangeRequestId = :requestId, updatedAt = :now, '
               + COMMITMENT_INDEX_SET
-              + (input.salesBlocked ? ', salesBlocked = :true' : '')
+              // An approved sales stop outlives a coverage suspension.
+              + (input.salesBlocked ? ', salesBlocked = :true, salesBlockedByCoverage = :false' : '')
               + (supply
                 ? ', commitmentVersion = :nextVersion, capacityTerms = :terms,'
                   + ' capacitySummary = :summary, #window = :window'
@@ -280,7 +281,7 @@ export class CapacityChangeRequestsRepository extends BaseRepository {
               ':quantity': input.expectedQuantity,
               ':sold': input.expectedSoldQuantity,
               ':now': item.updatedAt,
-              ...(input.salesBlocked ? { ':true': true } : {}),
+              ...(input.salesBlocked ? { ':true': true, ':false': false } : {}),
               ...(input.expectedClaimedQuantity !== undefined ? { ':claimed': input.expectedClaimedQuantity } : {}),
               ...(supply
                 ? {

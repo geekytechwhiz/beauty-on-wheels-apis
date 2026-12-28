@@ -1,7 +1,7 @@
 import { ConditionalWriteConflictError, LambdaRequest, ValidationError } from '@api-hub/utils';
 import { VendorCommitmentEventPayloadSchema } from '@api-hub/event-platform';
 
-import { CapacityChangeRequestDdbItem } from '../domain/capacity-change';
+import { CapacityChangeRequestDdbItem, reductionValidatorWithInventory } from '../domain/capacity-change';
 import { CapacityCommitmentDdbItem } from '../domain/capacity-commitment';
 import { CAPACITY_UNIT, CrewCapacityTerms, calculateCommittedCapacity } from '../domain/crew-capacity';
 import {
@@ -88,7 +88,8 @@ describe('CapacityChangeRequestsService: crew-minute commitments', () => {
   let commitment: Record<string, unknown>;
   let others: Record<string, unknown>[];
   let repo: jest.Mocked<CapacityChangeRequestsRepository>;
-  let guard: { assertCrewsAssignable: jest.Mock; assertOfferingsSupported: jest.Mock };
+  let guard: { assertCrewsAssignable: jest.Mock; assertOfferingsSupported: jest.Mock; assertClearOfTeamCoverage: jest.Mock };
+  let reservationsAtRisk: jest.Mock;
   let service: CapacityChangeRequestsService;
 
   beforeEach(() => {
@@ -117,7 +118,9 @@ describe('CapacityChangeRequestsService: crew-minute commitments', () => {
     guard = {
       assertCrewsAssignable: jest.fn().mockResolvedValue(undefined),
       assertOfferingsSupported: jest.fn().mockResolvedValue(undefined),
+      assertClearOfTeamCoverage: jest.fn().mockResolvedValue(undefined),
     };
+    reservationsAtRisk = jest.fn().mockResolvedValue(false);
     service = new CapacityChangeRequestsService(
       repo,
       {
@@ -129,6 +132,7 @@ describe('CapacityChangeRequestsService: crew-minute commitments', () => {
       { listAllCrews: jest.fn().mockResolvedValue([{ status: 'ACTIVE' }, { status: 'ACTIVE' }, { status: 'ACTIVE' }]) } as never,
       () => NOW,
       guard,
+      reductionValidatorWithInventory({ reservationsAtRisk }),
     );
   });
 
@@ -197,6 +201,18 @@ describe('CapacityChangeRequestsService: crew-minute commitments', () => {
       replacementCoverageDecision: { decision: 'BLOCK_SALES' },
       claimedQuantityAtDecision: 3,
     });
+  });
+
+  it('a reduction that touches visits sold from the V2 inventory needs a coverage decision too', async () => {
+    reservationsAtRisk.mockResolvedValue(true);
+    const created = await create({ requestedTerms: { workingIntervals: [{ startTime: '09:00', endTime: '17:00' }] } });
+    expect(await codeOf(approve(created.requestId))).toBe('REPLACEMENT_COVERAGE_REQUIRED');
+    expect(reservationsAtRisk).toHaveBeenCalledWith(expect.objectContaining({
+      commitmentId: 'cmt-1',
+      workingIntervals: [{ startTime: '09:00', endTime: '17:00' }],
+    }));
+    await approve(created.requestId, { replacementCoverageDecision: { decision: 'BLOCK_SALES' } });
+    expect(approveCall()).toMatchObject({ newStatus: 'REDUCED', salesBlocked: true });
   });
 
   it('applies a reduction without obligations as REDUCED', async () => {

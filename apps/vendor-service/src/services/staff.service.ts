@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { LambdaRequest } from '@api-hub/utils';
 import {
+  BaseError,
   ConflictError,
   ConditionalWriteConflictError,
   NotFoundError,
@@ -8,21 +9,25 @@ import {
   isConditionalWriteConflictAtIndex,
   EntityIdGenerator,
 } from '@api-hub/utils';
+import { civilDateInTimezone } from '@api-hub/event-platform';
 import { createLogger, createChildLogger } from '@api-hub/observability';
 
 import {
   StaffRepository,
   getStaffRepository,
   StaffPageResult,
+  type StaffMembershipItem,
 } from '../repositories/staff.repository';
 import {
   VendorsRepository,
   getVendorsRepository,
 } from '../repositories/vendors.repository';
 import { normalizeIndianMobile } from '../domain/indian-mobile';
+import { CAPACITY_BUSINESS_TIMEZONE } from '../domain/capacity-commitment';
+import { teamMembers } from '../domain/workforce';
 import { VENDOR_CAPABILITY, VendorCapability } from '../domain/vendor-self';
 import { StaffMapper } from '../mappers/staff.mapper';
-import { CrewRepository, getCrewRepository } from '../repositories/crew.repository';
+import { WorkforceRepository, getWorkforceRepository } from '../repositories/workforce.repository';
 import { publishStaffAccountProvisioningRequested } from '../events/publish-staff-account-provisioning';
 import {
   CreateStaffRequest,
@@ -60,7 +65,7 @@ export class StaffService {
   constructor(
     private readonly repository: StaffRepository = getStaffRepository(),
     private readonly vendorsRepository: VendorsRepository = getVendorsRepository(),
-    private readonly crews: CrewRepository = getCrewRepository(),
+    private readonly workforce: Pick<WorkforceRepository, 'loadState'> = getWorkforceRepository(),
   ) {}
 
   private async requireVendorAction(
@@ -89,16 +94,18 @@ export class StaffService {
     }
   }
 
-  private async assertNotOnActiveCrew(vendorId: string, staffId: string) {
-    const crews = await this.crews.listAllCrews(vendorId);
-    const blocking = crews.filter((crew) => (
-      crew.status === 'ACTIVE' && crew.staffIds.includes(staffId)
-    ));
+  /** Refuses people with current or planned team work. Returns the vendor lock the answer is valid for. */
+  private async assertNotOnActiveCrew(vendorId: string, staffId: string): Promise<number> {
+    const { teams, ledgerVersion } = await this.workforce.loadState(vendorId);
+    const today = civilDateInTimezone(new Date(), CAPACITY_BUSINESS_TIMEZONE);
+    const blocking = teams.filter((crew) => crew.status === 'ACTIVE' && teamMembers(crew).some((member) =>
+      member.staffId === staffId && (member.effectiveTo === null || member.effectiveTo >= today)));
     if (blocking.length > 0) {
       throw new ConflictError(
         'Remove this staff member from active crews before deactivating them',
       );
     }
+    return ledgerVersion;
   }
 
   private toListResponse(result: StaffPageResult): StaffListResponse {
@@ -269,17 +276,14 @@ export class StaffService {
       throw error;
     }
   }
- async getStaffByUserId(userId: string): Promise<any> {
-    const trimmed = userId.trim();
-    
-     
-    const memberships = await this.repository.listMembershipsByUserId(trimmed);
-    const membership:any = memberships.find((item) => item.status === 'ACTIVE') ?? memberships[0];
-    if (!memberships) {
+  async getStaffByUserId(userId: string): Promise<Omit<StaffMembershipItem, 'PK' | 'SK'>> {
+    const memberships = await this.repository.listMembershipsByUserId(userId.trim());
+    const membership = memberships.find((item) => item.status === 'ACTIVE') ?? memberships[0];
+    if (!membership) {
       throw new NotFoundError('Staff member not found');
     }
-   const { PK: _pk, SK: _sk, ...staff } = membership;
-   return staff;
+    const { PK: _pk, SK: _sk, ...staff } = membership;
+    return staff;
   }
 
   async updatevendorstaff(request: LambdaRequest): Promise<Staff> {
@@ -337,6 +341,48 @@ export class StaffService {
     }
   }
 
+  /**
+   * Phase 8.4 G-10: reactivates an INACTIVE staff member on the same record, keeping
+   * the phone lock and history. Crews are never restored; the manager re-adds the
+   * person to crews explicitly. Idempotent for an already ACTIVE member.
+   */
+  async reactivatevendorstaff(request: LambdaRequest): Promise<Staff & { crewMembershipRestored: false }> {
+    const userId = getAuthenticatedUserId(request);
+    const vendorId = getVendorId(request);
+    const staffId = getPathParam(request, 'staffId');
+    await this.requireVendorAction(request, vendorId, VENDOR_CAPABILITY.STAFF_MANAGE);
+    const existing = await this.repository.getStaff(vendorId, staffId);
+    if (!existing) throw new NotFoundError('Staff member not found');
+    if (existing.status === 'ACTIVE') {
+      return { ...StaffMapper.toDomain(existing), crewMembershipRestored: false };
+    }
+    let reactivated;
+    try {
+      reactivated = await this.repository.reactivateStaff(existing);
+    } catch (err) {
+      if (isConditionalWriteConflictAtIndex(err, 1)) {
+        throw new BaseError('Another staff member now uses this mobile number', 409, STAFF_REACTIVATION_ERROR.PHONE_IN_USE);
+      }
+      if (existing.userId && isConditionalWriteConflictAtIndex(err, 3)) {
+        throw new BaseError('This person is already active at another vendor', 409, STAFF_REACTIVATION_ERROR.ACTIVE_ELSEWHERE);
+      }
+      if (err instanceof ConditionalWriteConflictError) {
+        const latest = await this.repository.getStaff(vendorId, staffId);
+        if (latest?.status === 'ACTIVE') return { ...StaffMapper.toDomain(latest), crewMembershipRestored: false };
+        throw new ConflictError('Staff reactivation conflict');
+      }
+      throw err;
+    }
+    if (!reactivated.userId) {
+      // Provisioning completes only for ACTIVE staff, so a request dropped while inactive is re-sent.
+      await publishStaffAccountProvisioningRequested({
+        vendorId, staffId, phoneNumber: reactivated.phoneNumber, displayName: reactivated.name,
+      }, request.context?.correlationId ?? staffId);
+    }
+    this.logger.info({ event: 'reactivatevendorstaff_success', userId, vendorId, staffId, crewMembershipRestored: false });
+    return { ...StaffMapper.toDomain(reactivated), crewMembershipRestored: false };
+  }
+
   async deactivatevendorstaff(request: LambdaRequest): Promise<void> {
     const userId = getAuthenticatedUserId(request);
     const vendorId = getVendorId(request);
@@ -356,12 +402,14 @@ export class StaffService {
         throw new NotFoundError('Staff member not found');
       }
 
-      if (existing.status !== 'INACTIVE') {
-        await this.assertNotOnActiveCrew(vendorId, staffId);
-      }
       try {
-        if (existing.status === 'ACTIVE') await this.repository.deactivateStaff(existing);
+        if (existing.status !== 'INACTIVE') {
+          await this.repository.deactivateStaff(existing, await this.assertNotOnActiveCrew(vendorId, staffId));
+        }
       } catch (err) {
+        if (isConditionalWriteConflictAtIndex(err, 0)) {
+          throw new ConflictError('The vendor workforce changed meanwhile; retry');
+        }
         if (err instanceof ConditionalWriteConflictError) {
           throw new NotFoundError('Staff member not found');
         }
@@ -386,6 +434,11 @@ export class StaffService {
     }
   }
 }
+
+export const STAFF_REACTIVATION_ERROR = {
+  PHONE_IN_USE: 'STAFF_PHONE_IN_USE',
+  ACTIVE_ELSEWHERE: 'STAFF_ACTIVE_ELSEWHERE',
+} as const;
 
 let service: StaffService;
 

@@ -1,6 +1,7 @@
   service: booking-service
 
   frameworkVersion: "3"
+  useDotenv: true
 
   plugins:
     - serverless-esbuild
@@ -32,37 +33,33 @@
       BOOKING_TABLE: booking-table-${self:provider.stage}
       CATALOG_BASE_URL: ${env:CATALOG_BASE_URL, ''}
       VENDOR_BASE_URL: ${env:VENDOR_BASE_URL, ''}
-      VENDOR_CHECKOUT_ELIGIBILITY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-getCheckoutEligibility
-      VENDOR_OPERATIONAL_ACCESS_FUNCTION:  aps1dev-carish-vendor-${self:provider.stage}-getOperationalAccess
-      VENDOR_SCHEDULING_CREWS_FUNCTION:  aps1dev-carish-vendor-${self:provider.stage}-listSchedulingCrews
-      VENDOR_COMMUNITY_DIRECTORY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-lookupActiveCommunities
-      VENDOR_RESERVE_CAPACITY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-reserveSoldCapacity
-      VENDOR_HOLD_CAPACITY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-holdSoldCapacity
-      VENDOR_CONFIRM_CAPACITY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-confirmSoldCapacity
-      VENDOR_RELEASE_CAPACITY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-releaseSoldCapacity
-      VENDOR_RESERVE_VISIT_CAPACITY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-reserveVisitSoldCapacity
-      VENDOR_RELEASE_VISIT_CAPACITY_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-releaseVisitSoldCapacity
-      TRAVEL_BUFFER_MINUTES: ${env:TRAVEL_BUFFER_MINUTES, '30'}
+      # Lambda env vars are capped at 4 KB per function: the code derives each target
+      # name as <prefix><functionKey> (src/configs/env.config.ts). Do not add one
+      # variable per target function here.
+      VENDOR_FUNCTION_PREFIX: ${self:custom.vendorFunctionPrefix}
+      AVAILABILITY_FUNCTION_PREFIX: ${self:custom.availabilityFunctionPrefix}
       USER_BASE_URL: ${env:USER_BASE_URL, ''}
       VEHICLE_BASE_URL: ${env:VEHICLE_BASE_URL, ''}
       AVAILABILITY_BASE_URL: ${env:AVAILABILITY_BASE_URL, ''}
-      AVAILABILITY_RESERVE_BOOKING_FUNCTION: aps1dev-availability-api-${self:provider.stage}-reserveBooking
-      AVAILABILITY_CONSUME_HOLD_FUNCTION: aps1dev-availability-api-${self:provider.stage}-consumeHold
-      AVAILABILITY_RELEASE_ALLOCATION_FUNCTION: aps1dev-availability-api-${self:provider.stage}-releaseAllocation
       # Capacity engine for NEW plans. v2 is refused at startup on prod/production stages
       # until Availability inventory is reconciled and authoritative.
       CAPACITY_ENGINE: ${env:CAPACITY_ENGINE, 'legacy'}
-      AVAILABILITY_PREPARE_ALLOCATION_FUNCTION: aps1dev-availability-api-${self:provider.stage}-prepareCapacityAllocation
-      AVAILABILITY_GET_MANIFEST_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getCapacityAllocationManifest
-      AVAILABILITY_HOLD_PLAN_CAPACITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-holdPlanCapacity
-      AVAILABILITY_CONFIRM_PLAN_CAPACITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-confirmPlanCapacity
-      AVAILABILITY_RELEASE_PLAN_CAPACITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-releasePlanCapacity
-      AVAILABILITY_GET_RESERVATION_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getPlanCapacityReservation
-      AVAILABILITY_LIST_ALLOCATIONS_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getReservationAllocations
-      AVAILABILITY_CONFIRM_RENEWAL_CYCLE_FUNCTION: aps1dev-availability-api-${self:provider.stage}-confirmRenewalCycle
-      AVAILABILITY_RELEASE_RENEWAL_CYCLES_FUNCTION: aps1dev-availability-api-${self:provider.stage}-releaseRenewalCycles
-      # Phase 6: consulted only when CAPACITY_ENGINE=scoped.
-      AVAILABILITY_RESOLVE_CAPACITY_ENGINE_FUNCTION: aps1dev-availability-api-${self:provider.stage}-resolveCapacityEngine
+      # Keep equal to CAPACITY_MAX_FUTURE_START_DAYS in availability-service and service-catalog-service.
+      CAPACITY_MAX_FUTURE_START_DAYS: "7"
+      PLAN_QUOTE_TTL_SECONDS: ${env:PLAN_QUOTE_TTL_SECONDS, '600'}
+      # Renewals of V2 auto-renewing plans: payable this many days before a cycle, kept this many days into it.
+      PLAN_RENEWALS_ENABLED: ${env:PLAN_RENEWALS_ENABLED, 'true'}
+      RENEWAL_LEAD_DAYS: ${env:RENEWAL_LEAD_DAYS, '3'}
+      RENEWAL_GRACE_DAYS: ${env:RENEWAL_GRACE_DAYS, '3'}
+      # How NEW V2 plans get their visits: rollingGenerationV2 (30 days ahead) or legacyPregenerated (all at once).
+      # ROLLING_GENERATION_COMMUNITIES limits the rolling calendar to a comma-separated list; empty means every community.
+      VISIT_GENERATION_STRATEGY: ${env:VISIT_GENERATION_STRATEGY, 'rollingGenerationV2'}
+      ROLLING_GENERATION_COMMUNITIES: ${env:ROLLING_GENERATION_COMMUNITIES, ''}
+      VISIT_GENERATION_HORIZON_DAYS: ${env:VISIT_GENERATION_HORIZON_DAYS, '30'}
+      CREW_PLANNING_HORIZON_DAYS: ${env:CREW_PLANNING_HORIZON_DAYS, '14'}
+      # Furthest a V2 visit may be moved from its current service date (days). The paid billing cycle still bounds it.
+      VISIT_RESCHEDULE_MAX_SHIFT_DAYS: ${env:VISIT_RESCHEDULE_MAX_SHIFT_DAYS, '7'}
+      VISIT_TRANSFER_MAX_ATTEMPTS: ${env:VISIT_TRANSFER_MAX_ATTEMPTS, '6'}
       CHECKOUT_MIN_HOLD_REMAINING_SECONDS: ${env:CHECKOUT_MIN_HOLD_REMAINING_SECONDS, '300'}
       PAYMENT_PENDING_GRACE_SECONDS: ${env:PAYMENT_PENDING_GRACE_SECONDS, '1800'}
       # manualReview until the business approves automatic refunds (refund also needs LATE_PAYMENT_REFUND_APPROVED=true).
@@ -115,29 +112,37 @@
             Action:
               - lambda:InvokeFunction
             Resource:
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RESERVE_BOOKING_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CONSUME_HOLD_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RELEASE_ALLOCATION_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_CHECKOUT_ELIGIBILITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_OPERATIONAL_ACCESS_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_SCHEDULING_CREWS_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_COMMUNITY_DIRECTORY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_RESERVE_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_HOLD_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_CONFIRM_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_RELEASE_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_RESERVE_VISIT_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_RELEASE_VISIT_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_PREPARE_ALLOCATION_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_GET_MANIFEST_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_HOLD_PLAN_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CONFIRM_PLAN_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RELEASE_PLAN_CAPACITY_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_GET_RESERVATION_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_LIST_ALLOCATIONS_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CONFIRM_RENEWAL_CYCLE_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RELEASE_RENEWAL_CYCLES_FUNCTION}
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_RESOLVE_CAPACITY_ENGINE_FUNCTION}
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}reserveBooking
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}consumeHold
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}releaseAllocation
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}getCheckoutEligibility
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}getOperationalAccess
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}listSchedulingCrews
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}reserveSoldCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}holdSoldCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}confirmSoldCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}releaseSoldCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}reserveVisitSoldCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}releaseVisitSoldCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}prepareCapacityAllocation
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}quoteCapacityAllocation
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}getCapacityAllocationManifest
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}holdPlanCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}confirmPlanCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}releasePlanCapacity
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}getPlanCapacityReservation
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}getReservationAllocations
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}confirmRenewalCycle
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}releaseRenewalCycles
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}extendRenewalCycles
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}resolveCapacityEngine
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}transferReservationAllocation
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.availabilityFunctionPrefix}listAllocationTransferTargets
+          - Effect: Allow
+            Action:
+              - sqs:SendMessage
+            Resource:
+              - !GetAtt VisitGenerationQueue.Arn
           - Effect: Allow
             Action:
               - events:PutEvents
@@ -148,10 +153,23 @@
                     Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
 
   custom:
+    vendorFunctionPrefix: aps1dev-carish-vendor-${self:provider.stage}-
+    availabilityFunctionPrefix: aps1dev-availability-api-${self:provider.stage}-
+    # Injecting every .env key into every function's environment pushes it over
+    # Lambda's 4 KB limit; useDotenv resolves the ${env:...} references above instead.
+    dotenv:
+      include: []
     httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
     corsAllowedOrigins: ${file(../../infra/serverless/config/cors-allowed-origins.yml):value}
 
     securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
+    # Opt-in via `--param="reservedConcurrencyProfile=standard"`. AWS keeps at least 10
+    # executions unreserved, so accounts with a concurrency limit of 10 cannot reserve any.
+    reservedConcurrency: ${self:custom.reservedConcurrencyProfiles.${param:reservedConcurrencyProfile, 'none'}}
+    reservedConcurrencyProfiles:
+      none: {}
+      standard:
+        singleton: 1
 
 
     esbuild:
@@ -686,215 +704,6 @@
                         waiting:
                           type: integer
                           minimum: 0
-        - name: VendorHomeSummaryResponse
-          description: Vendor manager home dashboard for one civil day plus upcoming package visits
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required:
-                  - vendorId
-                  - timezone
-                  - date
-                  - today
-                  - tomorrow
-                  - upcoming
-                properties:
-                  vendorId:
-                    type: string
-                  timezone:
-                    type: string
-                    description: Resolved vendor IANA timezone
-                  date:
-                    type: string
-                    format: date
-                  today:
-                    type: object
-                    additionalProperties: false
-                    required:
-                      - visits
-                      - crew
-                      - completion
-                      - needsAttention
-                    properties:
-                      visits:
-                        type: object
-                        additionalProperties: false
-                        required:
-                          - total
-                          - completed
-                          - inProgress
-                          - notStarted
-                          - blocked
-                          - missed
-                          - cancelled
-                        properties:
-                          total:
-                            type: integer
-                            minimum: 0
-                            description: SCHEDULED+IN_PROGRESS+COMPLETED+BLOCKED+MISSED. Excludes CANCELLED and UNSCHEDULED.
-                          completed:
-                            type: integer
-                            minimum: 0
-                          inProgress:
-                            type: integer
-                            minimum: 0
-                          notStarted:
-                            type: integer
-                            minimum: 0
-                            description: SCHEDULED visits
-                          blocked:
-                            type: integer
-                            minimum: 0
-                            description: Persisted BLOCKED status only
-                          missed:
-                            type: integer
-                            minimum: 0
-                          cancelled:
-                            type: integer
-                            minimum: 0
-                            description: Visible separately; excluded from total
-                      crew:
-                        type: object
-                        additionalProperties: false
-                        required:
-                          - assigned
-                          - unassigned
-                        properties:
-                          assigned:
-                            type: integer
-                            minimum: 0
-                          unassigned:
-                            type: integer
-                            minimum: 0
-                      completion:
-                        type: object
-                        additionalProperties: false
-                        required:
-                          - completed
-                          - total
-                          - percentage
-                        properties:
-                          completed:
-                            type: integer
-                            minimum: 0
-                          total:
-                            type: integer
-                            minimum: 0
-                            description: Same denominator as today?.visits?.total
-                          percentage:
-                            type: integer
-                            minimum: 0
-                            description: Round(100*completed/total), or 0 when total is 0
-                      needsAttention:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: false
-                          required:
-                            - communityId
-                            - visitWindowId
-                            - visitCount
-                            - blockedCount
-                            - unassignedCount
-                          properties:
-                            communityId:
-                              type: string
-                            communityName:
-                              type: string
-                            visitWindowId:
-                              type: string
-                            visitWindowName:
-                              type: string
-                            visitCount:
-                              type: integer
-                              minimum: 1
-                            blockedCount:
-                              type: integer
-                              minimum: 0
-                            unassignedCount:
-                              type: integer
-                              minimum: 0
-                  tomorrow:
-                    type: object
-                    additionalProperties: false
-                    required:
-                      - date
-                      - totalVisits
-                      - assignedVisits
-                      - unassignedVisits
-                    properties:
-                      date:
-                        type: string
-                        format: date
-                      totalVisits:
-                        type: integer
-                        minimum: 0
-                      assignedVisits:
-                        type: integer
-                        minimum: 0
-                      unassignedVisits:
-                        type: integer
-                        minimum: 0
-                  upcoming:
-                    type: object
-                    additionalProperties: false
-                    required:
-                      - fromDate
-                      - toDate
-                      - days
-                    properties:
-                      fromDate:
-                        type: string
-                        format: date
-                      toDate:
-                        type: string
-                        format: date
-                      days:
-                        type: array
-                        items:
-                          type: object
-                          additionalProperties: false
-                          required:
-                            - date
-                            - totalVisits
-                            - assignedVisits
-                            - unassignedVisits
-                            - communities
-                          properties:
-                            date:
-                              type: string
-                              format: date
-                            totalVisits:
-                              type: integer
-                              minimum: 0
-                            assignedVisits:
-                              type: integer
-                              minimum: 0
-                            unassignedVisits:
-                              type: integer
-                              minimum: 0
-                            communities:
-                              type: array
-                              items:
-                                type: object
-                                additionalProperties: false
-                                required:
-                                  - communityId
-                                  - visitCount
-                                  - unassignedCount
-                                properties:
-                                  communityId:
-                                    type: string
-                                  communityName:
-                                    type: string
-                                  visitCount:
-                                    type: integer
-                                    minimum: 1
-                                  unassignedCount:
-                                    type: integer
-                                    minimum: 1
         - name: ErrorResponse
           description: Platform error envelope
           content:
@@ -964,6 +773,115 @@
                     pattern: '^\\d{2}:\\d{2}$'
                   timezone:
                     type: string
+        - name: CreateCustomerPlanQuoteRequest
+          description: Asks for a feasible dated schedule before purchase. Price, durations and partner are resolved server-side and are not accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [offeringId, vehicleId, location, visitWindowId, autoRenew]
+                properties:
+                  offeringId: { type: string }
+                  vehicleId: { type: string }
+                  location:
+                    type: object
+                    additionalProperties: false
+                    required: [fulfilmentType, communityId]
+                    properties:
+                      fulfilmentType: { type: string, enum: [community] }
+                      communityId: { type: string }
+                      parkingBay: { type: string }
+                  visitWindowId: { type: string }
+                  autoRenew: { type: boolean }
+                  preferredServiceDay:
+                    type: string
+                    enum: [MON, TUE, WED, THU, FRI, SAT, SUN]
+                    description: One day of the selected visit window. Full names such as SATURDAY are also accepted. Omit to allow every day of the window.
+                  preferredServiceDays:
+                    type: array
+                    minItems: 1
+                    maxItems: 7
+                    items: { type: string, enum: [MON, TUE, WED, THU, FRI, SAT, SUN] }
+                    description: For packages washed several times a week. Exactly as many different days as the package's visits per week, all offered by the visit window. Omit to let the schedule pick well spread days. Do not combine with preferredServiceDay.
+                  requestedStartDate:
+                    type: string
+                    format: date
+                    description: Earliest visit day (Asia/Kolkata), from today up to 7 days ahead by default.
+                example:
+                  offeringId: pkg_weekend
+                  vehicleId: veh_1
+                  location: { fulfilmentType: community, communityId: comm_1 }
+                  visitWindowId: weekend
+                  preferredServiceDay: SAT
+                  requestedStartDate: '2027-01-02'
+                  autoRenew: true
+        - name: CustomerPlanQuote
+          description: Schedule that was feasible when asked. It holds no capacity and names no vendor or crew.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quoteId, offeringId, packageVersion, entitlements, totalMinor, currency, billingCycle, schedule, availabilityStatus, reservationRequired, expiresAt]
+                properties:
+                  quoteId: { type: string }
+                  offeringId: { type: string }
+                  packageVersion: { type: integer }
+                  communityId: { type: string }
+                  vehicleId: { type: string }
+                  vehicleType: { type: string }
+                  visitWindow: { type: object }
+                  preferredServiceDay: { type: string }
+                  preferredServiceDays:
+                    type: array
+                    items: { type: string }
+                    description: Days the schedule uses, chosen by the customer or found for them.
+                  entitlements:
+                    type: array
+                    description: What this purchase includes, per service.
+                    items:
+                      type: object
+                      required: [serviceKey, name, entitlementPolicy, visitsInBillingCycle]
+                      properties:
+                        serviceKey: { type: string }
+                        name: { type: string }
+                        entitlementPolicy:
+                          type: string
+                          enum: [fixedPerBillingCycle, everyOccurrence]
+                          description: fixedPerBillingCycle is a set number of washes. everyOccurrence is every configured service day of the cycle, so the number follows the calendar while the price stays the same.
+                        visitsInBillingCycle: { type: integer }
+                        recurrence:
+                          type: object
+                          properties:
+                            visitsPerWeek: { type: integer }
+                            everyWeeks: { type: integer, description: 2 means alternate weeks. }
+                  autoRenew: { type: boolean }
+                  totalMinor: { type: integer, description: Whole rupees. Send it back unchanged as expectedPrice.totalMinor. }
+                  currency: { type: string }
+                  billingPeriod: { type: string }
+                  timezone: { type: string }
+                  billingCycle:
+                    type: object
+                    description: The cycle this purchase pays for.
+                    properties:
+                      startDate: { type: string, format: date }
+                      endDateExclusive: { type: string, format: date }
+                  schedule:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        sequence: { type: integer }
+                        serviceKey: { type: string }
+                        serviceDate: { type: string, format: date }
+                        durationMinutes: { type: integer }
+                  renewalPreview:
+                    type: array
+                    description: Later cycles of an auto-renewing plan. Planned, not paid for by this purchase.
+                    items: { type: object }
+                  availabilityStatus: { type: string, enum: [available] }
+                  reservationRequired: { type: boolean }
+                  expiresAt: { type: string, format: date-time }
         - name: CreateCustomerPlanRequest
           description: >
             Purchase a catalog PACKAGE offering as a customer plan. Not an ON_DEMAND booking
@@ -1010,6 +928,23 @@
                   autoRenew:
                     type: boolean
                     description: Customer renewal choice; applied only when true.
+                  preferredServiceDay:
+                    type: string
+                    enum: [MON, TUE, WED, THU, FRI, SAT, SUN]
+                    description: One day of the selected visit window. Full names such as SATURDAY are also accepted. Omit to allow every day of the window.
+                  preferredServiceDays:
+                    type: array
+                    minItems: 1
+                    maxItems: 7
+                    items: { type: string, enum: [MON, TUE, WED, THU, FRI, SAT, SUN] }
+                    description: For packages washed several times a week. Exactly as many different days as the package's visits per week, all offered by the visit window. Omit to let the schedule pick well spread days. Do not combine with preferredServiceDay.
+                  requestedStartDate:
+                    type: string
+                    format: date
+                    description: Earliest visit day (Asia/Kolkata), from today up to 7 days ahead by default.
+                  quoteId:
+                    type: string
+                    description: Quote from POST /customer-plans/quotes. The plan keeps the quoted first-cycle dates and checkout refuses to charge if they are gone. Usable once.
                   expectedPrice:
                     type: object
                     additionalProperties: false
@@ -1036,6 +971,29 @@
                   expectedPrice:
                     totalMinor: 1499
                     currency: INR
+        - name: UpdateCustomerPlanRequest
+          description: Exactly one of the two forms.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    additionalProperties: false
+                    required: [status]
+                    properties:
+                      status: { type: string, enum: [CANCELLED] }
+                      reason: { type: string, minLength: 1, maxLength: 500 }
+                  - type: object
+                    additionalProperties: false
+                    required: [preferredServiceDays]
+                    properties:
+                      preferredServiceDays:
+                        type: array
+                        minItems: 1
+                        maxItems: 7
+                        items: { type: string, enum: [MON, TUE, WED, THU, FRI, SAT, SUN] }
+                example:
+                  preferredServiceDays: [WED, SAT]
         - name: CustomerPlan
           description: >
             Saved package plan. Billing period start/end and ACTIVE status are set when the
@@ -1062,10 +1020,34 @@
                     type: string
                   status:
                     type: string
-                    enum: [PENDING_PAYMENT, AWAITING_FIRST_JOB, ACTIVE]
+                    enum: [PENDING_PAYMENT, AWAITING_FIRST_JOB, ACTIVE, CANCELLED]
                   paymentStatus:
                     type: string
                     enum: [PENDING, PAID]
+                  preferredServiceDays:
+                    type: array
+                    items: { type: string }
+                    description: Weekdays the plan is washed on.
+                  coverage:
+                    type: object
+                    description: Paid plans on the capacity calendar only.
+                    properties:
+                      subscriptionState: { type: string, enum: [renewing, ending, ended, cancelled] }
+                      startDate: { type: string, format: date }
+                      endDate: { type: string, format: date, nullable: true, description: Null while the plan renews. }
+                      paidThroughDate: { type: string, format: date }
+                      capacityReservedThroughDate: { type: string, format: date }
+                      visitGeneratedThroughDate: { type: string, format: date, description: Visits exist up to this day. Later reserved dates are read with includeProjected on the visits route. }
+                      nextBillingDate: { type: string, format: date, nullable: true }
+                  scheduleChangePending: { type: boolean, description: New service days were asked for and are still being arranged. }
+                  cancellation:
+                    type: object
+                    properties:
+                      requestedAt: { type: string, format: date-time }
+                      effectiveDate: { type: string, format: date }
+                      reason: { type: string }
+                      completedAt: { type: string, format: date-time, description: Absent while capacity is still being given back. }
+                      unusedPaidVisits: { type: integer, description: Paid visits that will not be delivered. Nothing is refunded automatically. }
                   billingPeriod:
                     type: string
                     enum: [oneTime, weekly, monthly, yearly]
@@ -1157,6 +1139,19 @@
                         description: Package-total duration for the selected vehicle
                   autoRenew:
                     type: boolean
+                  renewal:
+                    type: object
+                    description: Next billing cycle to pay. Only on GET /customer-plans/{planId}, for auto-renewing plans on V2 capacity.
+                    properties:
+                      billingCycle: { type: integer }
+                      cycleStartDate: { type: string, format: date }
+                      cycleEndDateExclusive: { type: string, format: date }
+                      status: { type: string, enum: [scheduled, due, paid, released] }
+                      opensAt: { type: string, format: date-time, description: First moment the renewal can be paid }
+                      payBy: { type: string, format: date-time, description: Unpaid visits are released at this moment }
+                      amountMinor: { type: integer, description: Originally purchased price in the catalog price unit (whole rupees) }
+                      currency: { type: string }
+                      payable: { type: boolean, description: "True while POST /customer-plans/{planId}/payments accepts this renewal" }
                   firstJobId:
                     type: string
                   billingPeriodStart:
@@ -1221,6 +1216,16 @@
                     vehicleType: HATCHBACK
                     durationMinutes: 170
                   autoRenew: true
+                  renewal:
+                    billingCycle: 2
+                    cycleStartDate: '2026-11-28'
+                    cycleEndDateExclusive: '2026-12-28'
+                    status: due
+                    opensAt: '2026-11-24T18:30:00.000Z'
+                    payBy: '2026-11-30T18:30:00.000Z'
+                    amountMinor: 649
+                    currency: INR
+                    payable: true
                   firstJobId: book_first_job_001
                   createdAt: '2026-10-28T11:00:00.000Z'
                   updatedAt: '2026-10-28T11:05:00.000Z'
@@ -1252,10 +1257,34 @@
                     type: string
                   status:
                     type: string
-                    enum: [PENDING_PAYMENT, AWAITING_FIRST_JOB, ACTIVE]
+                    enum: [PENDING_PAYMENT, AWAITING_FIRST_JOB, ACTIVE, CANCELLED]
                   paymentStatus:
                     type: string
                     enum: [PENDING, PAID]
+                  preferredServiceDays:
+                    type: array
+                    items: { type: string }
+                    description: Weekdays the plan is washed on.
+                  coverage:
+                    type: object
+                    description: Paid plans on the capacity calendar only.
+                    properties:
+                      subscriptionState: { type: string, enum: [renewing, ending, ended, cancelled] }
+                      startDate: { type: string, format: date }
+                      endDate: { type: string, format: date, nullable: true, description: Null while the plan renews. }
+                      paidThroughDate: { type: string, format: date }
+                      capacityReservedThroughDate: { type: string, format: date }
+                      visitGeneratedThroughDate: { type: string, format: date, description: Visits exist up to this day. Later reserved dates are read with includeProjected on the visits route. }
+                      nextBillingDate: { type: string, format: date, nullable: true }
+                  scheduleChangePending: { type: boolean, description: New service days were asked for and are still being arranged. }
+                  cancellation:
+                    type: object
+                    properties:
+                      requestedAt: { type: string, format: date-time }
+                      effectiveDate: { type: string, format: date }
+                      reason: { type: string }
+                      completedAt: { type: string, format: date-time, description: Absent while capacity is still being given back. }
+                      unusedPaidVisits: { type: integer, description: Paid visits that will not be delivered. Nothing is refunded automatically. }
                   billingPeriod:
                     type: string
                     enum: [oneTime, weekly, monthly, yearly]
@@ -1392,44 +1421,6 @@
                     enum: [UNRESOLVED]
                   settlementExecuted:
                     type: boolean
-        - name: CrewAssignmentRequest
-          description: Schedule selected package visits into a date range and visit window, and assign them to a crew
-          content:
-            application/json:
-              schema:
-                type: object
-                additionalProperties: false
-                required:
-                  - scheduleStartDate
-                  - scheduleEndDate
-                  - communityId
-                  - visitWindowId
-                  - crewId
-                  - visitIds
-                properties:
-                  scheduleStartDate:
-                    type: string
-                    description: Inclusive YYYY-MM-DD commitment start
-                  scheduleEndDate:
-                    type: string
-                    description: Inclusive YYYY-MM-DD commitment end (max 7 calendar days from start)
-                  communityId:
-                    type: string
-                  visitWindowId:
-                    type: string
-                    description: Must match the customer preference stored on each visit
-                  crewId:
-                    type: string
-                    description: Vendor team/crew id (not a staff id)
-                  visitIds:
-                    type: array
-                    minItems: 1
-                    maxItems: 25
-                    items:
-                      type: string
-                  replaceExisting:
-                    type: boolean
-                    description: Required to move a SCHEDULED visit from another crew
         - name: CreateVendorIssueRequest
           description: Details for a vendor or crew issue
           content:
@@ -1585,76 +1576,89 @@
                     type: string
                     minLength: 1
                     maxLength: 1000
-        - name: StaffAssignedWork
-          description: Visits assigned to the signed-in staff member's active crews for the staff home / shift screens
+        - name: VisitTransferOperation
+          description: Allocation-transfer operation for one V2 visit. status is fenced, replacementConfirmed, completed, failed or reconciliationRequired.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [operationId, visitId, kind, status, targetCrewId, targetDate, source, createdAt, updatedAt]
+                properties:
+                  operationId:
+                    type: string
+                  visitId:
+                    type: string
+                  kind:
+                    type: string
+                    enum: [reassign, reschedule]
+                  status:
+                    type: string
+                    enum: [fenced, replacementConfirmed, completed, failed, reconciliationRequired]
+                  targetCrewId:
+                    type: string
+                  targetDate:
+                    type: string
+                  assignedCrewId:
+                    type: string
+                  source:
+                    type: object
+                    properties:
+                      allocatedCrewId:
+                        type: string
+                      assignedCrewId:
+                        type: string
+                      date:
+                        type: string
+                  failureCode:
+                    type: string
+                  failureMessage:
+                    type: string
+                  createdAt:
+                    type: string
+                  updatedAt:
+                    type: string
+                  completedAt:
+                    type: string
+        - name: VisitReassignRequest
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [crewId]
+                properties:
+                  crewId:
+                    type: string
+        - name: VisitRescheduleRequest
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [date]
+                properties:
+                  date:
+                    type: string
+                  crewId:
+                    type: string
+        - name: VisitEligibleCrews
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  timezone:
+                  visitId:
                     type: string
                   date:
                     type: string
-                    description: Present when fromDate equals toDate
-                  fromDate:
-                    type: string
-                  toDate:
-                    type: string
-                  staffId:
-                    type: string
-                  staff:
-                    type: object
-                    properties:
-                      staffId:
-                        type: string
-                      name:
-                        type: string
-                  shift:
-                    type: object
-                    description: Visit-derived shift preview. Not a persisted check-in record.
-                    properties:
-                      assignedVisitCount:
-                        type: integer
-                      startTime:
-                        type: string
-                      endTime:
-                        type: string
-                      firstArrivalWindow:
-                        type: object
-                        properties:
-                          startTime:
-                            type: string
-                          endTime:
-                            type: string
-                  communities:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        communityId:
-                          type: string
-                        name:
-                          type: string
-                        locality:
-                          type: string
-                        city:
-                          type: string
-                        assignedCount:
-                          type: integer
-                        completedCount:
-                          type: integer
-                  reason:
-                    type: string
-                    enum: [noCrewAssignment]
-                  complete:
+                  crewMinutes:
+                    type: integer
+                  capacityChecked:
                     type: boolean
-                  ordering:
+                  assignedCrewId:
                     type: string
-                    enum: [arrivalWindowThenParkingBay]
+                  allocatedCrewId:
+                    type: string
                   crews:
                     type: array
-                    description: Crews with work in the range. Identity only — no staff roster.
                     items:
                       type: object
                       properties:
@@ -1664,44 +1668,44 @@
                           type: string
                         vanLabel:
                           type: string
-                  metrics:
-                    type: object
-                  items:
-                    type: array
-                    items:
-                      type: object
-                  nextToken:
-                    type: string
-                    nullable: true
-        - name: StaffVisitAction
-          description: Staff package-visit status change. Does not include customer identity.
+                        eligible:
+                          type: boolean
+                        reasonCode:
+                          type: string
+                          enum: [crewInactive, crewTooSmall, noCapacity, currentCrew]
+                        freeMinutes:
+                          type: integer
+        - name: VisitAssignmentHistoryPage
           content:
             application/json:
               schema:
                 type: object
-                required:
-                  - visitId
-                  - status
-                  - entitlementConsumed
-                  - idempotent
                 properties:
                   visitId:
                     type: string
-                  status:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        eventId:
+                          type: string
+                        event:
+                          type: string
+                          enum: [INITIALIZED, ASSIGNED, REASSIGNED, UNASSIGNED, CLAIMED, RELEASED, JOINED]
+                        at:
+                          type: string
+                        by:
+                          type: string
+                        from:
+                          type: object
+                        to:
+                          type: object
+                        scheduleId:
+                          type: string
+                  nextToken:
                     type: string
-                    enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, MISSED, BLOCKED, UNSCHEDULED]
-                  startedAt:
-                    type: string
-                  completedAt:
-                    type: string
-                  missedAt:
-                    type: string
-                  blockedAt:
-                    type: string
-                  entitlementConsumed:
-                    type: boolean
-                  idempotent:
-                    type: boolean
+                    nullable: true
         - name: OpsDispatchVisitListResponse
           description: Cross-vendor dispatch page. assignedCrew is visit assignment, not capacity allocation.
           content:
@@ -1718,12 +1722,20 @@
                       visitWindowId: morning
                       visitWindowName: Morning
                       status: SCHEDULED
+                      statusChangedAt: '2026-11-01T09:30:00.000Z'
+                      customer:
+                        customerId: customer-1
+                        profile: found
+                        name: Test Customer
+                        phone: '+919000000001'
                       scheduledDate: '2026-11-03'
                       startTime: '08:00'
                       serviceName: Exterior wash
                       durationMinutes: 45
                       slotUnits: 2
                       registrationNumber: KL07AB1234
+                      vehicleDisplayName: Honda City
+                      parkingBay: B-12
                       assignedCrew:
                         crewId: crew-1
                         assignedAt: '2026-11-02T10:00:00.000Z'
@@ -1929,10 +1941,6 @@
     failPaymentBooking:
       handler: src/handlers/internal.failPaymentBooking
 
-    partnerManagerRead:
-      handler: src/handlers/internal.partnerManagerRead
-      description: Legacy IAM invoke for Partner BFF manager reads. Prefer the HTTP internal route.
-
     partnerManagerReadHttp:
       handler: src/handlers/internal-http.handlePartnerManagerRead
       timeout: 20
@@ -1941,7 +1949,7 @@
         - http:
             path: /internal/partner/manager/read
             method: post
-            cors: ${self:custom.httpCors}
+            # Service-to-service route; no browser preflight is needed.
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Internal partner manager read"
             swaggerTags:
@@ -1950,7 +1958,7 @@
               summary: Internal partner manager read
               description: >
                 Partner BFF only. Authorization is the platform internal service token.
-                Body carries the delegated actor plus action overview|work|planning and query filters.
+                Body carries the delegated actor plus action overview|work|planning|outlook and query filters.
                 Membership is revalidated inside Booking before any visit data is returned.
               tags:
                 - Internal
@@ -1980,22 +1988,28 @@
       timeout: 60
       memorySize: 1024
 
-    confirmPlanRenewalCycle:
-      handler: src/handlers/plan-checkout-v2.confirmPlanRenewalCycle
-      timeout: 60
-
-    releasePlanRenewalCycles:
-      handler: src/handlers/plan-checkout-v2.releasePlanRenewalCycles
-      timeout: 60
-
     recoverPlanCheckouts:
       handler: src/handlers/plan-checkout-v2.recoverPlanCheckouts
       timeout: 120
-      reservedConcurrency: 1
+      reservedConcurrency: ${self:custom.reservedConcurrency.singleton, null}
+      environment:
+        VISIT_GENERATION_QUEUE_URL: !Ref VisitGenerationQueue
       events:
         - schedule:
             rate: rate(1 minute)
             enabled: true
+
+    # Queue worker. Operators repair one plan by invoking it with {"planId": "..."}; it has no route.
+    generatePlanVisits:
+      handler: src/handlers/visit-generation.generatePlanVisits
+      timeout: 60
+      memorySize: 512
+      events:
+        - sqs:
+            arn: !GetAtt VisitGenerationQueue.Arn
+            batchSize: 10
+            maximumConcurrency: 10
+            functionResponseType: ReportBatchItemFailures
 
     # Unauthenticated by design: the HMAC over the raw body is the only trust anchor.
     razorpayWebhook:
@@ -2030,6 +2044,7 @@
                       S:
                         - BookingConfirmationOutbox
                         - CustomerPlanActivationOutbox
+                        - CustomerPlanChangeOutbox
 
 
     postcheckin:
@@ -2360,6 +2375,10 @@
                 required: false
                 type: string
                 description: Filter by plan location.communityId
+              exceptions:
+                required: false
+                type: string
+                description: "open lists only plans with an open operational problem, each with openExceptions; combines with vendorId and communityId"
               limit:
                 required: false
                 type: string
@@ -2377,6 +2396,12 @@
               tags:
                 - Customer Plans
               queryParams:
+                - name: exceptions
+                  description: open lists only plans with an open operational problem, each with openExceptions. Combines with vendorId and communityId only.
+                  required: false
+                  schema:
+                    type: string
+                    enum: [open]
                 - name: status
                   description: Filter by CustomerPlan status
                   required: false
@@ -2647,6 +2672,44 @@
       handler: src/handlers/customer-plans.handlePostCustomerPlan
       events:
         - http:
+            path: /customer-plans/quotes
+            method: post
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Quote a recurring schedule"
+            description: "Dated visit schedule for a package before purchase. Reserves nothing. Same Lambda as plan creation."
+            swaggerTags:
+              - Customer Plans
+            bodyType: CreateCustomerPlanQuoteRequest
+            responseData:
+              201:
+                description: "Quote created"
+            documentation:
+              summary: Quote a recurring schedule
+              description: >
+                Customer only. Runs the same planner as checkout and returns the dates it would book. The quote is bound to the
+                customer, vehicle, community, package version and price, and expires after about 10 minutes. No capacity is held.
+              tags:
+                - Customer Plans
+              requestModels:
+                application/json: CreateCustomerPlanQuoteRequest
+              methodResponses:
+                - statusCode: "201"
+                  responseBody:
+                    description: Quote created
+                  responseModels:
+                    application/json: CustomerPlanQuote
+                - statusCode: "400"
+                  responseBody:
+                    description: Request failed
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "409"
+                  responseBody:
+                    description: SERVICE_DAY_NOT_OFFERED, START_DATE_NOT_PERMITTED, AUTO_RENEW_NOT_SUPPORTED, QUOTE_NOT_SUPPORTED (community not on Capacity V2), CAPACITY_SALES_CLOSED, or a capacity refusal such as CAPACITY_UNAVAILABLE or CAPACITY_HORIZON_INSUFFICIENT. When another day of the window is free, error.details lists it with code ALTERNATIVE_SERVICE_DAY.
+                  responseModels:
+                    application/json: ErrorResponse
+        - http:
             path: /customer-plans
             method: post
             cors: ${self:custom.httpCors}
@@ -2682,7 +2745,7 @@
                     application/json: ErrorResponse
                 - statusCode: "409"
                   responseBody:
-                    description: CAPACITY_SALES_CLOSED (retryable) while the community's capacity activation scope is migrating, reconciling or paused. No plan is created; retry later.
+                    description: CAPACITY_SALES_CLOSED (retryable) while the community's capacity activation scope is migrating, reconciling or paused. With a quote also QUOTE_EXPIRED, QUOTE_ALREADY_USED, QUOTE_MISMATCH or QUOTE_VERSION_CONFLICT. No plan is created.
                   responseModels:
                     application/json: ErrorResponse
 
@@ -2785,12 +2848,45 @@
       handler: src/handlers/customer-plans.handleGetCustomerPlan
       events:
         - http:
+            path: /customer-plans/{planId}/auto-renew/disable
+            method: post
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Turn off auto-renewal"
+            description: "Owner only. Keeps paid visits, cancels unpaid reserved visits and releases their capacity. Safe to repeat."
+            swaggerTags:
+              - Customer Plans
+            responseData:
+              200:
+                description: "Updated plan"
+            documentation:
+              summary: Turn off auto-renewal
+              description: Owner only. Paid visits stay valid. Unpaid future cycles are cancelled and their capacity is released. Repeating the call returns the same plan. No request body.
+              tags:
+                - Customer Plans
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Updated plan
+                  responseModels:
+                    application/json: CustomerPlan
+                - statusCode: "409"
+                  responseBody:
+                    description: PLAN_NOT_PAID, AUTO_RENEW_CHANGE_NOT_SUPPORTED (legacy plan) or PLAN_VERSION_CONFLICT (retry).
+                  responseModels:
+                    application/json: ErrorResponse
+              pathParams:
+                - name: planId
+                  description: planId
+                  schema:
+                    type: string
+        - http:
             path: /customer-plans/{planId}
             method: get
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Get customer plan"
-            description: "Owner-only plan detail."
+            description: "Owner-only plan detail. Auto-renewing plans include the next renewal and whether it can be paid now."
             swaggerTags:
               - Customer Plans
             responseData:
@@ -2798,7 +2894,7 @@
                 description: "Get customer plan"
             documentation:
               summary: Get customer plan
-              description: Owner-only plan detail.
+              description: Owner-only plan detail. Auto-renewing plans include the next renewal and whether it can be paid now.
               tags:
                 - Customer Plans
               methodResponses:
@@ -2817,6 +2913,57 @@
                   description: planId
                   schema:
                     type: string
+        - http:
+            path: /customer-plans/{planId}
+            method: patch
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Cancel a plan or change its service days"
+            description: "Plan owner or administrator. Send either status CANCELLED (with an optional reason) or preferredServiceDays, never both. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing."
+            swaggerTags:
+              - Customer Plans
+            bodyType: UpdateCustomerPlanRequest
+            responseData:
+              200:
+                description: "Updated customer plan"
+            documentation:
+              summary: Cancel a plan or change its service days
+              description: Plan owner or administrator. Send either status CANCELLED (with an optional reason) or preferredServiceDays, never both. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing.
+              tags:
+                - Customer Plans
+              requestModels:
+                application/json: UpdateCustomerPlanRequest
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Updated customer plan
+                  responseModels:
+                    application/json: CustomerPlan
+                - statusCode: "400"
+                  responseBody:
+                    description: Invalid body
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "403"
+                  responseBody:
+                    description: Not the plan owner or an administrator
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "404"
+                  responseBody:
+                    description: Plan not found
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "409"
+                  responseBody:
+                    description: "CAPACITY_UNAVAILABLE, SERVICE_DAY_NOT_OFFERED, SERVICE_DAYS_FIXED, SCHEDULE_CHANGE_NOT_AVAILABLE, RENEWAL_PAYMENT_IN_PROGRESS, PLAN_NOT_PAID, PLAN_NEEDS_REVIEW or PLAN_CHANGE_NOT_SUPPORTED"
+                  responseModels:
+                    application/json: ErrorResponse
+              pathParams:
+                - name: planId
+                  description: planId
+                  schema:
+                    type: string
 
     postcustomerplanpayment:
       handler: src/handlers/customer-plans.handlePostPlanPayment
@@ -2827,7 +2974,7 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Initiate customer plan payment"
-            description: "Creates a payment bound to the plan. Amount is taken from the plan pricing snapshot; clients must not supply an amount. Requires Idempotency-Key."
+            description: "Creates a payment bound to the plan. Amount is taken from the plan pricing snapshot; clients must not supply an amount. Requires Idempotency-Key. On a paid auto-renewing plan it pays the next billing cycle while renewal.payable is true; otherwise it returns 409 RENEWAL_NOT_DUE or RENEWAL_EXPIRED."
             swaggerTags:
               - Customer Plans
             responseData:
@@ -2835,7 +2982,7 @@
                 description: "Initiate customer plan payment"
             documentation:
               summary: Initiate customer plan payment
-              description: Creates a payment bound to the plan. Amount is taken from the plan pricing snapshot; clients must not supply an amount. Requires Idempotency-Key.
+              description: Creates a payment bound to the plan. Amount is taken from the plan pricing snapshot; clients must not supply an amount. Requires Idempotency-Key. On a paid auto-renewing plan it pays the next billing cycle while renewal.payable is true; otherwise it returns 409 RENEWAL_NOT_DUE or RENEWAL_EXPIRED.
               tags:
                 - Customer Plans
               methodResponses:
@@ -2979,7 +3126,7 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "List package visits"
-            description: "Lists entitlement visit rows for a paid package plan. Customer owner or vendor staff. Supports limit and cursor pagination."
+            description: "Lists entitlement visit rows for a paid package plan. Customer owner or vendor staff. Supports limit and cursor pagination. Plans on the rolling calendar hold visits for the next 30 days; includeProjected=true adds the later reserved dates under projected on the last page; they have no visitId and cannot be acted on."
             swaggerTags:
               - Customer Plans
             queryStringParameters:
@@ -2991,12 +3138,16 @@
                 required: false
                 type: string
                 description: Opaque pagination cursor
+              includeProjected:
+                required: false
+                type: boolean
+                description: Adds reserved dates that have no visit record yet, on the last page only
             responseData:
               200:
                 description: "List package visits"
             documentation:
               summary: List package visits
-              description: Lists entitlement visit rows for a paid package plan. Customer owner or vendor staff. Supports limit and cursor pagination.
+              description: Lists entitlement visit rows for a paid package plan. Customer owner or vendor staff. Supports limit and cursor pagination. Plans on the rolling calendar hold visits for the next 30 days; includeProjected=true adds the later reserved dates under projected on the last page; they have no visitId and cannot be acted on.
               tags:
                 - Customer Plans
               queryParams:
@@ -3007,6 +3158,11 @@
                     type: integer
                     minimum: 1
                     maximum: 100
+                - name: includeProjected
+                  description: Adds reserved dates that have no visit record yet, on the last page only
+                  required: false
+                  schema:
+                    type: boolean
                 - name: cursor
                   description: Opaque pagination cursor
                   required: false
@@ -3075,6 +3231,39 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Submit plan visit review"
+            documentation:
+              summary: Submit plan visit review
+              description: Customer plan owner only, for a COMPLETED visit on that plan. Body rating (integer 1-5), optional comment (max 2000 chars) and highlightIds. A second review for the same visit returns 409.
+              tags:
+                - Customer Plans
+              pathParams:
+                - name: planId
+                  description: planId
+                  schema:
+                    type: string
+                - name: visitId
+                  description: visitId
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "201"
+                  responseBody:
+                    description: Review submitted
+                - statusCode: "401"
+                  responseBody:
+                    description: Unauthenticated
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "403"
+                  responseBody:
+                    description: Not allowed for this vendor
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "404"
+                  responseBody:
+                    description: Not found
+                  responseModels:
+                    application/json: ErrorResponse
 
     getplanvisitreview:
       handler: src/handlers/customer-reviews.handleGetPlanVisitReview
@@ -3085,6 +3274,39 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Get plan visit review"
+            documentation:
+              summary: Get plan visit review
+              description: Customer plan owner only. Returns the review for the visit, or 404 when none was submitted.
+              tags:
+                - Customer Plans
+              pathParams:
+                - name: planId
+                  description: planId
+                  schema:
+                    type: string
+                - name: visitId
+                  description: visitId
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Review
+                - statusCode: "401"
+                  responseBody:
+                    description: Unauthenticated
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "403"
+                  responseBody:
+                    description: Not allowed for this vendor
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "404"
+                  responseBody:
+                    description: Not found
+                  responseModels:
+                    application/json: ErrorResponse
 
     getplanvisitproof:
       handler: src/handlers/customer-plans.handleGetPlanVisitProof
@@ -3098,6 +3320,39 @@
             description: "Customer owner can read approved evidence through short-lived URLs. Pending review returns no photos."
             swaggerTags:
               - Customer Plans
+            documentation:
+              summary: Get approved visit proof
+              description: Customer plan owner only. Approved evidence is returned through short-lived URLs; evidence pending review returns no photos.
+              tags:
+                - Customer Plans
+              pathParams:
+                - name: planId
+                  description: planId
+                  schema:
+                    type: string
+                - name: visitId
+                  description: visitId
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Visit proof
+                - statusCode: "401"
+                  responseBody:
+                    description: Unauthenticated
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "403"
+                  responseBody:
+                    description: Not allowed for this vendor
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "404"
+                  responseBody:
+                    description: Not found
+                  responseModels:
+                    application/json: ErrorResponse
 
     scheduleplanvisit:
       handler: src/handlers/customer-plans.handleSchedulePlanVisit
@@ -3791,220 +4046,6 @@
                   schema:
                     type: string
 
-    getvendorhomesummary:
-      handler: src/handlers/vendor-home-summary.handleVendorHomeSummary
-      events:
-        - http:
-            path: /vendors/{vendorId}/home-summary
-            method: get
-            cors: ${self:custom.httpCors}
-            authorizer: ${self:custom.securedAuthorizer}
-            summary: "Vendor home summary"
-            description: >
-              Read-only manager dashboard. Package visits from GSI3
-              (VENDOR#{vendorId}#DATE#{date}); one-time bookings from vendor GSI1
-              BOOKING#{date}# range with planId excluded. GSI2 is not used.
-              date defaults to today in the vendor IANA timezone; upcomingDays
-              default 3 (1-7). UNSCHEDULED excluded; CANCELLED excluded from total;
-              blocked is persisted BLOCKED only. Completion % uses today?.visits?.total.
-              Does not include proposals or profile greetings.
-            swaggerTags:
-              - Customer Plans
-            queryStringParameters:
-              date:
-                required: false
-                type: string
-                description: Civil date YYYY-MM-DD. Defaults to today in the resolved vendor timezone.
-              upcomingDays:
-                required: false
-                type: integer
-                description: Calendar days after date to include in upcoming (1-7). Default 3.
-            responseData:
-              200:
-                description: "Vendor home summary"
-                bodyType: VendorHomeSummaryResponse
-              400:
-                description: "Invalid date or upcomingDays"
-              403:
-                description: "Forbidden"
-              409:
-                description: "Timezone unresolved/ambiguous or range too large"
-            documentation:
-              summary: Vendor home summary
-              description: >
-                Read-only manager dashboard. Package visits from GSI3
-                (VENDOR#{vendorId}#DATE#{date}); one-time bookings from vendor GSI1
-                BOOKING#{date}# range with planId excluded. GSI2 is not used.
-                UNSCHEDULED excluded; CANCELLED excluded from total; blocked is
-                persisted BLOCKED only. Completion % uses today?.visits?.total.
-              tags:
-                - Customer Plans
-              queryParams:
-                - name: date
-                  required: false
-                  description: Civil date YYYY-MM-DD. Defaults to today in the resolved vendor timezone.
-                  schema:
-                    type: string
-                    format: date
-                - name: upcomingDays
-                  required: false
-                  description: Calendar days after date (1-7). Default 3.
-                  schema:
-                    type: integer
-                    minimum: 1
-                    maximum: 7
-              methodResponses:
-                - statusCode: "200"
-                  responseBody:
-                    description: Vendor home summary
-                  responseModels:
-                    application/json: VendorHomeSummaryResponse
-                - statusCode: "400"
-                  responseBody:
-                    description: Invalid date or upcomingDays
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "403"
-                  responseBody:
-                    description: Forbidden
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "409"
-                  responseBody:
-                    description: Timezone unresolved/ambiguous or range too large
-                  responseModels:
-                    application/json: ErrorResponse
-              pathParams:
-                - name: vendorId
-                  description: Vendor id. Must match the caller's owner membership, or the caller must be a platform admin.
-                  schema:
-                    type: string
-
-    listvendorpackagevisitassignments:
-      handler: src/handlers/crew-assignments.handleListCrewAssignments
-      events:
-        - http:
-            path: /vendors/{vendorId}/package-visits/assignments
-            method: get
-            cors: ${self:custom.httpCors}
-            authorizer: ${self:custom.securedAuthorizer}
-            summary: "List crew assignments"
-            description: "Owner-only crew assignments for scheduled package visits. Grouped by date, community, and visit window. Workload uses stored visit durations. Van labels are display text and are not conflict-checked. Staff cannot call this route."
-            swaggerTags:
-              - Customer Plans
-            queryStringParameters:
-              fromDate:
-                required: false
-                type: string
-                description: Inclusive YYYY-MM-DD. Defaults to today in Asia/Kolkata.
-              toDate:
-                required: false
-                type: string
-                description: Inclusive YYYY-MM-DD. Defaults to two days after fromDate. Maximum 14 days.
-            responseData:
-              200:
-                description: "Assignment schedule"
-              400:
-                description: "Invalid range"
-              403:
-                description: "Staff or another vendor"
-            documentation:
-              summary: List crew assignments
-              description: "Reads PackageVisit rows on GSI3. Does not create a schedule table. Capacity and travel-buffer results are advisory. Overlap conflicts already stored are reported on each day. vanIdentity is displayLabelOnly because crews have no stable van id."
-              tags:
-                - Customer Plans
-              queryParams:
-                - name: fromDate
-                  required: false
-                  schema:
-                    type: string
-                - name: toDate
-                  required: false
-                  schema:
-                    type: string
-              methodResponses:
-                - statusCode: "200"
-                  responseBody:
-                    description: Days, groups, workload, travel warnings, and conflicts
-                - statusCode: "403"
-                  responseBody:
-                    description: Forbidden
-                  responseModels:
-                    application/json: ErrorResponse
-              pathParams:
-                - name: vendorId
-                  description: Vendor id. Must match the caller's owner membership.
-                  schema:
-                    type: string
-
-    assignvendorpackagevisits:
-      handler: src/handlers/crew-assignments.handleAssignCrew
-      events:
-        - http:
-            path: /vendors/{vendorId}/package-visits/assignments
-            method: put
-            cors: ${self:custom.httpCors}
-            authorizer: ${self:custom.securedAuthorizer}
-            summary: "Schedule and assign package visits"
-            description: "Canonical manager action for community package visits. Schedules selected UNSCHEDULED (or reschedules SCHEDULED) visits into an inclusive date range of at most seven days and a visit window, and assigns them to a crew in one transaction. Does not call Availability or invent exact arrival times. Requires Idempotency-Key. visitWindowId must match the customer preference on each visit. replaceExisting is required to move a visit off another crew. Unassign uses DELETE /vendors/{vendorId}/package-visits/{visitId}/assignment."
-            swaggerTags:
-              - Customer Plans
-            responseData:
-              200:
-                description: "Visits scheduled and assigned"
-              400:
-                description: "Invalid body or missing Idempotency-Key"
-              403:
-                description: "Staff, another vendor, or a visit from another vendor"
-              404:
-                description: "Crew or visit not found"
-              409:
-                description: "Inactive crew, crew size, window mismatch, overlap, idempotency conflict, or concurrent update"
-            documentation:
-              summary: Schedule and assign package visits
-              description: "Owner-only bulk schedule-and-assign. Persists SCHEDULED status with scheduleStartDate, scheduleEndDate, visitWindowId, and crewAssignment on each PackageVisit. Authorization uses the existing custom authorizer plus vendor membership lookup already used by this route."
-              tags:
-                - Customer Plans
-              requestHeaders:
-                - name: Idempotency-Key
-                  description: Required. Replay with the same key and body returns the original result.
-                  schema:
-                    type: string
-              requestModels:
-                application/json: CrewAssignmentRequest
-              requestBody:
-                description: "communityId, scheduleStartDate, scheduleEndDate, visitWindowId, crewId, visitIds. Optional replaceExisting."
-                required: true
-              methodResponses:
-                - statusCode: "200"
-                  responseBody:
-                    description: scheduleId, range, window, crew, scheduledVisitCount, and per-visit status
-                - statusCode: "400"
-                  responseBody:
-                    description: Invalid body
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "403"
-                  responseBody:
-                    description: Forbidden
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "404"
-                  responseBody:
-                    description: Crew or visit not found
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "409"
-                  responseBody:
-                    description: Conflict
-                  responseModels:
-                    application/json: ErrorResponse
-              pathParams:
-                - name: vendorId
-                  description: Vendor id. Must match the caller's owner membership.
-                  schema:
-                    type: string
-
     unassignvendorpackagevisit:
       handler: src/handlers/crew-assignments.handleUnassignCrew
       events:
@@ -4060,77 +4101,50 @@
                   schema:
                     type: string
 
-    liststaffassignedwork:
-      handler: src/handlers/staff-assigned-work.handleListStaffAssignedWork
+    packagevisitoperations:
+      handler: src/handlers/visit-transfers.handlePackageVisitOperations
+      timeout: 30
       events:
         - http:
-            path: /staff/me/package-visits
+            path: /vendors/{vendorId}/package-visits/{visitId}/assignment-history
             method: get
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
-            summary: "List the signed-in staff member's assigned package visits"
-            description: "Authenticated staff only. The caller cannot send vendorId, staffId, or crewId. Identity userId is resolved to an active staff record and that staff member's active crews. Owners, inactive staff, and other vendors receive 403. No crew assignment returns 200 with reason noCrewAssignment and an empty list. Defaults to today in Asia/Kolkata. Community range commitments (scheduleStartDate/scheduleEndDate without an exact schedule.date) are included. Metrics and shift/community progress count the full filtered range, not the current page. ordering is arrivalWindowThenParkingBay. Items include nested community, visitWindow, crew, vehicle, service, and blockers for the shift check-in and active-queue screens. crews lists only crews with work in the range and omits the roster. Customer name, street address, and coordinates are omitted. siteDetails, suppliesPoint, and persisted shift check-in status are not available from current domain data."
+            summary: "List a visit's crew assignment history"
+            description: "Owner or vendor admin of the path vendor (live Vendor Service membership). Another vendor's visit returns 404. Rows are immutable and oldest first: INITIALIZED, ASSIGNED, REASSIGNED, UNASSIGNED, and CLAIMED, RELEASED, JOINED for the shared team queue (the actor is the staffId), each with from/to crew snapshots, the actor id and the time. Transfers write one row with eventId TRANSFER#{operationId}."
             swaggerTags:
-              - Customer Plans
+              - Crew Assignments
             queryStringParameters:
-              date:
-                required: false
-                type: string
-                description: Exact scheduled date YYYY-MM-DD. Defaults to today in Asia/Kolkata. Cannot be combined with fromDate or toDate.
-              fromDate:
-                required: false
-                type: string
-                description: Inclusive start date. Maximum range is 14 days.
-              toDate:
-                required: false
-                type: string
-                description: Inclusive end date.
-              status:
-                required: false
-                type: string
-                description: SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, MISSED, BLOCKED, or UNSCHEDULED.
               limit:
                 required: false
                 type: integer
-                description: Page size 1-50. Default 20. Metrics still cover the full range.
+                description: Page size 1-50. Default 20.
               nextToken:
                 required: false
                 type: string
-                description: Opaque pagination token for the next page of items.
+                description: Opaque token from the previous page.
             responseData:
               200:
-                description: "Assigned visits for the caller's crews"
+                description: "visitId, items and nextToken"
               400:
-                description: "Invalid date, status, limit, or nextToken"
-              401:
-                description: "Unauthenticated"
+                description: "Invalid limit or nextToken"
               403:
-                description: "Owner, inactive staff, inactive vendor, or no staff membership"
-              409:
-                description: "Date range is too large to total"
+                description: "Not an owner or admin of this vendor"
+              404:
+                description: "Visit not found for this vendor"
             documentation:
-              summary: List assigned package visits for the signed-in staff member
-              description: "Resolves staff membership from the authorizer user id through Vendor Service. Returns visits whose crewAssignment matches an active crew that includes this active staff member. Range commitments (scheduleStartDate to scheduleEndDate) are listed on the first queried day they cover; a finished visit stays on the day it was finished. Community names come from the Vendor Service directory and are omitted when it cannot be read. windowTimeKnown is false when the plan did not store a start and end. crossesMidnight is true when the stored end is earlier than the start on the clock."
+              summary: List crew assignment history for a visit
+              description: "Paginated, vendor-scoped, read-only."
               tags:
-                - Customer Plans
+                - Crew Assignments
+              pathParams:
+                - name: vendorId
+                  schema:
+                    type: string
+                - name: visitId
+                  schema:
+                    type: string
               queryParams:
-                - name: date
-                  required: false
-                  schema:
-                    type: string
-                - name: fromDate
-                  required: false
-                  schema:
-                    type: string
-                - name: toDate
-                  required: false
-                  schema:
-                    type: string
-                - name: status
-                  required: false
-                  schema:
-                    type: string
-                    enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, MISSED, BLOCKED, UNSCHEDULED]
                 - name: limit
                   required: false
                   schema:
@@ -4144,184 +4158,203 @@
               methodResponses:
                 - statusCode: "200"
                   responseBody:
-                    description: "staff, shift preview, communities with progress, crews with work (identity only), metrics for the full range, nested items for this page, ordering arrivalWindowThenParkingBay, and nextToken. reason noCrewAssignment when the staff member has no active crew."
+                    description: Assignment history page
                   responseModels:
-                    application/json: StaffAssignedWork
-                - statusCode: "400"
+                    application/json: VisitAssignmentHistoryPage
+                - statusCode: "404"
                   responseBody:
-                    description: Invalid filter
+                    description: Not found
                   responseModels:
                     application/json: ErrorResponse
-                - statusCode: "401"
-                  responseBody:
-                    description: Unauthenticated
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "403"
-                  responseBody:
-                    description: Forbidden
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "409"
-                  responseBody:
-                    description: Range is too large to total
-                  responseModels:
-                    application/json: ErrorResponse
-
-    startstaffpackagevisit:
-      handler: src/handlers/staff-assigned-work.handleStartStaffVisit
-      events:
         - http:
-            path: /staff/me/package-visits/{visitId}/start
-            method: post
+            path: /vendors/{vendorId}/package-visits/{visitId}/eligible-crews
+            method: get
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
-            summary: "Start an assigned package visit"
-            description: "Authenticated staff only. Resolves the caller from the authorizer user id. Ignores any staffId, vendorId, or timestamp in the body. The visit must be assigned to an active crew that includes this active staff member. SCHEDULED becomes IN_PROGRESS. crewId in the body is optional and defaults to the crew assigned to the visit; 400 when neither exists. An in-progress visit returns idempotent true without another write. Server startedAt and startedBy are stored. One-time bookings are not updated."
+            summary: "Crews that could take a visit"
+            description: "Owner or vendor admin. Lists the vendor's crews with eligible and a camelCase reasonCode (crewInactive, crewTooSmall, noCapacity, currentCrew). For V2 visits Availability is asked which crews have free sold-capacity minutes on the date (capacityChecked true) and freeMinutes is returned; renewal-reserved visits return 409 VISIT_ENTITLEMENT_UNPAID. Legacy visits return capacityChecked false. Advisory only: reassign and reschedule re-check everything."
             swaggerTags:
-              - Customer Plans
+              - Crew Assignments
+            queryStringParameters:
+              date:
+                required: false
+                type: string
+                description: Target date YYYY-MM-DD for a reschedule preview. Defaults to the visit's current date. Same date policy as reschedule.
             responseData:
               200:
-                description: "Visit is in progress"
-              401:
-                description: "Unauthenticated"
-              403:
-                description: "Not active staff, or the visit is not on the caller's crew"
+                description: "visitId, date, crewMinutes, capacityChecked, assignedCrewId, allocatedCrewId and crews"
               404:
-                description: "Visit not found for this staff member's vendor"
+                description: "Visit not found for this vendor"
               409:
-                description: "Status cannot move to IN_PROGRESS"
+                description: "Unpaid entitlement, or date outside the reschedule policy"
+              503:
+                description: "Availability unavailable"
             documentation:
-              summary: Start an assigned package visit
-              description: "SCHEDULED to IN_PROGRESS using the server clock. Already in progress is idempotent. Does not consume entitlement."
+              summary: List crews eligible to take a visit
+              description: "Never fabricates capacity: an Availability failure is an error, not an empty list."
               tags:
-                - Customer Plans
+                - Crew Assignments
               pathParams:
+                - name: vendorId
+                  schema:
+                    type: string
                 - name: visitId
-                  description: Package visit id.
+                  schema:
+                    type: string
+              queryParams:
+                - name: date
+                  required: false
                   schema:
                     type: string
               methodResponses:
                 - statusCode: "200"
                   responseBody:
-                    description: "visitId, status IN_PROGRESS, startedAt, entitlementConsumed false, and idempotent."
+                    description: Eligible crews
                   responseModels:
-                    application/json: StaffVisitAction
-                - statusCode: "403"
-                  responseBody:
-                    description: Forbidden
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "404"
-                  responseBody:
-                    description: Visit not found
-                  responseModels:
-                    application/json: ErrorResponse
+                    application/json: VisitEligibleCrews
                 - statusCode: "409"
                   responseBody:
-                    description: Invalid transition
+                    description: Conflict
                   responseModels:
                     application/json: ErrorResponse
-
-    completestaffpackagevisit:
-      handler: src/handlers/staff-assigned-work.handleCompleteStaffVisit
-      events:
         - http:
-            path: /staff/me/package-visits/{visitId}/complete
+            path: /vendors/{vendorId}/package-visits/{visitId}/reassign
             method: post
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
-            summary: "Complete an assigned package visit"
-            description: "Authenticated staff only. Same identity and optional crewId rules as start. Requires Idempotency-Key. IN_PROGRESS becomes COMPLETED and consumes one package entitlement. A visit that is already COMPLETED with entitlementConsumed returns idempotent true and does not consume again. A client timestamp is ignored. One-time booking completion is a different route and is not called. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it."
+            summary: "Reassign a V2 visit to another crew, moving its sold capacity"
+            description: "Owner or vendor admin. Requires Idempotency-Key. Body crewId (same vendor, ACTIVE, at least one active staff member). The visit must be V2, SCHEDULED, paid and not already transferring. The visit is fenced, Availability atomically moves the sold allocation to the target crew in the same pool and date (the original capacity is never released before the replacement is held), and only then is the visit assigned to the target crew with a REASSIGNED history row. Returns the operation: completed, failed (nothing moved; failureCode), fenced or replacementConfirmed (still in progress; poll the operation route; the recovery worker resumes it), or reconciliationRequired (operator action; the visit stays fenced and cannot be started). A replay with the same key returns the same operation; a different body returns 409 IDEMPOTENCY_KEY_REUSED. Legacy visits return 409 ALLOCATION_TRANSFER_NOT_REQUIRED (use PUT assignments). Cross-vendor transfer is not supported."
             swaggerTags:
-              - Customer Plans
+              - Crew Assignments
             responseData:
               200:
-                description: "Visit is completed"
+                description: "Transfer operation"
               400:
-                description: "Idempotency-Key is missing"
-              401:
-                description: "Unauthenticated"
-              403:
-                description: "Not active staff, or the visit is not on the caller's crew"
+                description: "Missing Idempotency-Key or crewId"
               404:
-                description: "Visit not found for this staff member's vendor"
+                description: "Visit or crew not found for this vendor"
               409:
-                description: "Status cannot move to COMPLETED, or a concurrent write conflict"
+                description: "Not V2, not scheduled, unpaid, transfer in progress, no capacity on the target crew (ALLOCATION_TRANSFER_NOT_FEASIBLE), or idempotency conflict"
             documentation:
-              summary: Complete an assigned package visit
-              description: "IN_PROGRESS to COMPLETED. Entitlement is consumed once by the existing package-visit completion write. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it."
+              summary: Reassign a visit with an allocation transfer
+              description: "Durable saga with fencing, idempotency and recovery."
               tags:
-                - Customer Plans
+                - Crew Assignments
               pathParams:
+                - name: vendorId
+                  schema:
+                    type: string
                 - name: visitId
-                  description: Package visit id.
                   schema:
                     type: string
               requestHeaders:
                 - name: Idempotency-Key
-                  description: Required. Retries of an already completed visit return the stored visit.
+                  description: Required.
                   schema:
                     type: string
+              requestBody:
+                description: "crewId"
+              requestModels:
+                application/json: VisitReassignRequest
               methodResponses:
                 - statusCode: "200"
                   responseBody:
-                    description: "visitId, status COMPLETED, completedAt, entitlementConsumed true, and idempotent."
+                    description: Transfer operation
                   responseModels:
-                    application/json: StaffVisitAction
-                - statusCode: "400"
-                  responseBody:
-                    description: Missing idempotency key, or an invalid or incomplete checklist
-                  responseModels:
-                    application/json: ErrorResponse
+                    application/json: VisitTransferOperation
                 - statusCode: "409"
                   responseBody:
-                    description: Invalid transition, open blocking issue, evidence not uploaded, or concurrent conflict
+                    description: Conflict
                   responseModels:
                     application/json: ErrorResponse
-
-    missstaffpackagevisit:
-      handler: src/handlers/staff-assigned-work.handleMissStaffVisit
-      events:
         - http:
-            path: /staff/me/package-visits/{visitId}/miss
+            path: /vendors/{vendorId}/package-visits/{visitId}/reschedule
             method: post
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
-            summary: "Mark an assigned package visit missed"
-            description: "Authenticated staff only. Same identity rules as start. SCHEDULED becomes MISSED only when the server clock is past the stored visit-window end. A missing window clock returns 409 WINDOW_CLOCK_UNKNOWN. An open window returns 409 WINDOW_NOT_ELAPSED. Body timestamps are ignored. entitlementConsumed stays false, so the entitlement is not consumed. The availability reservation is not released. Already missed returns idempotent true. IN_PROGRESS cannot move to MISSED."
+            summary: "Move a V2 visit to another date, moving its sold capacity"
+            description: "Owner or vendor admin. Requires Idempotency-Key. Body date (YYYY-MM-DD) and optional crewId. The date may not be in the past (Asia/Kolkata), may be at most VISIT_RESCHEDULE_MAX_SHIFT_DAYS (default 7) from the current date, and Availability also keeps it inside the paid billing cycle and visit window. Without crewId the allocated crew is kept. An existing crew assignment is kept on the target crew; an unassigned visit stays unassigned unless crewId is sent. Same saga, fencing and outcomes as reassign. Visit-window changes, cancellation and manual scheduling of V2 visits remain unsupported."
             swaggerTags:
-              - Customer Plans
+              - Crew Assignments
             responseData:
               200:
-                description: "Visit is missed"
-              401:
-                description: "Unauthenticated"
-              403:
-                description: "Not active staff, or the visit is not on the caller's crew"
+                description: "Transfer operation"
+              400:
+                description: "Missing Idempotency-Key or date"
               404:
-                description: "Visit not found for this staff member's vendor"
+                description: "Visit or crew not found for this vendor"
               409:
-                description: "Window has not ended, the clock is unknown, or the status cannot move to MISSED"
+                description: "Date not allowed, no capacity on that date, not V2, not scheduled, unpaid, or transfer in progress"
             documentation:
-              summary: Mark an assigned package visit missed
-              description: "SCHEDULED to MISSED using the stored window and the server clock. Does not consume entitlement."
+              summary: Reschedule a visit with an allocation transfer
+              description: "Durable saga with fencing, idempotency and recovery."
               tags:
-                - Customer Plans
+                - Crew Assignments
               pathParams:
+                - name: vendorId
+                  schema:
+                    type: string
                 - name: visitId
-                  description: Package visit id.
+                  schema:
+                    type: string
+              requestHeaders:
+                - name: Idempotency-Key
+                  description: Required.
+                  schema:
+                    type: string
+              requestBody:
+                description: "date and optional crewId"
+              requestModels:
+                application/json: VisitRescheduleRequest
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Transfer operation
+                  responseModels:
+                    application/json: VisitTransferOperation
+                - statusCode: "409"
+                  responseBody:
+                    description: Conflict
+                  responseModels:
+                    application/json: ErrorResponse
+        - http:
+            path: /vendors/{vendorId}/package-visits/{visitId}/transfers/{operationId}
+            method: get
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Get a visit transfer operation"
+            description: "Owner or vendor admin. Returns the operation for this vendor and visit; any other combination returns 404."
+            swaggerTags:
+              - Crew Assignments
+            responseData:
+              200:
+                description: "Transfer operation"
+              404:
+                description: "Transfer not found"
+            documentation:
+              summary: Get a transfer operation
+              description: "Poll until status is completed, failed or reconciliationRequired."
+              tags:
+                - Crew Assignments
+              pathParams:
+                - name: vendorId
+                  schema:
+                    type: string
+                - name: visitId
+                  schema:
+                    type: string
+                - name: operationId
                   schema:
                     type: string
               methodResponses:
                 - statusCode: "200"
                   responseBody:
-                    description: "visitId, status MISSED, missedAt, entitlementConsumed false, and idempotent."
+                    description: Transfer operation
                   responseModels:
-                    application/json: StaffVisitAction
-                - statusCode: "409"
+                    application/json: VisitTransferOperation
+                - statusCode: "404"
                   responseBody:
-                    description: Window or transition conflict
+                    description: Not found
                   responseModels:
                     application/json: ErrorResponse
 
@@ -4717,7 +4750,7 @@
               tags:
                 - Customer Plans
               requestBody:
-                description: "contentType: image/jpeg, image/png, image/webp or application/pdf. angle and phase are optional and default to FRONT and AFTER."
+                description: "contentType: image/jpeg, image/png, image/webp or application/pdf. angle and phase are optional and default to FRONT and AFTER. phase is BEFORE, AFTER or MISSED; MISSED is only accepted while the visit is SCHEDULED and issues keys for the miss route."
                 required: true
               methodResponses:
                 - statusCode: "200"
@@ -4765,6 +4798,7 @@
 
     opslistdispatchpackagevisits:
       handler: src/handlers/ops-dispatch.handleOpsListDispatchVisits
+      timeout: 20
       events:
         - http:
             path: /ops/dispatch/package-visits
@@ -4781,7 +4815,7 @@
                 bodyType: OpsDispatchVisitListResponse
             documentation:
               summary: List the operations dispatch queue
-              description: "Requires date. Optional communityId, vendorId, visitWindowId, status, search, limit, and cursor. Search matches registration, service name, or visit id. Assign crews with PUT /vendors/{vendorId}/package-visits/assignments."
+              description: "Requires date. Optional communityId, vendorId, visitWindowId, status, search, limit, and cursor. Search matches registration, service name, or visit id."
               tags:
                 - Dispatch
               queryParams:
@@ -5266,25 +5300,45 @@
 
   resources:
     Resources:
-      PartnerBffManagerReadInvokePermission:
-        Type: AWS::Lambda::Permission
-        Properties:
-          FunctionName: !GetAtt PartnerManagerReadLambdaFunction.Arn
-          Action: lambda:InvokeFunction
-          Principal: !Sub arn:aws:iam::${AWS::AccountId}:role/partner-bff-${self:provider.stage}-execution
-
       GatewayResponseDefault4XX: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseDefault4XX}
 
       GatewayResponseDefault5XX: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseDefault5XX}
 
-      GatewayResponseUnauthorized: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseUnauthorized}
+      VisitGenerationDlq:
+        Type: AWS::SQS::Queue
+        Properties:
+          QueueName: booking-visit-generation-dlq-${self:provider.stage}
+          MessageRetentionPeriod: 1209600
+          SqsManagedSseEnabled: true
 
-      GatewayResponseAccessDenied: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseAccessDenied}
+      VisitGenerationQueue:
+        Type: AWS::SQS::Queue
+        Properties:
+          QueueName: booking-visit-generation-${self:provider.stage}
+          # A lost or expired message only delays its plan: the plan becomes due again by itself.
+          MessageRetentionPeriod: 86400
+          VisibilityTimeout: 360
+          SqsManagedSseEnabled: true
+          RedrivePolicy:
+            deadLetterTargetArn: !GetAtt VisitGenerationDlq.Arn
+            maxReceiveCount: 3
 
-      GatewayResponseMissingAuthenticationToken: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseMissingAuthenticationToken}
-      GatewayResponseExpiredToken: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseExpiredToken}
-      GatewayResponseIntegrationFailure: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseIntegrationFailure}
-      GatewayResponseIntegrationTimeout: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseIntegrationTimeout}
+      VisitGenerationDlqAlarm:
+        Type: AWS::CloudWatch::Alarm
+        Properties:
+          AlarmName: booking-visit-generation-dlq-depth-${self:provider.stage}
+          AlarmDescription: Visit generation messages could not be processed
+          MetricName: ApproximateNumberOfMessagesVisible
+          Namespace: AWS/SQS
+          Dimensions:
+            - Name: QueueName
+              Value: !GetAtt VisitGenerationDlq.QueueName
+          Statistic: Maximum
+          Period: 300
+          EvaluationPeriods: 1
+          Threshold: 1
+          ComparisonOperator: GreaterThanOrEqualToThreshold
+          TreatMissingData: notBreaching
 
       BookingEvidenceBucket:
         Type: AWS::S3::Bucket

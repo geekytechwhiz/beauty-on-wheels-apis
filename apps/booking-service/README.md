@@ -31,7 +31,7 @@ Create booking accepts a vendor SERVICE offering, vehicle, civil date/time, fulf
 
 The mobile client should use `bookingStatus`, `paymentMethod`, `paymentStatus`, and `slotReserved` independently: show “Booking confirmed — payment pending” when status is `CONFIRMED`, method is `ONLINE`, and payment remains `PENDING`.
 
-Package plans (`POST /customer-plans`) purchase a catalog PACKAGE offering (including one-time / single-day passes). They are community-based at purchase (no `branchId` required). After payment, Booking materializes dated **PackageVisit** rows as **`SCHEDULED` with `serviceDate`** (preferredDays × visit horizon; legacy `UNSCHEDULED` rows still supported for crew-assign) and links a first-job Booking for commerce. Vendors refine slots via `/customer-plans/{planId}/visits/...` (Availability reserve) or bulk crew assign. When slots are confirmed, the linked Booking’s `bookingDate` is set to the earliest confirmed visit civil date; `createdAt` / plan `activatedAt` remain the payment confirmation instant. Entitlement is consumed only on vendor **complete** (idempotent). Multi-visit confirm-schedules is sequential and may return `scheduleState: PARTIAL` when some reservations fail.
+Package plans (`POST /customer-plans`) purchase a catalog PACKAGE offering (including one-time / single-day passes). They are community-based at purchase (no `branchId` required). After payment, Booking materializes dated **PackageVisit** rows as **`SCHEDULED` with `serviceDate`** (preferredDays × visit horizon; legacy `UNSCHEDULED` rows still supported for crew-assign) and links a first-job Booking for commerce. Vendors refine slots via `/customer-plans/{planId}/visits/...` (Availability reserve). When slots are confirmed, the linked Booking’s `bookingDate` is set to the earliest confirmed visit civil date; `createdAt` / plan `activatedAt` remain the payment confirmation instant. Entitlement is consumed only on vendor **complete** (idempotent). Multi-visit confirm-schedules is sequential and may return `scheduleState: PARTIAL` when some reservations fail.
 
 `GET /customer-plans` returns `{ items, hasMore, nextCursor? }`. Filters (`status`, `vendorId`, `offeringId` / `packageId`, `communityId`) apply on the customer partition first; `limit`/`cursor` then paginate the filtered set (default limit 50).
 
@@ -51,10 +51,6 @@ Manager block/unblock (persisted `BLOCKED`, required reason; keeps Availability 
 - `POST /customer-plans/{planId}/visits/{visitId}/block` — body `{ "reason": "..." }`
 - `POST /customer-plans/{planId}/visits/{visitId}/unblock`
 
-Vendor home dashboard (package visits + one-time bookings; package-linked bookings with `planId` excluded):
-
-- `GET /vendors/{vendorId}/home-summary?date=YYYY-MM-DD&upcomingDays=3`
-
 Indexes (do **not** use GSI2 for vendor work — GSI2 is visit lookup `VISIT#{visitId}` / `META`):
 
 | Work | Index | Keys |
@@ -66,7 +62,7 @@ Indexes (do **not** use GSI2 for vendor work — GSI2 is visit lookup `VISIT#{vi
 | Community booking list | **GSI1** | `GSI1PK = COMMUNITY#{communityId}`, `GSI1SK = BOOKING#...` (community-fulfilled only) |
 | Admin global booking list | **GSI1** | `GSI1PK = BOOKING_LIST`, `GSI1SK = BOOKING#...` |
 | Admin global plan list | **GSI2** (sparse) | `GSI2PK = PLAN_LIST`, `GSI2SK = PLAN#{createdAt}#{planId}` |
-| Unscheduled package visits | GSI1 only | `GSI1SK = VISIT#UNSCHEDULED#...` (excluded from home-summary) |
+| Unscheduled package visits | GSI1 only | `GSI1SK = VISIT#UNSCHEDULED#...` |
 | Package-linked first-job Booking | GSI1 | `GSI1SK = BOOKING#UNSCHEDULED#{id}` while unscheduled; `bookingDate` is the earliest confirmed PackageVisit civil service date (unset until a slot exists). Confirmation time stays on `createdAt` / plan `activatedAt`. |
 
 Booking / plan list HTTP access patterns:
@@ -79,7 +75,7 @@ Booking / plan list HTTP access patterns:
 - `GET /admin/customer-plans` — platform admin CustomerPlan purchase list (`PLAN_LIST`)
 - `GET /bookings/{bookingId}` — owning customer, vendor owner, or platform admin
 
-GSI1 is left unchanged for existing consumers (`VISIT#` / `BOOKING#` prefixes). Home-summary does not unify both work types on one BETWEEN query.
+GSI1 is left unchanged for existing consumers (`VISIT#` / `BOOKING#` prefixes).
 
 After deploying GSI3 (must be ACTIVE), run the resumable backfill (dry-run first):
 

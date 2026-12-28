@@ -784,6 +784,20 @@ functions:
           summary: "Current identity provisioning status"
           swaggerTags:
             - Profile
+          documentation:
+            summary: Current identity provisioning status
+            description: Authenticated caller only. Reports whether the caller's identity and profile provisioning has completed. Response shape is not yet pinned by a published model; clients should treat unknown fields as optional.
+            tags:
+              - Profile
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Provisioning status
+              - statusCode: "401"
+                responseBody:
+                  description: Unauthenticated
+                responseModels:
+                  application/json: ErrorResponse
   getsessions:
     handler: src/handlers/sessions.handleGetsessions
     events:

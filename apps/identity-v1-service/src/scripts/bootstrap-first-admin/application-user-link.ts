@@ -185,6 +185,23 @@ export async function ensureUserServiceApplicationUser(
     }),
   );
   if (existing.Item?.userId) {
+    const profile = await db.send(
+      new GetCommand({
+        TableName: input.userTable,
+        Key: { PK: `USER#${input.userId}`, SK: 'PROFILE' },
+        ConsistentRead: true,
+      }),
+    );
+    if (
+      existing.Item.userId !== input.userId ||
+      profile.Item?.userId !== input.userId
+    ) {
+      throw new BootstrapError(
+        'User Service identity lookup conflicts with the target user or its profile is missing',
+        'USER_SERVICE_LINK_CONFLICT',
+        { recoverable: true },
+      );
+    }
     return 'already-exists';
   }
 

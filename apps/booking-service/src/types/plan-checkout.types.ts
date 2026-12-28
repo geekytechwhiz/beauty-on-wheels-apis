@@ -1,4 +1,8 @@
-import type { CustomerPlanActivatedPayload } from '@api-hub/event-platform';
+import type {
+  CustomerPlanActivatedPayload,
+  CustomerPlanCancelledPayload,
+  CustomerPlanScheduleChangedPayload,
+} from '@api-hub/event-platform';
 
 /**
  * V2 checkout attempt lifecycle, persisted on the plan payment record
@@ -142,6 +146,17 @@ export interface VisitMaterializationJobRecord {
   createdAt: string;
   updatedAt: string;
 }
+
+/** Written with the change it announces. PK CUSTOMER_PLAN#{planId}  SK OUTBOX#{name}. */
+export type CustomerPlanChangeOutboxRecord = {
+  entityType: 'CustomerPlanChangeOutbox';
+  eventId: string;
+  idempotencyKey: string;
+  correlationId: string;
+} & (
+  | { change: 'cancelled'; payload: CustomerPlanCancelledPayload }
+  | { change: 'scheduleChanged'; payload: CustomerPlanScheduleChangedPayload }
+);
 
 export interface CustomerPlanActivationOutboxRecord {
   entityType: 'CustomerPlanActivationOutbox';

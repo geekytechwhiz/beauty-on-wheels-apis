@@ -41,6 +41,16 @@ export const CapacityKeys = {
   bucketSk(date: string, crewId: string, blockId: string): string {
     return `DATE#${date}#CREW#${crewId}#BLOCK#${blockId}`;
   },
+  /** Visits sold per date against one commitment's commercial ceiling, next to the date's buckets. */
+  commercialUsageSk(date: string, commitmentId: string): string {
+    return `COMMERCIAL#${date}#${commitmentId}`;
+  },
+  commercialUsageFrom(date: string): string {
+    return `COMMERCIAL#${date}`;
+  },
+  commercialUsageTo(date: string): string {
+    return `COMMERCIAL#${date}~`;
+  },
   bucketDatePrefix(date: string): string {
     return `DATE#${date}#`;
   },
@@ -333,4 +343,14 @@ export function monthOf(date: string): string {
 
 export function blockIdFor(localStartTime: string, localEndTime: string): string {
   return `${localStartTime.replace(':', '')}-${localEndTime.replace(':', '')}`;
+}
+
+/** Block id of one member's block; unique next to the same interval of another member. */
+export function laneBlockId(localStartTime: string, localEndTime: string, laneId: string): string {
+  return `${blockIdFor(localStartTime, localEndTime)}~${laneId}`;
+}
+
+/** The physical resource behind a block: the crew as a unit, or one member of a workforce-based team. */
+export function resourceKey(block: { crewId: string; laneId?: string }): string {
+  return block.laneId ? `${block.crewId}~${block.laneId}` : block.crewId;
 }

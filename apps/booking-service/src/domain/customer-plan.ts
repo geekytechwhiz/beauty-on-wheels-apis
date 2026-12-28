@@ -8,11 +8,15 @@ import {
   CustomerPlanResponse,
   PlanBillingPeriod,
   PlanCadence,
+  PlanCancellation,
   PlanEntitlement,
   PlanIncludedService,
   PlanPricingSnapshot,
   PlanVisitWindow,
+  VisitDay,
 } from '../types/customer-plan.types';
+import { addCalendarDays } from './vendor-package-visits';
+import { coverageOf } from './visit-generation';
 import { moneyToMinor } from './create-booking';
 
 /**
@@ -42,6 +46,8 @@ export function mapIncludedServices(pkg: CatalogPackage): PlanIncludedService[] 
     ...(entry.serviceKey === undefined ? {} : { serviceKey: entry.serviceKey }),
     visitsPerPeriod: entry.visitsPerPeriod,
     durationMinutes: entry.durationMinutes,
+    ...(entry.requiredWorkers === undefined ? {} : { requiredWorkers: entry.requiredWorkers }),
+    ...(entry.recurrence === undefined ? {} : { recurrence: entry.recurrence }),
   }));
 }
 
@@ -202,24 +208,79 @@ export function billingPeriodEndIso(startIso: string, billingPeriod: PlanBilling
       end.setUTCDate(end.getUTCDate() + 7);
       break;
     case 'monthly':
-      end.setUTCMonth(end.getUTCMonth() + 1);
+      addClampedMonths(end, 1);
       break;
     case 'yearly':
-      end.setUTCFullYear(end.getUTCFullYear() + 1);
+      addClampedMonths(end, 12);
       break;
     case 'oneTime':
       break;
     default:
-      end.setUTCMonth(end.getUTCMonth() + 1);
+      addClampedMonths(end, 1);
   }
   return end.toISOString();
+}
+
+/** 31 January plus one month is the last day of February, never early March. */
+function addClampedMonths(date: Date, months: number): void {
+  const day = date.getUTCDate();
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  date.setUTCDate(Math.min(day, new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()));
+}
+
+/** Narrows a window to the days the customer picked. Availability checks that they suit the package's rules. */
+export function selectServiceDays(window: PlanVisitWindow, days: readonly VisitDay[] | undefined): PlanVisitWindow {
+  if (!days?.length) return window;
+  if (days.some((day) => !window.preferredDays?.includes(day))) {
+    throw new BookingError(
+      'SERVICE_DAY_NOT_OFFERED',
+      `Service day must be one of ${(window.preferredDays ?? []).join(', ')}`,
+      409,
+      days.length === 1 ? 'preferredServiceDay' : 'preferredServiceDays',
+      false,
+    );
+  }
+  return { ...window, preferredDays: [...days] };
+}
+
+/** Days the customer asked for, in either request form. Undefined when the choice was left open. */
+export function chosenServiceDays(choice: { preferredServiceDay?: VisitDay; preferredServiceDays?: VisitDay[] }): VisitDay[] | undefined {
+  return choice.preferredServiceDays ?? (choice.preferredServiceDay ? [choice.preferredServiceDay] : undefined);
+}
+
+/** Clients that know only one day keep seeing it. */
+export function serviceDayFields(days: VisitDay[] | undefined): { preferredServiceDay?: VisitDay; preferredServiceDays?: VisitDay[] } {
+  if (!days?.length) return {};
+  return { ...(days.length === 1 ? { preferredServiceDay: days[0] } : {}), preferredServiceDays: days };
+}
+
+export function assertAutoRenewAllowed(pkg: CatalogPackage, autoRenew: boolean): void {
+  if (autoRenew && pkg.autoRenewSupported === false) {
+    throw new BookingError('AUTO_RENEW_NOT_SUPPORTED', 'This package does not support auto-renewal', 409, 'autoRenew', false);
+  }
+}
+
+/** Requested start must be a day from today up to the configured limit, in the plan timezone. */
+export function assertStartDateAllowed(requested: string | undefined, today: string, maxFutureStartDays: number): void {
+  if (!requested) return;
+  const latest = addCalendarDays(today, maxFutureStartDays);
+  if (requested < today || requested > latest) {
+    throw new BookingError(
+      'START_DATE_NOT_PERMITTED',
+      `Start date must be between ${today} and ${latest}`,
+      409,
+      'requestedStartDate',
+      false,
+    );
+  }
 }
 
 export function planRequestFingerprint(command: CreateCustomerPlanCommand): string {
   return createHash('sha256').update(JSON.stringify(command)).digest('hex');
 }
 
-export function toPlanResponse(record: CustomerPlanRecord): CustomerPlanResponse {
+export function toPlanResponse(record: CustomerPlanRecord, now = new Date()): CustomerPlanResponse {
   // Owner identity and the optimistic-lock counter stay server-side.
   const {
     customerId: _customerId,
@@ -227,9 +288,22 @@ export function toPlanResponse(record: CustomerPlanRecord): CustomerPlanResponse
     activeCheckoutAttemptId: _attempt,
     capacityReservationId: _reservation,
     capacityManifestId: _manifest,
+    generationStrategy: _strategy,
+    pendingScheduleChange,
+    cancellation,
     ...response
   } = record;
-  return response;
+  const coverage = coverageOf(record, now);
+  return {
+    ...response,
+    ...(coverage ? { coverage } : {}),
+    ...(pendingScheduleChange ? { scheduleChangePending: true } : {}),
+    ...(cancellation ? { cancellation: withoutActor(cancellation) } : {}),
+  };
+}
+
+function withoutActor({ actorId: _actor, ...cancellation }: PlanCancellation): Omit<PlanCancellation, 'actorId'> {
+  return cancellation;
 }
 
 export function toAdminPlanResponse(

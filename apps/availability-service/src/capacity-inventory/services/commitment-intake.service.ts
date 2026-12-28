@@ -209,6 +209,7 @@ export class CommitmentIntakeService {
     }
 
     const cancelled = isCancelledSupply(supply);
+    const markedPool: CapacityPool = supply.workforce && !pool.workforceBased ? { ...pool, workforceBased: true } : pool;
     const contributor = await this.repository.getContributor(pool.capacityPoolId, supply.commitmentId);
     if (!cancelled && (!contributor || contributor.status !== CONTRIBUTOR_STATUS.ACTIVE)) {
       const active = (await this.repository.listContributors(pool.capacityPoolId)).filter(
@@ -231,7 +232,7 @@ export class CommitmentIntakeService {
 
     const generates = this.config.inventoryMode !== INVENTORY_MODE.LEGACY;
     const request = generates
-      ? this.generation.buildGenerationRequest(pool, {
+      ? this.generation.buildGenerationRequest(markedPool, {
           reason: cancelled ? 'commitmentCancelled' : state ? 'commitmentUpdated' : 'commitmentActivated',
           sourceVersions: { [supply.commitmentId]: supply.commitmentVersion },
           correlationId: input.correlationId,

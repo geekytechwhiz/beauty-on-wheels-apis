@@ -1,4 +1,13 @@
+import {
+  ENTITLEMENT_POLICY,
+  MAX_RECURRENCE_INTERVAL_WEEKS,
+  RECURRENCE_FREQUENCY,
+  SERVICE_WEEKDAYS,
+  type ServiceRecurrence,
+} from '@api-hub/event-platform';
 import { logger } from '@api-hub/observability';
+import { z } from 'zod';
+
 import { env } from '../configs/env.config';
 import {
   CatalogOffering,
@@ -44,6 +53,9 @@ export interface CatalogPackageIncludedService {
   serviceKey?: string;
   visitsPerPeriod: number;
   durationMinutes: number;
+  requiredWorkers?: number;
+  /** Weekday rule set by the admin. Absent: `visitsPerPeriod` visits per billing cycle. */
+  recurrence?: ServiceRecurrence;
 }
 
 export interface CatalogPackageEntitlement {
@@ -85,6 +97,8 @@ export interface CatalogPackage {
   entitlements?: CatalogPackageEntitlement[];
   /** Purchase validity window in days (snapshotted onto the plan). */
   validityDays?: number;
+  /** false: the package refuses auto-renewing plans. Absent means supported. */
+  autoRenewSupported?: boolean;
   items: Array<{ refId: string; itemType: 'SERVICE' | 'ADDON'; quantity?: number }>;
   /** Community eligibility mappings from offering detail. */
   communities?: Array<{ communityId: string; status: string; approvalStatus?: string }>;
@@ -234,6 +248,7 @@ export function parsePlatformPackage(body: unknown, packageId: string): CatalogP
       visitsPerPeriod: Number(item.visitsPerPeriod ?? item.visitsPerCadence),
       durationMinutes: Number(item.durationMinutes),
       ...(typeof item.description === 'string' ? { description: item.description } : {}),
+      ...serviceRule(item),
     };
   }).filter((entry) => entry.serviceKey && entry.categoryId && Number.isInteger(entry.visitsPerPeriod) && entry.visitsPerPeriod > 0 && Number.isInteger(entry.durationMinutes) && entry.durationMinutes > 0) : [];
   const fulfilmentVendorIds = Array.isArray(record.fulfilmentVendorIds)
@@ -277,6 +292,7 @@ export function parsePlatformPackage(body: unknown, packageId: string): CatalogP
       categoryId: entry.categoryId,
     })),
     validityDays: typeof record.validityDays === 'number' ? record.validityDays : undefined,
+    ...(typeof record.autoRenewSupported === 'boolean' ? { autoRenewSupported: record.autoRenewSupported } : {}),
     items: includedServices.map((entry) => ({
       refId: entry.serviceKey!,
       itemType: 'SERVICE' as const,
@@ -409,9 +425,28 @@ function parseIncludedServices(value: unknown): CatalogPackageIncludedService[] 
       ...(serviceKey === undefined ? {} : { serviceKey }),
       visitsPerPeriod,
       durationMinutes,
+      ...serviceRule(item),
     };
   });
 }
+
+/** An unreadable rule fails the purchase: sold as a fixed count, the customer would get different visits than the admin configured. */
+function serviceRule(item: Record<string, unknown>): Pick<CatalogPackageIncludedService, 'requiredWorkers' | 'recurrence'> {
+  const workers = Number(item.requiredWorkers);
+  const requiredWorkers = Number.isInteger(workers) && workers > 1 ? { requiredWorkers: workers } : {};
+  if (item.recurrence === undefined || item.recurrence === null) return requiredWorkers;
+  const parsed = ServiceRecurrenceSchema.safeParse(item.recurrence);
+  if (!parsed.success) throw new BookingError('PACKAGE_CONFIGURATION_INVALID', 'The package has a recurrence rule Booking cannot read', 502, undefined, false);
+  return { ...requiredWorkers, recurrence: parsed.data };
+}
+
+const ServiceRecurrenceSchema = z.object({
+  frequency: z.enum(RECURRENCE_FREQUENCY),
+  interval: z.number().int().min(1).max(MAX_RECURRENCE_INTERVAL_WEEKS),
+  visitsPerWeek: z.number().int().min(1).max(7),
+  daysOfWeek: z.array(z.enum(SERVICE_WEEKDAYS)).min(1).max(7).optional(),
+  entitlementPolicy: z.enum(ENTITLEMENT_POLICY),
+});
 
 function parseEntitlements(value: unknown): CatalogPackageEntitlement[] {
   if (!Array.isArray(value)) return [];

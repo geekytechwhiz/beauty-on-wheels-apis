@@ -21,6 +21,8 @@ export interface CapacityPool {
   crewIds: string[];
   inventoryMode: InventoryMode;
   obligationCoverage: ObligationCoverage;
+  /** Set when at least one commitment supplies individual members instead of a crew unit. */
+  workforceBased?: boolean;
   /** Local HH:mm cut points fixed at pool creation so block ids stay stable. */
   blockBoundaries: string[];
   desiredInventoryRevision: number;
@@ -101,6 +103,8 @@ export interface CapacityGenerationJob {
   leaseExpiresAt?: string;
   nextAttemptAt: string;
   bucketsWritten: number;
+  /** `date#memberId` of declared absences, fixed when the job starts so a resumed job plans the same supply. */
+  unavailableStaff?: string[];
   lastError?: string;
   validationIssues?: string[];
   correlationId?: string;
@@ -117,6 +121,15 @@ export interface CapacityGenerationChunk {
   month: string;
   bucketsWritten: number;
   completedAt: string;
+}
+
+/** Visits sold (held, paid or renewal-reserved) against one commitment on one date. */
+export interface CommercialUsage {
+  capacityPoolId: string;
+  date: string;
+  commitmentId: string;
+  usedVisits: number;
+  updatedAt: string;
 }
 
 export interface CapacityAdjustment {

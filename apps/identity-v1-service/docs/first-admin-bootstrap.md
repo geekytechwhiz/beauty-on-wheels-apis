@@ -71,7 +71,7 @@ After a successful apply, **sign in again** so Cognito Pre Token Generation V2_0
 
 ## What the one command does
 
-1. Preflight: stage, AWS account, region, Identity API base URL, Identity table (`ACTIVE`).
+1. Preflight: stage, AWS account, region, Identity API base URL, Identity table (`ACTIVE`), and User Service table when `--user-table` is supplied.
 2. OTP send/verify against the deployed Identity API; OTP is entered via hidden terminal input. OTP and access/refresh tokens are never logged, printed, or journaled.
 3. Resolves application `userId` from the Identity destination lookup (`EMAIL#` / `PHONE#`), never from Cognito `sub`.
 4. Checks active status and stage verification policy.
@@ -86,7 +86,7 @@ If an earlier bootstrap left ADMIN in place but `userProvisioning` still `PENDIN
 node scripts/bootstrap-first-admin.mjs \
   --stage dev \
   --table identity-table-dev \
-  --user-table aps1dev-user-service-dev-user \
+  --user-table user-dev \
   --api-base-url "https://<identity-api-base>" \
   --destination "+15555550100" \
   --approved-by "alice@example.com" \
@@ -130,7 +130,7 @@ Cognito and DynamoDB are not one transaction. The CLI records ownership flags **
 2. Inspect marker: `PK=SYSTEM#FIRST_ADMIN_BOOTSTRAP`, `SK=META`.
 3. Inspect mapping: `PK=USER#<userId>`, `SK=ROLE#ADMIN`.
 4. If commit never landed: fix the cause and `--resume-run-id`.
-5. If marker/mapping exist but verify failed: do not re-bootstrap; repair in place and have the user sign in again.
+5. If marker/mapping exist but verify failed: do not re-bootstrap. If the same run's journal records `adminMappingWritten`, resume it with `--resume-run-id` and the correct `--user-table` to finish linking, or use `--repair-application-link`. Have the user sign in again afterwards.
 6. If a new Identity was created but ADMIN was not committed, and streams provisioned User Service: coordinate User Service cleanup separately; do not delete Cognito/Identity unless ownership is proven and product owners approve.
 
 ## Tests

@@ -103,5 +103,15 @@ export function supplySemanticIssues(supply: VendorCommitmentSupply): string[] {
   if (!supply.supportedOfferingIds.includes(supply.primaryOfferingId)) {
     issues.push('supportedOfferingIds must include primaryOfferingId');
   }
+  if (supply.workforce) {
+    if (supply.crewIds.length !== 1 || supply.crewIds[0] !== supply.workforce.teamId) {
+      issues.push('workforce supply must name its team as the only crew');
+    }
+    for (const member of supply.workforce.members) {
+      if (member.effectiveTo !== null && member.effectiveTo < member.effectiveFrom) {
+        issues.push(`membership of ${member.memberId} ends before it starts`);
+      }
+    }
+  }
   return issues;
 }

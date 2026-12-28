@@ -37,6 +37,10 @@ provider:
     VENDOR_CAPACITY_SUPPLY_TIMEOUT_MS: "5000"
     VENDOR_CAPACITY_SUPPLY_MAX_ATTEMPTS: "3"
     VENDOR_OPERATIONAL_ACCESS_FUNCTION: ${self:custom.capacityInventory.vendorOperationalAccessFunction}
+    # Phase 8.4 G-02: crew roster for deriving notConfirmed staff availability.
+    VENDOR_SCHEDULING_CREWS_FUNCTION: ${self:custom.capacityInventory.vendorSchedulingCrewsFunction}
+    STAFF_AVAILABILITY_MAX_FUTURE_DAYS: "14"
+    STAFF_AVAILABILITY_MAX_RANGE_DAYS: "31"
     CAPACITY_DEPLOYMENT_STAGE: ${self:provider.stage}
     CAPACITY_RESERVATION_MODE: ${self:custom.capacityInventory.reservationMode}
     CAPACITY_RESERVATION_HOLD_SECONDS: "900"
@@ -109,6 +113,7 @@ provider:
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorSupplyFunction}
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.catalogRequirementsFunction}
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorOperationalAccessFunction}
+            - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.vendorSchedulingCrewsFunction}
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.bookingPaymentDispositionFunction}
             - arn:aws:lambda:${aws:region}:${aws:accountId}:function:${self:custom.capacityInventory.bookingScopeObligationsFunction}
         - Effect: Allow
@@ -130,6 +135,14 @@ custom:
   httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
   corsAllowedOrigins: ${file(../../infra/serverless/config/cors-allowed-origins.yml):value}
   securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
+  # Opt-in via `--param="reservedConcurrencyProfile=standard"`. AWS keeps at least 10
+  # executions unreserved, so accounts with a concurrency limit of 10 cannot reserve any.
+  reservedConcurrency: ${self:custom.reservedConcurrencyProfiles.${param:reservedConcurrencyProfile, 'none'}}
+  reservedConcurrencyProfiles:
+    none: {}
+    standard:
+      worker: 2
+      singleton: 1
   # Phase 2 runs commitment-driven inventory in shadow mode only. `authoritative`
   # is rejected at runtime until the Phase 3 activation gates pass.
   capacityInventory:
@@ -137,6 +150,7 @@ custom:
     vendorSupplyFunction: aps1dev-carish-vendor-${self:provider.stage}-getCapacityCommitmentSupply
     # Verifies vendor ownership before a first schedule or vendor-wide holiday exists.
     vendorOperationalAccessFunction: aps1dev-carish-vendor-${self:provider.stage}-getOperationalAccess
+    vendorSchedulingCrewsFunction: aps1dev-carish-vendor-${self:provider.stage}-listSchedulingCrews
     # Reservation engine: `disabled` by default. `nonProduction` is refused on production
     # stages; `scoped` (Phase 6) sells only on pools whose activation scope passed every gate.
     reservationMode: ${param:capacityReservationMode, 'disabled'}
@@ -198,6 +212,138 @@ custom:
       - name: Availability
         description: Weekly working hours
     models:
+      - name: StaffAvailabilityDay
+        description: One staff member's availability for one day. notConfirmed means nothing was declared; it is derived, never stored.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, staffId, status, editable]
+              properties:
+                date:
+                  type: string
+                  format: date
+                staffId:
+                  type: string
+                status:
+                  type: string
+                  enum: [available, unavailable, notConfirmed]
+                reason:
+                  type: string
+                  enum: [leave, sick, personal, other]
+                note:
+                  type: string
+                  maxLength: 200
+                revision:
+                  type: integer
+                  description: Send as expectedRevision on the next PUT. Absent when the day was never declared.
+                updatedAt:
+                  type: string
+                  format: date-time
+                editable:
+                  type: boolean
+                  description: False for past days and days beyond the declaration horizon (default 14 days).
+      - name: StaffAvailabilityDeclaration
+        description: Declare a day. Omit expectedRevision only for a day never declared before.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [available, unavailable]
+                reason:
+                  type: string
+                  enum: [leave, sick, personal, other]
+                  description: Only with status unavailable.
+                note:
+                  type: string
+                  maxLength: 200
+                  description: Only with status unavailable.
+                expectedRevision:
+                  type: integer
+                  minimum: 1
+      - name: StaffAvailabilityRange
+        description: The caller's own availability over a date range; undeclared days are notConfirmed.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                staffId:
+                  type: string
+                fromDate:
+                  type: string
+                  format: date
+                toDate:
+                  type: string
+                  format: date
+                days:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/StaffAvailabilityDay"
+      - name: VendorStaffAvailability
+        description: Vendor manager view. When rosterAvailable is false, notConfirmed is null (unknown), not zero.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                vendorId:
+                  type: string
+                fromDate:
+                  type: string
+                  format: date
+                toDate:
+                  type: string
+                  format: date
+                rosterAvailable:
+                  type: boolean
+                days:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      date:
+                        type: string
+                        format: date
+                      summary:
+                        type: object
+                        properties:
+                          available:
+                            type: integer
+                          unavailable:
+                            type: integer
+                          notConfirmed:
+                            type: integer
+                            nullable: true
+                      staff:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            staffId:
+                              type: string
+                            name:
+                              type: string
+                            status:
+                              type: string
+                              enum: [available, unavailable, notConfirmed]
+                            reason:
+                              type: string
+                            revision:
+                              type: integer
+                            crewIds:
+                              type: array
+                              items:
+                                type: string
+                            onActiveCrew:
+                              type: boolean
+                            editable:
+                              type: boolean
       - name: Slot
         description: Bookable slot
         content:
@@ -305,6 +451,382 @@ custom:
                       date:
                         type: string
                         format: date
+      - name: CapacityOverviewResponse
+        description: Capacity of a vendor or community in working minutes. Shared minutes are counted once.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [fromDate, toDate, totals, dates, pools, truncated]
+                  properties:
+                    vendorId:
+                      type: string
+                    communityId:
+                      type: string
+                    fromDate:
+                      type: string
+                    toDate:
+                      type: string
+                    totals:
+                      type: object
+                      required: [productiveMinutes, bufferMinutes, sellableMinutes, heldMinutes, soldMinutes, renewalReservedMinutes, availableMinutes, blockedMinutes, deficitMinutes, utilizationPercent]
+                      properties:
+                        productiveMinutes:
+                          type: integer
+                        bufferMinutes:
+                          type: integer
+                        sellableMinutes:
+                          type: integer
+                        heldMinutes:
+                          type: integer
+                        soldMinutes:
+                          type: integer
+                          description: Paid visits plus renewalReservedMinutes
+                        renewalReservedMinutes:
+                          type: integer
+                        availableMinutes:
+                          type: integer
+                        blockedMinutes:
+                          type: integer
+                          description: Planned but not sellable now
+                        deficitMinutes:
+                          type: integer
+                        utilizationPercent:
+                          type: number
+                          nullable: true
+                          description: Held and sold share of sellable minutes. null without supply
+                    dates:
+                      type: array
+                      items:
+                        type: object
+                        required: [date, state, workers, productiveMinutes, bufferMinutes, sellableMinutes, heldMinutes, soldMinutes, renewalReservedMinutes, availableMinutes, blockedMinutes, deficitMinutes, utilizationPercent]
+                        properties:
+                          date:
+                            type: string
+                            description: YYYY-MM-DD
+                          state:
+                            type: string
+                            enum: [notGenerated, supplied, zeroSupply]
+                          workers:
+                            type: integer
+                            description: Team members with planned time
+                          productiveMinutes:
+                            type: integer
+                          bufferMinutes:
+                            type: integer
+                          sellableMinutes:
+                            type: integer
+                          heldMinutes:
+                            type: integer
+                          soldMinutes:
+                            type: integer
+                            description: Paid visits plus renewalReservedMinutes
+                          renewalReservedMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                          blockedMinutes:
+                            type: integer
+                            description: Planned but not sellable now
+                          deficitMinutes:
+                            type: integer
+                          utilizationPercent:
+                            type: number
+                            nullable: true
+                            description: Held and sold share of sellable minutes. null without supply
+                    pools:
+                      type: array
+                      items:
+                        type: object
+                        required: [capacityPoolId, vendorId, communityId, timezone, crewIds, inventoryMode, generationStatus, consistent, workforceBased, teamIds, totals, openShortages, openConflicts, commitments]
+                        properties:
+                          capacityPoolId:
+                            type: string
+                          vendorId:
+                            type: string
+                          communityId:
+                            type: string
+                          timezone:
+                            type: string
+                          crewIds:
+                            type: array
+                            items:
+                              type: string
+                          inventoryMode:
+                            type: string
+                          sellable:
+                            type: boolean
+                          generationStatus:
+                            type: string
+                            enum: [notGenerated, generating, ready, failed]
+                          consistent:
+                            type: boolean
+                          activeInventoryRevision:
+                            type: integer
+                          desiredInventoryRevision:
+                            type: integer
+                          coverageFrom:
+                            type: string
+                          coverageThrough:
+                            type: string
+                            description: Last generated day of the rolling horizon
+                          obligationCoverage:
+                            type: string
+                          lastPublishedAt:
+                            type: string
+                          workforceBased:
+                            type: boolean
+                          teamIds:
+                            type: array
+                            items:
+                              type: string
+                          totals:
+                            type: object
+                            required: [productiveMinutes, bufferMinutes, sellableMinutes, heldMinutes, soldMinutes, renewalReservedMinutes, availableMinutes, blockedMinutes, deficitMinutes, utilizationPercent]
+                            properties:
+                              productiveMinutes:
+                                type: integer
+                              bufferMinutes:
+                                type: integer
+                              sellableMinutes:
+                                type: integer
+                              heldMinutes:
+                                type: integer
+                              soldMinutes:
+                                type: integer
+                                description: Paid visits plus renewalReservedMinutes
+                              renewalReservedMinutes:
+                                type: integer
+                              availableMinutes:
+                                type: integer
+                              blockedMinutes:
+                                type: integer
+                                description: Planned but not sellable now
+                              deficitMinutes:
+                                type: integer
+                              utilizationPercent:
+                                type: number
+                                nullable: true
+                                description: Held and sold share of sellable minutes. null without supply
+                          openShortages:
+                            type: integer
+                          openConflicts:
+                            type: integer
+                          commitments:
+                            type: array
+                            items:
+                              type: object
+                              required: [commitmentId, status, salesBlocked, offeringIds, effectiveFrom, effectiveTo, maxVisitsPerDay, usedVisits]
+                              properties:
+                                commitmentId:
+                                  type: string
+                                status:
+                                  type: string
+                                salesBlocked:
+                                  type: boolean
+                                offeringIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                effectiveFrom:
+                                  type: string
+                                effectiveTo:
+                                  type: string
+                                  nullable: true
+                                  description: null = until discontinued
+                                maxVisitsPerDay:
+                                  type: integer
+                                  nullable: true
+                                  description: Commercial ceiling per day. null = limited by the workforce only
+                                usedVisits:
+                                  type: integer
+                                  description: Visits counted against the ceiling in the range
+                    truncated:
+                      type: boolean
+                      description: More than 50 pools exist
+      - name: CapacityCalendarResponse
+        description: Working time and load of every team member per day
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [pool, dates]
+                  properties:
+                    pool:
+                      type: object
+                      required: [capacityPoolId, vendorId, communityId, timezone, crewIds, inventoryMode, generationStatus, consistent]
+                      properties:
+                        capacityPoolId:
+                          type: string
+                        vendorId:
+                          type: string
+                        communityId:
+                          type: string
+                        timezone:
+                          type: string
+                        crewIds:
+                          type: array
+                          items:
+                            type: string
+                        inventoryMode:
+                          type: string
+                        sellable:
+                          type: boolean
+                        generationStatus:
+                          type: string
+                          enum: [notGenerated, generating, ready, failed]
+                        consistent:
+                          type: boolean
+                        activeInventoryRevision:
+                          type: integer
+                        desiredInventoryRevision:
+                          type: integer
+                        coverageFrom:
+                          type: string
+                        coverageThrough:
+                          type: string
+                          description: Last generated day of the rolling horizon
+                        obligationCoverage:
+                          type: string
+                        lastPublishedAt:
+                          type: string
+                    dates:
+                      type: array
+                      items:
+                        type: object
+                        required: [date, state, workers, productiveMinutes, bufferMinutes, sellableMinutes, heldMinutes, soldMinutes, renewalReservedMinutes, availableMinutes, blockedMinutes, deficitMinutes, utilizationPercent, slots]
+                        properties:
+                          date:
+                            type: string
+                            description: YYYY-MM-DD
+                          state:
+                            type: string
+                            enum: [notGenerated, supplied, zeroSupply]
+                          workers:
+                            type: integer
+                            description: Team members with planned time
+                          productiveMinutes:
+                            type: integer
+                          bufferMinutes:
+                            type: integer
+                          sellableMinutes:
+                            type: integer
+                          heldMinutes:
+                            type: integer
+                          soldMinutes:
+                            type: integer
+                            description: Paid visits plus renewalReservedMinutes
+                          renewalReservedMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                          blockedMinutes:
+                            type: integer
+                            description: Planned but not sellable now
+                          deficitMinutes:
+                            type: integer
+                          utilizationPercent:
+                            type: number
+                            nullable: true
+                            description: Held and sold share of sellable minutes. null without supply
+                          slots:
+                            type: array
+                            items:
+                              type: object
+                              required: [teamId, startTime, endTime, sellableMinutes, heldMinutes, soldMinutes, availableMinutes, deficitMinutes, status, blockReasons, commitmentIds]
+                              properties:
+                                teamId:
+                                  type: string
+                                workerId:
+                                  type: string
+                                  description: Staff id. Absent for a crew that works as one unit
+                                startTime:
+                                  type: string
+                                  description: HH:mm
+                                endTime:
+                                  type: string
+                                  description: HH:mm
+                                sellableMinutes:
+                                  type: integer
+                                heldMinutes:
+                                  type: integer
+                                soldMinutes:
+                                  type: integer
+                                availableMinutes:
+                                  type: integer
+                                deficitMinutes:
+                                  type: integer
+                                status:
+                                  type: string
+                                blockReasons:
+                                  type: array
+                                  items:
+                                    type: string
+                                commitmentIds:
+                                  type: array
+                                  items:
+                                    type: string
+      - name: CapacityIssueListResponse
+        description: Unresolved capacity problems
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [items, truncated]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        required: [conflictId, capacityPoolId, vendorId, communityId, kind, status, details, occurrences, detectedAt, lastSeenAt]
+                        properties:
+                          conflictId:
+                            type: string
+                          capacityPoolId:
+                            type: string
+                          vendorId:
+                            type: string
+                          communityId:
+                            type: string
+                          kind:
+                            type: string
+                            enum: [overcommitted, supplyIntegrity, duplicateCrewContribution, blockLayoutChanged, poolMismatch, generationFailed, contributorLimit, insufficientReplacementCapacity, missingAllocationOwnership, reservationBalanceDrift, pendingAllocationMigration, unresolvedLegacyObligations, stuckSupplyFence, reservationWorkflow, capacityShortfall]
+                          status:
+                            type: string
+                          date:
+                            type: string
+                          crewId:
+                            type: string
+                          blockId:
+                            type: string
+                          commitmentId:
+                            type: string
+                          commitmentVersion:
+                            type: integer
+                          details:
+                            type: object
+                          occurrences:
+                            type: integer
+                          detectedAt:
+                            type: string
+                          lastSeenAt:
+                            type: string
+                    nextCursor:
+                      type: string
+                    truncated:
+                      type: boolean
       - name: ErrorResponse
         description: Platform error envelope
         content:
@@ -371,6 +893,158 @@ custom:
                   type: string
 
 functions:
+  staffAvailability:
+    handler: src/handlers/staff-availability.handleStaffAvailability
+    description: Staff self-declared day availability and the vendor manager view. Identity comes from Vendor membership; no path or body staff id is trusted. Declarations never cancel or move visits.
+    timeout: 15
+    events:
+      - http:
+          path: /staff/me/availability
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: "List my availability for a date range"
+            tags:
+              - Availability
+            queryParams:
+              - name: fromDate
+                description: "Inclusive start (YYYY-MM-DD). Defaults to today (Asia/Kolkata)."
+                schema:
+                  type: string
+              - name: toDate
+                description: "Inclusive end (YYYY-MM-DD). Range at most 31 days."
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Days in range; undeclared days are notConfirmed"
+                responseModels:
+                  application/json: StaffAvailabilityRange
+              - statusCode: "403"
+                responseBody:
+                  description: "STAFF_ACCESS_REQUIRED or STAFF_INACTIVE"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "503"
+                responseBody:
+                  description: "VENDOR_MEMBERSHIP_UNAVAILABLE; fails closed"
+                responseModels:
+                  application/json: ErrorResponse
+      - http:
+          path: /staff/me/availability/{date}
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: "Get my availability for one day"
+            tags:
+              - Availability
+            pathParams:
+              - name: date
+                description: "YYYY-MM-DD"
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Day availability"
+                responseModels:
+                  application/json: StaffAvailabilityDay
+              - statusCode: "403"
+                responseBody:
+                  description: "Not active staff"
+                responseModels:
+                  application/json: ErrorResponse
+      - http:
+          path: /staff/me/availability/{date}
+          method: put
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: "Declare my availability for one day"
+            description: "Revision-fenced. Resending the current declaration is a no-op that returns the stored day. Declaring unavailable does not cancel or reassign visits; managers act on it."
+            tags:
+              - Availability
+            pathParams:
+              - name: date
+                description: "YYYY-MM-DD; today up to 14 days ahead"
+                schema:
+                  type: string
+            requestModels:
+              application/json: StaffAvailabilityDeclaration
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Stored day"
+                responseModels:
+                  application/json: StaffAvailabilityDay
+              - statusCode: "400"
+                responseBody:
+                  description: "Request validation failed"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: "Not active staff"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: "AVAILABILITY_REVISION_CONFLICT (details.currentRevision)"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "422"
+                responseBody:
+                  description: "AVAILABILITY_DATE_NOT_EDITABLE"
+                responseModels:
+                  application/json: ErrorResponse
+      - http:
+          path: /vendors/{vendorId}/staff-availability
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: "Vendor staff availability (manager)"
+            description: "Active vendor owner of vendorId or platform admin. Staff on active crews with no declaration are notConfirmed; if the roster cannot be read, rosterAvailable is false and notConfirmed is null."
+            tags:
+              - Availability
+            pathParams:
+              - name: vendorId
+                description: "Vendor id"
+                schema:
+                  type: string
+            queryParams:
+              - name: date
+                description: "Single day (YYYY-MM-DD); alternative to fromDate/toDate"
+                schema:
+                  type: string
+              - name: fromDate
+                description: "Inclusive start"
+                schema:
+                  type: string
+              - name: toDate
+                description: "Inclusive end; range at most 31 days"
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Per-day staff availability"
+                responseModels:
+                  application/json: VendorStaffAvailability
+              - statusCode: "403"
+                responseBody:
+                  description: "Not the vendor owner"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "503"
+                responseBody:
+                  description: "Vendor membership unavailable; fails closed"
+                responseModels:
+                  application/json: ErrorResponse
+
   postslotholds:
     handler: src/handlers/holidays.handlePostslotholds
     events:
@@ -1054,7 +1728,7 @@ functions:
     description: "Resumes due capacity generation jobs (pending, yielded, retryable, expired lease)."
     timeout: 300
     memorySize: 1024
-    reservedConcurrency: 2
+    reservedConcurrency: ${self:custom.reservedConcurrency.worker, null}
     environment:
       CAPACITY_GENERATION_TIME_BUDGET_MS: "240000"
       CAPACITY_WORKER_BATCH_SIZE: "10"
@@ -1067,7 +1741,7 @@ functions:
     handler: src/capacity-inventory/handlers/capacity-workers.extendCapacityHorizon
     description: "Requests horizon extension for ready pools whose local day rolled over."
     timeout: 120
-    reservedConcurrency: 1
+    reservedConcurrency: ${self:custom.reservedConcurrency.singleton, null}
     events:
       - schedule:
           rate: rate(1 hour)
@@ -1077,7 +1751,7 @@ functions:
     handler: src/capacity-inventory/handlers/capacity-workers.reconcileCapacityInventorySweep
     description: "Reconciles pending commitment states and stuck jobs against Vendor Service supply."
     timeout: 300
-    reservedConcurrency: 1
+    reservedConcurrency: ${self:custom.reservedConcurrency.singleton, null}
     events:
       - schedule:
           rate: rate(30 minutes)
@@ -1109,6 +1783,177 @@ functions:
     handler: src/capacity-inventory/handlers/capacity-internal.getCapacityGenerationStatus
     description: "Internal IAM invoke. Generation revision, job and coverage status for a pool. No HTTP route."
 
+  capacityAdmin:
+    handler: src/handlers/capacity-admin.handleCapacityAdmin
+    timeout: 25
+    memorySize: 1024
+    events:
+      - http:
+          path: /capacity/overview
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: getCapacityOverview
+            summary: "Get capacity overview"
+            description: "Administrators only. Minutes per day and team for one vendor (up to 93 days) or one community (up to 31 days). At least one of vendorId and communityId is required."
+            tags:
+              - Capacity
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Get capacity overview"
+                responseModels:
+                  application/json: CapacityOverviewResponse
+              - statusCode: "400"
+                responseBody:
+                  description: "Invalid request"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: "Authentication is required"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: "Caller is not allowed"
+                responseModels:
+                  application/json: ErrorResponse
+            queryParams:
+              - name: vendorId
+                description: "Vendor"
+                schema:
+                  type: string
+              - name: communityId
+                description: "Community"
+                schema:
+                  type: string
+              - name: fromDate
+                description: "YYYY-MM-DD. Default today"
+                schema:
+                  type: string
+              - name: toDate
+                description: "YYYY-MM-DD. Default 14 days"
+                schema:
+                  type: string
+      - http:
+          path: /capacity/pools/{capacityPoolId}/calendar
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: getCapacityCalendar
+            summary: "Get team calendar"
+            description: "Administrators only. Working time and load of every member per day, up to 31 days."
+            tags:
+              - Capacity
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Get team calendar"
+                responseModels:
+                  application/json: CapacityCalendarResponse
+              - statusCode: "400"
+                responseBody:
+                  description: "Invalid request"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: "Authentication is required"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: "Caller is not allowed"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: "Pool not found"
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: capacityPoolId
+                description: capacityPoolId
+                schema:
+                  type: string
+            queryParams:
+              - name: fromDate
+                description: "YYYY-MM-DD. Default today"
+                schema:
+                  type: string
+              - name: toDate
+                description: "YYYY-MM-DD. Default 14 days"
+                schema:
+                  type: string
+      - http:
+          path: /capacity/issues
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: listCapacityIssues
+            summary: "List capacity issues"
+            description: "Administrators only. Unresolved shortages and conflicts of a vendor or community, or of the whole platform with paging."
+            tags:
+              - Capacity
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "List capacity issues"
+                responseModels:
+                  application/json: CapacityIssueListResponse
+              - statusCode: "400"
+                responseBody:
+                  description: "Invalid request"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: "Authentication is required"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: "Caller is not allowed"
+                responseModels:
+                  application/json: ErrorResponse
+            queryParams:
+              - name: vendorId
+                description: "Vendor"
+                schema:
+                  type: string
+              - name: communityId
+                description: "Community"
+                schema:
+                  type: string
+              - name: kind
+                description: "Only this kind"
+                schema:
+                  type: string
+                  enum: [overcommitted, supplyIntegrity, duplicateCrewContribution, blockLayoutChanged, poolMismatch, generationFailed, contributorLimit, insufficientReplacementCapacity, missingAllocationOwnership, reservationBalanceDrift, pendingAllocationMigration, unresolvedLegacyObligations, stuckSupplyFence, reservationWorkflow, capacityShortfall]
+              - name: limit
+                description: "1 to 200. Platform-wide list only"
+                schema:
+                  type: string
+              - name: cursor
+                description: "Next page. Platform-wide list only"
+                schema:
+                  type: string
+
+  getVendorCapacityOverview:
+    handler: src/capacity-inventory/handlers/capacity-internal.getVendorCapacityOverview
+    description: "Internal IAM invoke (Partner BFF). Capacity, commitments and open issues of one vendor. Read-only. No HTTP route."
+    timeout: 15
+    memorySize: 1024
+
+  getVendorCapacityReadiness:
+    handler: src/capacity-inventory/handlers/capacity-internal.getVendorCapacityReadiness
+    description: "Internal IAM invoke (Partner BFF). Per-pool commitment inventory readiness and crew-minute totals for a vendor and date range, with reason codes. Read-only. No HTTP route."
+    timeout: 15
+
   assessCapacitySupplyChange:
     handler: src/capacity-inventory/handlers/capacity-internal.assessCapacitySupplyChange
     description: "Internal IAM invoke. Advisory impact of a proposed supply change. Does not replace legacyObligationValidator."
@@ -1129,6 +1974,12 @@ functions:
   prepareCapacityAllocation:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.prepareCapacityAllocation
     description: "Internal IAM invoke. Plans a recurring allocation manifest from Catalog durations. Reserves nothing."
+    timeout: 30
+    memorySize: 1024
+
+  quoteCapacityAllocation:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.quoteCapacityAllocation
+    description: "Internal IAM invoke (Booking). Read-only recurring schedule feasibility. Stores and reserves nothing."
     timeout: 30
     memorySize: 1024
 
@@ -1167,6 +2018,12 @@ functions:
     timeout: 60
     memorySize: 1024
 
+  extendRenewalCycles:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.extendRenewalCycles
+    description: "Internal IAM invoke (Booking). Reserves further billing cycles of an auto-renewing plan inside the rolling horizon."
+    timeout: 60
+    memorySize: 1024
+
   getPlanCapacityReservation:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.getPlanCapacityReservation
     description: "Internal IAM invoke. Reads a reservation by id or payment attempt."
@@ -1194,6 +2051,21 @@ functions:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.migrateReservationAllocation
     description: "Internal IAM invoke. Moves one allocation off withdrawn supply onto replacement supply."
     timeout: 30
+
+  transferReservationAllocation:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.transferReservationAllocation
+    description: "Internal IAM invoke (Booking). Atomically moves one confirmed allocation to another crew or date in the same pool. Idempotent per transferId."
+    timeout: 30
+
+  listAllocationTransferTargets:
+    handler: src/capacity-inventory/handlers/capacity-reservation-internal.listAllocationTransferTargets
+    description: "Internal IAM invoke (Booking). Read-only: crews in the allocation's pool with free minutes for a move."
+    timeout: 15
+
+  getVendorStaffAvailability:
+    handler: src/handlers/staff-availability.getVendorStaffAvailability
+    description: "Internal IAM invoke (Partner BFF). Staff day availability for one vendor and date range; notConfirmed derived from the crew roster."
+    timeout: 15
 
   auditCapacityReservations:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.auditCapacityReservations
@@ -1257,7 +2129,7 @@ functions:
     description: "Internal IAM invoke. Leased, fenced, checkpointed apply and reconciliation of a migration run."
     timeout: 300
     memorySize: 1024
-    reservedConcurrency: 2
+    reservedConcurrency: ${self:custom.reservedConcurrency.worker, null}
 
   getLegacyCapacityMigration:
     handler: src/capacity-inventory/handlers/capacity-activation-internal.getLegacyCapacityMigration
@@ -1272,7 +2144,7 @@ functions:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.expireCapacityHolds
     description: "Releases expired holds. Checkout holds are released only with a verified payment disposition. No TTL."
     timeout: 120
-    reservedConcurrency: 1
+    reservedConcurrency: ${self:custom.reservedConcurrency.singleton, null}
     environment:
       CAPACITY_WORKER_BATCH_SIZE: "25"
     events:
@@ -1284,7 +2156,7 @@ functions:
     handler: src/capacity-inventory/handlers/capacity-reservation-internal.recoverCapacityReservations
     description: "Resumes or compensates reservation workflows with expired leases and closes stale supply fences."
     timeout: 120
-    reservedConcurrency: 1
+    reservedConcurrency: ${self:custom.reservedConcurrency.singleton, null}
     environment:
       CAPACITY_WORKER_BATCH_SIZE: "25"
     events:
@@ -1316,7 +2188,7 @@ functions:
     description: "Recomputes dirty package availability projections under leases (coalesced, fenced, no TTL reliance)."
     timeout: 60
     memorySize: 1024
-    reservedConcurrency: 2
+    reservedConcurrency: ${self:custom.reservedConcurrency.worker, null}
     environment:
       AVAILABILITY_WORKER_BATCH_SIZE: "25"
     events:
@@ -1329,7 +2201,7 @@ functions:
     description: "Scheduled bounded drift sweep across registered communities; recovers missed stream invalidations."
     timeout: 300
     memorySize: 1024
-    reservedConcurrency: 1
+    reservedConcurrency: ${self:custom.reservedConcurrency.singleton, null}
     events:
       - schedule:
           rate: rate(15 minutes)

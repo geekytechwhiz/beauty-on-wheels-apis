@@ -1,7 +1,8 @@
 import { clockMinutes } from '@api-hub/event-platform';
 
-import { bucketKey, type CapacityBucket } from './capacity-bucket';
+import { bucketCommitmentIds, bucketKey, type CapacityBucket } from './capacity-bucket';
 import { sellableCrewMinutes, type PlannedBlock } from './capacity-plan';
+import { resourceKey } from './keys';
 
 export interface GenerationValidationIssue {
   date: string;
@@ -12,8 +13,8 @@ export interface GenerationValidationIssue {
 
 /**
  * Independent read-back check run before an inventory revision is published:
- * the stored buckets for a date must equal the plan, live blocks of one crew
- * must not overlap, and each crew-day's sellable minutes must equal the
+ * the stored buckets for a date must equal the plan, live blocks of one resource
+ * (a crew, or one member of a workforce-based team) must not overlap, and each crew-day's sellable minutes must equal the
  * conservative buffer rule.
  */
 export function validateStoredDate(
@@ -50,13 +51,23 @@ export function validateStoredDate(
   }
 
   const byCrew = new Map<string, CapacityBucket[]>();
-  for (const bucket of live) byCrew.set(bucket.crewId, [...(byCrew.get(bucket.crewId) ?? []), bucket]);
-  for (const [crewId, buckets] of byCrew) {
+  for (const bucket of live) byCrew.set(resourceKey(bucket), [...(byCrew.get(resourceKey(bucket)) ?? []), bucket]);
+  for (const buckets of byCrew.values()) {
+    const { crewId } = buckets[0];
     const sorted = [...buckets].sort((left, right) => clockMinutes(left.localStartTime) - clockMinutes(right.localStartTime));
     for (let index = 1; index < sorted.length; index += 1) {
       if (clockMinutes(sorted[index].localStartTime) < clockMinutes(sorted[index - 1].localEndTime)) {
         issues.push({ date, crewId, blockId: sorted[index].blockId, issue: 'overlappingLiveBuckets' });
       }
+    }
+    if (buckets[0].laneId !== undefined) {
+      const productive = buckets.reduce((sum, bucket) => sum + bucket.productiveMinutes, 0);
+      const sellable = buckets.reduce((sum, bucket) => sum + bucket.sellableMinutes, 0);
+      const percents = buckets.flatMap((bucket) => bucketCommitmentIds(bucket).map((id) => bufferPercentByCommitment.get(id) ?? 0));
+      if (sellable !== sellableCrewMinutes(productive, Math.max(...percents))) {
+        issues.push({ date, crewId, issue: 'bufferRuleViolated' });
+      }
+      continue;
     }
     const byCommitment = new Map<string, { productive: number; sellable: number }>();
     for (const bucket of buckets) {

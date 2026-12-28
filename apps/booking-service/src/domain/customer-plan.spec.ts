@@ -111,3 +111,11 @@ describe('customer plan domain', () => {
     )).toThrow('no service entitlements');
   });
 });
+
+describe('billing period month ends', () => {
+  it('ends on the last day of a shorter month', () => {
+    expect(billingPeriodEndIso('2027-01-31T04:00:00.000Z', 'monthly')).toBe('2027-02-28T04:00:00.000Z');
+    expect(billingPeriodEndIso('2028-02-29T04:00:00.000Z', 'yearly')).toBe('2029-02-28T04:00:00.000Z');
+    expect(billingPeriodEndIso('2027-03-15T04:00:00.000Z', 'monthly')).toBe('2027-04-15T04:00:00.000Z');
+  });
+});

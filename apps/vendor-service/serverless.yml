@@ -64,9 +64,16 @@ provider:
           - Fn::ImportValue: ${self:custom.resourcePrefix}-identity-cognito-user-pool-id
           - /.well-known/jwks.json
     CATALOG_BASE_URL: ${env:CATALOG_BASE_URL, ''}
+    # Versioned platform terms are published by the legal owner. Empty means notConfigured.
+    PLATFORM_TERMS_CURRENT_VERSION: ${env:PLATFORM_TERMS_CURRENT_VERSION, ''}
+    PLATFORM_TERMS_DOCUMENT_URL: ${env:PLATFORM_TERMS_DOCUMENT_URL, ''}
+    PLATFORM_TERMS_DOCUMENT_SHA256: ${env:PLATFORM_TERMS_DOCUMENT_SHA256, ''}
+    PLATFORM_TERMS_EFFECTIVE_FROM: ${env:PLATFORM_TERMS_EFFECTIVE_FROM, ''}
+    PLATFORM_TERMS_ENFORCEMENT: ${env:PLATFORM_TERMS_ENFORCEMENT, 'advisory'}
     CATALOG_BOOKING_READINESS_FUNCTION: ${self:custom.services.catalog}-${self:provider.stage}-getBookingReadinessFacts
     CATALOG_PACKAGE_STATUS_FUNCTION: ${self:custom.services.catalog}-${self:provider.stage}-getCatalogPackageStatus
     AVAILABILITY_BOOKING_READINESS_FUNCTION: ${self:custom.services.availability}-${self:provider.stage}-getBookingReadinessFacts
+    AVAILABILITY_SUPPLY_IMPACT_FUNCTION: ${self:custom.services.availability}-${self:provider.stage}-assessCapacitySupplyChange
 
   iam:
     role:
@@ -78,6 +85,7 @@ provider:
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.CATALOG_BOOKING_READINESS_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.CATALOG_PACKAGE_STATUS_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_BOOKING_READINESS_FUNCTION}
+            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_SUPPLY_IMPACT_FUNCTION}
         - Effect: Allow
           Action:
             - dynamodb:GetItem
@@ -471,6 +479,64 @@ custom:
                   description: Revision returned by GET /vendors/{vendorId}.
               required:
                 - revision
+      - name: AcceptPlatformTermsRequest
+        description: Owner acceptance of the currently published platform terms version.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                version:
+                  type: string
+                  maxLength: 64
+                  description: current.version from GET /vendors/{vendorId}/platform-terms.
+                documentSha256:
+                  type: string
+                  pattern: "^[a-f0-9]{64}$"
+                  description: Required when the published version carries documentSha256.
+              required:
+                - version
+      - name: PlatformTermsResponse
+        description: Versioned platform terms status. Legal content is hosted at documentUrl and never returned inline.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    status:
+                      type: string
+                      enum: [notConfigured, acceptanceRequired, accepted]
+                    enforcement:
+                      type: string
+                      enum: [advisory, required]
+                      description: required means ACTIVE vendors get nextAction ACCEPT_PLATFORM_TERMS until they accept.
+                    current:
+                      type: object
+                      nullable: true
+                      properties:
+                        version:
+                          type: string
+                        documentUrl:
+                          type: string
+                        documentSha256:
+                          type: string
+                        effectiveFrom:
+                          type: string
+                          format: date
+                    accepted:
+                      type: object
+                      nullable: true
+                      properties:
+                        version:
+                          type: string
+                        acceptedAt:
+                          type: string
+                          format: date-time
+                  required: [status, enforcement, current, accepted]
       - name: UpdateVendorStatusRequest
         description: Admin vendor status change
         content:
@@ -526,6 +592,102 @@ custom:
                     - TEMPORARILY_UNAVAILABLE
               required:
                 - operationalStatus
+      - name: RequestVendorChangesRequest
+        description: Items the vendor has to correct
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [issues]
+              properties:
+                note: { type: string, minLength: 1, maxLength: 500 }
+                issues:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [section, message]
+                    properties:
+                      section: { type: string, enum: [BUSINESS_INFO, COMMUNITIES, DOCUMENTS, BANK_DETAILS] }
+                      documentId: { type: string, description: Only for DOCUMENTS. The document is marked REJECTED and must be uploaded again. }
+                      message: { type: string, minLength: 1, maxLength: 300 }
+      - name: RequestVendorChangesResponse
+        description: Corrections as the vendor sees them
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    vendorId: { type: string }
+                    onboardingStatus: { type: string, enum: [CHANGES_REQUESTED] }
+                    revision: { type: integer }
+                    changeRequest:
+                      type: object
+                      description: Corrections Carish asked for. Present only while status is CHANGES_REQUESTED.
+                      properties:
+                        requestedAt: { type: string, format: date-time }
+                        note: { type: string }
+                        issues:
+                          type: array
+                          items:
+                            type: object
+                            required: [issueId, section, message, status]
+                            properties:
+                              issueId: { type: string }
+                              section: { type: string, enum: [BUSINESS_INFO, COMMUNITIES, DOCUMENTS, BANK_DETAILS] }
+                              documentId: { type: string }
+                              documentType: { type: string, enum: [GST_REGISTRATION, BUSINESS_REGISTRATION, OWNER_IDENTITY, COMMERCIAL_INSURANCE] }
+                              message: { type: string }
+                              status: { type: string, enum: [open, updated], description: updated once the vendor saved the section or uploaded the document again }
+      - name: SetVendorRestrictionRequest
+        description: Temporary restriction of an ACTIVE vendor
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, restrictedFunctions, requiredActions]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 500 }
+                restrictedFunctions:
+                  type: array
+                  minItems: 1
+                  items: { type: string, enum: [proposalAcceptance, capacityChanges, communityCoverage] }
+                requiredActions:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  items: { type: string, minLength: 1, maxLength: 300 }
+      - name: VendorRestrictionResponse
+        description: Current restriction, or null
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                data:
+                  type: object
+                  properties:
+                    vendorId: { type: string }
+                    status: { type: string }
+                    restriction:
+                      type: object
+                      nullable: true
+                      description: Temporary restriction set by a platform administrator. The vendor stays ACTIVE and paid visits continue; a suspension is the SUSPENDED status. Absent when there is none.
+                      properties:
+                        restrictionId: { type: string }
+                        reason: { type: string }
+                        restrictedFunctions:
+                          type: array
+                          items: { type: string, enum: [proposalAcceptance, capacityChanges, communityCoverage] }
+                        requiredActions: { type: array, items: { type: string } }
+                        imposedAt: { type: string, format: date-time }
       - name: VendorResponse
         description: Vendor profile
         content:
@@ -642,6 +804,27 @@ custom:
                       type: array
                       items:
                         type: string
+                    latestReview:
+                      type: object
+                      description: Latest lifecycle decision, with the reason the administrator gave when there is one.
+                      properties:
+                        previousStatus: { type: string }
+                        newStatus: { type: string }
+                        reviewerUserId: { type: string }
+                        reason: { type: string }
+                        reviewedAt: { type: string, format: date-time }
+                        correlationId: { type: string }
+                    restriction:
+                      type: object
+                      description: Temporary restriction set by a platform administrator. The vendor stays ACTIVE and paid visits continue; a suspension is the SUSPENDED status. Absent when there is none.
+                      properties:
+                        restrictionId: { type: string }
+                        reason: { type: string }
+                        restrictedFunctions:
+                          type: array
+                          items: { type: string, enum: [proposalAcceptance, capacityChanges, communityCoverage] }
+                        requiredActions: { type: array, items: { type: string } }
+                        imposedAt: { type: string, format: date-time }
                     onboarding:
                       type: object
                       description: Saved initial sections. Community approvalStatus is REQUESTED until an admin decides. initialCapacity.capacityKind is indicative and is not a commitment. capabilities.washMethods are the stored form of washMethodIds.
@@ -796,6 +979,8 @@ custom:
           Whether the caller has a vendor relationship and what to do next.
           Runtime resolves owner membership first, then ACTIVE staff membership.
           Owners may receive detailsAcceptance and ACCEPT_VENDOR_DETAILS nextAction.
+          Owners also receive platformTerms; ACCEPT_PLATFORM_TERMS is returned only when a
+          published version is enforced (PLATFORM_TERMS_ENFORCEMENT=required) and not yet accepted.
         content:
           application/json:
             schema:
@@ -830,6 +1015,7 @@ custom:
                     - OPEN_VENDOR_DASHBOARD
                     - COMPLETE_VENDOR_SETUP
                     - ACCEPT_VENDOR_DETAILS
+                    - ACCEPT_PLATFORM_TERMS
                     - VIEW_ACCOUNT_STATUS
                     - CORRECT_APPLICATION
                 membership:
@@ -858,6 +1044,9 @@ custom:
                       format: date-time
                     profileRevision:
                       type: integer
+                platformTerms:
+                  type: object
+                  description: Owner only. Same shape as data in PlatformTermsResponse.
               required:
                 - hasVendor
                 - nextAction
@@ -969,6 +1158,46 @@ custom:
                 recommendedNextStep:
                   type: string
                   enum: [BUSINESS_INFO, COMMUNITIES, DOCUMENTS, BANK_DETAILS]
+                changeRequest:
+                  type: object
+                  description: Corrections Carish asked for. Present only while status is CHANGES_REQUESTED.
+                  properties:
+                    requestedAt: { type: string, format: date-time }
+                    note: { type: string }
+                    issues:
+                      type: array
+                      items:
+                        type: object
+                        required: [issueId, section, message, status]
+                        properties:
+                          issueId: { type: string }
+                          section: { type: string, enum: [BUSINESS_INFO, COMMUNITIES, DOCUMENTS, BANK_DETAILS] }
+                          documentId: { type: string }
+                          documentType: { type: string, enum: [GST_REGISTRATION, BUSINESS_REGISTRATION, OWNER_IDENTITY, COMMERCIAL_INSURANCE] }
+                          message: { type: string }
+                          status: { type: string, enum: [open, updated], description: updated once the vendor saved the section or uploaded the document again }
+                operationalRequirements:
+                  type: object
+                  description: GET only. Backend-evaluated steps from submission to taking work. Render as returned; do not re-derive readiness on the client.
+                  properties:
+                    operationallyReady:
+                      type: boolean
+                    requirements:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          code:
+                            type: string
+                            enum: [applicationSubmitted, vendorApproved, detailsAccepted, platformTermsAccepted, communityCoverageApproved, eligibleCrew, activeCapacityCommitment]
+                          status:
+                            type: string
+                            enum: [complete, pending, blocked, notApplicable]
+                          blocksDashboard:
+                            type: boolean
+                          actor:
+                            type: string
+                            enum: [vendor, platform]
                 sections:
                   type: object
                   properties:
@@ -1564,6 +1793,1648 @@ custom:
                       type: string
                     hasMore:
                       type: boolean
+      - name: WorkforceSettingsResponse
+        description: Workforce limits of a vendor
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [travelBufferMinutes, utilizationPercent, maxDailyMinutes, maxWeeklyMinutes]
+                  properties:
+                    travelBufferMinutes:
+                      type: integer
+                      minimum: 0
+                      maximum: 240
+                      description: Minimum minutes between two communities
+                    utilizationPercent:
+                      type: integer
+                      minimum: 50
+                      maximum: 100
+                      description: Share of working time that is planned with visits
+                    maxDailyMinutes:
+                      type: integer
+                      minimum: 30
+                      maximum: 1440
+                    maxWeeklyMinutes:
+                      type: integer
+                      minimum: 30
+                      maximum: 10080
+                meta:
+                  type: object
+                  required: [conflicts, republishedCommitmentIds]
+                  properties:
+                    conflicts:
+                      type: array
+                      description: Existing problems that remain after the change
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                    republishedCommitmentIds:
+                      type: array
+                      items:
+                        type: string
+      - name: UpdateWorkforceSettingsRequest
+        description: Send at least one setting
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                travelBufferMinutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 240
+                  description: Minimum minutes between two communities
+                utilizationPercent:
+                  type: integer
+                  minimum: 50
+                  maximum: 100
+                  description: Share of working time that is planned with visits
+                maxDailyMinutes:
+                  type: integer
+                  minimum: 30
+                  maximum: 1440
+                maxWeeklyMinutes:
+                  type: integer
+                  minimum: 30
+                  maximum: 10080
+      - name: WorkforceSummaryResponse
+        description: Workforce, coverage, conflicts and shortfalls of a vendor
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [vendorId, asOfDate, activeStaffCount, unassignedStaffCount, activeTeamCount, approvedCommunityIds, activeCommitmentCount, workforceCommitmentCount, settings, staff, teams, coverages, conflicts, shortfalls]
+                  properties:
+                    vendorId:
+                      type: string
+                    asOfDate:
+                      type: string
+                    activeStaffCount:
+                      type: integer
+                    unassignedStaffCount:
+                      type: integer
+                    activeTeamCount:
+                      type: integer
+                    approvedCommunityIds:
+                      type: array
+                      items:
+                        type: string
+                    activeCommitmentCount:
+                      type: integer
+                    workforceCommitmentCount:
+                      type: integer
+                    staff:
+                      type: array
+                      description: Personal working hours and offerings of each person
+                      items:
+                        type: object
+                        required: [staffId, status, workSchedule, offeringIds, teamIds]
+                        properties:
+                          name:
+                            type: string
+                          status:
+                            type: string
+                            enum: [ACTIVE, INACTIVE]
+                          staffId:
+                            type: string
+                          workSchedule:
+                            type: object
+                            nullable: true
+                            required: [workingDays, workingIntervals]
+                            properties:
+                              workingDays:
+                                type: array
+                                items:
+                                  type: string
+                                  enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                              workingIntervals:
+                                type: array
+                                items:
+                                  type: object
+                                  required: [startTime, endTime]
+                                  properties:
+                                    startTime:
+                                      type: string
+                                      description: HH:mm
+                                    endTime:
+                                      type: string
+                                      description: HH:mm
+                              breakIntervals:
+                                type: array
+                                items:
+                                  type: object
+                                  required: [startTime, endTime]
+                                  properties:
+                                    startTime:
+                                      type: string
+                                      description: HH:mm
+                                    endTime:
+                                      type: string
+                                      description: HH:mm
+                              maxDailyMinutes:
+                                type: integer
+                                minimum: 30
+                                maximum: 1440
+                              maxWeeklyMinutes:
+                                type: integer
+                                minimum: 30
+                                maximum: 10080
+                          offeringIds:
+                            type: array
+                            items:
+                              type: string
+                            nullable: true
+                          teamIds:
+                            type: array
+                            items:
+                              type: string
+                    settings:
+                      type: object
+                      required: [travelBufferMinutes, utilizationPercent, maxDailyMinutes, maxWeeklyMinutes]
+                      properties:
+                        travelBufferMinutes:
+                          type: integer
+                          minimum: 0
+                          maximum: 240
+                          description: Minimum minutes between two communities
+                        utilizationPercent:
+                          type: integer
+                          minimum: 50
+                          maximum: 100
+                          description: Share of working time that is planned with visits
+                        maxDailyMinutes:
+                          type: integer
+                          minimum: 30
+                          maximum: 1440
+                        maxWeeklyMinutes:
+                          type: integer
+                          minimum: 30
+                          maximum: 10080
+                    teams:
+                      type: array
+                      items:
+                        type: object
+                        required: [teamId, name, status, isDefault, revision, equipmentIds, activeStaffCount, members, communityIds]
+                        properties:
+                          teamId:
+                            type: string
+                          name:
+                            type: string
+                          status:
+                            type: string
+                            enum: [ACTIVE, INACTIVE]
+                          isDefault:
+                            type: boolean
+                          revision:
+                            type: integer
+                          equipmentIds:
+                            type: array
+                            items:
+                              type: string
+                          activeStaffCount:
+                            type: integer
+                            description: Active members today
+                          members:
+                            type: array
+                            description: Past, current and planned memberships
+                            items:
+                              type: object
+                              required: [staffId, status, effectiveFrom, effectiveTo, current]
+                              properties:
+                                staffId:
+                                  type: string
+                                name:
+                                  type: string
+                                status:
+                                  type: string
+                                  enum: [ACTIVE, INACTIVE]
+                                effectiveFrom:
+                                  type: string
+                                  description: YYYY-MM-DD
+                                effectiveTo:
+                                  type: string
+                                  nullable: true
+                                  description: Last day on the team. null = open
+                                current:
+                                  type: boolean
+                                  description: On the team today
+                          communityIds:
+                            type: array
+                            items:
+                              type: string
+                    coverages:
+                      type: array
+                      items:
+                        type: object
+                        required: [coverageId, vendorId, teamId, communityId, daysOfWeek, startTime, endTime, timezone, effectiveFrom, effectiveTo, capacityMode, status, version]
+                        properties:
+                          coverageId:
+                            type: string
+                          vendorId:
+                            type: string
+                          teamId:
+                            type: string
+                            description: Same id as crewId
+                          communityId:
+                            type: string
+                          visitWindowId:
+                            type: string
+                          daysOfWeek:
+                            type: array
+                            items:
+                              type: string
+                              enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                          startTime:
+                            type: string
+                            description: HH:mm
+                          endTime:
+                            type: string
+                            description: HH:mm. Earlier than startTime = ends next day
+                          timezone:
+                            type: string
+                          effectiveFrom:
+                            type: string
+                            description: YYYY-MM-DD
+                          effectiveTo:
+                            type: string
+                            nullable: true
+                            description: null = until discontinued
+                          capacityMode:
+                            type: string
+                            enum: [WORKFORCE_BASED]
+                          status:
+                            type: string
+                            enum: [ACTIVE, SUSPENDED, TERMINATED]
+                          statusReason:
+                            type: string
+                          version:
+                            type: integer
+                            description: Send it back on changes
+                          createdBy:
+                            type: string
+                          createdAt:
+                            type: string
+                          updatedBy:
+                            type: string
+                          updatedAt:
+                            type: string
+                    conflicts:
+                      type: array
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                    shortfalls:
+                      type: array
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+      - name: WorkforceChangeListResponse
+        description: Audit trail of workforce changes, newest first
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [items, pagination]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        required: [changeId, kind, actorId, at]
+                        properties:
+                          changeId:
+                            type: string
+                          vendorId:
+                            type: string
+                          kind:
+                            type: string
+                          teamId:
+                            type: string
+                          staffId:
+                            type: string
+                          coverageId:
+                            type: string
+                          before:
+                            type: object
+                          after:
+                            type: object
+                          reason:
+                            type: string
+                          commitmentIds:
+                            type: array
+                            items:
+                              type: string
+                          actorId:
+                            type: string
+                          correlationId:
+                            type: string
+                          at:
+                            type: string
+                    pagination:
+                      type: object
+                      required: [nextCursor, hasMore]
+                      properties:
+                        nextCursor:
+                          type: string
+                          nullable: true
+                          description: Opaque cursor
+                        hasMore:
+                          type: boolean
+      - name: AddTeamMemberRequest
+        description: Adds a staff member to a team from a date
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [staffId]
+              properties:
+                staffId:
+                  type: string
+                effectiveFrom:
+                  type: string
+                  description: YYYY-MM-DD. Default today
+                effectiveTo:
+                  type: string
+                  nullable: true
+                  description: null = open
+      - name: UpdateTeamMemberRequest
+        description: Ends or moves the current or planned membership
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                effectiveFrom:
+                  type: string
+                  description: Only for a membership that has not started
+                effectiveTo:
+                  type: string
+                  nullable: true
+                  description: Last day on the team. null = open
+      - name: TeamWorkforceResponse
+        description: Team with dated memberships
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, meta]
+              properties:
+                data:
+                  type: object
+                  required: [teamId, name, status, isDefault, revision, equipmentIds, activeStaffCount, members, communityIds]
+                  properties:
+                    teamId:
+                      type: string
+                    name:
+                      type: string
+                    status:
+                      type: string
+                      enum: [ACTIVE, INACTIVE]
+                    isDefault:
+                      type: boolean
+                    revision:
+                      type: integer
+                    equipmentIds:
+                      type: array
+                      items:
+                        type: string
+                    activeStaffCount:
+                      type: integer
+                      description: Active members today
+                    members:
+                      type: array
+                      description: Past, current and planned memberships
+                      items:
+                        type: object
+                        required: [staffId, status, effectiveFrom, effectiveTo, current]
+                        properties:
+                          staffId:
+                            type: string
+                          name:
+                            type: string
+                          status:
+                            type: string
+                            enum: [ACTIVE, INACTIVE]
+                          effectiveFrom:
+                            type: string
+                            description: YYYY-MM-DD
+                          effectiveTo:
+                            type: string
+                            nullable: true
+                            description: Last day on the team. null = open
+                          current:
+                            type: boolean
+                            description: On the team today
+                    communityIds:
+                      type: array
+                      items:
+                        type: string
+                meta:
+                  type: object
+                  required: [conflicts, republishedCommitmentIds]
+                  properties:
+                    conflicts:
+                      type: array
+                      description: Existing problems that remain after the change
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                    republishedCommitmentIds:
+                      type: array
+                      items:
+                        type: string
+      - name: UpdateStaffWorkScheduleRequest
+        description: Personal working hours and supported offerings
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                workSchedule:
+                  type: object
+                  nullable: true
+                  required: [workingDays, workingIntervals]
+                  properties:
+                    workingDays:
+                      type: array
+                      items:
+                        type: string
+                        enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                    workingIntervals:
+                      type: array
+                      items:
+                        type: object
+                        required: [startTime, endTime]
+                        properties:
+                          startTime:
+                            type: string
+                            description: HH:mm
+                          endTime:
+                            type: string
+                            description: HH:mm
+                    breakIntervals:
+                      type: array
+                      items:
+                        type: object
+                        required: [startTime, endTime]
+                        properties:
+                          startTime:
+                            type: string
+                            description: HH:mm
+                          endTime:
+                            type: string
+                            description: HH:mm
+                    maxDailyMinutes:
+                      type: integer
+                      minimum: 30
+                      maximum: 1440
+                    maxWeeklyMinutes:
+                      type: integer
+                      minimum: 30
+                      maximum: 10080
+                offeringIds:
+                  type: array
+                  description: Offerings the person can deliver. null = all
+                  items:
+                    type: string
+                  nullable: true
+      - name: StaffWorkScheduleResponse
+        description: Personal working hours
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, meta]
+              properties:
+                data:
+                  type: object
+                  required: [staffId, workSchedule, offeringIds, teamIds]
+                  properties:
+                    staffId:
+                      type: string
+                    workSchedule:
+                      type: object
+                      nullable: true
+                      required: [workingDays, workingIntervals]
+                      properties:
+                        workingDays:
+                          type: array
+                          items:
+                            type: string
+                            enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                        workingIntervals:
+                          type: array
+                          items:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                        breakIntervals:
+                          type: array
+                          items:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                        maxDailyMinutes:
+                          type: integer
+                          minimum: 30
+                          maximum: 1440
+                        maxWeeklyMinutes:
+                          type: integer
+                          minimum: 30
+                          maximum: 10080
+                    offeringIds:
+                      type: array
+                      items:
+                        type: string
+                      nullable: true
+                    teamIds:
+                      type: array
+                      items:
+                        type: string
+                meta:
+                  type: object
+                  required: [conflicts, republishedCommitmentIds]
+                  properties:
+                    conflicts:
+                      type: array
+                      description: Existing problems that remain after the change
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                    republishedCommitmentIds:
+                      type: array
+                      items:
+                        type: string
+      - name: CreateTeamCoverageRequest
+        description: Recurring hours of a team in a community. Idempotency-Key header is required.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [teamId, communityId, daysOfWeek, startTime, endTime, effectiveFrom]
+              properties:
+                teamId:
+                  type: string
+                communityId:
+                  type: string
+                visitWindowId:
+                  type: string
+                daysOfWeek:
+                  type: array
+                  items:
+                    type: string
+                    enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                startTime:
+                  type: string
+                  description: HH:mm
+                endTime:
+                  type: string
+                  description: HH:mm
+                timezone:
+                  type: string
+                  description: Default Asia/Kolkata
+                effectiveFrom:
+                  type: string
+                  description: YYYY-MM-DD
+                effectiveTo:
+                  type: string
+                  nullable: true
+                  description: null or omitted = until discontinued
+      - name: ValidateTeamCoverageRequest
+        description: Dry run. Without teamId every active team is evaluated.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [communityId, daysOfWeek, startTime, endTime, effectiveFrom]
+              properties:
+                teamId:
+                  type: string
+                communityId:
+                  type: string
+                visitWindowId:
+                  type: string
+                daysOfWeek:
+                  type: array
+                  items:
+                    type: string
+                    enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                startTime:
+                  type: string
+                  description: HH:mm
+                endTime:
+                  type: string
+                  description: HH:mm
+                timezone:
+                  type: string
+                  description: Default Asia/Kolkata
+                effectiveFrom:
+                  type: string
+                  description: YYYY-MM-DD
+                effectiveTo:
+                  type: string
+                  nullable: true
+                  description: null or omitted = until discontinued
+                offeringIds:
+                  type: array
+                  items:
+                    type: string
+                visitsPerDay:
+                  type: integer
+                  minimum: 1
+      - name: UpdateTeamCoverageRequest
+        description: Changed fields with the version that was read
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                daysOfWeek:
+                  type: array
+                  items:
+                    type: string
+                    enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                startTime:
+                  type: string
+                endTime:
+                  type: string
+                visitWindowId:
+                  type: string
+                  nullable: true
+                  description: null removes it
+                effectiveFrom:
+                  type: string
+                effectiveTo:
+                  type: string
+                  nullable: true
+                  description: null = until discontinued
+                version:
+                  type: integer
+                confirmImpact:
+                  type: boolean
+                  description: Administrators only. Required to take hours from coverage with commitments
+                reason:
+                  type: string
+                  maxLength: 500
+      - name: TeamCoverageActionRequest
+        description: Reason is stored in the audit trail
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, reason]
+              properties:
+                version:
+                  type: integer
+                reason:
+                  type: string
+                  maxLength: 500
+      - name: TeamCoverageResponse
+        description: Team coverage after the change
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, meta]
+              properties:
+                data:
+                  type: object
+                  required: [coverageId, vendorId, teamId, communityId, daysOfWeek, startTime, endTime, timezone, effectiveFrom, effectiveTo, capacityMode, status, version]
+                  properties:
+                    coverageId:
+                      type: string
+                    vendorId:
+                      type: string
+                    teamId:
+                      type: string
+                      description: Same id as crewId
+                    communityId:
+                      type: string
+                    visitWindowId:
+                      type: string
+                    daysOfWeek:
+                      type: array
+                      items:
+                        type: string
+                        enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                    startTime:
+                      type: string
+                      description: HH:mm
+                    endTime:
+                      type: string
+                      description: HH:mm. Earlier than startTime = ends next day
+                    timezone:
+                      type: string
+                    effectiveFrom:
+                      type: string
+                      description: YYYY-MM-DD
+                    effectiveTo:
+                      type: string
+                      nullable: true
+                      description: null = until discontinued
+                    capacityMode:
+                      type: string
+                      enum: [WORKFORCE_BASED]
+                    status:
+                      type: string
+                      enum: [ACTIVE, SUSPENDED, TERMINATED]
+                    statusReason:
+                      type: string
+                    version:
+                      type: integer
+                      description: Send it back on changes
+                    createdBy:
+                      type: string
+                    createdAt:
+                      type: string
+                    updatedBy:
+                      type: string
+                    updatedAt:
+                      type: string
+                meta:
+                  type: object
+                  required: [conflicts, republishedCommitmentIds]
+                  properties:
+                    conflicts:
+                      type: array
+                      description: Existing problems that remain after the change
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                    republishedCommitmentIds:
+                      type: array
+                      items:
+                        type: string
+      - name: TeamCoverageDetailResponse
+        description: Team coverage with its commitments and conflicts
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [coverageId, vendorId, teamId, communityId, daysOfWeek, startTime, endTime, timezone, effectiveFrom, effectiveTo, capacityMode, status, version, commitments, conflicts]
+                  properties:
+                    coverageId:
+                      type: string
+                    vendorId:
+                      type: string
+                    teamId:
+                      type: string
+                      description: Same id as crewId
+                    communityId:
+                      type: string
+                    visitWindowId:
+                      type: string
+                    daysOfWeek:
+                      type: array
+                      items:
+                        type: string
+                        enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                    startTime:
+                      type: string
+                      description: HH:mm
+                    endTime:
+                      type: string
+                      description: HH:mm. Earlier than startTime = ends next day
+                    timezone:
+                      type: string
+                    effectiveFrom:
+                      type: string
+                      description: YYYY-MM-DD
+                    effectiveTo:
+                      type: string
+                      nullable: true
+                      description: null = until discontinued
+                    capacityMode:
+                      type: string
+                      enum: [WORKFORCE_BASED]
+                    status:
+                      type: string
+                      enum: [ACTIVE, SUSPENDED, TERMINATED]
+                    statusReason:
+                      type: string
+                    version:
+                      type: integer
+                      description: Send it back on changes
+                    createdBy:
+                      type: string
+                    createdAt:
+                      type: string
+                    updatedBy:
+                      type: string
+                    updatedAt:
+                      type: string
+                    commitments:
+                      type: array
+                      items:
+                        type: object
+                        required: [commitmentId, offeringIds, visitsPerDay, status, salesBlocked]
+                        properties:
+                          commitmentId:
+                            type: string
+                          offeringIds:
+                            type: array
+                            items:
+                              type: string
+                          visitsPerDay:
+                            type: integer
+                          status:
+                            type: string
+                          salesBlocked:
+                            type: boolean
+                    conflicts:
+                      type: array
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+      - name: TeamCoverageListResponse
+        description: Team coverages
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [items, pagination]
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        required: [coverageId, vendorId, teamId, communityId, daysOfWeek, startTime, endTime, timezone, effectiveFrom, effectiveTo, capacityMode, status, version]
+                        properties:
+                          coverageId:
+                            type: string
+                          vendorId:
+                            type: string
+                          teamId:
+                            type: string
+                            description: Same id as crewId
+                          communityId:
+                            type: string
+                          visitWindowId:
+                            type: string
+                          daysOfWeek:
+                            type: array
+                            items:
+                              type: string
+                              enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                          startTime:
+                            type: string
+                            description: HH:mm
+                          endTime:
+                            type: string
+                            description: HH:mm. Earlier than startTime = ends next day
+                          timezone:
+                            type: string
+                          effectiveFrom:
+                            type: string
+                            description: YYYY-MM-DD
+                          effectiveTo:
+                            type: string
+                            nullable: true
+                            description: null = until discontinued
+                          capacityMode:
+                            type: string
+                            enum: [WORKFORCE_BASED]
+                          status:
+                            type: string
+                            enum: [ACTIVE, SUSPENDED, TERMINATED]
+                          statusReason:
+                            type: string
+                          version:
+                            type: integer
+                            description: Send it back on changes
+                          createdBy:
+                            type: string
+                          createdAt:
+                            type: string
+                          updatedBy:
+                            type: string
+                          updatedAt:
+                            type: string
+                    pagination:
+                      type: object
+                      required: [nextCursor, hasMore]
+                      properties:
+                        nextCursor:
+                          type: string
+                          nullable: true
+                          description: Opaque cursor
+                        hasMore:
+                          type: boolean
+      - name: ProposalFeasibilityRequest
+        description: Proposal terms to check. Nothing is stored.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [vendorId, communityId, packageScope, serviceWindow, quantity, capacityTerms]
+              properties:
+                vendorId:
+                  type: string
+                communityId:
+                  type: string
+                packageScope:
+                  type: object
+                  required: [offeringId]
+                  properties:
+                    offeringId:
+                      type: string
+                    label:
+                      type: string
+                serviceWindow:
+                  type: object
+                  required: [startDate]
+                  properties:
+                    startDate:
+                      type: string
+                      description: YYYY-MM-DD
+                    endDate:
+                      type: string
+                      nullable: true
+                      description: Last day. null = until discontinued
+                quantity:
+                  type: integer
+                  minimum: 1
+                  maximum: 1000
+                  description: Visits per service day
+                capacityTerms:
+                  type: object
+                  required: [capacityUnit, capacityMode, timezone, workingDays, workingIntervals]
+                  properties:
+                    capacityUnit:
+                      type: string
+                      enum: [crewMinutes]
+                    capacityMode:
+                      type: string
+                      enum: [WORKFORCE_BASED]
+                    visitWindowId:
+                      type: string
+                    timezone:
+                      type: string
+                    workingDays:
+                      type: array
+                      items:
+                        type: string
+                        enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY]
+                    workingIntervals:
+                      type: array
+                      description: Exactly one interval
+                      items:
+                        type: object
+                        required: [startTime, endTime]
+                        properties:
+                          startTime:
+                            type: string
+                            description: HH:mm
+                          endTime:
+                            type: string
+                            description: HH:mm
+                    breakIntervals:
+                      type: array
+                      items:
+                        type: object
+                        required: [startTime, endTime]
+                        properties:
+                          startTime:
+                            type: string
+                            description: HH:mm
+                          endTime:
+                            type: string
+                            description: HH:mm
+                    supportedOfferingIds:
+                      type: array
+                      items:
+                        type: string
+                    operationalBufferPercent:
+                      type: integer
+                      minimum: 0
+                      maximum: 50
+                      description: Default 100 minus the utilizationPercent of the vendor
+                teamId:
+                  type: string
+                  description: Check one team only
+      - name: TeamFeasibilityResponse
+        description: Eligible teams, capacity and conflicts
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: object
+                  required: [feasible, revalidatedOnAcceptance, selectedTeamId, workload, blockers, teams, excludes]
+                  properties:
+                    feasible:
+                      type: boolean
+                    revalidatedOnAcceptance:
+                      type: boolean
+                      description: Always true. Accept repeats every check
+                    selectedTeamId:
+                      type: string
+                      nullable: true
+                      description: Team that accept would pick
+                    workload:
+                      type: object
+                      nullable: true
+                      required: [visitDurationMinutes, requiredWorkers]
+                      properties:
+                        visitDurationMinutes:
+                          type: integer
+                        requiredWorkers:
+                          type: integer
+                    blockers:
+                      type: array
+                      description: Problems no choice of team can solve
+                      items:
+                        type: object
+                        required: [code, message, teamId, resources]
+                        properties:
+                          code:
+                            type: string
+                            enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                          message:
+                            type: string
+                          teamId:
+                            type: string
+                          communityId:
+                            type: string
+                          coverageId:
+                            type: string
+                            description: Existing coverage that clashes
+                          conflictingTeamId:
+                            type: string
+                          conflictingCommunityId:
+                            type: string
+                          date:
+                            type: string
+                            description: First affected date
+                          window:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          conflictingWindow:
+                            type: object
+                            required: [startTime, endTime]
+                            properties:
+                              startTime:
+                                type: string
+                                description: HH:mm
+                              endTime:
+                                type: string
+                                description: HH:mm
+                          resources:
+                            type: array
+                            items:
+                              type: object
+                              required: [type, id]
+                              properties:
+                                type:
+                                  type: string
+                                  enum: [team, staff, equipment]
+                                id:
+                                  type: string
+                          requiredMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                    teams:
+                      type: array
+                      items:
+                        type: object
+                        required: [teamId, teamName, isDefault, eligible, capacity, committedVisitsPerDay, committedMinutesPerDay, conflicts]
+                        properties:
+                          teamId:
+                            type: string
+                          teamName:
+                            type: string
+                          isDefault:
+                            type: boolean
+                          eligible:
+                            type: boolean
+                          reusableCoverageId:
+                            type: string
+                          capacity:
+                            type: object
+                            nullable: true
+                            required: [date, availableMembers, plannedMinutes, theoreticalVisits, executableVisits]
+                            properties:
+                              date:
+                                type: string
+                                description: Weakest served day
+                              availableMembers:
+                                type: integer
+                              plannedMinutes:
+                                type: integer
+                              theoreticalVisits:
+                                type: integer
+                                nullable: true
+                              executableVisits:
+                                type: integer
+                                nullable: true
+                                description: Visits that fit when no visit is split between people
+                          committedVisitsPerDay:
+                            type: integer
+                          committedMinutesPerDay:
+                            type: integer
+                          conflicts:
+                            type: array
+                            items:
+                              type: object
+                              required: [code, message, teamId, resources]
+                              properties:
+                                code:
+                                  type: string
+                                  enum: [TEAM_COMMUNITY_OVERLAP, STAFF_SCHEDULE_OVERLAP, EQUIPMENT_SCHEDULE_OVERLAP, INSUFFICIENT_TRAVEL_BUFFER, STAFF_WORKING_HOURS_EXCEEDED, COMMUNITY_NOT_APPROVED, INSUFFICIENT_WORKFORCE, COMMITTED_CAPACITY_SHORTFALL, OFFERING_NOT_SUPPORTED]
+                                message:
+                                  type: string
+                                teamId:
+                                  type: string
+                                communityId:
+                                  type: string
+                                coverageId:
+                                  type: string
+                                  description: Existing coverage that clashes
+                                conflictingTeamId:
+                                  type: string
+                                conflictingCommunityId:
+                                  type: string
+                                date:
+                                  type: string
+                                  description: First affected date
+                                window:
+                                  type: object
+                                  required: [startTime, endTime]
+                                  properties:
+                                    startTime:
+                                      type: string
+                                      description: HH:mm
+                                    endTime:
+                                      type: string
+                                      description: HH:mm
+                                conflictingWindow:
+                                  type: object
+                                  required: [startTime, endTime]
+                                  properties:
+                                    startTime:
+                                      type: string
+                                      description: HH:mm
+                                    endTime:
+                                      type: string
+                                      description: HH:mm
+                                resources:
+                                  type: array
+                                  items:
+                                    type: object
+                                    required: [type, id]
+                                    properties:
+                                      type:
+                                        type: string
+                                        enum: [team, staff, equipment]
+                                      id:
+                                        type: string
+                                requiredMinutes:
+                                  type: integer
+                                availableMinutes:
+                                  type: integer
+                    excludes:
+                      type: array
+                      description: Facts not considered here, e.g. staffLeave
+                      items:
+                        type: string
       - name: CreateCrewRequest
         description: Create a vendor crew
         content:
@@ -1577,7 +3448,12 @@ custom:
                   type: string
                 staffIds:
                   type: array
-                  minItems: 2
+                  description: Members from today. A team can start without members.
+                  items:
+                    type: string
+                equipmentIds:
+                  type: array
+                  description: Equipment that can be in one place at a time
                   items:
                     type: string
               required:
@@ -1596,6 +3472,10 @@ custom:
                 vanLabel:
                   type: string
                 staffIds:
+                  type: array
+                  items:
+                    type: string
+                equipmentIds:
                   type: array
                   items:
                     type: string
@@ -1642,6 +3522,13 @@ custom:
                     required:
                       - staffId
                       - status
+                isDefault:
+                  type: boolean
+                  description: Created with the vendor; tried first when a proposal is accepted
+                equipmentIds:
+                  type: array
+                  items:
+                    type: string
                 status:
                   type: string
                   enum:
@@ -1681,6 +3568,13 @@ custom:
                       vanLabel:
                         type: string
                       staffIds:
+                        type: array
+                        items:
+                          type: string
+                      isDefault:
+                        type: boolean
+                        description: Created with the vendor; tried first when a proposal is accepted
+                      equipmentIds:
                         type: array
                         items:
                           type: string
@@ -2192,6 +4086,11 @@ custom:
                   enum:
                     - PENDING_UPLOAD
                     - UPLOADED
+                    - VERIFIED
+                    - REJECTED
+                reviewComment:
+                  type: string
+                  description: Why Carish did not accept the file. Only while status is REJECTED.
                 uploadUrl:
                   type: string
                 downloadUrl:
@@ -2659,6 +4558,9 @@ custom:
                         - CHANGE_PENDING
                         - REDUCED
                         - CANCELLED
+                    salesBlocked:
+                      type: boolean
+                      description: New sales are stopped. Paid visits continue.
                     reservedSoldQuantity:
                       type: integer
                     schemaVersion:
@@ -2870,7 +4772,8 @@ custom:
                       description: YYYY-MM-DD, inclusive
                     endDate:
                       type: string
-                      description: YYYY-MM-DD, inclusive
+                      nullable: true
+                      description: YYYY-MM-DD, inclusive. null or omitted = until discontinued (WORKFORCE_BASED only)
                     dailyWindow:
                       type: object
                       properties:
@@ -2918,6 +4821,12 @@ custom:
                     capacityUnit:
                       type: string
                       enum: [crewMinutes]
+                    capacityMode:
+                      type: string
+                      enum: [WORKFORCE_BASED]
+                      description: Each team member serves visits on their own. The platform picks the team on accept; quantity is the commercial limit per service day.
+                    visitWindowId:
+                      type: string
                     timezone:
                       type: string
                       description: IANA timezone, e.g. Asia/Kolkata
@@ -3048,7 +4957,7 @@ custom:
                   type: string
                 crewIds:
                   type: array
-                  description: Vendor accept only. Active crews with at least two active members, not already committed to overlapping dates and hours.
+                  description: Vendor accept only. Active crews, not already committed to overlapping dates and hours. Workforce-based proposals take at most one team; omit it to let the platform choose.
                   items:
                     type: string
       - name: CounterCapacityProposalRequest
@@ -3100,10 +5009,11 @@ custom:
                 requestedTerms:
                   type: object
                   additionalProperties: false
-                  description: Partial crew-minute terms (workingDays, workingIntervals, breakIntervals, supportedOfferingIds, operationalBufferPercent, crewIds, crewSchedules, exceptions). Omitted fields keep current values.
+                  description: Partial crew-minute terms (workingDays, workingIntervals, breakIntervals, supportedOfferingIds, operationalBufferPercent, crewIds, crewSchedules, exceptions). Omitted fields keep current values. Workforce-based commitments take days, hours and team from their team coverage.
                 requestedEffectiveTo:
                   type: string
-                  description: New inclusive end date (YYYY-MM-DD). Extending is additive; shortening is a reduction.
+                  nullable: true
+                  description: null = until discontinued (workforce-based only). New inclusive end date (YYYY-MM-DD). Extending is additive; shortening is a reduction.
                 cancel:
                   type: boolean
                   enum: [true]
@@ -3917,6 +5827,35 @@ functions:
           description: "Reads the local booking-readiness projection. Does not call catalog, availability, or pricing."
           swaggerTags:
             - Vendors
+          documentation:
+            summary: Get booking readiness
+            description: Owner or admin. Reads the local booking-readiness projection; it does not call Catalog, Availability or pricing, so it can lag those services.
+            tags:
+              - Vendors
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Booking readiness projection
+              - statusCode: "401"
+                responseBody:
+                  description: Unauthenticated
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Not allowed for this vendor
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
 
   listvendors:
     handler: src/handlers/vendorsHandler.handleListvendors
@@ -4154,8 +6093,80 @@ functions:
               application/json: UpdateVendorRequest
 
   acceptvendordetails:
-    handler: src/handlers/vendorsHandler.handleAcceptVendorDetails
+    handler: src/handlers/vendorsHandler.handleVendorConfirmations
     events:
+      - http:
+          path: /vendors/{vendorId}/platform-terms
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: Get platform terms status
+            description: Owner or admin. Returns the published platform terms version (reference and hash only) and whether the vendor owner accepted it. status is notConfigured when no version is published; no legal text is generated by this service.
+            tags:
+              - Vendors
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Platform terms status
+                responseModels:
+                  application/json: PlatformTermsResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Not the vendor owner or an admin
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Vendor not found
+                responseModels:
+                  application/json: ErrorResponse
+      - http:
+          path: /vendors/{vendorId}/platform-terms/acceptance
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: Accept platform terms
+            description: Vendor owner only (admins cannot accept on a vendor's behalf). version must equal the currently published version, and documentSha256 must match when one is published. Repeating an accepted version is a no-op. Writes an immutable acceptance audit row.
+            tags:
+              - Vendors
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            requestBody:
+              description: Published version being accepted.
+              required: true
+            requestModels:
+              application/json: AcceptPlatformTermsRequest
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Accepted (or already accepted)
+                responseModels:
+                  application/json: PlatformTermsResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid body
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not the vendor owner
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: PLATFORM_TERMS_NOT_CONFIGURED, PLATFORM_TERMS_VERSION_MISMATCH, or a concurrent profile write
+                responseModels:
+                  application/json: ErrorResponse
       - http:
           path: /vendors/{vendorId}/details-acceptance
           method: post
@@ -4527,7 +6538,7 @@ functions:
               application/json: ApproveVendorRequest
 
   rejectvendor:
-    handler: src/handlers/vendorsHandler.handleRejectvendor
+    handler: src/handlers/vendorsHandler.handleVendorReviewDecisions
     events:
       - http:
           path: /vendors/{vendorId}/reject
@@ -4599,6 +6610,137 @@ functions:
               required: true
             requestModels:
               application/json: RejectVendorRequest
+      - http:
+          path: /vendors/{vendorId}/request-changes
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: requestvendorchanges
+            summary: Request corrections
+            description: Platform administrator only. Sends a submitted application back to the vendor with the items to correct. Listed documents become REJECTED until they are uploaded again. The vendor sees the items on GET onboarding and submits again when ready.
+            tags:
+              - Vendors
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            requestBody:
+              description: Request corrections
+              required: true
+            requestModels:
+              application/json: RequestVendorChangesRequest
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Corrections requested
+                responseModels:
+                  application/json: RequestVendorChangesResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid body or document
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Not a platform administrator
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Vendor not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Application is not waiting for review or a concurrent change
+                responseModels:
+                  application/json: ErrorResponse
+      - http:
+          path: /vendors/{vendorId}/restriction
+          method: put
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: setvendorrestriction
+            summary: Restrict a vendor temporarily
+            description: Platform administrator only. Sets or replaces the restriction of an ACTIVE vendor. Restricted vendor actions return 403 VENDOR_RESTRICTED with the reason. Paid visits and existing commitments are not changed.
+            tags:
+              - Vendors
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            requestBody:
+              description: Restrict a vendor temporarily
+              required: true
+            requestModels:
+              application/json: SetVendorRestrictionRequest
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Restriction set
+                responseModels:
+                  application/json: VendorRestrictionResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid body
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Not a platform administrator
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Vendor not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Vendor is not ACTIVE or a concurrent change
+                responseModels:
+                  application/json: ErrorResponse
+      - http:
+          path: /vendors/{vendorId}/restriction
+          method: delete
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: liftvendorrestriction
+            summary: Lift the vendor restriction
+            description: Platform administrator only. Lifting a restriction that is not there changes nothing.
+            tags:
+              - Vendors
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: No restriction
+                responseModels:
+                  application/json: VendorRestrictionResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Not a platform administrator
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Vendor not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: A concurrent change
+                responseModels:
+                  application/json: ErrorResponse
 
   getvendorstatushistory:
     handler: src/handlers/vendorsHandler.handleGetvendorstatushistory
@@ -6830,7 +8972,7 @@ functions:
               description: ""
           documentation:
             summary: Replace vendor service windows
-            description: Replaces the vendor's supported service windows on the operating-preferences record returned by vendor detail and onboarding. Unknown ids are rejected. Repeating the same selection does not create another record. This does not change catalog windows or capacity commitments.
+            description: Replaces the vendor's supported service windows on the operating-preferences record returned by vendor detail and onboarding. Unknown ids are rejected. Repeating the same selection does not create another record. This does not change catalog windows or capacity commitments. These are onboarding preferences only; there are no vendor-level recurring hours or breaks. For Availability V2 the operational schedule (days, windows, crews, minutes) is owned by capacity commitment terms and changes only through capacity change requests (POST /vendors/{vendorId}/capacity-change-requests, approved by operations). Staff day-level availability is declared in Availability (PUT /staff/me/availability/{date}) and never alters commitments.
             tags:
               - Operating Hours
             methodResponses:
@@ -7156,8 +9298,53 @@ functions:
 
 
   deactivatevendorstaff:
-    handler: src/handlers/staff-handler.handleDeactivatevendorstaff
+    handler: src/handlers/staff-handler.handleStaffLifecycle
     events:
+      - http:
+          path: /vendors/{vendorId}/staff/{staffId}/reactivate
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Reactivate vendor staff member"
+          description: "Phase 8.4. Sets an INACTIVE staff member back to ACTIVE on the same record (phone and history kept). Crew membership is never restored. Idempotent for ACTIVE staff."
+          swaggerTags:
+            - Staff
+          documentation:
+            summary: Reactivate vendor staff member
+            description: >
+              Owner, admin, or staff:manage. Re-takes the per-vendor phone lock and the one-active-vendor
+              membership lock. Response carries crewMembershipRestored false; add the person to crews explicitly.
+              An unprovisioned member gets the account provisioning request re-sent.
+            tags:
+              - Staff
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: staffId
+                description: staffId
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Staff member is ACTIVE
+              - statusCode: "403"
+                responseBody:
+                  description: Caller cannot manage staff
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Staff member not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: STAFF_PHONE_IN_USE or STAFF_ACTIVE_ELSEWHERE
+                responseModels:
+                  application/json: ErrorResponse
       - http:
           path: /vendors/{vendorId}/staff/{staffId}
           method: delete
@@ -7205,6 +9392,986 @@ functions:
                 schema:
                   type: string
 
+
+  # All workforce routes share one function: this stack is close to the CloudFormation resource limit.
+  workforce:
+    handler: src/handlers/workforce-handler.handleWorkforce
+    events:
+      - http:
+          path: /vendors/{vendorId}/workforce-settings
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Get workforce settings"
+          description: "Vendor owner, active staff with the read permission, or administrator. Defaults apply until changed."
+          swaggerTags:
+            - Workforce
+          responseData:
+            200:
+              description: "Get workforce settings"
+              bodyType: WorkforceSettingsResponse
+          documentation:
+            operationId: getWorkforceSettings
+            summary: "Get workforce settings"
+            description: "Vendor owner, active staff with the read permission, or administrator. Defaults apply until changed."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Get workforce settings"
+                responseModels:
+                  application/json: WorkforceSettingsResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+      - http:
+          path: /vendors/{vendorId}/workforce-settings
+          method: put
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Update workforce settings"
+          description: "Vendor owner, manager or administrator. Applies to later decisions. Existing coverage that now breaks a limit is listed in meta.conflicts."
+          swaggerTags:
+            - Workforce
+          bodyType: UpdateWorkforceSettingsRequest
+          responseData:
+            200:
+              description: "Update workforce settings"
+              bodyType: WorkforceSettingsResponse
+          documentation:
+            operationId: updateWorkforceSettings
+            summary: "Update workforce settings"
+            description: "Vendor owner, manager or administrator. Applies to later decisions. Existing coverage that now breaks a limit is listed in meta.conflicts."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Update workforce settings"
+                responseModels:
+                  application/json: WorkforceSettingsResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            requestBody:
+              description: Update workforce settings
+              required: true
+            requestModels:
+              application/json: UpdateWorkforceSettingsRequest
+      - http:
+          path: /vendors/{vendorId}/workforce-summary
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Get workforce summary"
+          description: "Vendor owner, active staff with the read permission, or administrator. Teams, memberships, coverage, conflicts and shortfalls. Sold and free minutes come from the Availability service."
+          swaggerTags:
+            - Workforce
+          responseData:
+            200:
+              description: "Get workforce summary"
+              bodyType: WorkforceSummaryResponse
+          documentation:
+            operationId: getWorkforceSummary
+            summary: "Get workforce summary"
+            description: "Vendor owner, active staff with the read permission, or administrator. Teams, memberships, coverage, conflicts and shortfalls. Sold and free minutes come from the Availability service."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Get workforce summary"
+                responseModels:
+                  application/json: WorkforceSummaryResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+      - http:
+          path: /vendors/{vendorId}/workforce-changes
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "List workforce changes"
+          description: "Vendor owner, active staff with the read permission, or administrator. Audit trail, newest first."
+          swaggerTags:
+            - Workforce
+          responseData:
+            200:
+              description: "List workforce changes"
+              bodyType: WorkforceChangeListResponse
+          documentation:
+            operationId: listWorkforceChanges
+            summary: "List workforce changes"
+            description: "Vendor owner, active staff with the read permission, or administrator. Audit trail, newest first."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "List workforce changes"
+                responseModels:
+                  application/json: WorkforceChangeListResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            queryParams:
+              - name: limit
+                description: limit
+                schema:
+                  type: string
+              - name: cursor
+                description: cursor
+                schema:
+                  type: string
+      - http:
+          path: /vendors/{vendorId}/crews/{crewId}/members
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Add team member"
+          description: "Vendor owner, manager or administrator. 409 lists conflicts with other teams, communities, equipment or working hours. Commitments of the team are republished with the new workforce."
+          swaggerTags:
+            - Workforce
+          bodyType: AddTeamMemberRequest
+          responseData:
+            200:
+              description: "Add team member"
+              bodyType: TeamWorkforceResponse
+          documentation:
+            operationId: addTeamMember
+            summary: "Add team member"
+            description: "Vendor owner, manager or administrator. 409 lists conflicts with other teams, communities, equipment or working hours. Commitments of the team are republished with the new workforce."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Add team member"
+                responseModels:
+                  application/json: TeamWorkforceResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: crewId
+                description: crewId
+                schema:
+                  type: string
+            requestBody:
+              description: Add team member
+              required: true
+            requestModels:
+              application/json: AddTeamMemberRequest
+      - http:
+          path: /vendors/{vendorId}/crews/{crewId}/members/{staffId}
+          method: patch
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Change team membership"
+          description: "Vendor owner, manager or administrator. Ends or reschedules a membership. Past periods are kept. Paid visits are never cancelled."
+          swaggerTags:
+            - Workforce
+          bodyType: UpdateTeamMemberRequest
+          responseData:
+            200:
+              description: "Change team membership"
+              bodyType: TeamWorkforceResponse
+          documentation:
+            operationId: updateTeamMember
+            summary: "Change team membership"
+            description: "Vendor owner, manager or administrator. Ends or reschedules a membership. Past periods are kept. Paid visits are never cancelled."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Change team membership"
+                responseModels:
+                  application/json: TeamWorkforceResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: crewId
+                description: crewId
+                schema:
+                  type: string
+              - name: staffId
+                description: staffId
+                schema:
+                  type: string
+            requestBody:
+              description: Change team membership
+              required: true
+            requestModels:
+              application/json: UpdateTeamMemberRequest
+      - http:
+          path: /vendors/{vendorId}/staff/{staffId}/work-schedule
+          method: put
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Set staff work schedule"
+          description: "Vendor owner, manager or administrator. Recurring personal hours. Dated leave stays in the Availability service."
+          swaggerTags:
+            - Workforce
+          bodyType: UpdateStaffWorkScheduleRequest
+          responseData:
+            200:
+              description: "Set staff work schedule"
+              bodyType: StaffWorkScheduleResponse
+          documentation:
+            operationId: updateStaffWorkSchedule
+            summary: "Set staff work schedule"
+            description: "Vendor owner, manager or administrator. Recurring personal hours. Dated leave stays in the Availability service."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Set staff work schedule"
+                responseModels:
+                  application/json: StaffWorkScheduleResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: staffId
+                description: staffId
+                schema:
+                  type: string
+            requestBody:
+              description: Set staff work schedule
+              required: true
+            requestModels:
+              application/json: UpdateStaffWorkScheduleRequest
+      - http:
+          path: /vendors/{vendorId}/team-coverages
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "List team coverages"
+          description: "Vendor owner, active staff with the read permission, or administrator."
+          swaggerTags:
+            - Workforce
+          responseData:
+            200:
+              description: "List team coverages"
+              bodyType: TeamCoverageListResponse
+          documentation:
+            operationId: listTeamCoverages
+            summary: "List team coverages"
+            description: "Vendor owner, active staff with the read permission, or administrator."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "List team coverages"
+                responseModels:
+                  application/json: TeamCoverageListResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            queryParams:
+              - name: communityId
+                description: communityId
+                schema:
+                  type: string
+              - name: teamId
+                description: teamId
+                schema:
+                  type: string
+              - name: status
+                description: status
+                schema:
+                  type: string
+              - name: date
+                description: date
+                schema:
+                  type: string
+      - http:
+          path: /vendors/{vendorId}/team-coverages
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Create team coverage"
+          description: "Vendor owner, manager or administrator. The community must be approved for the vendor. 409 lists every conflict. Idempotency-Key header is required."
+          swaggerTags:
+            - Workforce
+          bodyType: CreateTeamCoverageRequest
+          responseData:
+            200:
+              description: "Create team coverage"
+              bodyType: TeamCoverageResponse
+          documentation:
+            operationId: createTeamCoverage
+            summary: "Create team coverage"
+            description: "Vendor owner, manager or administrator. The community must be approved for the vendor. 409 lists every conflict. Idempotency-Key header is required."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Create team coverage"
+                responseModels:
+                  application/json: TeamCoverageResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            requestBody:
+              description: Create team coverage
+              required: true
+            requestModels:
+              application/json: CreateTeamCoverageRequest
+      - http:
+          path: /vendors/{vendorId}/team-coverages/validate
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Validate team coverage"
+          description: "Dry run of the overlap and capacity checks. Writes nothing."
+          swaggerTags:
+            - Workforce
+          bodyType: ValidateTeamCoverageRequest
+          responseData:
+            200:
+              description: "Validate team coverage"
+              bodyType: TeamFeasibilityResponse
+          documentation:
+            operationId: validateTeamCoverage
+            summary: "Validate team coverage"
+            description: "Dry run of the overlap and capacity checks. Writes nothing."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Validate team coverage"
+                responseModels:
+                  application/json: TeamFeasibilityResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            requestBody:
+              description: Validate team coverage
+              required: true
+            requestModels:
+              application/json: ValidateTeamCoverageRequest
+      - http:
+          path: /vendors/{vendorId}/team-coverages/{coverageId}
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Get team coverage"
+          description: "Vendor owner, active staff with the read permission, or administrator."
+          swaggerTags:
+            - Workforce
+          responseData:
+            200:
+              description: "Get team coverage"
+              bodyType: TeamCoverageDetailResponse
+          documentation:
+            operationId: getTeamCoverage
+            summary: "Get team coverage"
+            description: "Vendor owner, active staff with the read permission, or administrator."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Get team coverage"
+                responseModels:
+                  application/json: TeamCoverageDetailResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: coverageId
+                description: coverageId
+                schema:
+                  type: string
+      - http:
+          path: /vendors/{vendorId}/team-coverages/{coverageId}
+          method: patch
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Update team coverage"
+          description: "Vendor owner, manager or administrator. Commitments on the coverage follow the new hours. Reducing hours with commitments needs an administrator and confirmImpact."
+          swaggerTags:
+            - Workforce
+          bodyType: UpdateTeamCoverageRequest
+          responseData:
+            200:
+              description: "Update team coverage"
+              bodyType: TeamCoverageResponse
+          documentation:
+            operationId: updateTeamCoverage
+            summary: "Update team coverage"
+            description: "Vendor owner, manager or administrator. Commitments on the coverage follow the new hours. Reducing hours with commitments needs an administrator and confirmImpact."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Update team coverage"
+                responseModels:
+                  application/json: TeamCoverageResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: coverageId
+                description: coverageId
+                schema:
+                  type: string
+            requestBody:
+              description: Update team coverage
+              required: true
+            requestModels:
+              application/json: UpdateTeamCoverageRequest
+      - http:
+          path: /vendors/{vendorId}/team-coverages/{coverageId}/actions/{action}
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Suspend, resume or terminate team coverage"
+          description: "Vendor owner, manager or administrator. Suspend stops new sales and keeps paid visits. Terminate needs all commitments ended."
+          swaggerTags:
+            - Workforce
+          bodyType: TeamCoverageActionRequest
+          responseData:
+            200:
+              description: "Suspend, resume or terminate team coverage"
+              bodyType: TeamCoverageResponse
+          documentation:
+            operationId: actOnTeamCoverage
+            summary: "Suspend, resume or terminate team coverage"
+            description: "Vendor owner, manager or administrator. Suspend stops new sales and keeps paid visits. Terminate needs all commitments ended."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Suspend, resume or terminate team coverage"
+                responseModels:
+                  application/json: TeamCoverageResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: coverageId
+                description: coverageId
+                schema:
+                  type: string
+              - name: action
+                description: action
+                schema:
+                  type: string
+                  enum: [suspend, resume, terminate]
+            requestBody:
+              description: Suspend, resume or terminate team coverage
+              required: true
+            requestModels:
+              application/json: TeamCoverageActionRequest
+      - http:
+          path: /communities/{communityId}/team-coverages
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "List team coverages of a community"
+          description: "Administrators only. All vendors."
+          swaggerTags:
+            - Workforce
+          responseData:
+            200:
+              description: "List team coverages of a community"
+              bodyType: TeamCoverageListResponse
+          documentation:
+            operationId: listCommunityTeamCoverages
+            summary: "List team coverages of a community"
+            description: "Administrators only. All vendors."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "List team coverages of a community"
+                responseModels:
+                  application/json: TeamCoverageListResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: communityId
+                description: communityId
+                schema:
+                  type: string
+            queryParams:
+              - name: status
+                description: status
+                schema:
+                  type: string
+              - name: limit
+                description: limit
+                schema:
+                  type: string
+              - name: cursor
+                description: cursor
+                schema:
+                  type: string
+      - http:
+          path: /capacity-proposals/feasibility
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Preview proposal feasibility"
+          description: "Administrators only. Evaluates every active team of the vendor for a workforce-based proposal. Stores nothing."
+          swaggerTags:
+            - Workforce
+          bodyType: ProposalFeasibilityRequest
+          responseData:
+            200:
+              description: "Preview proposal feasibility"
+              bodyType: TeamFeasibilityResponse
+          documentation:
+            operationId: previewProposalFeasibility
+            summary: "Preview proposal feasibility"
+            description: "Administrators only. Evaluates every active team of the vendor for a workforce-based proposal. Stores nothing."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Preview proposal feasibility"
+                responseModels:
+                  application/json: TeamFeasibilityResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Conflict. error.details lists each conflict
+                responseModels:
+                  application/json: ErrorResponse
+            requestBody:
+              description: Preview proposal feasibility
+              required: true
+            requestModels:
+              application/json: ProposalFeasibilityRequest
+      - http:
+          path: /vendors/{vendorId}/capacity-proposals/{proposalId}/feasibility
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Get proposal feasibility"
+          description: "Vendor owner or active staff with communities:manage. Evaluates the teams for a workforce-based proposal that was received."
+          swaggerTags:
+            - Workforce
+          responseData:
+            200:
+              description: "Get proposal feasibility"
+              bodyType: TeamFeasibilityResponse
+          documentation:
+            operationId: getProposalFeasibility
+            summary: "Get proposal feasibility"
+            description: "Vendor owner or active staff with communities:manage. Evaluates the teams for a workforce-based proposal that was received."
+            tags:
+              - Workforce
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Get proposal feasibility"
+                responseModels:
+                  application/json: TeamFeasibilityResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Authentication is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not allowed
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: proposalId
+                description: proposalId
+                schema:
+                  type: string
+            queryParams:
+              - name: teamId
+                description: teamId
+                schema:
+                  type: string
 
   listvendorcrews:
     handler: src/handlers/crew-handler.handleListvendorcrews
@@ -7282,7 +10449,7 @@ functions:
           cors: ${self:custom.httpCors}
           authorizer: ${self:custom.securedAuthorizer}
           summary: "Create vendor crew"
-          description: "Creates an active crew of at least two active staff members of this vendor. Owner or admin only. A van label is stored as text; this is not a fleet record."
+          description: "Creates an active crew from active staff members of this vendor. Members can also be added later. Owner or admin only. A van label is stored as text; this is not a fleet record."
           swaggerTags:
             - Crews
           bodyType: CreateCrewRequest
@@ -8177,6 +11344,25 @@ functions:
           description: "Get staff by user id"
           swaggerTags:
             - Staff
+          documentation:
+            summary: Get my staff record
+            description: Returns the staff record linked to the authenticated user through the staff membership index. 404 when the caller has no staff membership.
+            tags:
+              - Staff
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Staff record
+              - statusCode: "401"
+                responseBody:
+                  description: Unauthenticated
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: No staff membership for this user
+                responseModels:
+                  application/json: ErrorResponse
           responseData:
             200:
               description: "Staff retrieved successfully"
@@ -8594,6 +11780,44 @@ functions:
           description: "Stores recurring provider configuration only. Availability owns generated slots, holds, capacity, and date exceptions."
           swaggerTags:
             - Communities
+          documentation:
+            summary: Configure a community service schedule
+            description: Stores recurring provider configuration only. Availability owns generated slots, holds, capacity and date exceptions. For Availability V2 vendors the operational schedule is owned by capacity commitment terms; change it through capacity change requests.
+            tags:
+              - Communities
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+              - name: communityId
+                description: communityId
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Community schedule saved
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid schedule
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Unauthenticated
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Not allowed for this vendor
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: Not found
+                responseModels:
+                  application/json: ErrorResponse
           responseData:
             200:
               description: "Community schedule saved"

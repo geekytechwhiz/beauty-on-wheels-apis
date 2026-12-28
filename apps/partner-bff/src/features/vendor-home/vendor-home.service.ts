@@ -2,10 +2,15 @@ import { createLogger } from '@api-hub/observability';
 import { BaseError, ForbiddenError } from '@api-hub/utils';
 
 import type {
+  AvailabilityInternalClient,
+  VendorCapacityReadiness,
+} from '../../clients/availability-internal.client';
+import type {
   PartnerActor,
   PartnerInternalClient,
 } from '../../clients/partner-internal.client';
 import { isPlatformAdminActor } from '../../shared/actor';
+import { todayInOperationsTimeZone } from '../../shared/time';
 import {
   emptyCapacity,
   isDashboardEligible,
@@ -17,6 +22,7 @@ import {
 import {
   VENDOR_HOME_MEMBERSHIP_ROLE,
   VENDOR_HOME_SECTION,
+  type VendorHomeOperationsSection,
   type VendorHomeQuery,
   type VendorHomeResponse,
   type VendorHomeUnavailableSection,
@@ -38,6 +44,7 @@ export class VendorHomeService {
   constructor(
     private readonly client: PartnerInternalClient,
     private readonly now: () => Date = () => new Date(),
+    private readonly availability?: AvailabilityInternalClient,
   ) {}
 
   private readonly logger = createLogger({ name: 'VendorHomeService' });
@@ -76,6 +83,7 @@ export class VendorHomeService {
         vendor,
         home: null,
         capacity: emptyCapacity(),
+        operations: emptyOperations(),
         meta: {
           generatedAt,
           partialData: false,
@@ -106,11 +114,26 @@ export class VendorHomeService {
       ? this.client.readVendor(actor, { includeCommitments: true })
       : Promise.resolve(null);
 
-    const [homeResult, proposalsResult, commitmentsResult] =
+    const operationsDate = query.date ?? todayInOperationsTimeZone(this.now());
+    const readinessPromise = capacityAllowed && this.availability
+      ? this.availability.getVendorCapacityReadiness({ vendorId: actor.vendorId })
+      : Promise.resolve(null);
+    // Colleagues' declarations are manager data: owners and admins only.
+    const staffAvailabilityPromise = canLoadHome && this.availability
+      ? this.availability.getVendorStaffAvailability({
+          vendorId: actor.vendorId,
+          fromDate: operationsDate,
+          toDate: operationsDate,
+        })
+      : Promise.resolve(null);
+
+    const [homeResult, proposalsResult, commitmentsResult, readinessResult, staffResult] =
       await Promise.allSettled([
         homePromise,
         proposalsPromise,
         commitmentsPromise,
+        readinessPromise,
+        staffAvailabilityPromise,
       ]);
 
     if (canLoadHome) {
@@ -168,10 +191,36 @@ export class VendorHomeService {
       }
     }
 
+    const operations = emptyOperations();
+    if (capacityAllowed && this.availability) {
+      if (readinessResult.status === 'fulfilled' && readinessResult.value) {
+        operations.capacityReadiness = mapReadiness(readinessResult.value);
+      } else {
+        unavailableSections.push(VENDOR_HOME_SECTION.OPERATIONS_CAPACITY_READINESS);
+        this.logger.warn({ event: 'vendor_home_readiness_unavailable', vendorId: actor.vendorId, correlationId: actor.correlationId });
+      }
+    }
+    if (canLoadHome && this.availability) {
+      const day = staffResult.status === 'fulfilled'
+        ? staffResult.value?.days.find((entry) => entry.date === operationsDate)
+        : undefined;
+      if (day && staffResult.status === 'fulfilled' && staffResult.value) {
+        operations.staffAvailability = {
+          date: day.date,
+          rosterAvailable: staffResult.value.rosterAvailable,
+          ...day.summary,
+        };
+      } else {
+        unavailableSections.push(VENDOR_HOME_SECTION.OPERATIONS_STAFF_AVAILABILITY);
+        this.logger.warn({ event: 'vendor_home_staff_availability_unavailable', vendorId: actor.vendorId, correlationId: actor.correlationId });
+      }
+    }
+
     return {
       vendor,
       home,
       capacity: { pendingProposals, commitments },
+      operations,
       meta: {
         generatedAt,
         partialData: unavailableSections.length > 0,
@@ -180,6 +229,31 @@ export class VendorHomeService {
       },
     };
   }
+}
+
+function emptyOperations(): VendorHomeOperationsSection {
+  return { capacityReadiness: null, staffAvailability: null };
+}
+
+function mapReadiness(readiness: VendorCapacityReadiness): NonNullable<VendorHomeOperationsSection['capacityReadiness']> {
+  return {
+    status: readiness.status,
+    reasonCodes: readiness.reasonCodes,
+    pools: readiness.pools.map((pool) => ({
+      capacityPoolId: pool.capacityPoolId,
+      communityId: pool.communityId,
+      status: pool.readiness.status,
+      reasonCodes: pool.readiness.reasonCodes,
+      range: pool.range,
+      unit: 'minutes' as const,
+      sellableMinutes: pool.readiness.totals.sellableMinutes,
+      soldMinutes: pool.readiness.totals.soldMinutes,
+      heldMinutes: pool.readiness.totals.heldMinutes,
+      renewalReservedMinutes: pool.readiness.totals.renewalReservedMinutes,
+      availableMinutes: pool.readiness.totals.availableMinutes,
+      openConflictCount: pool.readiness.openConflicts.count,
+    })),
+  };
 }
 
 function canLoadCapacity(

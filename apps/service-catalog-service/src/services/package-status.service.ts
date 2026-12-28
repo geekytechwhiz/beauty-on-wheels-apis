@@ -1,5 +1,6 @@
 import {
   getPlatformPackagesRepository,
+  type PlatformPackageRecord,
   type PlatformPackageStatus,
   type PlatformPackagesRepository,
 } from '../repositories/platform-packages.repository';
@@ -23,12 +24,24 @@ export interface PackageStatusEntry {
   exists: boolean;
   status?: PlatformPackageStatus;
   published: boolean;
+  /** Most demanding visit of the package; absent when no included service has a duration. */
+  workload?: { visitDurationMinutes: number; requiredWorkers: number };
+}
+
+/** Capacity planning input for Vendor: a team that can do the longest visit can do every visit. */
+function workloadOf(record: Pick<PlatformPackageRecord, 'includedServices'>): PackageStatusEntry['workload'] {
+  const services = (record.includedServices ?? []).filter((item) => Number.isInteger(item.durationMinutes) && item.durationMinutes > 0);
+  if (services.length === 0) return undefined;
+  return {
+    visitDurationMinutes: Math.max(...services.map((item) => item.durationMinutes)),
+    requiredWorkers: Math.max(...services.map((item) => item.requiredWorkers ?? 1)),
+  };
 }
 
 /**
  * Existence and publication state for package ids, for trusted service callers
- * that validate references (Vendor capability and commitment scopes). Returns no
- * pricing, revisions or sales controls.
+ * that validate references (Vendor capability and commitment scopes) and check that a
+ * team can deliver a package. Returns no pricing, revisions or sales controls.
  */
 export class PackageStatusService {
   constructor(private readonly repository: Pick<PlatformPackagesRepository, 'getPackage'> = getPlatformPackagesRepository()) {}
@@ -48,7 +61,14 @@ export class PackageStatusService {
       ids.map(async (packageId): Promise<PackageStatusEntry> => {
         const record = await this.repository.getPackage(packageId);
         if (!record) return { packageId, exists: false, published: false };
-        return { packageId, exists: true, status: record.status, published: record.status === 'published' };
+        const workload = workloadOf(record);
+        return {
+          packageId,
+          exists: true,
+          status: record.status,
+          published: record.status === 'published',
+          ...(workload ? { workload } : {}),
+        };
       }),
     );
     return { packages };

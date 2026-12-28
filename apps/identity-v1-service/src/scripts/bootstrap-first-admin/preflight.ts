@@ -70,6 +70,40 @@ export async function runPreflight(input: {
     );
   }
 
+  if (args.userTable) {
+    let userTable;
+    try {
+      const described = await dynamo.send(
+        new DescribeTableCommand({ TableName: args.userTable }),
+      );
+      userTable = described.Table;
+    } catch (error) {
+      throw new BootstrapError(
+        `User Service table ${args.userTable} is not readable in this account/region; check --user-table`,
+        'USER_TABLE_DESCRIBE_FAILED',
+        { cause: error },
+      );
+    }
+    const status = userTable?.TableStatus ?? 'UNKNOWN';
+    if (status !== 'ACTIVE') {
+      throw new BootstrapError(
+        `User Service table ${args.userTable} status is ${status}; refuse to bootstrap`,
+        'USER_TABLE_NOT_ACTIVE',
+      );
+    }
+    const keys = userTable?.KeySchema ?? [];
+    const hasExpectedKeys =
+      keys.length === 2 &&
+      keys.some((key) => key.AttributeName === 'PK' && key.KeyType === 'HASH') &&
+      keys.some((key) => key.AttributeName === 'SK' && key.KeyType === 'RANGE');
+    if (!hasExpectedKeys) {
+      throw new BootstrapError(
+        `User Service table ${args.userTable} must use PK and SK as its primary key`,
+        'USER_TABLE_SCHEMA_MISMATCH',
+      );
+    }
+  }
+
   let identityApiReachable = false;
   try {
     const healthUrl = `${args.apiBaseUrl}/health`;

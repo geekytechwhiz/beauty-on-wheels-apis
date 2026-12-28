@@ -30,7 +30,7 @@ const MAX_OPERATIONS_SUMMARY_DAYS = 14;
  * completed / inProgress / waiting / missed / cancelled
  *   Package visits: COMPLETED, IN_PROGRESS, SCHEDULED, MISSED, CANCELLED.
  *   BLOCKED contributes to expected and needsAttention (as waiting-equivalent attention)
- *   but is not a separate operations-summary metric; home-summary exposes blocked counts.
+ *   but is not a separate operations-summary metric.
  *   One-time bookings: COMPLETED, IN_PROGRESS, CONFIRMED|CHECKED_IN, (none), CANCELLED.
  *   Bookings have no MISSED or BLOCKED status.
  *

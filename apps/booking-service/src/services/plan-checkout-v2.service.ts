@@ -5,10 +5,13 @@ import {
   CAPACITY_PAYMENT_ASSOCIATION,
   CAPACITY_PAYMENT_DISPOSITION,
   CAPACITY_RELEASE_REASON,
+  CAPACITY_RENEWAL_RELEASE_REASON,
   CAPACITY_RESERVATION_STATUS,
   customerPlanActivatedIdempotencyKey,
+  type CapacityManifestWithLines,
   type CapacityPaymentDisposition,
   type CapacityReleaseReason,
+  type CapacityRenewalExtension,
   type CapacityRenewalReleaseReason,
   type CapacityReservation,
   type PlanPaymentDispositionResult,
@@ -23,10 +26,13 @@ import {
   type CapacityV2Config,
 } from '../configs/capacity-v2.config';
 import { assertProviderAmountMatches, toProviderMinor } from '../domain/money';
+import { chosenServiceDays } from '../domain/customer-plan';
 import { visitsFromManifest } from '../domain/manifest-visits';
 import { computeVisitProgress, validityEndsAt, withoutCrewAssignment } from '../domain/package-visit';
 import { buildFirstJobBooking } from '../domain/package-first-job';
-import { planServiceStartDate, resolvePlanTimezone } from '../domain/visit-recurrence';
+import { buildRenewal, lastPaidCycle, planTimezone, startOfDayIso } from '../domain/plan-renewal';
+import { isRolling, progressFields, rollingForNewPlan, termsFromManifest, visitsByCycle, withVisitCounts } from '../domain/visit-generation';
+import { planningStartDate } from '../domain/visit-recurrence';
 import { BookingError } from '../errors';
 import {
   CapacityOutcomeUnknownError,
@@ -42,10 +48,11 @@ import {
 } from '../integrations/razorpay.client';
 import { BookingsRepository, getBookingsRepository } from '../repositories/bookings.repository';
 import { getPlanCheckoutRepository, PlanCheckoutRepository } from '../repositories/plan-checkout.repository';
-import type { CustomerPlanRecord, PlanPaymentRecord } from '../types/customer-plan.types';
+import type { CustomerPlanRecord, PlanPaymentRecord, VisitDay } from '../types/customer-plan.types';
 import type { PackageVisitRecord } from '../types/package-visit.types';
 import { PACKAGE_VISIT_STATUS } from '../types/package-visit.types';
 import type { PaymentProvider } from '../types/payment.types';
+import { RENEWAL_STATUS, type PlanRenewalRecord } from '../types/plan-renewal.types';
 import {
   CAPTURED_CHECKOUT_STATES,
   CHECKOUT_STATE,
@@ -61,6 +68,7 @@ import {
   type VisitMaterializationJobRecord,
 } from '../types/plan-checkout.types';
 import { CHECKOUT_METRIC, recordCheckoutMetric } from './checkout-metrics';
+import { getVisitGenerationService, type VisitGenerationService } from './visit-generation.service';
 
 const baseLogger = createLogger({ service: 'plan-checkout-v2-service', redactPII: true });
 
@@ -70,6 +78,7 @@ const MAX_RECOVERY_ATTEMPTS = 12;
 const ABANDONED_AFTER_MS = 2 * 60 * 1000;
 const RETRY_SOON_MS = 30 * 1000;
 const TRANSITION_RETRIES = 4;
+const RENEWAL_PAYMENT_WINDOW_MS = 30 * 60 * 1000;
 
 /** Ask the customer to retry with the same Idempotency-Key; recovery continues meanwhile. */
 export class CheckoutPendingError extends BookingError {
@@ -83,12 +92,14 @@ type AdvanceMode = 'customer' | 'recovery';
 
 export interface PlanCheckoutDependencies {
   plans: {
-    getPlan(planId: string): Promise<CustomerPlanRecord | null>;
+    getPlan(planId: string, options?: { consistent?: boolean }): Promise<CustomerPlanRecord | null>;
     getIdempotentPayment(customerId: string, planId: string, key: string): Promise<PlanPaymentRecord | null>;
     listVisits(planId: string): Promise<PackageVisitRecord[]>;
+    listPayments(planId: string): Promise<PlanPaymentRecord[]>;
   };
   checkout: PlanCheckoutRepository;
   capacity: CapacityReservationGateway;
+  generation: VisitGenerationService;
   razorpay: () => RazorpayGateway;
   bookings: Pick<BookingsRepository, 'createPackageLinkedBooking'>;
   config: () => CapacityV2Config;
@@ -168,6 +179,59 @@ export class PlanCheckoutV2Service {
     return this.advance(attempt, 'customer');
   }
 
+  /**
+   * Opens a payment for a renewal whose capacity the plan already reserves, so
+   * it starts where a first checkout is after its hold. The renewal row allows
+   * one live attempt at a time.
+   */
+  async initiateRenewal(input: {
+    renewal: PlanRenewalRecord;
+    idempotencyKey: string;
+    provider: PaymentProvider;
+  }): Promise<PlanPaymentRecord> {
+    const { renewal, idempotencyKey, provider } = input;
+    if (renewal.activeAttemptId) {
+      const active = await this.deps.checkout.getAttempt(renewal.planId, renewal.activeAttemptId);
+      if (active && !isTerminal(active)) return this.advance(active, 'customer');
+    }
+    const now = this.now();
+    // Short window: the provider is asked for the truth soon after it, and the customer may simply try again until payBy.
+    const paymentEndsAt = new Date(Math.min(now.getTime() + RENEWAL_PAYMENT_WINDOW_MS, Date.parse(renewal.payBy))).toISOString();
+    const attempt: PlanPaymentRecord = {
+      paymentId: EntityIdGenerator.PaymentId(),
+      planId: renewal.planId,
+      customerId: renewal.customerId,
+      amountMinor: renewal.amountMinor,
+      providerAmountMinor: toProviderMinor(renewal.amountMinor, renewal.currency),
+      currency: renewal.currency,
+      status: 'PENDING',
+      provider,
+      checkoutToken: '',
+      idempotencyKey,
+      billingCycle: renewal.billingCycle,
+      expiresAt: paymentEndsAt,
+      holdExpiresAt: paymentEndsAt,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      capacityEngine: CAPACITY_ENGINE.V2,
+      checkoutState: CHECKOUT_STATE.CAPACITY_HELD,
+      version: 1,
+      checkoutDueAt: new Date(now.getTime() + ABANDONED_AFTER_MS).toISOString(),
+      recoveryAttempts: 0,
+    };
+    await this.deps.checkout.createRenewalAttempt(attempt, {
+      ...renewal,
+      status: RENEWAL_STATUS.DUE,
+      nextActionAt: renewal.payBy,
+      activeAttemptId: attempt.paymentId,
+      version: renewal.version + 1,
+      updatedAt: now.toISOString(),
+    }, renewal.version);
+    recordCheckoutMetric(CHECKOUT_METRIC.ATTEMPT_CREATED);
+    this.logger.info({ event: 'plan_renewal_attempt_created', planId: attempt.planId, paymentId: attempt.paymentId, billingCycle: renewal.billingCycle, provider });
+    return this.advance(attempt, 'customer');
+  }
+
   /** Customer read: resolves expiry and any capture the provider already has. */
   async refresh(attempt: PlanPaymentRecord): Promise<PlanPaymentRecord> {
     if (attempt.checkoutState === CHECKOUT_STATE.PAYMENT_PENDING && this.holdExpired(attempt)) {
@@ -209,7 +273,7 @@ export class PlanCheckoutV2Service {
             return attempt;
           case CHECKOUT_STATE.PAYMENT_CAPTURED:
           case CHECKOUT_STATE.CAPACITY_CONFIRMING:
-            next = await this.confirmCapacity(attempt);
+            next = attempt.billingCycle ? await this.fulfilRenewal(attempt, attempt.billingCycle) : await this.confirmCapacity(attempt);
             break;
           case CHECKOUT_STATE.VISITS_MATERIALIZING:
             next = await this.materializeAndActivate(attempt);
@@ -256,11 +320,18 @@ export class PlanCheckoutV2Service {
         ...(plan.pricingSnapshot.packageVersion ? { offeringRevision: plan.pricingSnapshot.packageVersion } : {}),
         vehicleType: plan.vehicleType,
         visitWindowId: plan.visitWindowId,
-        planningStartDate: planServiceStartDate(this.now().toISOString(), resolvePlanTimezone(plan)),
+        planningStartDate: planningStartDate(plan, this.now().toISOString()),
         autoRenew: plan.autoRenew === true,
+        ...(chosenServiceDays(plan) ? { preferredDays: chosenServiceDays(plan) } : {}),
         idempotencyKey: `prepare:${attempt.paymentId}`,
         correlationId: attempt.paymentId,
       });
+      if (plan.quotedSchedule && !(await this.matchesQuote(plan.quotedSchedule, manifest.manifestId))) {
+        recordCheckoutMetric(CHECKOUT_METRIC.CAPACITY_REJECTED);
+        return this.fail(preparing, 'QUOTE_SCHEDULE_CHANGED', new BookingError(
+          'QUOTE_SCHEDULE_CHANGED', 'The quoted dates are no longer available; request a new quote', 409, 'quoteId', false,
+        ));
+      }
       return this.transition(preparing, {
         checkoutState: CHECKOUT_STATE.CAPACITY_HOLDING,
         manifestId: manifest.manifestId,
@@ -273,6 +344,15 @@ export class PlanCheckoutV2Service {
       }
       throw error;
     }
+  }
+
+  /** Nothing is held or charged unless the paid cycle still falls on the dates the customer accepted. */
+  private async matchesQuote(quoted: NonNullable<CustomerPlanRecord['quotedSchedule']>, manifestId: string): Promise<boolean> {
+    const { lines } = await this.deps.capacity.getManifest(manifestId);
+    const key = (entry: { serviceId: string; serviceDate: string }) => `${entry.serviceDate}|${entry.serviceId}`;
+    const planned = lines.filter((line) => line.billingCycle === 1).map(key).sort();
+    const accepted = quoted.map(key).sort();
+    return planned.length === accepted.length && planned.every((entry, index) => entry === accepted[index]);
   }
 
   private async hold(attempt: PlanPaymentRecord): Promise<PlanPaymentRecord> {
@@ -474,7 +554,8 @@ export class PlanCheckoutV2Service {
         await this.openException(attempt, PAYMENT_EXCEPTION_KIND.DUPLICATE_CAPTURE, input.providerPaymentId, attempt.providerAmountMinor);
         return attempt;
       }
-      const late = isTerminal(attempt) || attempt.checkoutState === CHECKOUT_STATE.COMPENSATING;
+      // A renewal's capacity outlives its payment attempts; fulfilRenewal decides whether the money came too late.
+      const late = !attempt.billingCycle && (isTerminal(attempt) || attempt.checkoutState === CHECKOUT_STATE.COMPENSATING);
       const now = this.now().toISOString();
       const claimPut = this.deps.checkout.claimProviderPaymentPut({
         provider: attempt.provider,
@@ -560,6 +641,133 @@ export class PlanCheckoutV2Service {
 
   // --- Fulfilment ----------------------------------------------------------
 
+  /**
+   * Captured renewal: the reserved cycle becomes paid capacity and its visits
+   * become deliverable. Availability decides races (two payments, or a payment
+   * against a release); money that lost the race is kept for review.
+   */
+  private async fulfilRenewal(attempt: PlanPaymentRecord, billingCycle: number): Promise<PlanPaymentRecord> {
+    const confirming = attempt.checkoutState === CHECKOUT_STATE.PAYMENT_CAPTURED
+      ? await this.transition(attempt, { checkoutState: CHECKOUT_STATE.CAPACITY_CONFIRMING })
+      : attempt;
+    const renewal = await this.deps.checkout.getRenewal(attempt.planId, billingCycle);
+    if (!renewal || renewal.status === RENEWAL_STATUS.RELEASED) {
+      return this.setAsidePayment(confirming, PAYMENT_EXCEPTION_KIND.LATE_PAYMENT, 'RENEWAL_CYCLE_RELEASED');
+    }
+    if (renewal.status === RENEWAL_STATUS.PAID && renewal.paidAttemptId !== attempt.paymentId) {
+      return this.setAsidePayment(confirming, PAYMENT_EXCEPTION_KIND.DUPLICATE_CAPTURE, 'RENEWAL_ALREADY_PAID');
+    }
+    let plan: CustomerPlanRecord;
+    try {
+      plan = await this.confirmRenewalCycle({
+        planId: attempt.planId,
+        billingCycle,
+        confirmationReference: attempt.providerPaymentId ?? attempt.paymentId,
+        idempotencyKey: `renewal:${attempt.paymentId}`,
+      });
+    } catch (error) {
+      if (!isDefinitiveRejection(error)) throw error;
+      const { code } = (error as CapacityReservationRejectedError).rejection;
+      if (code === CAPACITY_CONTRACT_ERROR.IDEMPOTENCY_CONFLICT) {
+        return this.setAsidePayment(confirming, PAYMENT_EXCEPTION_KIND.DUPLICATE_CAPTURE, 'RENEWAL_ALREADY_PAID');
+      }
+      const unusable: string[] = [
+        CAPACITY_CONTRACT_ERROR.RENEWAL_CYCLE_RELEASED,
+        CAPACITY_CONTRACT_ERROR.RENEWAL_CYCLE_NOT_RESERVED,
+        CAPACITY_CONTRACT_ERROR.RESERVATION_STATE_CONFLICT,
+      ];
+      // Anything else (reservations switched off, supply changing) is retried by checkout recovery.
+      if (!unusable.includes(code)) throw error;
+      // The reservation can no longer take this money, so it must reach a person.
+      return this.setAsidePayment(confirming, PAYMENT_EXCEPTION_KIND.LATE_PAYMENT, code);
+    }
+    const now = this.now();
+    const nowIso = now.toISOString();
+    const completed: PlanPaymentRecord = {
+      ...confirming,
+      checkoutState: CHECKOUT_STATE.COMPLETED,
+      checkoutDueAt: undefined,
+      updatedAt: nowIso,
+      version: (confirming.version ?? 1) + 1,
+    };
+    try {
+      return await this.deps.checkout.saveAttempt(completed, confirming.version ?? 1, [
+        this.deps.checkout.renewalPut({
+          ...renewal,
+          status: RENEWAL_STATUS.PAID,
+          paidAttemptId: attempt.paymentId,
+          nextActionAt: undefined,
+          version: renewal.version + 1,
+          updatedAt: nowIso,
+        }, renewal.version),
+        ...await this.nextRenewalPuts(plan, renewal, nowIso),
+      ]);
+    } catch (error) {
+      if (error instanceof ConditionalWriteConflictError) throw new AttemptRacedError();
+      throw error;
+    }
+  }
+
+  /** The renewal after a paid one, and a request to top the reserved horizon up again. */
+  async nextRenewalPuts(plan: CustomerPlanRecord, paid: PlanRenewalRecord, nowIso: string) {
+    if (!plan.autoRenew) return [];
+    const following = await this.buildNextRenewal(plan, nowIso);
+    const cycleStart = startOfDayIso(paid.cycleStartDate, planTimezone(plan));
+    return [
+      ...(following ? [this.deps.checkout.renewalPut(following, null)] : []),
+      this.deps.checkout.horizonPut({
+        planId: plan.planId,
+        nextActionAt: cycleStart > nowIso ? cycleStart : nowIso,
+        token: randomUUID(),
+        updatedAt: nowIso,
+      }),
+    ];
+  }
+
+  /** Renewal record for the next unpaid cycle, or null when it exists or is not reserved yet. */
+  async buildNextRenewal(plan: CustomerPlanRecord, nowIso: string): Promise<PlanRenewalRecord | null> {
+    const billingCycle = lastPaidCycle(plan) + 1;
+    // Plans bought before cycle dates were stored on the plan read them from the manifest.
+    const cycles = plan.billingCycles
+      ?? (await this.deps.capacity.getManifest(requireField(plan.capacityManifestId, 'capacityManifestId'))).manifest.billingCycles;
+    const cycle = cycles.find((item) => item.billingCycle === billingCycle);
+    if (!cycle || await this.deps.checkout.getRenewal(plan.planId, billingCycle)) return null;
+    return buildRenewal(plan, cycle, this.deps.config(), nowIso);
+  }
+
+  /** Money that cannot be applied: recorded once for review or refund, never lost. */
+  private async setAsidePayment(attempt: PlanPaymentRecord, kind: PaymentExceptionKind, code: string): Promise<PlanPaymentRecord> {
+    recordCheckoutMetric(kind === PAYMENT_EXCEPTION_KIND.DUPLICATE_CAPTURE ? CHECKOUT_METRIC.DUPLICATE_CAPTURE : CHECKOUT_METRIC.LATE_PAYMENT);
+    const aside = await this.transition(attempt, { checkoutState: CHECKOUT_STATE.LATE_PAYMENT_RECOVERY, lastErrorCode: code });
+    await this.openException(aside, kind, aside.providerPaymentId ?? aside.paymentId, aside.providerAmountMinor);
+    return aside;
+  }
+
+  /**
+   * Whether a renewal cycle can still turn out paid. Asks the provider about every
+   * order opened for it, so capacity is never given back over a missed notification.
+   */
+  async settleRenewalPayments(planId: string, billingCycle: number): Promise<'paid' | 'captured' | 'pending' | 'unpaid'> {
+    const attempts = (await this.deps.plans.listPayments(planId)).filter((payment) => payment.billingCycle === billingCycle);
+    let outcome: 'pending' | 'unpaid' = 'unpaid';
+    for (const listed of attempts) {
+      let attempt = listed;
+      if (!isTerminal(attempt) && attempt.checkoutState !== CHECKOUT_STATE.LATE_PAYMENT_RECOVERY) attempt = await this.advance(attempt, 'recovery');
+      if (isTerminal(attempt) && !isCaptured(attempt) && attempt.provider === 'RAZORPAY' && attempt.providerOrderId) {
+        // Throws when the provider cannot be reached; the caller tries again later.
+        const captured = (await this.deps.razorpay().fetchOrderPayments(attempt.providerOrderId)).find((payment) => payment.status === 'captured');
+        if (captured) {
+          attempt = await this.recordCapture({ planId, paymentId: attempt.paymentId, providerPaymentId: captured.id, source: PAYMENT_CAPTURE_SOURCE.RECOVERY });
+        }
+      }
+      if (attempt.checkoutState === CHECKOUT_STATE.COMPLETED) return 'paid';
+      if (attempt.checkoutState === CHECKOUT_STATE.LATE_PAYMENT_RECOVERY) continue;
+      if (attempt.capturedAt) return 'captured';
+      if (!isTerminal(attempt)) outcome = 'pending';
+    }
+    return outcome;
+  }
+
   private async confirmCapacity(attempt: PlanPaymentRecord): Promise<PlanPaymentRecord> {
     const confirming = attempt.checkoutState === CHECKOUT_STATE.PAYMENT_CAPTURED
       ? await this.transition(attempt, { checkoutState: CHECKOUT_STATE.CAPACITY_CONFIRMING })
@@ -641,27 +849,23 @@ export class PlanCheckoutV2Service {
     };
     await this.deps.checkout.putMaterializationJob({ ...job, updatedAt: now });
 
-    const chunkSize = this.deps.config().materializationChunkSize;
-    let present = await this.deps.checkout.listPlanVisitIds(plan.planId);
-    for (let pass = 0; pass < 3; pass += 1) {
-      const missing = visits.filter((visit) => !present.has(visit.visitId));
-      if (missing.length === 0) break;
-      for (let i = 0; i < missing.length; i += chunkSize) {
-        try {
-          await this.deps.checkout.putVisitChunk(missing.slice(i, i + chunkSize));
-        } catch (error) {
-          if (!(error instanceof ConditionalWriteConflictError)) throw error;
-          // A concurrent materializer wrote some of these rows; re-list and continue.
-          break;
-        }
-      }
-      present = await this.deps.checkout.listPlanVisitIds(plan.planId);
-    }
-    const stillMissing = visits.filter((visit) => !present.has(visit.visitId)).length;
-    if (stillMissing > 0) {
-      throw new BookingError('VISIT_MATERIALIZATION_INCOMPLETE', `${stillMissing} visits are not yet written`, 503, undefined, true);
-    }
-    recordCheckoutMetric(CHECKOUT_METRIC.VISITS_MATERIALIZED, visits.length);
+    const counts = visitsByCycle(manifest.lines);
+    const billingCycles = withVisitCounts(
+      manifest.manifest.billingCycles.map(({ billingCycle, startDate, endDateExclusive }) => ({ billingCycle, startDate, endDateExclusive })),
+      counts,
+    );
+    // Everything reserved is counted and checked above; a rolling plan stores only the visits of its first days.
+    const rolling = rollingForNewPlan(this.deps.config().visitGeneration, plan.location.communityId)
+      ? this.deps.generation.begin({
+          plan: { ...plan, vendorId: manifest.manifest.vendorId, billingCycles },
+          terms: termsFromManifest(plan, manifest.manifest),
+          reserved: visits,
+          reason: 'purchase',
+          now,
+        })
+      : undefined;
+    const stored = rolling?.visits ?? visits;
+    await this.writeMissingVisits(plan.planId, stored);
 
     const paidVisits = visits.filter((visit) => visit.entitlementStatus === VISIT_ENTITLEMENT_STATUS.PAID);
     const firstJobId = plan.firstJobId ?? paidVisits[0]?.visitId ?? visits[0].visitId;
@@ -672,32 +876,25 @@ export class PlanCheckoutV2Service {
         if (!(error instanceof ConditionalWriteConflictError)) throw error;
       }
     }
-    const progress = computeVisitProgress(paidVisits);
+    const planned = manifest.manifest.visitWindow.preferredDays as VisitDay[];
+    const chosenDays = planned.length > 0 && planned.length < (plan.visitWindow.preferredDays?.length ?? 0) ? planned : undefined;
     const activated: CustomerPlanRecord = {
       ...plan,
+      ...rolling?.patch,
       status: 'AWAITING_FIRST_JOB',
       paymentStatus: 'PAID',
       firstJobId,
       activatedAt: now,
       ...(plan.validityDays ? { validUntil: validityEndsAt(now, plan.validityDays) } : {}),
-      scheduleState: progress.scheduleState,
-      remainingVisits: progress.remainingVisits,
-      visitProgress: {
-        totalVisits: progress.totalVisits,
-        remainingVisits: progress.remainingVisits,
-        completedVisits: progress.completedVisits,
-        cancelledVisits: progress.cancelledVisits,
-        missedVisits: progress.missedVisits,
-        scheduledVisits: progress.scheduledVisits,
-        unscheduledVisits: progress.unscheduledVisits,
-        inProgressVisits: progress.inProgressVisits,
-        blockedVisits: progress.blockedVisits,
-      },
+      ...progressFields(computeVisitProgress(paidVisits)),
+      // Days Availability chose for a package that leaves the choice open.
+      ...(chosenDays ? { preferredServiceDays: chosenDays, visitWindow: { ...plan.visitWindow, preferredDays: chosenDays } } : {}),
       capacityEngine: CAPACITY_ENGINE.V2,
       capacityReservationId: attempt.reservationId,
       capacityManifestId: manifestId,
       paidBillingCycles,
       billingCycleCount: manifest.manifest.billingCycleCount,
+      billingCycles,
       updatedAt: now,
       version: plan.version + 1,
     };
@@ -708,13 +905,16 @@ export class PlanCheckoutV2Service {
       updatedAt: now,
       version: (attempt.version ?? 1) + 1,
     };
+    const renewal = activated.autoRenew ? await this.buildNextRenewal(activated, now) : null;
     try {
       await this.deps.checkout.activate({
+        ...(renewal ? { renewal } : {}),
+        ...(rolling ? { schedule: rolling.items } : {}),
         plan: activated,
         expectedPlanVersion: plan.version,
         attempt: completed,
         expectedAttemptVersion: attempt.version ?? 1,
-        job: { ...job, writtenVisits: visits.length, updatedAt: now },
+        job: { ...job, expectedVisits: stored.length, writtenVisits: stored.length, updatedAt: now },
         outbox: {
           entityType: 'CustomerPlanActivationOutbox',
           eventId: randomUUID(),
@@ -741,8 +941,83 @@ export class PlanCheckoutV2Service {
       throw error;
     }
     recordCheckoutMetric(CHECKOUT_METRIC.PLAN_ACTIVATED);
-    this.logger.info({ event: 'plan_checkout_plan_activated', planId: plan.planId, paymentId: attempt.paymentId, visits: visits.length, paidVisits: paidVisits.length });
+    this.logger.info({ event: 'plan_checkout_plan_activated', planId: plan.planId, paymentId: attempt.paymentId, visits: stored.length, reservedVisits: visits.length, paidVisits: paidVisits.length });
     return completed;
+  }
+
+  /** Absent-only writes of deterministic visits; safe to repeat and to race. */
+  private async writeMissingVisits(planId: string, visits: PackageVisitRecord[]): Promise<void> {
+    const chunkSize = this.deps.config().materializationChunkSize;
+    let present = await this.deps.checkout.listPlanVisitIds(planId);
+    for (let pass = 0; pass < 3; pass += 1) {
+      const missing = visits.filter((visit) => !present.has(visit.visitId));
+      if (missing.length === 0) break;
+      for (let i = 0; i < missing.length; i += chunkSize) {
+        try {
+          await this.deps.checkout.putVisitChunk(missing.slice(i, i + chunkSize));
+        } catch (error) {
+          if (!(error instanceof ConditionalWriteConflictError)) throw error;
+          // A concurrent materializer wrote some of these rows; re-list and continue.
+          break;
+        }
+      }
+      present = await this.deps.checkout.listPlanVisitIds(planId);
+    }
+    const stillMissing = visits.filter((visit) => !present.has(visit.visitId)).length;
+    if (stillMissing > 0) {
+      throw new BookingError('VISIT_MATERIALIZATION_INCOMPLETE', `${stillMissing} visits are not yet written`, 503, undefined, true);
+    }
+    recordCheckoutMetric(CHECKOUT_METRIC.VISITS_MATERIALIZED, visits.length);
+  }
+
+  /** Adds the reserved (unpaid) visits of cycles Availability added after the first horizon. */
+  async applyExtensions(plan: CustomerPlanRecord, extensions: readonly CapacityRenewalExtension[]): Promise<CustomerPlanRecord> {
+    const missing = extensions.filter((extension) => extension.billingCycle > (plan.billingCycleCount ?? 1));
+    if (missing.length === 0) return plan;
+    const now = this.now().toISOString();
+    const manifests = new Map<number, CapacityManifestWithLines>();
+    for (const extension of missing) manifests.set(extension.billingCycle, await this.deps.capacity.getManifest(extension.manifestId));
+    const added = missing.map(({ billingCycle, startDate, endDateExclusive }) => ({
+      billingCycle,
+      startDate,
+      endDateExclusive,
+      visitsByService: visitsByCycle(manifests.get(billingCycle)!.lines).get(billingCycle) ?? {},
+    }));
+    if (isRolling(plan)) {
+      const extended = await this.deps.generation.changePlan(plan.planId, (current) => {
+        const cycles = added.filter((cycle) => cycle.billingCycle > (current.billingCycleCount ?? 1));
+        // A plan that stopped renewing meanwhile keeps nothing of these cycles.
+        if (cycles.length === 0 || !current.autoRenew || current.cancellation) return null;
+        return {
+          ...current,
+          billingCycleCount: Math.max(...cycles.map((cycle) => cycle.billingCycle)),
+          billingCycles: [...(current.billingCycles ?? []), ...cycles],
+        };
+      });
+      return this.afterRun(extended);
+    }
+    for (const extension of missing) {
+      const manifest = manifests.get(extension.billingCycle)!;
+      await this.writeMissingVisits(plan.planId, visitsFromManifest({
+        plan,
+        manifest,
+        reservationId: requireField(plan.capacityReservationId, 'capacityReservationId'),
+        paidBillingCycles: plan.paidBillingCycles ?? [1],
+        now,
+        firstOrdinal: Math.min(...manifest.lines.map((line) => line.ordinal)),
+      }));
+    }
+    const next: CustomerPlanRecord = {
+      ...plan,
+      billingCycleCount: Math.max(...missing.map((extension) => extension.billingCycle)),
+      ...(plan.billingCycles
+        ? { billingCycles: [...plan.billingCycles, ...added] }
+        : {}),
+      version: plan.version + 1,
+      updatedAt: now,
+    };
+    await this.deps.checkout.saveVisitsWithPlan({ visits: [], plan: { next, expectedVersion: plan.version } });
+    return next;
   }
 
   // --- Disposition (Availability asks before expiring a hold) --------------
@@ -817,13 +1092,28 @@ export class PlanCheckoutV2Service {
       confirmationReference: input.confirmationReference,
       idempotencyKey: input.idempotencyKey,
     });
+    if (isRolling(plan)) {
+      const paid = await this.deps.generation.changePlan(plan.planId, (current) => (current.paidBillingCycles?.includes(input.billingCycle)
+        ? null
+        : {
+            ...current,
+            paidBillingCycles: withPaidCycle(current, input.billingCycle),
+            ...(current.activatedAt && current.validityDays
+              ? { validUntil: validityEndsAt(current.activatedAt, current.validityDays * withPaidCycle(current, input.billingCycle).length) }
+              : {}),
+          }));
+      recordCheckoutMetric(CHECKOUT_METRIC.RENEWAL_CONFIRMED);
+      return this.afterRun(paid);
+    }
     const updated = await this.flipCycleVisits(plan, (visit) => visit.billingCycle === input.billingCycle
       && visit.entitlementStatus === VISIT_ENTITLEMENT_STATUS.RENEWAL_RESERVED, (visit, now) => ({
       ...visit,
       entitlementStatus: VISIT_ENTITLEMENT_STATUS.PAID,
       updatedAt: now,
       version: visit.version + 1,
-    }), (current) => [...new Set([...(current.paidBillingCycles ?? [1]), input.billingCycle])].sort((a, b) => a - b));
+    }), (current) => withPaidCycle(current, input.billingCycle), plan.activatedAt && plan.validityDays
+      ? { validUntil: validityEndsAt(plan.activatedAt, plan.validityDays * withPaidCycle(plan, input.billingCycle).length) }
+      : {});
     recordCheckoutMetric(CHECKOUT_METRIC.RENEWAL_CONFIRMED);
     return updated;
   }
@@ -842,6 +1132,11 @@ export class PlanCheckoutV2Service {
       reason: input.reason,
       idempotencyKey: input.idempotencyKey,
     });
+    if (isRolling(plan)) {
+      const ended = await this.deps.generation.changePlan(plan.planId, (current) => (current.autoRenew ? { ...current, autoRenew: false } : null));
+      recordCheckoutMetric(CHECKOUT_METRIC.RENEWAL_RELEASED);
+      return this.afterRun(ended);
+    }
     const updated = await this.flipCycleVisits(plan, (visit) => (visit.billingCycle ?? 1) >= input.fromBillingCycle
       && visit.entitlementStatus === VISIT_ENTITLEMENT_STATUS.RENEWAL_RESERVED, (visit, now) => ({
       ...withoutCrewAssignment(visit),
@@ -852,9 +1147,51 @@ export class PlanCheckoutV2Service {
       cancelReason: `renewal:${input.reason}`,
       updatedAt: now,
       version: visit.version + 1,
-    }), (current) => current.paidBillingCycles ?? [1]);
+    }), (current) => current.paidBillingCycles ?? [1], input.reason === CAPACITY_RENEWAL_RELEASE_REASON.AUTO_RENEW_DISABLED
+      || input.reason === CAPACITY_RENEWAL_RELEASE_REASON.RENEWAL_NOT_PAID
+      ? { autoRenew: false }
+      : {});
     recordCheckoutMetric(CHECKOUT_METRIC.RENEWAL_RELEASED);
     return updated;
+  }
+
+  /** A captured renewal payment must become a paid cycle before anything takes later cycles away. */
+  async assertNoRenewalFinishing(plan: CustomerPlanRecord): Promise<void> {
+    const nextCycle = lastPaidCycle(plan) + 1;
+    const paying = (await this.deps.plans.listPayments(plan.planId)).some((payment) => payment.billingCycle === nextCycle
+      && isCaptured(payment) && payment.checkoutState !== CHECKOUT_STATE.LATE_PAYMENT_RECOVERY);
+    if (paying) {
+      throw new BookingError('RENEWAL_PAYMENT_IN_PROGRESS', 'A renewal payment is being completed; retry shortly', 409, undefined, true);
+    }
+  }
+
+  /**
+   * Customer turns auto-renewal off: paid visits stay, every later cycle is given
+   * back. Safe to repeat; an interrupted run finishes on the next call.
+   */
+  async disableAutoRenew(plan: CustomerPlanRecord): Promise<CustomerPlanRecord> {
+    if (!plan.autoRenew) return plan;
+    if (plan.paymentStatus !== 'PAID' || !plan.capacityReservationId) {
+      throw new BookingError('PLAN_NOT_PAID', 'Auto-renewal can be turned off after the plan is paid', 409, 'planId', false);
+    }
+    await this.assertNoRenewalFinishing(plan);
+    try {
+      return await this.releaseRenewalCycles({
+        planId: plan.planId,
+        fromBillingCycle: lastPaidCycle(plan) + 1,
+        reason: CAPACITY_RENEWAL_RELEASE_REASON.AUTO_RENEW_DISABLED,
+        idempotencyKey: `autoRenewOff:${plan.planId}`,
+      });
+    } catch (error) {
+      if (!(error instanceof ConditionalWriteConflictError)) throw error;
+      throw new BookingError('PLAN_VERSION_CONFLICT', 'The plan changed at the same time; retry', 409, undefined, true);
+    }
+  }
+
+  /** The change is committed; bring the visit records in line now rather than at the next dispatch. */
+  private async afterRun(plan: CustomerPlanRecord): Promise<CustomerPlanRecord> {
+    await this.deps.generation.runQuietly(plan.planId);
+    return (await this.deps.plans.getPlan(plan.planId, { consistent: true })) ?? plan;
   }
 
   private async flipCycleVisits(
@@ -862,6 +1199,7 @@ export class PlanCheckoutV2Service {
     match: (visit: PackageVisitRecord) => boolean,
     change: (visit: PackageVisitRecord, now: string) => PackageVisitRecord,
     paidCycles: (plan: CustomerPlanRecord) => number[],
+    patch: Partial<Pick<CustomerPlanRecord, 'autoRenew' | 'validUntil'>> = {},
   ): Promise<CustomerPlanRecord> {
     const now = this.now().toISOString();
     const visits = await this.deps.plans.listVisits(plan.planId);
@@ -874,23 +1212,11 @@ export class PlanCheckoutV2Service {
     }
     const after = visits.map((visit) => (match(visit) ? change(visit, now) : visit));
     const paidVisits = after.filter((visit) => visit.entitlementStatus === VISIT_ENTITLEMENT_STATUS.PAID);
-    const progress = computeVisitProgress(paidVisits);
     const next: CustomerPlanRecord = {
       ...plan,
+      ...patch,
       paidBillingCycles: paidCycles(plan),
-      remainingVisits: progress.remainingVisits,
-      scheduleState: progress.scheduleState,
-      visitProgress: {
-        totalVisits: progress.totalVisits,
-        remainingVisits: progress.remainingVisits,
-        completedVisits: progress.completedVisits,
-        cancelledVisits: progress.cancelledVisits,
-        missedVisits: progress.missedVisits,
-        scheduledVisits: progress.scheduledVisits,
-        unscheduledVisits: progress.unscheduledVisits,
-        inProgressVisits: progress.inProgressVisits,
-        blockedVisits: progress.blockedVisits,
-      },
+      ...progressFields(computeVisitProgress(paidVisits)),
       updatedAt: now,
       version: plan.version + 1,
     };
@@ -986,6 +1312,8 @@ export class PlanCheckoutV2Service {
   }
 
   private async releaseHold(attempt: PlanPaymentRecord, reason: CapacityReleaseReason): Promise<void> {
+    // A failed renewal payment keeps the cycle reserved until payBy; the renewal worker gives it back.
+    if (attempt.billingCycle) return;
     const reservationId = attempt.reservationId
       ?? (await this.deps.capacity.findByPaymentAttempt(attempt.paymentId))?.reservationId;
     if (!reservationId) return;
@@ -1137,6 +1465,10 @@ class PaymentOrderUnknownError extends BookingError {
   }
 }
 
+function withPaidCycle(plan: CustomerPlanRecord, billingCycle: number): number[] {
+  return [...new Set([...(plan.paidBillingCycles ?? [1]), billingCycle])].sort((a, b) => a - b);
+}
+
 export function isTerminal(attempt: PlanPaymentRecord): boolean {
   return attempt.checkoutState === CHECKOUT_STATE.FAILED
     || attempt.checkoutState === CHECKOUT_STATE.EXPIRED
@@ -1198,6 +1530,7 @@ export function getPlanCheckoutV2Service(plans: PlanCheckoutDependencies['plans'
     plans,
     checkout: getPlanCheckoutRepository(),
     capacity: getCapacityReservationGateway(),
+    generation: getVisitGenerationService(),
     razorpay: getRazorpayGateway,
     bookings: getBookingsRepository(),
     config: capacityV2Config,

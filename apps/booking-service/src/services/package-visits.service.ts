@@ -11,10 +11,12 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { headerValue } from '../auth/access';
 import {
+  assertNoPendingTransfer,
   assertV2CommitmentUnchanged,
   assertVisitDeliverable,
-  entitledVisits,
 } from '../domain/v2-visit-rules';
+import { isRolling, occurrencesOf, planProgress } from '../domain/visit-generation';
+import { STAFF_VISIT_ACTION, StaffVisitAction, authorizeStaffVisitAction } from '../auth/staff-visit-access';
 import {
   VisitActor,
   assertCustomerOrVendorForPlan,
@@ -40,8 +42,10 @@ import {
   buildCompletionEvidence,
   completionPhotos,
 } from '../domain/visit-completion';
-import { windowElapsed } from '../domain/visit-window';
+import { activeStaff, buildAssignmentHistoryEntry } from '../domain/crew-assignment';
+import { VISIT_QUEUE_STATE, assertClaimDue, effectiveClaims, queueState, withClaim } from '../domain/visit-claims';
 import { BookingError } from '../errors';
+import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
 import { AvailabilityGateway, getAvailabilityGateway } from '../integrations/availability.client';
 import { VendorGateway, getVendorGateway } from '../integrations/vendor.client';
 import { SchedulingCrewGateway, getSchedulingCrewGateway } from '../integrations/scheduling-crews.client';
@@ -60,6 +64,7 @@ import {
   getVendorIssuesRepository,
 } from '../repositories/vendor-issues.repository';
 import { parseCompleteVisitBody } from '../schemas/visit-completion.schema';
+import { OperationalAccessGateway, getOperationalAccessGateway } from '../integrations/vendor.client';
 import {
   EvidenceStorage,
   getEvidenceStorage,
@@ -68,7 +73,11 @@ import {
 import { CustomerPlanRecord } from '../types/customer-plan.types';
 import {
   PACKAGE_SCHEDULE_STATE,
+  VISIT_ASSIGNMENT_EVENT,
+  VisitAssignmentEvent,
   PACKAGE_VISIT_STATUS,
+  PAYMENT_ELIGIBILITY,
+  ProjectedOccurrence,
   VISIT_VALIDATION_STATUS,
   PackageVisitListPage,
   PackageVisitRecord,
@@ -93,20 +102,27 @@ export class PackageVisitsService {
       'getBookingDetailsItem' | 'updateBooking'
     > = getBookingsRepository(),
     private readonly crews: SchedulingCrewGateway = getSchedulingCrewGateway(),
+    private readonly access: () => OperationalAccessGateway = getOperationalAccessGateway,
+    private readonly capacity: () => Pick<CapacityReservationGateway, 'listAllocations'> = getCapacityReservationGateway,
   ) {}
 
   async list(request: LambdaRequest): Promise<PackageVisitListPage> {
     const actor = resolveVisitActor(request);
     const planId = pathParam(request, 'planId');
     const plan = await this.requirePlanAccess(planId, actor);
-    const limit = Math.min(Math.max(Number(request.queryStringParameters?.limit ?? 50) || 50, 1), 100);
-    const cursor = decodeCursor(request.queryStringParameters?.cursor);
+    const query = request.queryStringParameters;
+    const limit = Math.min(Math.max(Number(query?.limit ?? 50) || 50, 1), 100);
+    const cursor = decodeCursor(query?.cursor);
     const page = await this.plans.listVisitsPage(plan.planId, {
       limit,
       ...(cursor ? { exclusiveStartKey: cursor } : {}),
     });
+    const projected = query?.includeProjected === 'true' && !page.lastEvaluatedKey
+      ? await this.projectedOccurrences(plan)
+      : undefined;
     return {
       items: await Promise.all(page.items.map((visit) => this.customerVisitResponse(visit, actor))),
+      ...(projected ? { projected } : {}),
       hasMore: Boolean(page.lastEvaluatedKey),
       ...(page.lastEvaluatedKey
         ? { nextCursor: Buffer.from(JSON.stringify(page.lastEvaluatedKey)).toString('base64url') }
@@ -123,13 +139,47 @@ export class PackageVisitsService {
     return this.customerVisitResponse(visit, actor);
   }
 
+  /** Reserved washes whose visit does not exist yet. They cannot be opened, moved or started. */
+  private async projectedOccurrences(plan: CustomerPlanRecord): Promise<ProjectedOccurrence[]> {
+    if (!isRolling(plan) || !plan.capacityReservationId || plan.cancellation) return [];
+    const [allocations, visits] = await Promise.all([
+      this.capacity().listAllocations(plan.capacityReservationId),
+      this.plans.listVisits(plan.planId),
+    ]);
+    const stored = new Set(visits.map((visit) => visit.occurrenceId));
+    const services = new Map(plan.includedServices.map((service) => [service.serviceKey ?? service.name, service]));
+    const paid = plan.paidBillingCycles ?? [1];
+    return occurrencesOf(plan.planId, allocations)
+      .filter((item) => item.active && !stored.has(item.allocation.occurrenceId))
+      .map(({ allocation }): ProjectedOccurrence => ({
+        projected: true,
+        occurrenceId: allocation.occurrenceId,
+        serviceId: allocation.serviceId,
+        serviceName: services.get(allocation.serviceId)?.name ?? allocation.serviceId,
+        serviceDate: allocation.date,
+        durationMinutes: services.get(allocation.serviceId)?.durationMinutes ?? allocation.crewMinutes,
+        billingCycle: allocation.billingCycle,
+        paymentEligibility: paid.includes(allocation.billingCycle) ? PAYMENT_ELIGIBILITY.COVERED : PAYMENT_ELIGIBILITY.PENDING_RENEWAL,
+      }))
+      .sort((left, right) => left.serviceDate.localeCompare(right.serviceDate));
+  }
+
   private async customerVisitResponse(visit: PackageVisitRecord, actor: VisitActor): Promise<PackageVisitResponse | CustomerPackageVisitResponse> {
-    const response = toVisitResponse(visit);
-    if (actor.kind !== 'customer') return response;
+    if (actor.kind !== 'customer') return toVisitResponse(visit);
+    const response = { ...toVisitResponse(visit) };
+    delete response.missedNotes;
+    delete response.missedEvidenceKeys;
+    delete response.missedBy;
+    delete response.pendingTransfer;
     if (!visit.crewAssignment?.crewId) return { ...response, assignedWasher: null };
     try {
       const crew = (await this.crews.listCrews(visit.vendorId)).find((item) => item.crewId === visit.crewAssignment!.crewId);
-      const member = crew?.staff.find((item) => visit.crewAssignment!.assignedStaffIds?.includes(item.staffId));
+      // Whoever works on the visit comes first; a team queue visit has nobody until a member takes it.
+      const workers = [
+        ...effectiveClaims(visit, new Date()).map((claim) => claim.staffId),
+        ...(visit.crewAssignment.assignedStaffIds ?? []),
+      ];
+      const member = workers.map((staffId) => crew?.staff.find((item) => item.staffId === staffId)).find(Boolean);
       if (!member?.name) return { ...response, assignedWasher: null };
       return { ...response, assignedWasher: { staffId: member.staffId, displayName: privacySafeName(member.name), verified: member.status === 'ACTIVE' } };
     } catch {
@@ -475,6 +525,7 @@ export class PackageVisitsService {
         false,
       );
     }
+    assertNoPendingTransfer(visit);
     assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.BLOCKED);
 
     const now = new Date().toISOString();
@@ -568,25 +619,65 @@ export class PackageVisitsService {
     const plan = await this.requirePlanAccess(planId, actor);
     assertVendorStaffForPlan(actor, plan);
 
-    const visit = await this.requireVisit(plan.planId, visitId);
-    return (await this.applyStart(plan, visit, actor.staffId, new Date().toISOString())).response;
+    const target = await this.executionTarget(request, actor, plan, visitId, STAFF_VISIT_ACTION.START);
+    return (await this.applyStart(target.plan, target.visit, target.staffId, new Date().toISOString(), target.team)).response;
+  }
+
+  /**
+   * Plan-scoped start/complete. Managers keep their existing access to every visit
+   * of their vendor. Any other vendor caller goes through the same crew-membership
+   * authorization as the staff routes, resolved from Vendor Service, not JWT claims.
+   */
+  private async executionTarget(
+    request: LambdaRequest,
+    actor: Extract<VisitActor, { kind: 'vendor' }>,
+    plan: CustomerPlanRecord,
+    visitId: string,
+    action: StaffVisitAction,
+  ): Promise<{ plan: CustomerPlanRecord; visit: PackageVisitRecord; staffId: string; team?: { activeStaffIds: ReadonlySet<string> } }> {
+    if (actor.isManager) {
+      return { plan, visit: await this.requireVisit(plan.planId, visitId), staffId: actor.staffId };
+    }
+    const authorized = await authorizeStaffVisitAction(
+      { vendors: this.access(), crews: this.crews, plans: this.plans },
+      { ...request, pathParameters: { ...(request.pathParameters ?? {}), visitId } },
+      action,
+    );
+    if (authorized.plan.planId !== plan.planId) throw new NotFoundError('Visit not found');
+    return {
+      plan: authorized.plan,
+      visit: authorized.visit,
+      staffId: authorized.staffId,
+      team: { activeStaffIds: new Set(activeStaff(authorized.crew).map((member) => member.staffId)) },
+    };
   }
 
   /**
    * SCHEDULED → IN_PROGRESS. Already in progress returns the stored visit.
    * `nowIso` is the server clock. A client timestamp is never accepted here.
+   *
+   * With `team`, the caller is a crew member working from the shared queue: the start needs a
+   * free place, so a second member gets VISIT_ALREADY_CLAIMED or VISIT_ALREADY_STARTED. When the
+   * visit needs several workers, later members join it. A manager start carries no `team`.
    */
   async applyStart(
     plan: CustomerPlanRecord,
     visit: PackageVisitRecord,
     staffId: string,
     nowIso: string,
+    team?: { activeStaffIds: ReadonlySet<string> },
   ): Promise<{ response: PackageVisitResponse; idempotent: boolean }> {
     this.assertSamePlan(plan, visit);
     if (visit.status === PACKAGE_VISIT_STATUS.IN_PROGRESS) {
-      return { response: toVisitResponse(visit), idempotent: true };
+      if (!team || queueState(visit, staffId, new Date(nowIso)) === VISIT_QUEUE_STATE.MINE) {
+        return { response: toVisitResponse(visit), idempotent: true };
+      }
+      assertVisitDeliverable(visit);
+      assertNoPendingTransfer(visit);
+      return { response: toVisitResponse(await this.applyClaim(visit, staffId, new Date(nowIso))), idempotent: false };
     }
     assertVisitDeliverable(visit);
+    assertNoPendingTransfer(visit);
     assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.IN_PROGRESS);
 
     const next: PackageVisitRecord = {
@@ -594,6 +685,7 @@ export class PackageVisitsService {
       status: PACKAGE_VISIT_STATUS.IN_PROGRESS,
       startedAt: nowIso,
       startedBy: staffId,
+      ...(team ? { claims: withClaim(visit, staffId, new Date(nowIso), { started: true, activeStaffIds: team.activeStaffIds }) } : {}),
       updatedAt: nowIso,
       version: visit.version + 1,
     };
@@ -617,6 +709,56 @@ export class PackageVisitsService {
   }
 
   /**
+   * Takes a place on a visit for one crew member. The write is conditioned on the version the
+   * caller was authorized against, so of two members taking the last place exactly one succeeds.
+   */
+  async applyClaim(
+    visit: PackageVisitRecord,
+    staffId: string,
+    now: Date,
+    activeStaffIds?: ReadonlySet<string>,
+  ): Promise<PackageVisitRecord> {
+    const started = visit.status === PACKAGE_VISIT_STATUS.IN_PROGRESS;
+    if (!started && visit.status !== PACKAGE_VISIT_STATUS.SCHEDULED) {
+      throw new BookingError('VISIT_NOT_CLAIMABLE', `A ${visit.status} visit cannot be taken`, 409, 'visitId', false);
+    }
+    assertVisitDeliverable(visit);
+    assertNoPendingTransfer(visit);
+    if (queueState(visit, staffId, now, activeStaffIds) === VISIT_QUEUE_STATE.MINE) return visit;
+    assertClaimDue(visit, now);
+    const next: PackageVisitRecord = {
+      ...visit,
+      claims: withClaim(visit, staffId, now, { started, activeStaffIds }),
+      updatedAt: now.toISOString(),
+      version: visit.version + 1,
+    };
+    const event = started ? VISIT_ASSIGNMENT_EVENT.JOINED : VISIT_ASSIGNMENT_EVENT.CLAIMED;
+    await this.saveClaimChange(visit, next, event, staffId, now);
+    return next;
+  }
+
+  private async saveClaimChange(
+    visit: PackageVisitRecord,
+    next: PackageVisitRecord,
+    event: VisitAssignmentEvent,
+    staffId: string,
+    now: Date,
+  ): Promise<void> {
+    await this.plans.saveVisitAssignmentWithHistory({
+      next,
+      expectedVersion: visit.version,
+      history: buildAssignmentHistoryEntry({
+        visit,
+        next,
+        eventId: `${event}#${staffId}#${visit.version}`,
+        event,
+        actorId: staffId,
+        now: now.toISOString(),
+      }),
+    });
+  }
+
+  /**
    * Completes a visit and consumes one entitlement unit idempotently.
    * The body must carry a fully-done checklist and may carry evidence object keys.
    * Retry-safe: if already COMPLETED with entitlementConsumed and the same evidence,
@@ -631,11 +773,11 @@ export class PackageVisitsService {
     assertVendorStaffForPlan(actor, plan);
     const input = parseCompleteVisitBody(request.body);
 
-    const visit = await this.requireVisit(plan.planId, visitId);
+    const target = await this.executionTarget(request, actor, plan, visitId, STAFF_VISIT_ACTION.COMPLETE);
     return (await this.applyComplete(
-      plan,
-      visit,
-      actor.staffId,
+      target.plan,
+      target.visit,
+      target.staffId,
       new Date().toISOString(),
       input,
       request.context.authContext?.userId?.trim() || undefined,
@@ -672,6 +814,7 @@ export class PackageVisitsService {
     }
     assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.COMPLETED);
     assertVisitDeliverable(visit);
+    assertNoPendingTransfer(visit);
     await this.assertNoBlockingIssues(visit.visitId);
     const evidenceKeys = input.evidenceObjectKeys ?? input.photos?.map((photo) => photo.objectKey) ?? [];
     await this.assertEvidenceUploaded(visit, evidenceKeys);
@@ -691,7 +834,7 @@ export class PackageVisitsService {
 
     const allVisits = await this.plans.listVisits(plan.planId);
     const merged = allVisits.map((row) => (row.visitId === visit.visitId ? completed : row));
-    const progress = computeVisitProgress(entitledVisits(merged));
+    const progress = planProgress(plan, merged);
     const nextPlan: CustomerPlanRecord = {
       ...plan,
       remainingVisits: progress.remainingVisits,
@@ -737,70 +880,6 @@ export class PackageVisitsService {
       completedBy: staffId,
     });
     return { response: toVisitResponse(completed), idempotent: false };
-  }
-
-  /**
-   * SCHEDULED → MISSED after the stored window has ended on the server clock.
-   * Does not set entitlementConsumed. Missed rows stay remaining until a
-   * completion write sets that flag. Does not release the schedule reservation.
-   */
-  async applyMiss(
-    plan: CustomerPlanRecord,
-    visit: PackageVisitRecord,
-    now: Date,
-  ): Promise<{ response: PackageVisitResponse; idempotent: boolean }> {
-    this.assertSamePlan(plan, visit);
-    if (visit.status === PACKAGE_VISIT_STATUS.MISSED) {
-      return { response: toVisitResponse(visit), idempotent: true };
-    }
-    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.MISSED);
-    const elapsed = windowElapsed({
-      now,
-      // Exact slot date, or the last day of a range commitment.
-      scheduledDate: visit.schedule?.date ?? visit.scheduleEndDate,
-      snapshot: visit.visitWindowSnapshot,
-    });
-    if (elapsed === 'unknown') {
-      throw new BookingError(
-        'WINDOW_CLOCK_UNKNOWN',
-        'The visit window has no stored end time, so it cannot be marked missed.',
-        409,
-        'visitWindow',
-        false,
-      );
-    }
-    if (elapsed === 'open') {
-      throw new BookingError(
-        'WINDOW_NOT_ELAPSED',
-        'The visit window has not ended.',
-        409,
-        'visitWindow',
-        false,
-      );
-    }
-
-    const nowIso = now.toISOString();
-    const next: PackageVisitRecord = {
-      ...visit,
-      status: PACKAGE_VISIT_STATUS.MISSED,
-      missedAt: nowIso,
-      updatedAt: nowIso,
-      version: visit.version + 1,
-    };
-    try {
-      await this.plans.saveVisit(next, visit.version);
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) {
-        const latest = await this.requireVisit(plan.planId, visit.visitId);
-        if (latest.status === PACKAGE_VISIT_STATUS.MISSED) {
-          return { response: toVisitResponse(latest), idempotent: true };
-        }
-        throw new ConflictError('Visit was updated concurrently');
-      }
-      throw error;
-    }
-    await this.refreshPlanProgress(plan.planId);
-    return { response: toVisitResponse(next), idempotent: false };
   }
 
   /**
@@ -927,7 +1006,7 @@ export class PackageVisitsService {
     const plan = await this.plans.getPlan(planId);
     if (!plan) return computeVisitProgress([]);
     const visits = await this.plans.listVisits(planId);
-    const progress = computeVisitProgress(entitledVisits(visits));
+    const progress = planProgress(plan, visits);
     const now = new Date().toISOString();
     try {
       await this.plans.savePlan(

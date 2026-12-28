@@ -229,25 +229,42 @@ export {
   VENDOR_COMMITMENT_EVENT_VERSION,
   VENDOR_COMMITMENT_EVENT_SOURCE,
   vendorCommitmentIdempotencyKey,
+  CommitmentWorkforceSchema,
+  MAX_WORKFORCE_MEMBERS,
+  OPEN_ENDED_SUPPLY_DATE,
+  WORKFORCE_BASED_CAPACITY,
+  type CommitmentWorkforce,
   type VendorCommitmentEventType,
   type VendorCommitmentSupply,
   type VendorCommitmentEventPayload,
 } from './core/contracts/vendor-capacity-commitment.events';
 export {
+  CapacityShortfallDetectedEvent,
+  CapacityShortfallDetectedPayloadSchema,
+  CAPACITY_SHORTFALL_DETECTED_EVENT_TYPE,
+  CAPACITY_SHORTFALL_EVENT_SOURCE,
+  CAPACITY_SHORTFALL_EVENT_VERSION,
+  capacityShortfallIdempotencyKey,
+  type CapacityShortfallDetectedPayload,
+} from './core/contracts/capacity-shortfall.events';
+export {
   civilDateInTimezone,
   clockMinutes,
   elapsedZonedMinutes,
   formatClockMinutes,
+  intersectSegments,
   isSupportedTimezone as isSupportedCommitmentTimezone,
   productiveCrewDayMinutes,
   productiveSegments,
   resolveCrewDaySchedules,
+  resolveWorkforceLanes,
   weekdayOfCivilDate,
   zonedTimeToUtcMs,
   type CommitmentWeekday,
   type CrewScheduleTerms,
   type MinuteInterval,
   type ResolvedCrewDaySchedule,
+  type WorkforceLane,
 } from './core/contracts/vendor-capacity-commitment.schedule';
 export {
   VendorEmailVerificationRequestedEvent,
@@ -314,9 +331,22 @@ export {
   CUSTOMER_PLAN_ACTIVATED_EVENT_SOURCE,
   customerPlanActivatedIdempotencyKey,
   type CustomerPlanActivatedPayload,
+  CUSTOMER_PLAN_CANCELLED_EVENT_TYPE,
+  CUSTOMER_PLAN_CANCELLED_EVENT_VERSION,
+  CustomerPlanCancelledEvent,
+  customerPlanCancelledIdempotencyKey,
+  customerPlanScheduleChangedIdempotencyKey,
+  CustomerPlanCancelledPayloadSchema,
+  type CustomerPlanCancelledPayload,
+  CUSTOMER_PLAN_SCHEDULE_CHANGED_EVENT_TYPE,
+  CUSTOMER_PLAN_SCHEDULE_CHANGED_EVENT_VERSION,
+  CustomerPlanScheduleChangedEvent,
+  CustomerPlanScheduleChangedPayloadSchema,
+  type CustomerPlanScheduleChangedPayload,
 } from './core/contracts/customer-plan.events';
 export * from './core/contracts/capacity-reservation.contract';
 export * from './core/contracts/package-availability.contract';
+export * from './core/contracts/service-recurrence.contract';
 export * from './core/contracts/capacity-scope-obligations.contract';
 export {
   BookingReadinessOutboxRepository,

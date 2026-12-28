@@ -11,8 +11,16 @@ import {
   inclusiveDayCount,
 } from './vendor-package-visits';
 
-/** Auto-renew visit materialization horizon (inclusive calendar months). */
-export const AUTO_RENEW_VISIT_HORIZON_MONTHS = 6;
+/**
+ * Legacy-engine visit horizon for auto-renew plans, in calendar months. V2 plans use
+ * Availability's CAPACITY_HORIZON_MONTHS through the manifest instead.
+ */
+export const AUTO_RENEW_VISIT_HORIZON_MONTHS = horizonMonths(process.env.AUTO_RENEW_VISIT_HORIZON_MONTHS);
+
+function horizonMonths(raw: string | undefined): number {
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 1 && value <= 12 ? value : 6;
+}
 
 const VISIT_DAY_UTC: Record<VisitDay, number> = {
   SUN: 0,
@@ -26,11 +34,28 @@ const VISIT_DAY_UTC: Record<VisitDay, number> = {
 
 const VISIT_DAYS = new Set<string>(Object.keys(VISIT_DAY_UTC));
 
-/** Civil YYYY-MM-DD plus N calendar months (UTC date arithmetic). */
+/** Civil YYYY-MM-DD plus N calendar months; month ends clamp (31 Jan + 1 = 28 Feb), as in Availability. */
 export function addCalendarMonths(isoDate: string, months: number): string {
   const [year, month, day] = isoDate.split('-').map(Number);
-  const utc = new Date(Date.UTC(year, month - 1 + months, day));
+  const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  const utc = new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay)));
   return utc.toISOString().slice(0, 10);
+}
+
+const FULL_DAY_NAMES: Record<string, VisitDay> = {
+  SUNDAY: 'SUN',
+  MONDAY: 'MON',
+  TUESDAY: 'TUE',
+  WEDNESDAY: 'WED',
+  THURSDAY: 'THU',
+  FRIDAY: 'FRI',
+  SATURDAY: 'SAT',
+};
+
+/** MON and MONDAY are the same day; anything else is undefined and must be refused by the caller. */
+export function normalizeVisitDay(value: string): VisitDay | undefined {
+  const day = value.trim().toUpperCase();
+  return VISIT_DAYS.has(day) ? (day as VisitDay) : FULL_DAY_NAMES[day];
 }
 
 /**
@@ -156,6 +181,15 @@ export function planServiceStartDate(
 ): string {
   const zone = timezone?.trim() || OPERATIONS_TIMEZONE;
   return calendarDateInTimeZone(new Date(nowIso), zone);
+}
+
+/** First day visits may fall on: the customer's requested start, but never a past day. */
+export function planningStartDate(
+  plan: Pick<CustomerPlanRecord, 'visitWindow' | 'requestedStartDate'>,
+  nowIso: string,
+): string {
+  const today = planServiceStartDate(nowIso, resolvePlanTimezone(plan));
+  return plan.requestedStartDate && plan.requestedStartDate > today ? plan.requestedStartDate : today;
 }
 
 export function resolvePlanTimezone(

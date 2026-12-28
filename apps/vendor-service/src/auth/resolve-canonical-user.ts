@@ -11,7 +11,6 @@ import {
 
 import { env } from '../configs/env.config';
 import {
-  assignCanonicalUserId,
   getOptionalAuthenticatedUserId,
   getRequestIdentityId,
 } from '../utils/helpers/vendor-request';
@@ -27,6 +26,8 @@ function isActiveStatus(status?: string): boolean {
  * Resolves the Identity Service application user id.
  * Uses the authorizer userId when present. When the authorizer only supplied
  * Cognito identityId, looks up the existing identity → user mapping.
+ * `request.context` is frozen before handlers run, so the id is returned
+ * rather than written back.
  */
 export async function ensureCanonicalUserId(
   request: LambdaRequest,
@@ -34,7 +35,6 @@ export async function ensureCanonicalUserId(
 ): Promise<string> {
   const presented = getOptionalAuthenticatedUserId(request);
   if (presented) {
-    assignCanonicalUserId(request, presented);
     return presented;
   }
 
@@ -66,7 +66,5 @@ export async function ensureCanonicalUserId(
     throw new UnauthorizedError('Account is not active');
   }
 
-  const userId = resolved.userId.trim();
-  assignCanonicalUserId(request, userId);
-  return userId;
+  return resolved.userId.trim();
 }

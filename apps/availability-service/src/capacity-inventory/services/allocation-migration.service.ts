@@ -36,12 +36,27 @@ function withinWindow(manifest: AllocationManifest, bucket: CapacityBucket): boo
   );
 }
 
+/** A member's remaining time no longer covers the visits placed on it. */
+function isLaneDeficit(bucket: CapacityBucket): boolean {
+  return bucket.laneId !== undefined && freeMinutes(bucket) < 0;
+}
+
+/** Simultaneous workers of one visit: separate members of one team in the same block interval. */
+function isTeamVisit(parts: readonly ReservationAllocation[]): boolean {
+  const interval = (blockId: string) => blockId.split('~')[0];
+  return (
+    parts.every((item) => item.blockId.includes('~') && !item.spanOut && item.crewId === parts[0].crewId && interval(item.blockId) === interval(parts[0].blockId)) &&
+    new Set(parts.map((item) => item.blockId)).size === parts.length
+  );
+}
+
 /**
  * Moves one allocation off withdrawn or conflicted supply onto replacement
  * supply of the same pool and date, in one transaction: source and target
- * bucket balances, the ownership record and an immutable audit record. Only
- * single-bucket allocations move automatically; multi-block spans need a new
- * manifest and are reported as not feasible.
+ * bucket balances, the ownership record and an immutable audit record.
+ * Single-bucket allocations move freely; one worker of a multi-worker visit moves only to
+ * another member of the same team and interval. Multi-block spans need a new manifest and
+ * are reported as not feasible.
  */
 export class AllocationMigrationService {
   private readonly conflicts: CapacityConflictRecorder;
@@ -61,6 +76,10 @@ export class AllocationMigrationService {
     targetCrewId?: unknown;
     targetBlockId?: unknown;
     reason?: unknown;
+    /** Only consider members of the team that already owns the visit. */
+    sameCrewOnly?: boolean;
+    /** Rebalancing moves many visits: it reports one shortfall per team and date and requests one generation itself. */
+    automatic?: boolean;
   }): Promise<AllocationMigration> {
     const reservationId = requiredText(input.reservationId, 'reservationId');
     const reason = requiredText(input.reason, 'reason', 500);
@@ -81,18 +100,25 @@ export class AllocationMigrationService {
       if (!allocation || !ACTIVE_ALLOCATION_STATUSES.includes(allocation.status)) {
         throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'Allocation is not active');
       }
-      if (allocations.filter((item) => item.ordinal === ordinal).length > 1) {
-        throw await this.notFeasible(allocation, 'multi-block allocations must be re-planned');
+      const parts = allocations.filter((item) => item.ordinal === ordinal && ACTIVE_ALLOCATION_STATUSES.includes(item.status));
+      if (parts.length > 1 && !isTeamVisit(parts)) {
+        throw await this.notFeasible(allocation, 'multi-block allocations must be re-planned', input.automatic);
       }
       const source = await this.repository.getBucket(allocation);
       if (!source) throw capacityError(CAPACITY_ERROR.RECONCILIATION_REQUIRED, 'Source bucket is missing');
-      if (!source.retired && !source.blockReasons.includes(BLOCK_REASON.SUPPLY_CONFLICT)) {
+      if (!source.retired && !source.blockReasons.includes(BLOCK_REASON.SUPPLY_CONFLICT) && !isLaneDeficit(source)) {
         throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'Only allocations on withdrawn or conflicted supply can be migrated');
       }
       const manifest = await this.repository.getManifest(reservation.manifestId);
       if (!manifest) throw capacityError(CAPACITY_ERROR.MANIFEST_NOT_FOUND, 'Manifest is missing');
 
-      const target = await this.chooseTarget(allocation, manifest, source, input.targetCrewId, input.targetBlockId);
+      const target = await this.chooseTarget(allocation, manifest, source, {
+        crewId: input.targetCrewId,
+        blockId: input.targetBlockId,
+        siblings: parts.filter((item) => item.part !== part),
+        sameCrewOnly: input.sameCrewOnly === true || parts.length > 1,
+        automatic: input.automatic,
+      });
       const migrationId = sha256([reservationId, ordinal, part, bucketKey(source), bucketKey(target)].join('|')).slice(0, 32);
       const existing = await this.repository.getMigration(reservationId, migrationId);
       if (existing) return existing;
@@ -149,8 +175,10 @@ export class AllocationMigrationService {
       }
       recordCapacityMetric(CAPACITY_METRIC.MIGRATION_COMPLETED);
       logger.info({ event: 'allocation_migrated', reservationId, ordinal, part, migrationId });
+      if (input.automatic) return migration;
       const remainingOnSource = (await this.repository.getBucket(source))!;
-      if (remainingOnSource.heldMinutes + remainingOnSource.soldMinutes === 0) {
+      const cleared = remainingOnSource.heldMinutes + remainingOnSource.soldMinutes === 0;
+      if (cleared || (isLaneDeficit(source) && !isLaneDeficit(remainingOnSource))) {
         // Generation recomputes the replacement block's pending-migration flag.
         await this.generation.requestGeneration(source.capacityPoolId, 'allocationMigrated');
       }
@@ -163,8 +191,7 @@ export class AllocationMigrationService {
     allocation: ReservationAllocation,
     manifest: AllocationManifest,
     source: CapacityBucket,
-    targetCrewId: unknown,
-    targetBlockId: unknown,
+    options: { crewId: unknown; blockId: unknown; siblings: readonly ReservationAllocation[]; sameCrewOnly: boolean; automatic?: boolean },
   ): Promise<CapacityBucket> {
     const month = allocation.date.slice(0, 7);
     const candidates = (await this.repository.listBuckets(allocation.capacityPoolId, month, allocation.date, allocation.date)).filter(
@@ -175,11 +202,15 @@ export class AllocationMigrationService {
         (bucket.primaryOfferingId === manifest.offeringId || bucket.supportedOfferingIds.includes(manifest.offeringId)) &&
         withinWindow(manifest, bucket) &&
         bucket.spanOutLineId === undefined &&
-        freeMinutes(bucket) >= allocation.crewMinutes,
+        freeMinutes(bucket) >= allocation.crewMinutes &&
+        (!options.sameCrewOnly || bucket.crewId === allocation.crewId) &&
+        options.siblings.every(
+          (sibling) => sibling.blockId !== bucket.blockId && sibling.blockId.split('~')[0] === bucket.blockId.split('~')[0],
+        ),
     );
-    if (targetCrewId !== undefined || targetBlockId !== undefined) {
-      const chosen = candidates.find((bucket) => bucket.crewId === targetCrewId && bucket.blockId === targetBlockId);
-      if (!chosen) throw await this.notFeasible(allocation, 'requested target bucket cannot take this allocation');
+    if (options.crewId !== undefined || options.blockId !== undefined) {
+      const chosen = candidates.find((bucket) => bucket.crewId === options.crewId && bucket.blockId === options.blockId);
+      if (!chosen) throw await this.notFeasible(allocation, 'requested target bucket cannot take this allocation', options.automatic);
       return chosen;
     }
     candidates.sort((left, right) => {
@@ -189,12 +220,14 @@ export class AllocationMigrationService {
       if (freeMinutes(left) !== freeMinutes(right)) return freeMinutes(left) - freeMinutes(right);
       return bucketKey(left) < bucketKey(right) ? -1 : 1;
     });
-    if (!candidates[0]) throw await this.notFeasible(allocation, 'no replacement capacity on this date');
+    if (!candidates[0]) throw await this.notFeasible(allocation, 'no replacement capacity on this date', options.automatic);
     return candidates[0];
   }
 
-  private async notFeasible(allocation: ReservationAllocation, why: string) {
+  private async notFeasible(allocation: ReservationAllocation, why: string, automatic?: boolean) {
     recordCapacityMetric(CAPACITY_METRIC.MIGRATION_REJECTED);
+    const rejection = capacityError(CAPACITY_ERROR.ALLOCATION_MIGRATION_NOT_FEASIBLE, `Allocation cannot be migrated: ${why}`);
+    if (automatic) return rejection;
     await this.conflicts
       .open(
         {
@@ -208,7 +241,7 @@ export class AllocationMigrationService {
         this.clock.now().toISOString(),
       )
       .catch((error) => logger.error({ event: 'migration_conflict_record_failed', error: String(error) }));
-    return capacityError(CAPACITY_ERROR.ALLOCATION_MIGRATION_NOT_FEASIBLE, `Allocation cannot be migrated: ${why}`);
+    return rejection;
   }
 }
 

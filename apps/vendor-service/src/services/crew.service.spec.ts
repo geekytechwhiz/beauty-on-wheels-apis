@@ -1,10 +1,8 @@
 import { LambdaRequest } from '@api-hub/utils';
 import {
   ConflictError,
-  ConditionalWriteConflictError,
   ForbiddenError,
   NotFoundError,
-  ValidationError,
 } from '@api-hub/utils';
 
 import { CrewService } from './crew.service';
@@ -12,6 +10,7 @@ import { CrewRepository } from '../repositories/crew.repository';
 import { StaffRepository } from '../repositories/staff.repository';
 import { VendorsRepository } from '../repositories/vendors.repository';
 import { CrewDdbItem, StaffDdbItem, VendorDdbItem } from '../types/repository.types';
+import type { WorkforceService } from './workforce.service';
 
 function authRequest(overrides: Record<string, unknown> = {}): LambdaRequest {
   return {
@@ -20,9 +19,9 @@ function authRequest(overrides: Record<string, unknown> = {}): LambdaRequest {
     body: overrides.body,
     context: {
       userContext: { userId: 'user-1' },
+      authContext: { identityId: 'identity-1', userId: 'user-1', roles: [], permissions: [], claims: {} },
       ...(overrides.context as object),
     },
-    ...overrides,
   } as unknown as LambdaRequest;
 }
 
@@ -89,14 +88,15 @@ describe('CrewService', () => {
   let vendorsRepository: jest.Mocked<VendorsRepository>;
   let staffRepository: jest.Mocked<StaffRepository>;
   let service: CrewService;
+  /** The team as another writer left it; the workforce service decides on this one. */
+  let storedTeam: CrewDdbItem | null;
+  let workforce: { saveTeam: jest.Mock; today: jest.Mock };
 
   beforeEach(() => {
     repository = {
-      createCrew: jest.fn(),
       getCrew: jest.fn(),
       listCrews: jest.fn(),
       listAllCrews: jest.fn().mockResolvedValue([]),
-      updateCrew: jest.fn(),
     } as unknown as jest.Mocked<CrewRepository>;
     vendorsRepository = {
       getVendorById: jest.fn().mockResolvedValue(vendorItem()),
@@ -110,7 +110,15 @@ describe('CrewService', () => {
       listAllStaff: jest.fn().mockResolvedValue([staff('staff-1'), staff('staff-2')]),
       listMembershipsByUserId: jest.fn().mockResolvedValue([]),
     } as unknown as jest.Mocked<StaffRepository>;
-    service = new CrewService(repository, vendorsRepository, staffRepository);
+    storedTeam = null;
+    workforce = {
+      today: jest.fn().mockReturnValue('2026-06-01'),
+      saveTeam: jest.fn(async (input: Parameters<WorkforceService['saveTeam']>[0]) => {
+        const next = input.build(storedTeam);
+        return { ...next, revision: (storedTeam?.revision ?? 0) + 1 };
+      }),
+    };
+    service = new CrewService(repository, vendorsRepository, staffRepository, workforce);
   });
 
   const body = {
@@ -120,26 +128,23 @@ describe('CrewService', () => {
   };
 
   it('creates a crew of two active staff and persists staff ids', async () => {
-    repository.createCrew.mockResolvedValue(undefined);
-
     const result = await service.createvendorcrew(authRequest({ body }));
 
     expect(result.staffIds).toEqual(['staff-1', 'staff-2']);
     expect(result.members.map((member) => member.name)).toEqual(['Rahul', 'Meera']);
     expect(result.status).toBe('ACTIVE');
     expect(result.revision).toBe(1);
-    const saved = repository.createCrew.mock.calls[0][0];
-    expect(saved.PK).toBe('VENDOR#vendor-1');
-    expect(saved.SK).toMatch(/^CREW#/);
-    expect(saved.staffIds).toEqual(['staff-1', 'staff-2']);
-    expect(saved.entityType).toBe('Crew');
+    const saved = await workforce.saveTeam.mock.results[0].value;
+    expect(saved).toMatchObject({ PK: 'VENDOR#vendor-1', SK: expect.stringMatching(/^CREW#/), entityType: 'Crew' });
+    expect(workforce.saveTeam.mock.calls[0][0].joiningStaffIds(null)).toEqual(['staff-1', 'staff-2']);
   });
 
-  it('rejects fewer than two members, duplicates, missing staff, inactive staff, and another vendor', async () => {
-    await expect(service.createvendorcrew(authRequest({
-      body: { ...body, staffIds: ['staff-1'] },
-    }))).rejects.toThrow(ValidationError);
+  it('creates a team of any size, also without members', async () => {
+    await expect(service.createvendorcrew(authRequest({ body: { ...body, staffIds: [] } }))).resolves.toMatchObject({ staffIds: [] });
+    await expect(service.createvendorcrew(authRequest({ body: { ...body, staffIds: ['staff-1'] } }))).resolves.toMatchObject({ staffIds: ['staff-1'] });
+  });
 
+  it('rejects duplicates, missing staff, inactive staff, and another vendor', async () => {
     await expect(service.createvendorcrew(authRequest({
       body: { ...body, staffIds: ['staff-1', 'staff-1'] },
     }))).rejects.toThrow(/same staff member/);
@@ -152,7 +157,7 @@ describe('CrewService', () => {
       body: { ...body, staffIds: ['staff-1', 'inactive'] },
     }))).rejects.toThrow(/Inactive staff/);
 
-    expect(repository.createCrew).not.toHaveBeenCalled();
+    expect(workforce.saveTeam).not.toHaveBeenCalled();
   });
 
   it('lists and reads only crews in the requested vendor', async () => {
@@ -161,7 +166,7 @@ describe('CrewService', () => {
 
     const list = await service.listvendorcrews(authRequest());
     expect(list.data).toHaveLength(1);
-    expect(list.data?.[0].members[0]).toEqual({ staffId: 'staff-1', name: 'Rahul', status: 'ACTIVE' });
+    expect(list.data?.[0].members[0]).toEqual(expect.objectContaining({ staffId: 'staff-1', name: 'Rahul', status: 'ACTIVE' }));
 
     const detail = await service.getvendorcrew(authRequest({
       pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
@@ -180,7 +185,7 @@ describe('CrewService', () => {
 
   it('updates membership and rejects a stale revision', async () => {
     repository.getCrew.mockResolvedValue(crewItem());
-    repository.updateCrew.mockResolvedValue(undefined);
+    storedTeam = crewItem();
 
     const updated = await service.updatevendorcrew(authRequest({
       pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
@@ -189,10 +194,7 @@ describe('CrewService', () => {
     }));
     expect(updated.vanLabel).toBe('Van KL-07-ZZ-9999');
     expect(updated.revision).toBe(2);
-    expect(repository.updateCrew).toHaveBeenCalledWith(
-      expect.objectContaining({ staffIds: ['staff-1', 'staff-2'] }),
-      1,
-    );
+    expect(updated.staffIds).toEqual(['staff-1', 'staff-2']);
 
     await expect(service.updatevendorcrew(authRequest({
       pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
@@ -204,7 +206,7 @@ describe('CrewService', () => {
   it('persists and returns the advisory planning visit limit without changing the crew roster', async () => {
     jest.spyOn(service as never, 'requireAction').mockResolvedValue(vendorItem());
     repository.getCrew.mockResolvedValue(crewItem());
-    repository.updateCrew.mockResolvedValue(undefined);
+    storedTeam = crewItem();
 
     const updated = await service.updatevendorcrew(authRequest({
       pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
@@ -218,10 +220,6 @@ describe('CrewService', () => {
       staffIds: ['staff-1', 'staff-2'],
       revision: 2,
     });
-    expect(repository.updateCrew).toHaveBeenCalledWith(
-      expect.objectContaining({ planningVisitLimit: 12, staffIds: ['staff-1', 'staff-2'] }),
-      1,
-    );
   });
 
   it('returns a persisted planning visit limit from crew reads', async () => {
@@ -236,9 +234,9 @@ describe('CrewService', () => {
     expect(detail.planningVisitLimit).toBe(8);
   });
 
-  it('turns a conditional write conflict into a conflict response', async () => {
+  it('refuses to save over a team that changed after it was read', async () => {
     repository.getCrew.mockResolvedValue(crewItem());
-    repository.updateCrew.mockRejectedValue(new ConditionalWriteConflictError(new Error('conflict')));
+    storedTeam = crewItem({ revision: 2 });
 
     await expect(service.updatevendorcrew(authRequest({
       pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
@@ -249,17 +247,14 @@ describe('CrewService', () => {
 
   it('deactivates a crew without deleting the record', async () => {
     repository.getCrew.mockResolvedValue(crewItem());
-    repository.updateCrew.mockResolvedValue(undefined);
+    storedTeam = crewItem();
 
     await service.deactivatevendorcrew(authRequest({
       pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
       params: { vendorId: 'vendor-1', crewId: 'crew-1' },
     }));
 
-    expect(repository.updateCrew).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'INACTIVE', staffIds: ['staff-1', 'staff-2'] }),
-      1,
-    );
+    await expect(workforce.saveTeam.mock.results[0].value).resolves.toMatchObject({ status: 'INACTIVE', staffIds: ['staff-1', 'staff-2'] });
   });
 
   it('denies a staff caller who tries to change a crew, including another vendor', async () => {
@@ -275,7 +270,7 @@ describe('CrewService', () => {
     }]);
 
     await expect(service.createvendorcrew(authRequest({ body }))).rejects.toThrow(ForbiddenError);
-    expect(repository.createCrew).not.toHaveBeenCalled();
+    expect(workforce.saveTeam).not.toHaveBeenCalled();
   });
 
   it('denies an inactive membership even when the token includes crew:view', async () => {

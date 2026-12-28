@@ -15,6 +15,7 @@ export const VENDOR_CAPABILITIES_ENTITY_TYPE = 'VendorCapabilities' as const;
 export const VENDOR_OPERATING_PREFERENCES_ENTITY_TYPE = 'VendorOperatingPreferences' as const;
 export const VENDOR_INDICATIVE_CAPACITY_ENTITY_TYPE = 'VendorIndicativeCapacity' as const;
 export const VENDOR_STATUS_HISTORY_ENTITY_TYPE = 'VendorStatusHistory' as const;
+export const VENDOR_REVIEW_HISTORY_ENTITY_TYPE = 'VendorReviewHistory' as const;
 export const VENDOR_COMMUNITY_ENTITY_TYPE = 'VendorCommunity' as const;
 export const VENDOR_COVERAGE_HISTORY_ENTITY_TYPE = 'VendorCoverageHistory' as const;
 export const CAPACITY_PROPOSAL_ENTITY_TYPE = 'CapacityProposal' as const;
@@ -28,6 +29,10 @@ export const COMMITMENT_DAY_SOLD_ENTITY_TYPE = 'CommitmentDaySold' as const;
 export const CAPACITY_COMMITMENT_REVISION_ENTITY_TYPE = 'CapacityCommitmentRevision' as const;
 export const CAPACITY_COMMITMENT_OUTBOX_ENTITY_TYPE = 'CapacityCommitmentOutboxEvent' as const;
 export const CAPACITY_POOL_MEMBER_ENTITY_TYPE = 'CapacityPoolMember' as const;
+
+export const TEAM_COVERAGE_ENTITY_TYPE = 'TeamServiceCoverage' as const;
+export const WORKFORCE_SETTINGS_ENTITY_TYPE = 'WorkforceSettings' as const;
+export const WORKFORCE_CHANGE_ENTITY_TYPE = 'WorkforceChange' as const;
 
 export const VENDOR_PROFILE_SK = 'PROFILE';
 export const VENDOR_OWNER_SK = 'OWNER';
@@ -72,10 +77,9 @@ export const GSI3_INDEX = 'GSI3';
 
 export const VendorKeyBuilder = {
   vendorPk: (vendorId: string) => `VENDOR#${vendorId}`,
-
   vendorSk: () => VENDOR_PROFILE_SK,
 
-  ownerSk: () => VENDOR_OWNER_SK,
+  ownerSk: () => VENDOR_OWNERSHIP_SK,
 
   addressSk: () => VENDOR_ADDRESS_SK,
 
@@ -98,7 +102,8 @@ export const VendorKeyBuilder = {
 
   staffSkPrefix: () => STAFF_SK_PREFIX,
 
-  staffPhoneSk: (phoneNumber: string) => `${STAFF_PHONE_SK_PREFIX}${phoneNumber}`,
+  staffPhoneSk: (phoneNumber: string) =>
+    `${STAFF_PHONE_SK_PREFIX}${phoneNumber}`,
 
   crewSk: (crewId: string) => `${CREW_SK_PREFIX}${crewId}`,
 
@@ -128,7 +133,12 @@ export const VendorKeyBuilder = {
     vendorId: string,
   ) => ({
     GSI1PK: VENDOR_GSI1_PK,
-    GSI1SK: VendorKeyBuilder.gsi1Sk(status, operationalStatus, createdAt, vendorId),
+    GSI1SK: VendorKeyBuilder.gsi1Sk(
+      status,
+      operationalStatus,
+      createdAt,
+      vendorId,
+    ),
   }),
 
   gsi1SkStatusPrefix: (status: VendorStatus) => `STATUS#${status}#`,
@@ -166,11 +176,15 @@ export const VendorKeyBuilder = {
 
   statusHistorySkPrefix: () => STATUS_HISTORY_SK_PREFIX,
 
+  /** Not prefixed by STATUS_HISTORY# so status history never returns these rows. */
+  reviewHistorySk: (at: string, historyId: string) => `REVIEW_HISTORY#${at}#${historyId}`,
+
   communitySk: (communityId: string) => `${COMMUNITY_SK_PREFIX}${communityId}`,
 
   communitySkPrefix: () => COMMUNITY_SK_PREFIX,
 
-  baselineCapacitySk: (communityId: string) => `${BASELINE_CAPACITY_SK_PREFIX}${communityId}`,
+  baselineCapacitySk: (communityId: string) =>
+    `${BASELINE_CAPACITY_SK_PREFIX}${communityId}`,
 
   baselineCapacitySkPrefix: () => BASELINE_CAPACITY_SK_PREFIX,
 
@@ -202,6 +216,22 @@ export const VendorKeyBuilder = {
   /** One row per vendor. Its version serializes concurrent accepts for that vendor. */
   capacityLedgerSk: () => CAPACITY_LEDGER_SK,
 
+  /** Recurring team coverage (vendor partition). */
+  teamCoverageSk: (coverageId: string) => `TEAM_COVERAGE#${coverageId}`,
+
+  teamCoverageSkPrefix: () => 'TEAM_COVERAGE#',
+
+  /** Community partition shared with proposals and commitments; the prefix keeps them apart. */
+  teamCoverageGsi3Sk: (vendorId: string, coverageId: string) =>
+    `TEAM_COVERAGE#${vendorId}#${coverageId}`,
+
+  workforceSettingsSk: () => 'WORKFORCE_SETTINGS',
+
+  /** Append-only audit of team, schedule, settings and coverage changes. */
+  workforceChangeSk: (at: string, changeId: string) => `WORKFORCE_CHANGE#${at}#${changeId}`,
+
+  workforceChangeSkPrefix: () => 'WORKFORCE_CHANGE#',
+
   /** Id -> vendor lookup rows (PK = CAPACITY_PROPOSAL#id / CAPACITY_COMMITMENT#id). */
   capacityProposalLookupPk: (proposalId: string) =>
     `${CAPACITY_PROPOSAL_SK_PREFIX}${proposalId}`,
@@ -211,17 +241,20 @@ export const VendorKeyBuilder = {
 
   capacityLookupSk: () => CAPACITY_LOOKUP_SK,
 
-  capacityIdempotencyPk: (scopeHash: string) => `IDEMPOTENCY#CAPACITY#${scopeHash}`,
+  capacityIdempotencyPk: (scopeHash: string) =>
+    `IDEMPOTENCY#CAPACITY#${scopeHash}`,
 
   capacityIdempotencySk: () => CAPACITY_IDEMPOTENCY_SK,
 
   /** One row per paid customer plan; prevents double reserve on payment replay. */
-  planSoldCapacityReservationPk: (planId: string) => `PLAN_SOLD_CAPACITY#${planId}`,
+  planSoldCapacityReservationPk: (planId: string) =>
+    `PLAN_SOLD_CAPACITY#${planId}`,
 
   planSoldCapacityReservationSk: () => 'RESERVE',
 
   /** One row per scheduled package visit sold-capacity debit. */
-  visitSoldCapacityReservationPk: (visitId: string) => `VISIT_SOLD_CAPACITY#${visitId}`,
+  visitSoldCapacityReservationPk: (visitId: string) =>
+    `VISIT_SOLD_CAPACITY#${visitId}`,
 
   visitSoldCapacityReservationSk: () => 'RESERVE',
 
@@ -230,19 +263,26 @@ export const VendorKeyBuilder = {
     `CAPACITY_DAY_SOLD#${commitmentId}#${date}`,
 
   /** Immutable supply revision (vendor partition). Zero-padded so revisions sort by version. */
-  capacityCommitmentRevisionSk: (commitmentId: string, commitmentVersion: number) =>
+  capacityCommitmentRevisionSk: (
+    commitmentId: string,
+    commitmentVersion: number,
+  ) =>
     `${CAPACITY_COMMITMENT_REVISION_SK_PREFIX}${commitmentId}#${padVersion(commitmentVersion)}`,
 
   capacityCommitmentRevisionSkPrefix: (commitmentId: string) =>
     `${CAPACITY_COMMITMENT_REVISION_SK_PREFIX}${commitmentId}#`,
 
   /** Transactional outbox row: one per commitment version, so a version cannot be emitted twice. */
-  capacityCommitmentOutboxSk: (commitmentId: string, commitmentVersion: number) =>
+  capacityCommitmentOutboxSk: (
+    commitmentId: string,
+    commitmentVersion: number,
+  ) =>
     `${CAPACITY_COMMITMENT_OUTBOX_SK_PREFIX}${commitmentId}#${padVersion(commitmentVersion)}`,
 
   capacityEventPendingGsi1Pk: () => CAPACITY_EVENT_PENDING_GSI1_PK,
 
-  capacityEventPendingGsi1Sk: (createdAt: string, eventId: string) => `${createdAt}#${eventId}`,
+  capacityEventPendingGsi1Sk: (createdAt: string, eventId: string) =>
+    `${createdAt}#${eventId}`,
 
   /** Pool membership: PK CAPACITY_POOL#<poolId> / SK COMMITMENT#<commitmentId>. */
   capacityPoolPk: (capacityPoolId: string) => `CAPACITY_POOL#${capacityPoolId}`,
@@ -252,16 +292,23 @@ export const VendorKeyBuilder = {
   /** Cross-vendor admin listing: GSI1 CAPACITY_COMMITMENT / STATUS#<status>#<windowStart>#<id>. */
   capacityCommitmentGsi1Pk: () => CAPACITY_COMMITMENT_GSI1_PK,
 
-  capacityCommitmentGsi1Sk: (status: string, windowStartDate: string, commitmentId: string) =>
-    `STATUS#${status}#${windowStartDate}#${commitmentId}`,
+  capacityCommitmentGsi1Sk: (
+    status: string,
+    windowStartDate: string,
+    commitmentId: string,
+  ) => `STATUS#${status}#${windowStartDate}#${commitmentId}`,
 
   capacityCommitmentGsi1StatusPrefix: (status: string) => `STATUS#${status}#`,
 
   /** Same community partition as proposals. SK prefix COMMITMENT# keeps the two entities apart. */
-  capacityCommitmentGsi3Pk: (communityId: string) => `CAPACITY_COMMUNITY#${communityId}`,
+  capacityCommitmentGsi3Pk: (communityId: string) =>
+    `CAPACITY_COMMUNITY#${communityId}`,
 
-  capacityCommitmentGsi3Sk: (status: string, windowStartDate: string, commitmentId: string) =>
-    `COMMITMENT#${status}#${windowStartDate}#${commitmentId}`,
+  capacityCommitmentGsi3Sk: (
+    status: string,
+    windowStartDate: string,
+    commitmentId: string,
+  ) => `COMMITMENT#${status}#${windowStartDate}#${commitmentId}`,
 
   capacityCommitmentGsi3Prefix: (status?: string) =>
     status ? `COMMITMENT#${status}#` : 'COMMITMENT#',
@@ -269,13 +316,17 @@ export const VendorKeyBuilder = {
   /** Cross-vendor admin listing: GSI1 CAPACITY_PROPOSAL / STATUS#<status>#<createdAt>#<id>. */
   capacityProposalGsi1Pk: () => CAPACITY_PROPOSAL_GSI1_PK,
 
-  capacityProposalGsi1Sk: (status: string, createdAt: string, proposalId: string) =>
-    `STATUS#${status}#${createdAt}#${proposalId}`,
+  capacityProposalGsi1Sk: (
+    status: string,
+    createdAt: string,
+    proposalId: string,
+  ) => `STATUS#${status}#${createdAt}#${proposalId}`,
 
   capacityProposalGsi1StatusPrefix: (status: string) => `STATUS#${status}#`,
 
   /** Community listing: GSI3 CAPACITY_COMMUNITY#<id> / PROPOSAL#<createdAt>#<id>. */
-  capacityProposalGsi3Pk: (communityId: string) => `CAPACITY_COMMUNITY#${communityId}`,
+  capacityProposalGsi3Pk: (communityId: string) =>
+    `CAPACITY_COMMUNITY#${communityId}`,
 
   capacityProposalGsi3Sk: (createdAt: string, proposalId: string) =>
     `PROPOSAL#${createdAt}#${proposalId}`,

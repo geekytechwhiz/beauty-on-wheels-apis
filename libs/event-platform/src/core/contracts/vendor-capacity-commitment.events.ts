@@ -36,6 +36,50 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const interval = z.object({ startTime: time, endTime: time }).strict();
 
+/** `effectiveTo` of supply that runs until it is suspended or terminated. */
+export const OPEN_ENDED_SUPPLY_DATE = '9999-12-31' as const;
+
+export const WORKFORCE_BASED_CAPACITY = 'WORKFORCE_BASED' as const;
+
+/** Upper bound on effective-dated memberships carried by one supply snapshot. */
+export const MAX_WORKFORCE_MEMBERS = 100;
+
+/**
+ * Workforce behind a WORKFORCE_BASED commitment. Present = every eligible member is an
+ * independent worker with their own productive budget; absent = the crew works as one unit.
+ * Commitments of the same team in the same pool draw on the same members, so a consumer must
+ * count each member's minutes once per date however many commitments list them.
+ */
+export const CommitmentWorkforceSchema = z
+  .object({
+    capacityMode: z.literal(WORKFORCE_BASED_CAPACITY),
+    coverageId: z.string().min(1),
+    teamId: z.string().min(1),
+    /** Commercial ceiling of this commitment. Null = limited by operational capacity only. */
+    maxVisitsPerDay: z.number().int().min(1).nullable(),
+    members: z
+      .array(
+        z
+          .object({
+            memberId: z.string().min(1).regex(/^[^#~]+$/),
+            effectiveFrom: date,
+            /** Last civil date of the membership; null = until changed. */
+            effectiveTo: date.nullable(),
+            /** Absent = available for the whole service window on every served day. */
+            workingDays: z.array(dayOfWeek).optional(),
+            workingIntervals: z.array(interval).optional(),
+            breakIntervals: z.array(interval).optional(),
+            /** Offerings the member may deliver. Absent = every offering of the commitment. */
+            offeringIds: z.array(z.string().min(1)).optional(),
+          })
+          .strict(),
+      )
+      .max(MAX_WORKFORCE_MEMBERS),
+  })
+  .strict();
+
+export type CommitmentWorkforce = z.infer<typeof CommitmentWorkforceSchema>;
+
 export const VendorCommitmentSupplySchema = z
   .object({
     commitmentId: z.string().min(1),
@@ -99,6 +143,7 @@ export const VendorCommitmentSupplySchema = z
         daysOfWeek: z.array(dayOfWeek),
       })
       .strict(),
+    workforce: CommitmentWorkforceSchema.optional(),
   })
   .strict();
 

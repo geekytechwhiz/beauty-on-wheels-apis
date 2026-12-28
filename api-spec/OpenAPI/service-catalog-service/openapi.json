@@ -262,6 +262,12 @@
                   "type": "integer",
                   "minimum": 1
                 },
+                "requiredWorkers": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10,
+                  "description": "Workers one visit needs at the same time. Omitted means 1."
+                },
                 "durationMinutes": {
                   "type": "integer",
                   "minimum": 1,
@@ -432,6 +438,12 @@
                 },
                 "visitsPerPeriod": {
                   "type": "integer"
+                },
+                "requiredWorkers": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10,
+                  "description": "Workers one visit needs at the same time."
                 },
                 "durationMinutes": {
                   "type": "integer"
@@ -607,6 +619,12 @@
                 },
                 "visitsPerPeriod": {
                   "type": "integer"
+                },
+                "requiredWorkers": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10,
+                  "description": "Workers one visit needs at the same time."
                 },
                 "durationMinutes": {
                   "type": "integer",
@@ -1985,7 +2003,6 @@
           "name",
           "serviceKey",
           "categoryId",
-          "visitsPerPeriod",
           "durationMinutes"
         ],
         "properties": {
@@ -2009,7 +2026,70 @@
           },
           "visitsPerPeriod": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "description": "Washes per billing cycle. Required without a rule or with fixedPerBillingCycle, and must fit the service days of the shortest cycle. Omit it with everyOccurrence; the response then holds the fewest washes any cycle delivers."
+          },
+          "recurrence": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Service rule set by the administrator, independent of billing. Omitted means visitsPerPeriod washes per billing cycle on the days of the visit window.",
+            "required": [
+              "frequency",
+              "visitsPerWeek",
+              "entitlementPolicy"
+            ],
+            "properties": {
+              "frequency": {
+                "type": "string",
+                "enum": [
+                  "weekly"
+                ]
+              },
+              "interval": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4,
+                "default": 1,
+                "description": "1 is every week and 2 is alternate weeks."
+              },
+              "visitsPerWeek": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "daysOfWeek": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 7,
+                "description": "Exactly visitsPerWeek different days. Omitted means the customer chooses that many days of the visit window.",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "MON",
+                    "TUE",
+                    "WED",
+                    "THU",
+                    "FRI",
+                    "SAT",
+                    "SUN"
+                  ]
+                }
+              },
+              "entitlementPolicy": {
+                "type": "string",
+                "enum": [
+                  "fixedPerBillingCycle",
+                  "everyOccurrence"
+                ],
+                "description": "fixedPerBillingCycle delivers exactly visitsPerPeriod washes. everyOccurrence delivers every date of the rule in the paid cycle, so the number follows the calendar and the price does not."
+              }
+            }
+          },
+          "requiredWorkers": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Workers one visit needs at the same time. Omitted means 1."
           },
           "durationMinutes": {
             "type": "integer",
@@ -2040,7 +2120,7 @@
           "price": {
             "type": "integer",
             "minimum": 1,
-            "description": "Integer minor units (paise for INR)"
+            "description": "Whole rupees. A ₹649 package is 649, not 64900."
           },
           "durationMinutes": {
             "type": "integer",
@@ -2072,6 +2152,28 @@
           "endTime": {
             "type": "string",
             "pattern": "^([01]\\\\d|2[0-3]):[0-5]\\\\d$"
+          },
+          "preferredDays": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "description": "Alternative service days, required to publish. A vendor serving one of them is enough. Customer reads list only days a linked commitment serves.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MON",
+                "TUE",
+                "WED",
+                "THU",
+                "FRI",
+                "SAT",
+                "SUN"
+              ]
+            }
+          },
+          "timezone": {
+            "type": "string",
+            "default": "Asia/Kolkata"
           }
         }
       },
@@ -2144,6 +2246,22 @@
             "items": {
               "$ref": "#/components/schemas/PlatformPackageVisitWindow"
             }
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day the package may be bought (Asia/Kolkata). null or omitted means from publication."
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day the package may be bought, inclusive. null or omitted means evergreen. Never ends a subscription already sold."
+          },
+          "autoRenewSupported": {
+            "type": "boolean",
+            "description": "false refuses auto-renewing plans. Omitted means supported."
           }
         },
         "example": {
@@ -2167,27 +2285,27 @@
           "vehiclePricing": [
             {
               "vehicleType": "HATCHBACK",
-              "price": 64900,
+              "price": 649,
               "durationMinutes": 120
             },
             {
               "vehicleType": "SEDAN",
-              "price": 74900,
+              "price": 749,
               "durationMinutes": 140
             },
             {
               "vehicleType": "SUV",
-              "price": 84900,
+              "price": 849,
               "durationMinutes": 160
             },
             {
               "vehicleType": "MUV",
-              "price": 89900,
+              "price": 899,
               "durationMinutes": 160
             },
             {
               "vehicleType": "LUXURY",
-              "price": 119900,
+              "price": 1199,
               "durationMinutes": 180
             }
           ],
@@ -2197,7 +2315,14 @@
               "label": "Weekday Morning (06:30 - 09:30)",
               "allDay": false,
               "startTime": "06:30",
-              "endTime": "09:30"
+              "endTime": "09:30",
+              "preferredDays": [
+                "MON",
+                "TUE",
+                "WED",
+                "THU",
+                "FRI"
+              ]
             }
           ]
         }
@@ -2263,6 +2388,22 @@
             "items": {
               "$ref": "#/components/schemas/PlatformPackageVisitWindow"
             }
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day the package may be bought (Asia/Kolkata). null or omitted means from publication."
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day the package may be bought, inclusive. null or omitted means evergreen. Never ends a subscription already sold."
+          },
+          "autoRenewSupported": {
+            "type": "boolean",
+            "description": "false refuses auto-renewing plans. Omitted means supported."
           },
           "expectedVersion": {
             "type": "integer",
@@ -2340,6 +2481,83 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PlatformPackageVisitWindow"
+            }
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "First day the package may be bought (Asia/Kolkata). null or omitted means from publication."
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Last day the package may be bought, inclusive. null or omitted means evergreen. Never ends a subscription already sold."
+          },
+          "autoRenewSupported": {
+            "type": "boolean",
+            "description": "false refuses auto-renewing plans. Omitted means supported."
+          },
+          "priceUnit": {
+            "type": "string",
+            "enum": [
+              "rupees"
+            ]
+          },
+          "recurrence": {
+            "type": "object",
+            "description": "Derived from includedServices and visitWindows; read-only.",
+            "properties": {
+              "entitlementPolicy": {
+                "type": "string",
+                "enum": [
+                  "fixedPerBillingCycle",
+                  "everyOccurrence",
+                  "mixed"
+                ]
+              },
+              "visitsPerBillingCycle": {
+                "type": "integer",
+                "description": "Fewest washes in any billing cycle"
+              },
+              "maxVisitsPerBillingCycle": {
+                "type": "integer",
+                "description": "Present when a service uses everyOccurrence."
+              },
+              "visitsPerCycleByService": {
+                "type": "array",
+                "description": "Present when a service uses everyOccurrence.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "serviceKey": {
+                      "type": "string"
+                    },
+                    "min": {
+                      "type": "integer"
+                    },
+                    "max": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              },
+              "eligibleDays": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "MON",
+                    "TUE",
+                    "WED",
+                    "THU",
+                    "FRI",
+                    "SAT",
+                    "SUN"
+                  ]
+                }
+              }
             }
           },
           "version": {
@@ -2432,9 +2650,7 @@
         "additionalProperties": false,
         "required": [
           "enabled",
-          "reason",
-          "fulfilmentVendorIds",
-          "capacityCommitmentIds"
+          "reason"
         ],
         "properties": {
           "enabled": {
@@ -2464,7 +2680,6 @@
           },
           "fulfilmentVendorIds": {
             "type": "array",
-            "minItems": 1,
             "maxItems": 25,
             "items": {
               "type": "string"
@@ -2472,12 +2687,11 @@
           },
           "capacityCommitmentIds": {
             "type": "array",
-            "minItems": 1,
             "maxItems": 25,
             "items": {
               "type": "string"
             },
-            "description": "Vendor Service commitment ids that still hold supply for this community."
+            "description": "Vendor Service commitment ids that still hold supply for this community. Omit or send an empty list to save the commercial decision before supply exists; the package stays unsellable until a commitment is linked."
           }
         },
         "example": {
@@ -2623,7 +2837,7 @@
       "consistent": {
         "type": "boolean"
       },
-      "status-b37b1b3b-0ac8-44ea-99c3-93d67967b118": {
+      "status-95ccd25e-7cb9-4250-a871-d6a94f53ae03": {
         "type": "string",
         "enum": [
           "draft",
@@ -2638,7 +2852,10 @@
       "packageId": {
         "type": "string"
       },
-      "status-7bca618c-5a72-48a2-848a-10c0bca751e2": {
+      "salesHistoryCommunityId": {
+        "type": "string"
+      },
+      "status-f039aa73-617a-4050-a0b4-c5bdb8566e6e": {
         "type": "string",
         "enum": [
           "open",
@@ -2649,7 +2866,7 @@
           "disabled"
         ]
       },
-      "limit-dfda5ff5-8387-4597-a8b8-25b56c2c36f9": {
+      "limit-36e60f3d-82d0-4453-b2ab-2cc3cec62e8c": {
         "type": "integer",
         "minimum": 1,
         "maximum": 100,
@@ -3629,7 +3846,7 @@
             "description": "Optional lifecycle filter (draft, published, paused, archived)",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-b37b1b3b-0ac8-44ea-99c3-93d67967b118"
+              "$ref": "#/components/schemas/status-95ccd25e-7cb9-4250-a871-d6a94f53ae03"
             }
           },
           {
@@ -4171,7 +4388,7 @@
       },
       "post": {
         "summary": "Create a Carish package draft",
-        "description": "Creates a Carish-owned package. billingPeriod is oneTime, weekly, monthly, or yearly.\nvehiclePricing.price is integer minor units (paise). New packages are stored as draft.\n",
+        "description": "Creates a Carish-owned package. billingPeriod is oneTime, weekly, monthly, or yearly.\nvehiclePricing.price is whole rupees (₹649 is 649). New packages are stored as draft.\nOmit effectiveUntil for an evergreen package.\n",
         "operationId": "createPlatformPackage",
         "parameters": [],
         "tags": [
@@ -4243,7 +4460,7 @@
     "/admin/packages/{packageId}": {
       "get": {
         "summary": "Get Carish package and revision history",
-        "description": "Returns the platform package using billingPeriod, includedServices, vehiclePricing, and visitWindows.",
+        "description": "Returns the platform package using billingPeriod, includedServices, vehiclePricing, and visitWindows. Each sales control carries operationalReadiness.",
         "operationId": "getPlatformPackage",
         "parameters": [
           {
@@ -4253,6 +4470,15 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/packageId"
+            }
+          },
+          {
+            "name": "salesHistoryCommunityId",
+            "in": "query",
+            "description": "Adds salesControlHistory, the newest 50 saved versions for this community.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/salesHistoryCommunityId"
             }
           }
         ],
@@ -4677,7 +4903,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/status-7bca618c-5a72-48a2-848a-10c0bca751e2"
+              "$ref": "#/components/schemas/status-f039aa73-617a-4050-a0b4-c5bdb8566e6e"
             }
           },
           {
@@ -4686,7 +4912,7 @@
             "description": "",
             "required": false,
             "schema": {
-              "$ref": "#/components/schemas/limit-dfda5ff5-8387-4597-a8b8-25b56c2c36f9"
+              "$ref": "#/components/schemas/limit-36e60f3d-82d0-4453-b2ab-2cc3cec62e8c"
             }
           },
           {
@@ -4805,7 +5031,7 @@
     "/admin/packages/{packageId}/sales-controls/{communityId}": {
       "put": {
         "summary": "Set community sales eligibility for a Carish package",
-        "description": "Creates or replaces the sales-control row. expectedVersion is required when the row already exists. enabled=true validates community activity, approved vendor coverage, and linked holding commitments via Vendor Service. effectiveFrom/effectiveUntil may be null. Proposal acceptance alone does not open sales.\n",
+        "description": "Creates or replaces the sales-control row. expectedVersion is required when the row already exists. enabled=true validates community activity, approved vendor coverage, and linked holding commitments via Vendor Service. effectiveFrom/effectiveUntil may be null. Proposal acceptance alone does not open sales. With no commitment the row is saved but nothing is sellable (operationalReadiness.status noVendorCommitment). 409 SALES_PREREQUISITE_FAILED carries error.details[].code INCOMPATIBLE_SERVICE_DAYS or INCOMPATIBLE_SERVICE_WINDOW when no linked commitment can serve any published visit window. Each save is kept as an immutable history version.\n",
         "operationId": "putPlatformPackageSalesControl",
         "parameters": [
           {

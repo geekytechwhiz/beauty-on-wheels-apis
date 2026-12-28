@@ -45,7 +45,7 @@ describe('scheduling crew view', () => {
       { staffId: 'staff-2', status: 'INACTIVE', name: 'staff-2' },
     ]);
     expect(view.capacityPerDay).toBe(4);
-    expect(view).toMatchObject({ availabilityStatus: 'UNAVAILABLE', availabilityReason: 'INSUFFICIENT_ACTIVE_STAFF' });
+    expect(view).toMatchObject({ availabilityStatus: 'AVAILABLE' });
     expect(JSON.stringify(view)).not.toMatch(/phone|email/i);
   });
 

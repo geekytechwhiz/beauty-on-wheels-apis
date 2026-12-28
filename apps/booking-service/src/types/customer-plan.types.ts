@@ -1,13 +1,18 @@
 import type { CapacityEngine } from '../configs/capacity-v2.config';
 import { CustomerPaymentStatus, PaymentProvider } from './payment.types';
+import type { ServiceRecurrence } from '@api-hub/event-platform';
+
 import type { CheckoutState } from './plan-checkout.types';
+import type { PlanExceptionRecord, VisitGenerationStrategy } from './plan-schedule.types';
+import type { PlanBillingCycle, PlanRenewalResponse } from './plan-renewal.types';
 
 /**
  * Plan lifecycle (Booking wire convention: SCREAMING_SNAKE).
  * PENDING_PAYMENT → AWAITING_FIRST_JOB (after pay + first job linked) → ACTIVE
  * once the first job actually starts (billing period anchors then).
+ * CANCELLED is set when a paid plan is ended before its paid cycles are used up.
  */
-export type CustomerPlanStatus = 'PENDING_PAYMENT' | 'AWAITING_FIRST_JOB' | 'ACTIVE';
+export type CustomerPlanStatus = 'PENDING_PAYMENT' | 'AWAITING_FIRST_JOB' | 'ACTIVE' | 'CANCELLED';
 export type CustomerPlanPaymentStatus = 'PENDING' | 'PAID';
 /** Derived display cadence from catalog billingPeriod for UI compatibility. */
 export type PlanCadence = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'YEARLY' | 'ONE_TIME';
@@ -48,6 +53,10 @@ export interface PlanIncludedService {
   visitsPerPeriod: number;
   /** Duration of one visit of this included service. */
   durationMinutes: number;
+  /** Simultaneous workers one visit needs. Absent means one. */
+  requiredWorkers?: number;
+  /** Weekday rule the plan was sold with. Absent: `visitsPerPeriod` visits per billing cycle. */
+  recurrence?: ServiceRecurrence;
 }
 
 export interface PlanPricingSnapshot {
@@ -95,6 +104,17 @@ export interface CustomerPlanRecord {
   pricingSnapshot: PlanPricingSnapshot;
   /** Customer-selected renewal preference; applied only when true. */
   autoRenew: boolean;
+  /** Days picked from the window; visitWindow.preferredDays is narrowed to them. */
+  preferredServiceDays?: VisitDay[];
+  /** Every day the window offered at purchase, so the customer can change days later. */
+  offeredServiceDays?: VisitDay[];
+  /** One day picked from the window; visitWindow.preferredDays is narrowed to it. */
+  preferredServiceDay?: VisitDay;
+  /** Earliest day (YYYY-MM-DD, plan timezone) the customer asked visits to start. */
+  requestedStartDate?: string;
+  /** Quote this plan was created from, with the first-cycle dates the customer accepted. */
+  quoteId?: string;
+  quotedSchedule?: Array<{ serviceId: string; serviceDate: string }>;
   firstJobId?: string;
   /** Set when the first job transitions to IN_PROGRESS. */
   billingPeriodStart?: string;
@@ -138,16 +158,63 @@ export interface CustomerPlanRecord {
   /** V2: billing cycles paid so far (1-based, consecutive). */
   paidBillingCycles?: number[];
   billingCycleCount?: number;
+  /** V2: dates of every reserved cycle, fixed at purchase and extended as the horizon rolls. */
+  billingCycles?: PlanBillingCycle[];
+  /** Absent: every visit was written at purchase. */
+  generationStrategy?: VisitGenerationStrategy;
+  /** Last day (inclusive) whose visits exist as records. Rolling plans only. */
+  visitGeneratedThroughDate?: string;
+  /** Rises when the recurring days change. */
+  scheduleVersion?: number;
+  /** A change of days that capacity has not confirmed yet. */
+  pendingScheduleChange?: { preferredServiceDays: VisitDay[]; fromBillingCycle: number; requestedAt: string };
+  cancellation?: PlanCancellation;
+}
+
+export interface PlanCancellation {
+  requestedAt: string;
+  requestedBy: 'customer' | 'admin';
+  actorId: string;
+  /** First civil date without service. */
+  effectiveDate: string;
+  reason?: string;
+  /** Capacity was given back and every open visit cancelled. */
+  completedAt?: string;
+  /** Paid visits the customer did not receive. No refund is made automatically. */
+  unusedPaidVisits?: number;
+}
+
+/** What the plan covers today, derived from its cycles. V2 plans only. */
+export interface PlanCoverage {
+  subscriptionState: 'renewing' | 'ending' | 'ended' | 'cancelled';
+  startDate: string;
+  /** Null while the plan renews: an evergreen plan has no end. */
+  endDate: string | null;
+  paidThroughDate: string;
+  capacityReservedThroughDate: string;
+  visitGeneratedThroughDate: string;
+  nextBillingDate: string | null;
 }
 
 /** Public shape returned by the customer-plan routes. */
 export type CustomerPlanResponse = Omit<
   CustomerPlanRecord,
-  'customerId' | 'version' | 'activeCheckoutAttemptId' | 'capacityReservationId' | 'capacityManifestId'
->;
+  | 'customerId' | 'version' | 'activeCheckoutAttemptId' | 'capacityReservationId' | 'capacityManifestId'
+  | 'generationStrategy' | 'pendingScheduleChange' | 'cancellation'
+> & {
+  coverage?: PlanCoverage;
+  /** Later days asked for and still being arranged. */
+  scheduleChangePending?: boolean;
+  cancellation?: Omit<PlanCancellation, 'actorId'>;
+  /** V2 auto-renewing plans, single-plan read only: the next cycle to pay. */
+  renewal?: PlanRenewalResponse;
+};
 
 /** Admin shape includes customerId for ops cross-customer reads. */
-export type AdminCustomerPlanResponse = Omit<CustomerPlanRecord, 'version'>;
+export type AdminCustomerPlanResponse = Omit<CustomerPlanRecord, 'version'> & {
+  /** Only on GET /admin/customer-plans?exceptions=open. */
+  openExceptions?: PlanExceptionRecord[];
+};
 
 /** Filter-then-page list envelope for GET /customer-plans. */
 export interface CustomerPlanListPage {
@@ -202,6 +269,8 @@ export interface PlanPaymentRecord {
   createdAt: string;
   updatedAt: string;
   completedAt?: string;
+  /** Set when this payment renews a cycle; absent on the first purchase. */
+  billingCycle?: number;
   /** Present on V2 checkout attempts only; legacy payments omit every field below. */
   capacityEngine?: CapacityEngine;
   checkoutState?: CheckoutState;

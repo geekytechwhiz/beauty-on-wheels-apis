@@ -1,3 +1,4 @@
+import { ENTITLEMENT_POLICY, RECURRENCE_FREQUENCY, SERVICE_WEEKDAYS } from '@api-hub/event-platform';
 import { createLogger } from '@api-hub/observability';
 import { z } from 'zod';
 
@@ -35,6 +36,17 @@ export const RequirementsSchema = z.object({
         categoryId: z.string(),
         visitsPerPeriod: z.number().int().positive(),
         durationMinutes: z.number().int().positive(),
+        requiredWorkers: z.number().int().positive().optional(),
+        recurrence: z
+          .object({
+            // An unknown frequency or policy must fail loudly: planning it as something else would sell the wrong washes.
+            frequency: z.literal(RECURRENCE_FREQUENCY.WEEKLY),
+            interval: z.number().int().positive(),
+            visitsPerWeek: z.number().int().min(1).max(7),
+            daysOfWeek: z.array(z.enum(SERVICE_WEEKDAYS)).min(1).optional(),
+            entitlementPolicy: z.enum([ENTITLEMENT_POLICY.EVERY_OCCURRENCE, ENTITLEMENT_POLICY.FIXED_PER_BILLING_CYCLE]),
+          })
+          .optional(),
       }),
     )
     .min(1),

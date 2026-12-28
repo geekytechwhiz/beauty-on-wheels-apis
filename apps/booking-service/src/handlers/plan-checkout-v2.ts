@@ -1,13 +1,16 @@
+import { createLogger } from '@api-hub/observability';
 import { BaseError } from '@api-hub/utils';
-import type { CapacityRenewalReleaseReason } from '@api-hub/event-platform';
 
 import { BookingError } from '../errors';
 import { getCustomerPlansRepository } from '../repositories/customer-plans.repository';
 import { getCapacityScopeObligationsService } from '../services/capacity-scope-obligations.service';
 import { getPlanCheckoutV2Service } from '../services/plan-checkout-v2.service';
+import { getPlanRenewalsService } from '../services/plan-renewals.service';
 import { getRazorpayWebhookService, type RawWebhookRequest } from '../services/razorpay-webhook.service';
+import { getVisitGenerationService } from '../services/visit-generation.service';
+import { getVisitTransferService } from '../services/visit-transfer.service';
 
-const RENEWAL_RELEASE_REASONS: ReadonlySet<string> = new Set(['renewalNotPaid', 'autoRenewDisabled', 'planCancelled', 'operational']);
+const logger = createLogger({ service: 'plan-checkout-v2-handlers', redactPII: true });
 
 function v2() {
   return getPlanCheckoutV2Service(getCustomerPlansRepository());
@@ -43,14 +46,6 @@ function text(input: Record<string, unknown>, field: string): string {
   return value.trim();
 }
 
-function cycle(input: Record<string, unknown>, field: string): number {
-  const value = input[field];
-  if (!Number.isInteger(value) || (value as number) < 2) {
-    throw new BookingError('VALIDATION_ERROR', `${field} must be an integer ≥ 2`, 400, field, false);
-  }
-  return value as number;
-}
-
 /** Availability proves a fresh-init activation scope holds no legacy obligations. Read-only. */
 export const getCapacityScopeObligations = internal('getCapacityScopeObligations', (input) =>
   getCapacityScopeObligationsService().summarize(input),
@@ -61,30 +56,34 @@ export const getPlanPaymentDisposition = internal('getPlanPaymentDisposition', (
   v2().disposition(text(input, 'paymentAttemptId')),
 );
 
-export const confirmPlanRenewalCycle = internal('confirmPlanRenewalCycle', (input) =>
-  v2().confirmRenewalCycle({
-    planId: text(input, 'planId'),
-    billingCycle: cycle(input, 'billingCycle'),
-    confirmationReference: text(input, 'confirmationReference'),
-    idempotencyKey: text(input, 'idempotencyKey'),
-  }),
-);
+/**
+ * Scheduled: drives due checkout attempts forward (expiry, lost orders, unfinished fulfilment),
+ * then resumes fenced visit allocation transfers, then opens, lapses and extends plan renewals, then
+ * queues the rolling plans whose next visits are due.
+ * A failure in one kind of work never blocks the others.
+ */
+export const recoverPlanCheckouts = async (): Promise<{
+  processed: number;
+  failed: number;
+  transfers?: { processed: number; failed: number };
+  renewals?: { processed: number; failed: number };
+  visitGeneration?: { dispatched: number; failed: number };
+}> => {
+  const checkouts = await v2().recoverDue();
+  const transfers = await independently('visit_transfer_recovery_unavailable', () => getVisitTransferService().recoverDue());
+  const renewals = await independently('plan_renewal_work_unavailable', () => getPlanRenewalsService(getCustomerPlansRepository()).runDue());
+  const visitGeneration = await independently('visit_generation_dispatch_unavailable', () => getVisitGenerationService().dispatchDue());
+  return { ...checkouts, ...(transfers ? { transfers } : {}), ...(renewals ? { renewals } : {}), ...(visitGeneration ? { visitGeneration } : {}) };
+};
 
-export const releasePlanRenewalCycles = internal('releasePlanRenewalCycles', (input) => {
-  const reason = text(input, 'reason');
-  if (!RENEWAL_RELEASE_REASONS.has(reason)) {
-    throw new BookingError('VALIDATION_ERROR', 'reason is not a renewal release reason', 400, 'reason', false);
+async function independently<T>(event: string, run: () => Promise<T>): Promise<T | undefined> {
+  try {
+    return await run();
+  } catch (error) {
+    logger.error({ event, error: error instanceof Error ? error.message : String(error) });
+    return undefined;
   }
-  return v2().releaseRenewalCycles({
-    planId: text(input, 'planId'),
-    fromBillingCycle: cycle(input, 'fromBillingCycle'),
-    reason: reason as CapacityRenewalReleaseReason,
-    idempotencyKey: text(input, 'idempotencyKey'),
-  });
-});
-
-/** Scheduled: drives due checkout attempts forward (expiry, lost orders, unfinished fulfilment). */
-export const recoverPlanCheckouts = async (): Promise<{ processed: number; failed: number }> => v2().recoverDue();
+}
 
 /**
  * Public, unauthenticated route: trust comes only from the HMAC over the raw

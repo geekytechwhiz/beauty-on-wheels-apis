@@ -104,6 +104,8 @@ export const CONFLICT_KIND = {
   UNRESOLVED_LEGACY_OBLIGATIONS: 'unresolvedLegacyObligations',
   STUCK_SUPPLY_FENCE: 'stuckSupplyFence',
   RESERVATION_WORKFLOW: 'reservationWorkflow',
+  /** Paid demand on a date that the remaining workforce of the team cannot serve. */
+  CAPACITY_SHORTFALL: 'capacityShortfall',
 } as const;
 export type ConflictKind = (typeof CONFLICT_KIND)[keyof typeof CONFLICT_KIND];
 
@@ -165,6 +167,7 @@ export const CAPACITY_ENTITY = {
   COMMITMENT_STATE: 'CapacityCommitmentState',
   SUPPLY_SNAPSHOT: 'CapacitySupplySnapshot',
   BUCKET: 'CapacityBucket',
+  COMMERCIAL_USAGE: 'CapacityCommercialUsage',
   GENERATION_JOB: 'CapacityGenerationJob',
   GENERATION_CHUNK: 'CapacityGenerationChunk',
   ADJUSTMENT: 'CapacityAdjustment',

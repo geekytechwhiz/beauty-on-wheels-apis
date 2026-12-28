@@ -24,6 +24,9 @@ export class DocumentsMapper {
       fileSize: item.fileSize,
       objectKey: item.objectKey,
       status: item.status,
+      ...(item.status === DOCUMENT_STATUS.REJECTED && item.reviewComment
+        ? { reviewComment: item.reviewComment }
+        : {}),
       uploadUrl: urls?.uploadUrl,
       downloadUrl: urls?.downloadUrl,
       expiresIn: urls?.expiresIn,
@@ -42,7 +45,8 @@ export class DocumentsMapper {
   }): { item: VendorDocumentDdbItem; orphanObjectKey?: string } {
     const existing = params.existing ?? undefined;
     const supersededObjectKey =
-      existing?.status === DOCUMENT_STATUS.UPLOADED &&
+      (existing?.status === DOCUMENT_STATUS.UPLOADED ||
+        existing?.status === DOCUMENT_STATUS.REJECTED) &&
       existing.objectKey !== params.objectKey
         ? existing.objectKey
         : existing?.supersededObjectKey &&

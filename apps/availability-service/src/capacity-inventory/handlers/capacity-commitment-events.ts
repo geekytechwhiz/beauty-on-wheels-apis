@@ -15,8 +15,9 @@ import { createLogger } from '@api-hub/observability';
 import { capacityInventoryConfig } from '../config';
 import { SNAPSHOT_SOURCE } from '../domain/constants';
 import { isCancelledSupply, supplyFromEventPayload } from '../domain/supply-snapshot';
-import { getCapacityGenerationService, type CapacityGenerationService } from '../services/capacity-generation.service';
+import type { CapacityGenerationService } from '../services/capacity-generation.service';
 import { CommitmentIntakeService } from '../services/commitment-intake.service';
+import { getWorkforceRebalanceService, WorkforceRebalanceService } from '../services/workforce-rebalance.service';
 
 const logger = createLogger({ service: 'availability-capacity-commitment-consumer', redactPII: true });
 
@@ -26,6 +27,7 @@ export interface CapacityCommitmentConsumerDeps {
   consumer?: Partial<EventConsumerDeps>;
   intake?: CommitmentIntakeService;
   generation?: CapacityGenerationService;
+  rebalance?: WorkforceRebalanceService;
   generateInline?: boolean;
   inlineBudgetMs?: number;
 }
@@ -38,7 +40,8 @@ export interface CapacityCommitmentConsumerDeps {
 export function createCapacityCommitmentEventsHandler(deps: CapacityCommitmentConsumerDeps = {}) {
   const strategy = createDefaultSqsDlqStrategy();
   const resolveIntake = () => deps.intake ?? new CommitmentIntakeService();
-  const resolveGeneration = () => deps.generation ?? getCapacityGenerationService();
+  const resolveRebalance = () =>
+    deps.rebalance ?? (deps.generation ? new WorkforceRebalanceService(undefined, deps.generation) : getWorkforceRebalanceService());
 
   const handle = async (
     input: VendorCommitmentEventPayload & { meta: { correlationId: string } },
@@ -69,7 +72,7 @@ export function createCapacityCommitmentEventsHandler(deps: CapacityCommitmentCo
     const config = capacityInventoryConfig();
     if (result.revision !== undefined && (deps.generateInline ?? config.generateInline)) {
       try {
-        await resolveGeneration().run(result.capacityPoolId, result.revision, deps.inlineBudgetMs ?? config.generationTimeBudgetMs);
+        await resolveRebalance().generateAndRebalance(result.capacityPoolId, result.revision, deps.inlineBudgetMs ?? config.generationTimeBudgetMs);
       } catch (error) {
         // The job is durable; the generation worker resumes it.
         logger.warn({

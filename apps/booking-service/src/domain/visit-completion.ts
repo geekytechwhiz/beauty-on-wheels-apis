@@ -28,7 +28,7 @@ export function evidencePrefix(vendorId: string, visitId: string): string {
 }
 
 type EvidencePhoto = NonNullable<VisitCompletionEvidence['photos']>[number];
-type EvidenceShot = Pick<EvidencePhoto, 'angle' | 'phase'>;
+type EvidenceShot = Pick<EvidencePhoto, 'angle'> & { phase: EvidencePhoto['phase'] | 'MISSED' };
 
 const SHOT_KEY = /^(BEFORE|AFTER)-(FRONT|REAR|DASHBOARD|WHEELS)-/;
 

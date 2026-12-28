@@ -121,6 +121,8 @@ export function availabilityProfileMaterial(
         serviceId: service.serviceId,
         visitsPerPeriod: service.visitsPerPeriod,
         durationMinutes: service.durationMinutes,
+        // Only when present, so profiles of packages without a rule keep their hash.
+        ...(service.recurrence ? { recurrence: service.recurrence } : {}),
       }))
       .sort((left, right) => (left.serviceId < right.serviceId ? -1 : left.serviceId > right.serviceId ? 1 : 0)),
     sales: {

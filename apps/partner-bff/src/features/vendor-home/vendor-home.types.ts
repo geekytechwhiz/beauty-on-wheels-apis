@@ -29,6 +29,8 @@ export const VENDOR_HOME_SECTION = {
   CAPACITY_PENDING_PROPOSALS: 'capacity.pendingProposals',
   CAPACITY_COMMITMENTS: 'capacity.commitments',
   HOME: 'home',
+  OPERATIONS_CAPACITY_READINESS: 'operations.capacityReadiness',
+  OPERATIONS_STAFF_AVAILABILITY: 'operations.staffAvailability',
 } as const;
 
 export type VendorHomeUnavailableSection =
@@ -150,6 +152,36 @@ export interface VendorHomeCapacitySection {
   commitments: VendorHomeCommitment[];
 }
 
+/** Phase 8.4 G-07. Null when not permitted or when the dependency failed (then listed in meta). */
+export interface VendorHomeOperationsSection {
+  capacityReadiness: {
+    status: 'ready' | 'attention' | 'notReady' | 'notConfigured';
+    reasonCodes: string[];
+    pools: Array<{
+      capacityPoolId: string;
+      communityId: string;
+      status: 'ready' | 'attention' | 'notReady' | 'notConfigured';
+      reasonCodes: string[];
+      range: { fromDate: string; toDate: string };
+      unit: 'minutes';
+      sellableMinutes: number;
+      soldMinutes: number;
+      heldMinutes: number;
+      renewalReservedMinutes: number;
+      availableMinutes: number;
+      openConflictCount: number;
+    }>;
+  } | null;
+  staffAvailability: {
+    date: string;
+    rosterAvailable: boolean;
+    available: number;
+    unavailable: number;
+    /** Null when the crew roster could not be read: unknown, not zero. */
+    notConfirmed: number | null;
+  } | null;
+}
+
 export interface VendorHomeMeta {
   generatedAt: string;
   partialData: boolean;
@@ -162,5 +194,6 @@ export interface VendorHomeResponse {
   vendor: VendorHomeVendorSection;
   home: VendorHomeSection | null;
   capacity: VendorHomeCapacitySection;
+  operations: VendorHomeOperationsSection;
   meta: VendorHomeMeta;
 }

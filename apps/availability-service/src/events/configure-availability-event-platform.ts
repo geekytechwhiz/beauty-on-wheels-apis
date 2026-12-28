@@ -4,6 +4,9 @@ import {
   BookingReadinessFactUpdatedEvent,
   BOOKING_READINESS_FACT_EVENT_TYPE,
   BOOKING_READINESS_FACT_EVENT_VERSION,
+  CAPACITY_SHORTFALL_DETECTED_EVENT_TYPE,
+  CAPACITY_SHORTFALL_EVENT_VERSION,
+  CapacityShortfallDetectedEvent,
 } from '@api-hub/event-platform';
 
 import { env } from '../configs/env.config';
@@ -24,6 +27,9 @@ export function ensureAvailabilityEventPlatform(): void {
     payloadSchemas: {
       [BOOKING_READINESS_FACT_EVENT_TYPE]: {
         [BOOKING_READINESS_FACT_EVENT_VERSION]: BookingReadinessFactUpdatedEvent,
+      },
+      [CAPACITY_SHORTFALL_DETECTED_EVENT_TYPE]: {
+        [CAPACITY_SHORTFALL_EVENT_VERSION]: CapacityShortfallDetectedEvent,
       },
     },
   });

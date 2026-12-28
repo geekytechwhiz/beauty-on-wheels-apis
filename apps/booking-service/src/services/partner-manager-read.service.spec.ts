@@ -4,7 +4,6 @@ import { OperationalAccessGateway } from '../integrations/vendor.client';
 import { PackageVisitRecord } from '../types/package-visit.types';
 import { VendorIssueRecord } from '../types/vendor-issue.types';
 import { PartnerManagerReadService } from './partner-manager-read.service';
-import { VendorHomeSummaryService } from './vendor-home-summary.service';
 
 const visit: PackageVisitRecord = {
   visitId: 'visit-1', planId: 'plan-1', customerId: 'customer-1', vendorId: 'vendor-1', communityId: 'community-1', visitWindowId: 'window-1',
@@ -50,7 +49,14 @@ describe('PartnerManagerReadService', () => {
     expect(result.summary.blocked).toBe(1);
     expect(result.timezone).toBe('Asia/Kolkata');
     expect(result.timezoneSource).toBe('SCHEDULE');
-    expect(result.items).toEqual([{ visitId: 'visit-1', planId: 'plan-1', communityId: 'community-1', visitWindowId: 'window-1', date: '2026-11-13', startTime: '09:00', status: 'SCHEDULED', vehicle: {}, service: { serviceId: 'wash', name: 'Wash', estimatedMinutes: 30 } }]);
+    expect(result.items).toEqual([{ visitId: 'visit-1', planId: 'plan-1', communityId: 'community-1', visitWindowId: 'window-1', date: '2026-11-13', startTime: '09:00', status: 'SCHEDULED', vehicle: {}, service: { serviceId: 'wash', name: 'Wash', estimatedMinutes: 30 },
+      capacityEngine: 'legacy',
+      transferPending: false,
+      allowedActions: {
+        unassign: { allowed: false, reasonCode: 'visitUnassigned' },
+        reassign: { allowed: false, reasonCode: 'visitUnassigned' },
+        reschedule: { allowed: true },
+      } }]);
     expect(result.issues).toEqual([expect.objectContaining({ issueId: 'issue-1', blocksVisit: true, blockingStartedAt: '2026-11-13T01:00:00.000Z' })]);
     expect(vendors.getOperationalAccess).toHaveBeenCalledWith('owner-1');
     expect(Object.keys(plans).some((name) => /^save|^update|^delete/.test(name))).toBe(false);
@@ -71,58 +77,6 @@ describe('PartnerManagerReadService', () => {
       '2026-11-15',
       '2026-11-16',
     ]);
-  });
-
-  it('routes homeSummary to the vendor home summary capability', async () => {
-    const homeSummary = {
-      summary: jest.fn().mockResolvedValue({
-        vendorId: 'vendor-1',
-        timezone: 'Asia/Kolkata',
-        date: '2026-11-13',
-        today: {
-          visits: {
-            total: 1,
-            completed: 0,
-            inProgress: 0,
-            notStarted: 1,
-            blocked: 0,
-            missed: 0,
-            cancelled: 0,
-          },
-          crew: { assigned: 0, unassigned: 1 },
-          completion: { completed: 0, total: 1, percentage: 0 },
-          needsAttention: [],
-        },
-        tomorrow: {
-          date: '2026-11-14',
-          totalVisits: 0,
-          assignedVisits: 0,
-          unassignedVisits: 0,
-        },
-        upcoming: {
-          fromDate: '2026-11-14',
-          toDate: '2026-11-16',
-          days: [],
-        },
-      }),
-    } as unknown as VendorHomeSummaryService;
-    service = new PartnerManagerReadService(
-      plans,
-      issues,
-      vendors,
-      () => new Date('2026-11-13T06:30:00.000Z'),
-      homeSummary,
-    );
-
-    const result = await service.read(event({
-      action: 'homeSummary',
-      query: { upcomingDays: 3 },
-    })) as { today: { visits: { total: number } }; date: string };
-
-    expect(result.date).toBe('2026-11-13');
-    expect(result.today.visits.total).toBe(1);
-    expect(homeSummary.summary).toHaveBeenCalled();
-    expect(vendors.getOperationalAccess).toHaveBeenCalledWith('owner-1');
   });
 
   it('rejects a delegated actor whose vendor differs from canonical membership', async () => {
@@ -206,7 +160,37 @@ describe('PartnerManagerReadService', () => {
       capacityWorkload: { assignedCapacityUnits: number };
     };
     expect(result.items).toHaveLength(1);
-    expect(result.capacityWorkload).toEqual({ assignedCapacityUnits: 3 });
+    expect(result.capacityWorkload).toEqual({
+      unit: 'minutes',
+      scheduledWorkloadMinutes: 180,
+      assignedWorkloadMinutes: 90,
+      unassignedWorkloadMinutes: 90,
+      renewalReservedWorkloadMinutes: 0,
+      scheduledVisitCount: 3,
+      assignedVisitCount: 2,
+      assignedCapacityUnits: 3,
+    });
+  });
+
+  it('reports renewal-reserved V2 visits explicitly instead of as unassigned work', async () => {
+    const v2 = { ...visit, capacityEngine: 'v2' as const, allocatedCrewId: 'crew-1', capacityPoolId: 'pool-1' };
+    plans.listVendorVisitsForDate.mockResolvedValue([
+      { ...v2, visitId: 'paid', entitlementStatus: 'paid' as const },
+      { ...v2, visitId: 'renewal', durationMinutes: 45, entitlementStatus: 'renewalReserved' as const },
+    ]);
+    const result = await service.read(event({ action: 'planning', query: { date: '2026-11-13', tab: 'unassigned', pageSize: 10 } })) as {
+      counts: Record<string, number>;
+      summary: Record<string, number>;
+      capacityWorkload: Record<string, number | string>;
+      items: Array<{ visitId: string; entitlementStatus?: string; allocatedCrewId?: string; capacityEngine: string; allowedActions: Record<string, { allowed: boolean; reasonCode?: string }> }>;
+    };
+    expect(result.counts).toEqual({ scheduled: 1, assigned: 0, unassigned: 1, renewalReserved: 1 });
+    expect(result.summary).toMatchObject({ expected: 1, unassigned: 1, renewalReserved: 1 });
+    expect(result.capacityWorkload).toMatchObject({ unassignedWorkloadMinutes: 30, renewalReservedWorkloadMinutes: 45, scheduledVisitCount: 1 });
+    const renewal = result.items.find((item) => item.visitId === 'renewal')!;
+    expect(renewal).toMatchObject({ capacityEngine: 'v2', entitlementStatus: 'renewalReserved', allocatedCrewId: 'crew-1' });
+    expect(renewal.allowedActions.reassign).toEqual({ allowed: false, reasonCode: 'entitlementUnpaid' });
+    expect(result.items.find((item) => item.visitId === 'paid')!.allowedActions.reschedule).toEqual({ allowed: true });
   });
 
   describe('active blockers', () => {

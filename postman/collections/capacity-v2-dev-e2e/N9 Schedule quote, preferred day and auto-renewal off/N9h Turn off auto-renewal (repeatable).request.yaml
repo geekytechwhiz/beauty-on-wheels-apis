@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/{{planId}}/auto-renew/disable"
+method: POST
+headers:
+  Content-Type: application/json
+auth:
+  type: bearer
+  credentials:
+    token: "{{customerToken}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 200', () => pm.expect(sc).to.eql(200));
+      pm.test('renewal off, paid cycle kept', () => { pm.expect(d.autoRenew).to.eql(false); pm.expect(d.remainingVisits).to.be.above(0); });
+    language: text/javascript
+order: 8000

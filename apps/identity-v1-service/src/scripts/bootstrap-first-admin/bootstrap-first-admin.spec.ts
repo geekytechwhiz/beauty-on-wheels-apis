@@ -595,7 +595,15 @@ describe('runFirstAdminBootstrap saga', () => {
     send: jest.fn().mockResolvedValue({ Account: '111122223333' }),
   };
   const dynamo = {
-    send: jest.fn().mockResolvedValue({ Table: { TableStatus: 'ACTIVE' } }),
+    send: jest.fn().mockResolvedValue({
+      Table: {
+        TableStatus: 'ACTIVE',
+        KeySchema: [
+          { AttributeName: 'PK', KeyType: 'HASH' },
+          { AttributeName: 'SK', KeyType: 'RANGE' },
+        ],
+      },
+    }),
   };
 
   function fetchMock(otpOk = true) {
@@ -1111,6 +1119,137 @@ describe('runFirstAdminBootstrap saga', () => {
     expect(result.state).toBe(SAGA_STATE.NEEDS_MANUAL_RECOVERY);
     expect(result.recoveryHint).toMatch(/Downstream/i);
     expect(store.has(tkey('USER#u-1', 'META'))).toBe(true);
+  });
+
+  it('fails preflight before creating a user when the User Service table is missing', async () => {
+    const { db, store } = createMemoryDb();
+    seedHappyPath(store);
+    const fetchImpl = fetchMock();
+    const missingUserTable = {
+      send: jest.fn(async (command: { input: { TableName?: string } }) => {
+        if (command.input.TableName === 'missing-user-table') {
+          throw new Error('Requested resource not found');
+        }
+        return { Table: { TableStatus: 'ACTIVE' } };
+      }),
+    };
+
+    await expect(
+      runFirstAdminBootstrap({
+        args: baseArgs({
+          apply: true,
+          confirm: BOOTSTRAP_CONFIRM_PHRASE,
+          otp: '999999',
+          userTable: 'missing-user-table',
+        }),
+        region: 'us-east-1',
+        sts: sts as never,
+        dynamo: missingUserTable as never,
+        db,
+        fetchImpl: fetchImpl as never,
+        promptOtp: async () => '999999',
+        log: () => undefined,
+      }),
+    ).rejects.toMatchObject({ code: 'USER_TABLE_DESCRIBE_FAILED' });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(
+      [...store.values()].some(
+        (item) => item.entityType === 'AdminBootstrapJournal',
+      ),
+    ).toBe(false);
+    expect(store.has(tkey('USER#u-1', 'ROLE#ADMIN'))).toBe(false);
+  });
+
+  it('resumes a run that failed while linking after committing ADMIN', async () => {
+    const { db, store } = createMemoryDb();
+    seedHappyPath(store);
+    const originalSend = db.send;
+    let failUserTable = true;
+    db.send = jest.fn(async (command: unknown) => {
+      if (
+        failUserTable &&
+        command instanceof GetCommand &&
+        command.input.TableName === USER_TABLE
+      ) {
+        throw new Error('Requested resource not found');
+      }
+      return originalSend(command);
+    }) as never;
+
+    const deps = {
+      region: 'us-east-1',
+      sts: sts as never,
+      dynamo: dynamo as never,
+      db,
+      fetchImpl: fetchMock() as never,
+      promptOtp: async () => {
+        throw new Error('OTP should not be prompted');
+      },
+      createRunId: () => 'run-post-commit',
+      log: () => undefined,
+    };
+    await expect(
+      runFirstAdminBootstrap({
+        ...deps,
+        args: baseArgs({
+          apply: true,
+          confirm: BOOTSTRAP_CONFIRM_PHRASE,
+          otp: '999999',
+          userTable: USER_TABLE,
+        }),
+      }),
+    ).rejects.toThrow('Requested resource not found');
+
+    const journalKeyValue = tkey(
+      BOOTSTRAP_KEYS.journalPk,
+      'RUN#run-post-commit',
+    );
+    const failed = { ...store.get(journalKeyValue)! };
+    expect(failed).toMatchObject({
+      state: SAGA_STATE.FAILED,
+      adminMappingWritten: true,
+      applicationUserLinked: false,
+    });
+    const adminBefore = { ...store.get(tkey('USER#u-1', 'ROLE#ADMIN'))! };
+    failUserTable = false;
+    const resumeFetch = fetchMock();
+
+    const dry = await runFirstAdminBootstrap({
+      ...deps,
+      fetchImpl: resumeFetch as never,
+      args: baseArgs({
+        resumeRunId: 'run-post-commit',
+        userTable: USER_TABLE,
+      }),
+    });
+    expect(dry.mode).toBe('dry-run');
+    expect(store.get(journalKeyValue)).toEqual(failed);
+
+    const result = await runFirstAdminBootstrap({
+      ...deps,
+      fetchImpl: resumeFetch as never,
+      args: baseArgs({
+        apply: true,
+        confirm: BOOTSTRAP_CONFIRM_PHRASE,
+        resumeRunId: 'run-post-commit',
+        userTable: USER_TABLE,
+      }),
+    });
+    expect(result.state).toBe(SAGA_STATE.COMPLETED);
+    expect(store.get(journalKeyValue)).toMatchObject({
+      state: SAGA_STATE.COMPLETED,
+      applicationUserLinked: true,
+      ownership: failed.ownership,
+    });
+    expect(store.get(tkey('USER#u-1', 'ROLE#ADMIN'))).toEqual(adminBefore);
+    expect(
+      store.get(tkey('USER#u-1', 'PROFILE', USER_TABLE))?.userId,
+    ).toBe('u-1');
+    expect(store.has(itemKey(BOOTSTRAP_KEYS.lock))).toBe(false);
+    expect(
+      resumeFetch.mock.calls.some(([url]) => String(url).includes('/otp/')),
+    ).toBe(false);
   });
 
   it('resumes a validated journal and commits ADMIN', async () => {

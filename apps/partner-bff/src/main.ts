@@ -1,5 +1,9 @@
 export { handleManagerHome } from './handlers/manager-home.handler';
 export { handleManagerWork } from './handlers/manager-work.handler';
 export { handleManagerPlanning } from './handlers/manager-planning.handler';
+export { handleManagerOutlook } from './handlers/manager-outlook.handler';
+export { handleManagerInsights } from './handlers/manager-insights.handler';
 export { handleVendorHome } from './handlers/manager-home.handler';
 export { handleVendorAvailability } from './handlers/vendor-availability.handler';
+export { handleCapacityReadiness } from './handlers/capacity-readiness.handler';
+export { handleCapacityOverview } from './handlers/capacity-overview.handler';

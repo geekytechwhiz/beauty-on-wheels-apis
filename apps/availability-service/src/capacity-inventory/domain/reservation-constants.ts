@@ -105,6 +105,7 @@ export const CALLER_RELEASE_REASONS: readonly ReleaseReason[] = [
 export const RENEWAL_OPERATION = {
   CONFIRM_CYCLE: 'confirmCycle',
   RELEASE_CYCLES: 'releaseCycles',
+  RELEASE_PLAN: 'releasePlan',
 } as const;
 export type RenewalOperationKind = (typeof RENEWAL_OPERATION)[keyof typeof RENEWAL_OPERATION];
 

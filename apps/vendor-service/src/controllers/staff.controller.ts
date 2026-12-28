@@ -74,6 +74,12 @@ export class StaffController {
 
 
 
+    async handleReactivatevendorstaff(
+        request: LambdaRequest
+    ) {
+        return this.service.reactivatevendorstaff(request);
+    }
+
     async handleDeactivatevendorstaff(
         request: LambdaRequest
     ) {

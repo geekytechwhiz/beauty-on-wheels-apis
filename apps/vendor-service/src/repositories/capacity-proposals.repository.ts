@@ -22,6 +22,8 @@ import type {
   CapacityCommitmentRevisionDdbItem,
   CapacityPoolMemberDdbItem,
 } from '../domain/commitment-supply';
+import type { TeamCoverageDdbItem } from '../domain/team-coverage';
+import { coveragePut } from './workforce.repository';
 import {
   CommitmentSupplyWrite,
   createOnlyPut,
@@ -447,7 +449,11 @@ export class CapacityProposalsRepository extends BaseRepository {
     expectedLedgerVersion: number;
     idempotency: CapacityIdempotencyDdbItem;
     /** Crew-minute commitments: revision, outbox and pool rows plus crew checks, same transaction. */
-    supply?: CommitmentSupplyWrite & { poolMember: CapacityPoolMemberDdbItem };
+    supply?: CommitmentSupplyWrite & {
+      poolMember: CapacityPoolMemberDdbItem;
+      /** Workforce-based accept without reusable coverage: the coverage it creates. */
+      newCoverage?: TeamCoverageDdbItem;
+    };
   }): Promise<void> {
     const { item, commitment } = input;
     const now = commitment.createdAt;
@@ -501,6 +507,9 @@ export class CapacityProposalsRepository extends BaseRepository {
             ...supplyRecordPuts(this.getTableName(), input.supply),
             createOnlyPut(this.getTableName(), input.supply.poolMember),
             ...crewActiveChecks(this.getTableName(), item.vendorId, input.supply.crewIds),
+            ...(input.supply.newCoverage
+              ? [coveragePut(this.getTableName(), { item: input.supply.newCoverage, expectedVersion: null })]
+              : []),
           ]
           : []),
       ] as never,

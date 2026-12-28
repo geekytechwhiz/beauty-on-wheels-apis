@@ -1,5 +1,5 @@
 /**
- * Idempotent backfill for vendor operational work indexes used by home-summary.
+ * Idempotent backfill for vendor operational work indexes used by vendor work day lists.
  *
  * 1) PackageVisit rows with a schedule date and status !== UNSCHEDULED missing GSI3:
  *    GSI3PK = VENDOR#{vendorId}#DATE#{date}
@@ -26,7 +26,7 @@
  *   ... --start-key '{"PK":"...","SK":"..."}'
  *
  * Deploy order: ensure GSI3 is ACTIVE on the booking table before relying on
- * home-summary day queries; run this backfill after that; then cut over traffic.
+ * vendor work day queries; run this backfill after that; then cut over traffic.
  */
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {

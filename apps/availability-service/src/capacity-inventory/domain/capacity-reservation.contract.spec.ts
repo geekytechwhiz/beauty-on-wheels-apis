@@ -11,6 +11,7 @@ import {
   type CapacityManifestLine,
   type CapacityReservation,
   type CapacityReservationAllocation,
+  type CapacityRenewalExtension,
 } from '@api-hub/event-platform';
 
 import * as handlers from '../handlers/capacity-reservation-internal';
@@ -24,12 +25,13 @@ import {
   RESERVATION_STATUS,
 } from './reservation-constants';
 import { CAPACITY_ERROR } from './reservation-errors';
-import type { AllocationManifest, AllocationManifestLine, ReservationAllocation } from './reservation-records';
+import type { AllocationManifest, AllocationManifestLine, RenewalExtension, ReservationAllocation } from './reservation-records';
 
 // Compile-time: every Availability record must satisfy the shape Booking reads.
 const manifestCompatible = (value: AllocationManifest): CapacityManifest => value;
 const lineCompatible = (value: AllocationManifestLine): CapacityManifestLine => value;
 const reservationCompatible = (value: ReservationView): CapacityReservation => value;
+const extensionCompatible = (value: RenewalExtension): CapacityRenewalExtension => value;
 const allocationCompatible = (value: ReservationAllocation): CapacityReservationAllocation => value;
 
 describe('Booking ⇄ Availability capacity contract', () => {
@@ -49,6 +51,6 @@ describe('Booking ⇄ Availability capacity contract', () => {
     for (const operation of Object.values(CAPACITY_RESERVATION_OPERATION)) {
       expect(typeof (handlers as Record<string, unknown>)[operation]).toBe('function');
     }
-    expect([manifestCompatible, lineCompatible, reservationCompatible, allocationCompatible]).toHaveLength(4);
+    expect([manifestCompatible, lineCompatible, reservationCompatible, allocationCompatible, extensionCompatible]).toHaveLength(5);
   });
 });

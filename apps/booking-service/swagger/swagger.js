@@ -141,6 +141,25 @@
         }
       }
     },
+    "/payments/razorpay/webhook": {
+      "post": {
+        "summary": "Razorpay webhook (signature-verified)",
+        "description": "",
+        "operationId": "razorpayWebhook.post./payments/razorpay/webhook",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
     "/bookings/{bookingId}/check-in": {
       "post": {
         "summary": "Customer check-in",
@@ -418,6 +437,13 @@
           },
           {
             "in": "query",
+            "name": "exceptions",
+            "type": "string",
+            "description": "open lists only plans with an open operational problem, each with openExceptions; combines with vendorId and communityId",
+            "required": false
+          },
+          {
+            "in": "query",
             "name": "limit",
             "type": "string",
             "description": "Page size 1-100 (default 50)",
@@ -628,6 +654,38 @@
         }
       }
     },
+    "/customer-plans/quotes": {
+      "post": {
+        "summary": "Quote a recurring schedule",
+        "description": "Dated visit schedule for a package before purchase. Reserves nothing. Same Lambda as plan creation.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "postcustomerplan.post./customer-plans/quotes",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/CreateCustomerPlanQuoteRequest"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Quote created"
+          }
+        }
+      }
+    },
     "/customer-plans": {
       "post": {
         "summary": "Create customer plan",
@@ -730,10 +788,39 @@
         }
       }
     },
+    "/customer-plans/{planId}/auto-renew/disable": {
+      "post": {
+        "summary": "Turn off auto-renewal",
+        "description": "Owner only. Keeps paid visits, cancels unpaid reserved visits and releases their capacity. Safe to repeat.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "getcustomerplan.post./customer-plans/{planId}/auto-renew/disable",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated plan"
+          }
+        }
+      }
+    },
     "/customer-plans/{planId}": {
       "get": {
         "summary": "Get customer plan",
-        "description": "Owner-only plan detail.",
+        "description": "Owner-only plan detail. Auto-renewing plans include the next renewal and whether it can be paid now.",
         "tags": [
           "Customer Plans"
         ],
@@ -757,12 +844,48 @@
             "description": "Get customer plan"
           }
         }
+      },
+      "patch": {
+        "summary": "Cancel a plan or change its service days",
+        "description": "Plan owner or administrator. Send either status CANCELLED (with an optional reason) or preferredServiceDays, never both. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "getcustomerplan.patch./customer-plans/{planId}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "in": "body",
+            "name": "body",
+            "description": "Body required in the request",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/UpdateCustomerPlanRequest"
+            }
+          },
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated customer plan"
+          }
+        }
       }
     },
     "/customer-plans/{planId}/payments": {
       "post": {
         "summary": "Initiate customer plan payment",
-        "description": "Creates a payment bound to the plan. Amount is taken from the plan pricing snapshot; clients must not supply an amount. Requires Idempotency-Key.",
+        "description": "Creates a payment bound to the plan. Amount is taken from the plan pricing snapshot; clients must not supply an amount. Requires Idempotency-Key. On a paid auto-renewing plan it pays the next billing cycle while renewal.payable is true; otherwise it returns 409 RENEWAL_NOT_DUE or RENEWAL_EXPIRED.",
         "tags": [
           "Customer Plans"
         ],
@@ -896,7 +1019,7 @@
     "/customer-plans/{planId}/visits": {
       "get": {
         "summary": "List package visits",
-        "description": "Lists entitlement visit rows for a paid package plan. Customer owner or vendor staff. Supports limit and cursor pagination.",
+        "description": "Lists entitlement visit rows for a paid package plan. Customer owner or vendor staff. Supports limit and cursor pagination. Plans on the rolling calendar hold visits for the next 30 days; includeProjected=true adds the later reserved dates under projected on the last page; they have no visitId and cannot be acted on.",
         "tags": [
           "Customer Plans"
         ],
@@ -926,6 +1049,13 @@
             "name": "cursor",
             "type": "string",
             "description": "Opaque pagination cursor",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "includeProjected",
+            "type": "boolean",
+            "description": "Adds reserved dates that have no visit record yet, on the last page only",
             "required": false
           }
         ],
@@ -1647,149 +1777,6 @@
         }
       }
     },
-    "/vendors/{vendorId}/home-summary": {
-      "get": {
-        "summary": "Vendor home summary",
-        "description": "Read-only manager dashboard. Package visits from GSI3 (VENDOR#{vendorId}#DATE#{date}); one-time bookings from vendor GSI1 BOOKING#{date}# range with planId excluded. GSI2 is not used. date defaults to today in the vendor IANA timezone; upcomingDays default 3 (1-7). UNSCHEDULED excluded; CANCELLED excluded from total; blocked is persisted BLOCKED only. Completion % uses today?.visits?.total. Does not include proposals or profile greetings.\n",
-        "tags": [
-          "Customer Plans"
-        ],
-        "operationId": "getvendorhomesummary.get./vendors/{vendorId}/home-summary",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "in": "query",
-            "name": "date",
-            "type": "string",
-            "description": "Civil date YYYY-MM-DD. Defaults to today in the resolved vendor timezone.",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "upcomingDays",
-            "type": "integer",
-            "description": "Calendar days after date to include in upcoming (1-7). Default 3.",
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Vendor home summary",
-            "schema": {
-              "$ref": "#/definitions/VendorHomeSummaryResponse"
-            }
-          },
-          "400": {
-            "description": "Invalid date or upcomingDays"
-          },
-          "403": {
-            "description": "Forbidden"
-          },
-          "409": {
-            "description": "Timezone unresolved/ambiguous or range too large"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/package-visits/assignments": {
-      "get": {
-        "summary": "List crew assignments",
-        "description": "Owner-only crew assignments for scheduled package visits. Grouped by date, community, and visit window. Workload uses stored visit durations. Van labels are display text and are not conflict-checked. Staff cannot call this route.",
-        "tags": [
-          "Customer Plans"
-        ],
-        "operationId": "listvendorpackagevisitassignments.get./vendors/{vendorId}/package-visits/assignments",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "in": "query",
-            "name": "fromDate",
-            "type": "string",
-            "description": "Inclusive YYYY-MM-DD. Defaults to today in Asia/Kolkata.",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "toDate",
-            "type": "string",
-            "description": "Inclusive YYYY-MM-DD. Defaults to two days after fromDate. Maximum 14 days.",
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Assignment schedule"
-          },
-          "400": {
-            "description": "Invalid range"
-          },
-          "403": {
-            "description": "Staff or another vendor"
-          }
-        }
-      },
-      "put": {
-        "summary": "Schedule and assign package visits",
-        "description": "Canonical manager action for community package visits. Schedules selected UNSCHEDULED (or reschedules SCHEDULED) visits into an inclusive date range of at most seven days and a visit window, and assigns them to a crew in one transaction. Does not call Availability or invent exact arrival times. Requires Idempotency-Key. visitWindowId must match the customer preference on each visit. replaceExisting is required to move a visit off another crew. Unassign uses DELETE /vendors/{vendorId}/package-visits/{visitId}/assignment.",
-        "tags": [
-          "Customer Plans"
-        ],
-        "operationId": "assignvendorpackagevisits.put./vendors/{vendorId}/package-visits/assignments",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Visits scheduled and assigned"
-          },
-          "400": {
-            "description": "Invalid body or missing Idempotency-Key"
-          },
-          "403": {
-            "description": "Staff, another vendor, or a visit from another vendor"
-          },
-          "404": {
-            "description": "Crew or visit not found"
-          },
-          "409": {
-            "description": "Inactive crew, crew size, window mismatch, overlap, idempotency conflict, or concurrent update"
-          }
-        }
-      }
-    },
     "/vendors/{vendorId}/package-visits/{visitId}/assignment": {
       "delete": {
         "summary": "Remove a crew assignment",
@@ -1834,14 +1821,14 @@
         }
       }
     },
-    "/staff/me/package-visits": {
+    "/vendors/{vendorId}/package-visits/{visitId}/assignment-history": {
       "get": {
-        "summary": "List the signed-in staff member's assigned package visits",
-        "description": "Authenticated staff only. The caller cannot send vendorId, staffId, or crewId. Identity userId is resolved to an active staff record and that staff member's active crews. Owners, inactive staff, and other vendors receive 403. No crew assignment returns 200 with reason noCrewAssignment and an empty list. Defaults to today in Asia/Kolkata. Community range commitments (scheduleStartDate/scheduleEndDate without an exact schedule.date) are included. Metrics and shift/community progress count the full filtered range, not the current page. ordering is arrivalWindowThenParkingBay. Items include nested community, visitWindow, crew, vehicle, service, and blockers for the shift check-in and active-queue screens. crews lists only crews with work in the range and omits the roster. Customer name, street address, and coordinates are omitted. siteDetails, suppliesPoint, and persisted shift check-in status are not available from current domain data.",
+        "summary": "List a visit's crew assignment history",
+        "description": "Owner or vendor admin of the path vendor (live Vendor Service membership). Another vendor's visit returns 404. Rows are immutable and oldest first: INITIALIZED, ASSIGNED, REASSIGNED, UNASSIGNED, and CLAIMED, RELEASED, JOINED for the shared team queue (the actor is the staffId), each with from/to crew snapshots, the actor id and the time. Transfers write one row with eventId TRANSFER#{operationId}.",
         "tags": [
-          "Customer Plans"
+          "Crew Assignments"
         ],
-        "operationId": "liststaffassignedwork.get./staff/me/package-visits",
+        "operationId": "packagevisitoperations.get./vendors/{vendorId}/package-visits/{visitId}/assignment-history",
         "consumes": [
           "application/json"
         ],
@@ -1850,116 +1837,56 @@
         ],
         "parameters": [
           {
-            "in": "query",
-            "name": "date",
-            "type": "string",
-            "description": "Exact scheduled date YYYY-MM-DD. Defaults to today in Asia/Kolkata. Cannot be combined with fromDate or toDate.",
-            "required": false
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
           },
           {
-            "in": "query",
-            "name": "fromDate",
-            "type": "string",
-            "description": "Inclusive start date. Maximum range is 14 days.",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "toDate",
-            "type": "string",
-            "description": "Inclusive end date.",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "type": "string",
-            "description": "SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, MISSED, BLOCKED, or UNSCHEDULED.",
-            "required": false
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
           },
           {
             "in": "query",
             "name": "limit",
             "type": "integer",
-            "description": "Page size 1-50. Default 20. Metrics still cover the full range.",
+            "description": "Page size 1-50. Default 20.",
             "required": false
           },
           {
             "in": "query",
             "name": "nextToken",
             "type": "string",
-            "description": "Opaque pagination token for the next page of items.",
+            "description": "Opaque token from the previous page.",
             "required": false
           }
         ],
         "responses": {
           "200": {
-            "description": "Assigned visits for the caller's crews"
+            "description": "visitId, items and nextToken"
           },
           "400": {
-            "description": "Invalid date, status, limit, or nextToken"
-          },
-          "401": {
-            "description": "Unauthenticated"
+            "description": "Invalid limit or nextToken"
           },
           "403": {
-            "description": "Owner, inactive staff, inactive vendor, or no staff membership"
-          },
-          "409": {
-            "description": "Date range is too large to total"
-          }
-        }
-      }
-    },
-    "/staff/me/package-visits/{visitId}/start": {
-      "post": {
-        "summary": "Start an assigned package visit",
-        "description": "Authenticated staff only. Resolves the caller from the authorizer user id. Ignores any staffId, vendorId, or timestamp in the body. The visit must be assigned to an active crew that includes this active staff member. SCHEDULED becomes IN_PROGRESS. crewId in the body is optional and defaults to the crew assigned to the visit; 400 when neither exists. An in-progress visit returns idempotent true without another write. Server startedAt and startedBy are stored. One-time bookings are not updated.",
-        "tags": [
-          "Customer Plans"
-        ],
-        "operationId": "startstaffpackagevisit.post./staff/me/package-visits/{visitId}/start",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "visitId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Visit is in progress"
-          },
-          "401": {
-            "description": "Unauthenticated"
-          },
-          "403": {
-            "description": "Not active staff, or the visit is not on the caller's crew"
+            "description": "Not an owner or admin of this vendor"
           },
           "404": {
-            "description": "Visit not found for this staff member's vendor"
-          },
-          "409": {
-            "description": "Status cannot move to IN_PROGRESS"
+            "description": "Visit not found for this vendor"
           }
         }
       }
     },
-    "/staff/me/package-visits/{visitId}/complete": {
-      "post": {
-        "summary": "Complete an assigned package visit",
-        "description": "Authenticated staff only. Same identity and optional crewId rules as start. Requires Idempotency-Key. IN_PROGRESS becomes COMPLETED and consumes one package entitlement. A visit that is already COMPLETED with entitlementConsumed returns idempotent true and does not consume again. A client timestamp is ignored. One-time booking completion is a different route and is not called. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it.",
+    "/vendors/{vendorId}/package-visits/{visitId}/eligible-crews": {
+      "get": {
+        "summary": "Crews that could take a visit",
+        "description": "Owner or vendor admin. Lists the vendor's crews with eligible and a camelCase reasonCode (crewInactive, crewTooSmall, noCapacity, currentCrew). For V2 visits Availability is asked which crews have free sold-capacity minutes on the date (capacityChecked true) and freeMinutes is returned; renewal-reserved visits return 409 VISIT_ENTITLEMENT_UNPAID. Legacy visits return capacityChecked false. Advisory only: reassign and reschedule re-check everything.",
         "tags": [
-          "Customer Plans"
+          "Crew Assignments"
         ],
-        "operationId": "completestaffpackagevisit.post./staff/me/package-visits/{visitId}/complete",
+        "operationId": "packagevisitoperations.get./vendors/{vendorId}/package-visits/{visitId}/eligible-crews",
         "consumes": [
           "application/json"
         ],
@@ -1967,6 +1894,63 @@
           "application/json"
         ],
         "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "type": "string",
+            "description": "Target date YYYY-MM-DD for a reschedule preview. Defaults to the visit's current date. Same date policy as reschedule.",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "visitId, date, crewMinutes, capacityChecked, assignedCrewId, allocatedCrewId and crews"
+          },
+          "404": {
+            "description": "Visit not found for this vendor"
+          },
+          "409": {
+            "description": "Unpaid entitlement, or date outside the reschedule policy"
+          },
+          "503": {
+            "description": "Availability unavailable"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/package-visits/{visitId}/reassign": {
+      "post": {
+        "summary": "Reassign a V2 visit to another crew, moving its sold capacity",
+        "description": "Owner or vendor admin. Requires Idempotency-Key. Body crewId (same vendor, ACTIVE, at least one active staff member). The visit must be V2, SCHEDULED, paid and not already transferring. The visit is fenced, Availability atomically moves the sold allocation to the target crew in the same pool and date (the original capacity is never released before the replacement is held), and only then is the visit assigned to the target crew with a REASSIGNED history row. Returns the operation: completed, failed (nothing moved; failureCode), fenced or replacementConfirmed (still in progress; poll the operation route; the recovery worker resumes it), or reconciliationRequired (operator action; the visit stays fenced and cannot be started). A replay with the same key returns the same operation; a different body returns 409 IDEMPOTENCY_KEY_REUSED. Legacy visits return 409 ALLOCATION_TRANSFER_NOT_REQUIRED (use PUT assignments). Cross-vendor transfer is not supported.",
+        "tags": [
+          "Crew Assignments"
+        ],
+        "operationId": "packagevisitoperations.post./vendors/{vendorId}/package-visits/{visitId}/reassign",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
           {
             "name": "visitId",
             "in": "path",
@@ -1976,34 +1960,28 @@
         ],
         "responses": {
           "200": {
-            "description": "Visit is completed"
+            "description": "Transfer operation"
           },
           "400": {
-            "description": "Idempotency-Key is missing"
-          },
-          "401": {
-            "description": "Unauthenticated"
-          },
-          "403": {
-            "description": "Not active staff, or the visit is not on the caller's crew"
+            "description": "Missing Idempotency-Key or crewId"
           },
           "404": {
-            "description": "Visit not found for this staff member's vendor"
+            "description": "Visit or crew not found for this vendor"
           },
           "409": {
-            "description": "Status cannot move to COMPLETED, or a concurrent write conflict"
+            "description": "Not V2, not scheduled, unpaid, transfer in progress, no capacity on the target crew (ALLOCATION_TRANSFER_NOT_FEASIBLE), or idempotency conflict"
           }
         }
       }
     },
-    "/staff/me/package-visits/{visitId}/miss": {
+    "/vendors/{vendorId}/package-visits/{visitId}/reschedule": {
       "post": {
-        "summary": "Mark an assigned package visit missed",
-        "description": "Authenticated staff only. Same identity rules as start. SCHEDULED becomes MISSED only when the server clock is past the stored visit-window end. A missing window clock returns 409 WINDOW_CLOCK_UNKNOWN. An open window returns 409 WINDOW_NOT_ELAPSED. Body timestamps are ignored. entitlementConsumed stays false, so the entitlement is not consumed. The availability reservation is not released. Already missed returns idempotent true. IN_PROGRESS cannot move to MISSED.",
+        "summary": "Move a V2 visit to another date, moving its sold capacity",
+        "description": "Owner or vendor admin. Requires Idempotency-Key. Body date (YYYY-MM-DD) and optional crewId. The date may not be in the past (Asia/Kolkata), may be at most VISIT_RESCHEDULE_MAX_SHIFT_DAYS (default 7) from the current date, and Availability also keeps it inside the paid billing cycle and visit window. Without crewId the allocated crew is kept. An existing crew assignment is kept on the target crew; an unassigned visit stays unassigned unless crewId is sent. Same saga, fencing and outcomes as reassign. Visit-window changes, cancellation and manual scheduling of V2 visits remain unsupported.",
         "tags": [
-          "Customer Plans"
+          "Crew Assignments"
         ],
-        "operationId": "missstaffpackagevisit.post./staff/me/package-visits/{visitId}/miss",
+        "operationId": "packagevisitoperations.post./vendors/{vendorId}/package-visits/{visitId}/reschedule",
         "consumes": [
           "application/json"
         ],
@@ -2011,6 +1989,12 @@
           "application/json"
         ],
         "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
           {
             "name": "visitId",
             "in": "path",
@@ -2020,19 +2004,60 @@
         ],
         "responses": {
           "200": {
-            "description": "Visit is missed"
+            "description": "Transfer operation"
           },
-          "401": {
-            "description": "Unauthenticated"
-          },
-          "403": {
-            "description": "Not active staff, or the visit is not on the caller's crew"
+          "400": {
+            "description": "Missing Idempotency-Key or date"
           },
           "404": {
-            "description": "Visit not found for this staff member's vendor"
+            "description": "Visit or crew not found for this vendor"
           },
           "409": {
-            "description": "Window has not ended, the clock is unknown, or the status cannot move to MISSED"
+            "description": "Date not allowed, no capacity on that date, not V2, not scheduled, unpaid, or transfer in progress"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/package-visits/{visitId}/transfers/{operationId}": {
+      "get": {
+        "summary": "Get a visit transfer operation",
+        "description": "Owner or vendor admin. Returns the operation for this vendor and visit; any other combination returns 404.",
+        "tags": [
+          "Crew Assignments"
+        ],
+        "operationId": "packagevisitoperations.get./vendors/{vendorId}/package-visits/{visitId}/transfers/{operationId}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "operationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Transfer operation"
+          },
+          "404": {
+            "description": "Transfer not found"
           }
         }
       }

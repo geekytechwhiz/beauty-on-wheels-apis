@@ -1,3 +1,4 @@
+import * as recurrence from './visit-recurrence';
 import {
   AUTO_RENEW_VISIT_HORIZON_MONTHS,
   addCalendarMonths,
@@ -41,5 +42,30 @@ describe('visit recurrence', () => {
     expect(() => requirePreferredDays(undefined)).toThrow(/preferredDays/);
     expect(() => requirePreferredDays([])).toThrow(/preferredDays/);
     expect(requirePreferredDays(['MON', 'MON', 'WED'])).toEqual(['MON', 'WED']);
+  });
+});
+
+describe('month ends and start dates', () => {
+  it.each([
+    ['2027-01-31', 1, '2027-02-28'],
+    ['2028-01-31', 1, '2028-02-29'],
+    ['2027-08-31', 6, '2028-02-29'],
+    ['2027-01-15', 1, '2027-02-15'],
+    ['2027-12-31', 2, '2028-02-29'],
+  ])('EG-R08 %s plus %i months is %s', (start, months, expected) => {
+    expect(recurrence.addCalendarMonths(start, months)).toBe(expected);
+  });
+
+  it('uses the later of today and the requested start', () => {
+    const plan = (requestedStartDate?: string) => ({ visitWindow: { visitWindowId: 'w', label: 'W', timezone: 'Asia/Kolkata' }, requestedStartDate });
+    expect(recurrence.planningStartDate(plan('2027-01-05'), '2027-01-01T20:00:00.000Z')).toBe('2027-01-05');
+    expect(recurrence.planningStartDate(plan('2027-01-01'), '2027-01-01T20:00:00.000Z')).toBe('2027-01-02');
+    expect(recurrence.planningStartDate(plan(), '2027-01-01T20:00:00.000Z')).toBe('2027-01-02');
+  });
+
+  it('accepts short and full day names only', () => {
+    expect(recurrence.normalizeVisitDay('saturday')).toBe('SAT');
+    expect(recurrence.normalizeVisitDay('SAT')).toBe('SAT');
+    expect(recurrence.normalizeVisitDay('SATUR')).toBeUndefined();
   });
 });

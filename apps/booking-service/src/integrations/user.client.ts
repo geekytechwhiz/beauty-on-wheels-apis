@@ -25,6 +25,7 @@ export class HttpUserGateway implements UserGateway {
       ...(typeof record.email === 'string' ? { email: record.email } : {}),
       ...(typeof record.firstName === 'string' ? { firstName: record.firstName } : {}),
       ...(typeof record.lastName === 'string' ? { lastName: record.lastName } : {}),
+      ...(typeof record.phone === 'string' ? { phone: record.phone } : {}),
     };
   }
 

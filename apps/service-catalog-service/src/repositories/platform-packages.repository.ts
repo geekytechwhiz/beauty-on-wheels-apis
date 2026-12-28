@@ -1,8 +1,10 @@
 /* eslint-disable mvrx/enforce-platform-logger */
-import { BaseRepository, ConditionalWriteConflictError } from '@api-hub/utils';
+import { BaseRepository } from '@api-hub/utils';
+import type { ServiceRecurrence } from '@api-hub/event-platform';
 
 import { env } from '../configs/env.config';
 import type { BillingPeriod } from '../domain/offering-lifecycle';
+import type { SalesControlSupply } from '../domain/sales-supply';
 import { CatalogKeyBuilder } from '../utils/constants/catalog-key-builder';
 
 export type PlatformPackageStatus = 'draft' | 'published' | 'paused' | 'archived';
@@ -13,12 +15,16 @@ export interface PlatformPackageIncludedService {
   categoryId: string;
   description?: string;
   visitsPerPeriod: number;
+  /** Simultaneous workers per visit; absent = 1. */
+  requiredWorkers?: number;
   durationMinutes: number;
+  /** Absent = `visitsPerPeriod` visits per billing cycle. */
+  recurrence?: ServiceRecurrence;
 }
 
 export interface PlatformPackageVehiclePrice {
   vehicleType: string;
-  /** Integer minor units (INR paise). */
+  /** Whole rupees: ₹649 is 649. Booking converts to paise only for the payment provider. */
   price: number;
   durationMinutes: number;
 }
@@ -48,6 +54,11 @@ export interface PlatformPackageRecord {
   includedServices: PlatformPackageIncludedService[];
   vehiclePricing: PlatformPackageVehiclePrice[];
   visitWindows?: PlatformPackageVisitWindow[];
+  /** Inclusive civil dates for new purchases. Absent effectiveUntil means evergreen. */
+  effectiveFrom?: string;
+  effectiveUntil?: string;
+  /** Absent means supported. */
+  autoRenewSupported?: boolean;
   version: number;
   publishedVersion?: number;
   createdAt: string;
@@ -73,11 +84,16 @@ export interface PlatformPackageSalesControl {
   /**
    * Primary fulfilment vendor for this community sales-control row.
    * Mirrored on GSI3 reads so customer discovery can return vendorId
-   * without re-deriving from fulfilmentVendorIds.
+   * without re-deriving from fulfilmentVendorIds. Absent while awaiting supply.
    */
-  vendorId: string;
+  vendorId?: string;
   fulfilmentVendorIds: string[];
   capacityCommitmentIds: string[];
+  /** Days and hours of the linked commitments when this version was saved. Absent on older rows. */
+  supply?: SalesControlSupply[];
+  /** When and by whom sales were last closed. Kept until sales open again. */
+  closedAt?: string;
+  closedBy?: string;
   effectiveFrom?: string;
   effectiveUntil?: string;
   version: number;
@@ -89,11 +105,17 @@ export interface PlatformPackageSalesControl {
   GSI3SK?: string;
 }
 
+export interface PlatformPackageSalesControlRevision
+  extends Omit<PlatformPackageSalesControl, 'entityType' | 'GSI3PK' | 'GSI3SK'> {
+  entityType: 'PlatformPackageSalesControlRevision';
+}
+
+const SALES_HISTORY_LIMIT = 50;
+
 const TABLE = () => env.DYNAMODB_TABLE_NAME;
 
 export class PlatformPackagesRepository extends BaseRepository {
   async getPackage(packageId: string): Promise<PlatformPackageRecord | null> {
-    console.log('getPackage packageId', packageId);
     return super.get<PlatformPackageRecord>(TABLE(), { PK: CatalogKeyBuilder.platformPackagePk(packageId), SK: CatalogKeyBuilder.platformPackageSk() });
   }
 
@@ -177,26 +199,37 @@ export class PlatformPackagesRepository extends BaseRepository {
             ExpressionAttributeValues: { ':pk': pk },
           },
     );
-    // eslint-disable-next-line no-console
-    // console.log('listEnabledForCommunity results', items);
-    const results = items.filter(
+    return items.filter(
       (item) => item.entityType === 'PlatformPackageSalesControl' && item.enabled === true,
     );
-    // eslint-disable-next-line no-console
-    console.log('listEnabledForCommunity results after filtering', results);
-    return results;
   }
 
+  /** Writes the control and an immutable copy of the same version together. */
   async saveSalesControl(record: PlatformPackageSalesControl, expectedVersion?: number): Promise<void> {
-    try {
-      await this.transactWrite({ TransactItems: [{ Put: { TableName: TABLE(), Item: record, ConditionExpression: expectedVersion === undefined ? 'attribute_not_exists(PK)' : 'version = :version', ...(expectedVersion === undefined ? {} : { ExpressionAttributeValues: { ':version': expectedVersion } }) } }] });
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) throw error;
-      throw error;
-    }
+    await this.transactWrite({ TransactItems: [
+      { Put: { TableName: TABLE(), Item: record, ConditionExpression: expectedVersion === undefined ? 'attribute_not_exists(PK)' : 'version = :version', ...(expectedVersion === undefined ? {} : { ExpressionAttributeValues: { ':version': expectedVersion } }) } },
+      { Put: { TableName: TABLE(), Item: salesRevisionRecord(record), ConditionExpression: 'attribute_not_exists(PK)' } },
+    ] });
+  }
+
+  /** Newest first, bounded. History starts with the first save after this row type was introduced. */
+  async listSalesControlHistory(packageId: string, communityId: string): Promise<PlatformPackageSalesControlRevision[]> {
+    const page = await this.queryPage<PlatformPackageSalesControlRevision>({
+      TableName: TABLE(),
+      KeyConditionExpression: '#pk = :pk AND begins_with(#sk, :prefix)',
+      ExpressionAttributeNames: { '#pk': 'PK', '#sk': 'SK' },
+      ExpressionAttributeValues: { ':pk': CatalogKeyBuilder.platformPackagePk(packageId), ':prefix': CatalogKeyBuilder.platformPackageSalesHistoryPrefix(communityId) },
+      ScanIndexForward: false,
+      Limit: SALES_HISTORY_LIMIT,
+    });
+    return page.items;
   }
 }
 
+function salesRevisionRecord(record: PlatformPackageSalesControl): PlatformPackageSalesControlRevision {
+  const { GSI3PK: _pk, GSI3SK: _sk, ...data } = record;
+  return { ...data, SK: CatalogKeyBuilder.platformPackageSalesHistorySk(record.communityId, record.version), entityType: 'PlatformPackageSalesControlRevision' };
+}
 function indexRecord(record: PlatformPackageRecord): Record<string, unknown> {
   return { ...record, PK: CatalogKeyBuilder.platformPackageIndexPk(), SK: CatalogKeyBuilder.platformPackageIndexSk(record.packageId), entityType: 'PlatformPackageIndex' };
 }

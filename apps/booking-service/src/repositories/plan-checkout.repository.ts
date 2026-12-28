@@ -13,6 +13,7 @@ import {
   type ProviderPaymentClaimRecord,
   type VisitMaterializationJobRecord,
 } from '../types/plan-checkout.types';
+import type { PlanRenewalHorizonRecord, PlanRenewalRecord } from '../types/plan-renewal.types';
 import {
   buildInitializedAssignmentHistory,
   toAssignmentHistoryItem,
@@ -23,6 +24,8 @@ import {
 type TransactItem = NonNullable<TransactWriteCommandInput['TransactItems']>[number];
 
 const CHECKOUT_DUE_PK = 'CHECKOUT_DUE';
+const RENEWAL_DUE_PK = 'RENEWAL_DUE';
+const HORIZON_SK = 'RENEWAL_HORIZON';
 
 /**
  * V2 checkout persistence (same booking table).
@@ -37,6 +40,9 @@ const CHECKOUT_DUE_PK = 'CHECKOUT_DUE';
  *                      GSI2 PAYMENT_EXCEPTION#{status} / {createdAt}#{exceptionId}
  *   materialization    PK CUSTOMER_PLAN#{planId}  SK MATERIALIZATION#{manifestId}
  *   activation outbox  PK CUSTOMER_PLAN#{planId}  SK OUTBOX#PLAN_ACTIVATED
+ *   renewal            PK CUSTOMER_PLAN#{planId}  SK RENEWAL#{cycle:04d}
+ *   renewal horizon    PK CUSTOMER_PLAN#{planId}  SK RENEWAL_HORIZON
+ *                      GSI2 RENEWAL_DUE / {nextActionAt}#{planId}#{cycle|horizon}   sparse, pending work only
  *
  * GSI2 partitions are disjoint from PLAN_LIST and VISIT#{visitId}.
  */
@@ -57,40 +63,7 @@ export class PlanCheckoutRepository extends BaseRepository {
     const { plan, attempt } = input;
     await this.transactWrite({
       TransactItems: [
-        {
-          Put: {
-            TableName: this.getTableName(),
-            Item: toAttemptItem(attempt),
-            ConditionExpression: 'attribute_not_exists(PK)',
-          },
-        },
-        {
-          Put: {
-            TableName: this.getTableName(),
-            Item: {
-              PK: `PLAN_PAYMENT_IDEMPOTENCY#${attempt.customerId}#${attempt.planId}#${attempt.idempotencyKey}`,
-              SK: 'PLAN_PAYMENT_IDEMPOTENCY',
-              paymentId: attempt.paymentId,
-              planId: attempt.planId,
-              customerId: attempt.customerId,
-              entityType: 'CustomerPlanPaymentIdempotency',
-            },
-            ConditionExpression: 'attribute_not_exists(PK)',
-          },
-        },
-        {
-          Put: {
-            TableName: this.getTableName(),
-            Item: {
-              PK: `CHECKOUT_ATTEMPT#${attempt.paymentId}`,
-              SK: 'POINTER',
-              entityType: 'CheckoutAttemptPointer',
-              planId: attempt.planId,
-              paymentId: attempt.paymentId,
-            },
-            ConditionExpression: 'attribute_not_exists(PK)',
-          },
-        },
+        ...this.newAttemptPuts(attempt),
         {
           Update: {
             TableName: this.getTableName(),
@@ -110,6 +83,146 @@ export class PlanCheckoutRepository extends BaseRepository {
             },
           },
         },
+      ],
+    });
+  }
+
+  private newAttemptPuts(attempt: PlanPaymentRecord): TransactItem[] {
+    return [
+      {
+        Put: {
+          TableName: this.getTableName(),
+          Item: toAttemptItem(attempt),
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      },
+      {
+        Put: {
+          TableName: this.getTableName(),
+          Item: {
+            PK: `PLAN_PAYMENT_IDEMPOTENCY#${attempt.customerId}#${attempt.planId}#${attempt.idempotencyKey}`,
+            SK: 'PLAN_PAYMENT_IDEMPOTENCY',
+            paymentId: attempt.paymentId,
+            planId: attempt.planId,
+            customerId: attempt.customerId,
+            entityType: 'CustomerPlanPaymentIdempotency',
+          },
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      },
+      {
+        Put: {
+          TableName: this.getTableName(),
+          Item: {
+            PK: `CHECKOUT_ATTEMPT#${attempt.paymentId}`,
+            SK: 'POINTER',
+            entityType: 'CheckoutAttemptPointer',
+            planId: attempt.planId,
+            paymentId: attempt.paymentId,
+          },
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      },
+    ];
+  }
+
+  /** A renewal payment: the renewal row, not the plan, holds the single live attempt. */
+  async createRenewalAttempt(attempt: PlanPaymentRecord, renewal: PlanRenewalRecord, expectedVersion: number): Promise<void> {
+    await this.transactWrite({ TransactItems: [...this.newAttemptPuts(attempt), this.renewalPut(renewal, expectedVersion)] });
+  }
+
+  // --- Renewals --------------------------------------------------------------
+
+  renewalPut(record: PlanRenewalRecord, expectedVersion: number | null): TransactItem {
+    return {
+      Put: {
+        TableName: this.getTableName(),
+        Item: {
+          ...record,
+          ...renewalKey(record.planId, record.billingCycle),
+          entityType: 'PlanRenewal',
+          ...(record.nextActionAt
+            ? { GSI2PK: RENEWAL_DUE_PK, GSI2SK: `${record.nextActionAt}#${record.planId}#${record.billingCycle}` }
+            : {}),
+        },
+        ...(expectedVersion === null
+          ? { ConditionExpression: 'attribute_not_exists(PK)' }
+          : { ConditionExpression: 'version = :expected', ExpressionAttributeValues: { ':expected': expectedVersion } }),
+      },
+    };
+  }
+
+  async saveRenewal(record: PlanRenewalRecord, expectedVersion: number | null, extra: TransactItem[] = []): Promise<PlanRenewalRecord> {
+    await this.transactWrite({ TransactItems: [this.renewalPut(record, expectedVersion), ...extra] });
+    return record;
+  }
+
+  async getRenewal(planId: string, billingCycle: number): Promise<PlanRenewalRecord | null> {
+    const item = await this.get<PlanRenewalRecord & Record<string, unknown>>(this.getTableName(), renewalKey(planId, billingCycle), { consistent: true });
+    return item ? withoutKeys<PlanRenewalRecord>(item) : null;
+  }
+
+  /** Renewal work whose time has come, oldest first. No cycle means horizon work. */
+  async listDueRenewals(nowIso: string, limit: number): Promise<Array<{ planId: string; billingCycle?: number }>> {
+    const page = await this.queryPage<{ planId: string; billingCycle?: number }>({
+      TableName: this.getTableName(),
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk AND GSI2SK <= :upTo',
+      ExpressionAttributeValues: { ':pk': RENEWAL_DUE_PK, ':upTo': `${nowIso}#\uffff` },
+      ScanIndexForward: true,
+      Limit: limit,
+    });
+    return page.items.map(({ planId, billingCycle }) => ({ planId, ...(billingCycle ? { billingCycle } : {}) }));
+  }
+
+  /** Asking again always wins; finishing or deferring needs the token that was read. */
+  horizonPut(record: PlanRenewalHorizonRecord, expectedToken?: string): TransactItem {
+    return {
+      Put: {
+        TableName: this.getTableName(),
+        Item: {
+          ...record,
+          PK: `CUSTOMER_PLAN#${record.planId}`,
+          SK: HORIZON_SK,
+          entityType: 'PlanRenewalHorizon',
+          GSI2PK: RENEWAL_DUE_PK,
+          GSI2SK: `${record.nextActionAt}#${record.planId}#horizon`,
+        },
+        ...(expectedToken
+          ? {
+              ConditionExpression: '#token = :expected',
+              ExpressionAttributeNames: { '#token': 'token' },
+              ExpressionAttributeValues: { ':expected': expectedToken },
+            }
+          : {}),
+      },
+    };
+  }
+
+  async getHorizon(planId: string): Promise<PlanRenewalHorizonRecord | null> {
+    const item = await this.get<PlanRenewalHorizonRecord & Record<string, unknown>>(
+      this.getTableName(),
+      { PK: `CUSTOMER_PLAN#${planId}`, SK: HORIZON_SK },
+      { consistent: true },
+    );
+    return item ? withoutKeys<PlanRenewalHorizonRecord>(item) : null;
+  }
+
+  /** Replaces the horizon work it read, or removes it when there is nothing left to do. */
+  async finishHorizon(current: PlanRenewalHorizonRecord, next: PlanRenewalHorizonRecord | null): Promise<void> {
+    await this.transactWrite({
+      TransactItems: [
+        next
+          ? this.horizonPut(next, current.token)
+          : {
+              Delete: {
+                TableName: this.getTableName(),
+                Key: { PK: `CUSTOMER_PLAN#${current.planId}`, SK: HORIZON_SK },
+                ConditionExpression: '#token = :expected',
+                ExpressionAttributeNames: { '#token': 'token' },
+                ExpressionAttributeValues: { ':expected': current.token },
+              },
+            },
       ],
     });
   }
@@ -366,9 +479,15 @@ export class PlanCheckoutRepository extends BaseRepository {
     expectedAttemptVersion: number;
     job: VisitMaterializationJobRecord;
     outbox: CustomerPlanActivationOutboxRecord;
+    /** First renewal of an auto-renewing plan, created with the plan so it can never be missing. */
+    renewal?: PlanRenewalRecord;
+    /** Recurring schedule of a plan on the rolling calendar. */
+    schedule?: TransactItem[];
   }): Promise<void> {
     await this.transactWrite({
       TransactItems: [
+        ...(input.schedule ?? []),
+        ...(input.renewal ? [this.renewalPut(input.renewal, null)] : []),
         {
           Put: {
             TableName: this.getTableName(),
@@ -446,6 +565,15 @@ export class PlanCheckoutRepository extends BaseRepository {
     }
     if (items.length > 0) await this.transactWrite({ TransactItems: items });
   }
+}
+
+function renewalKey(planId: string, billingCycle: number) {
+  return { PK: `CUSTOMER_PLAN#${planId}`, SK: `RENEWAL#${String(billingCycle).padStart(4, '0')}` };
+}
+
+function withoutKeys<T>(item: Record<string, unknown>): T {
+  const { PK: _pk, SK: _sk, GSI2PK: _a, GSI2SK: _b, entityType: _e, ...record } = item;
+  return record as T;
 }
 
 export function toAttemptItem(record: PlanPaymentRecord): PlanPaymentDdbItem {

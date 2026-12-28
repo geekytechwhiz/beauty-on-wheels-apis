@@ -148,14 +148,17 @@ apps/metadata-registry-service.zip
 apps/metadata-registry-service/*.zip
 
 apps/metadata-registry-service/.esbuild/
-apps/alert-service/.esbuild/
+apps/availability-service/.esbuild/
 apps/alert-service/swagger/
-apps/alert-service/coverage/
-apps/task-service/.esbuild/
-apps/task-service/swagger/
-apps/task-service/coverage/
-apps/task-service.zip
-apps/task-service/*.zip
+apps/availability-service/coverage/
+apps/availability-service.zip
+apps/availability-service/*.zip
+
+apps/service-catalog-service/.esbuild/
+apps/service-catalog-service/swagger/
+apps/service-catalog-service/coverage/
+apps/service-catalog-service.zip
+apps/service-catalog-service/*.zip
 
 packages/fhir/*.zip
 apps/task-service/.env
@@ -166,3 +169,10 @@ apps/template-service/swagger/
 .claude/worktrees
 .claude/settings.local.json
 test-output
+
+apps/service-catalog-service/.esbuild/
+apps/service-catalog-service/.esbuild/.build/
+apps/service-catalog-service/swagger/
+apps/service-catalog-service/coverage/
+apps/service-catalog-service.zip
+apps/service-catalog-service/*.zip

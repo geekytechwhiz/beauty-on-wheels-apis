@@ -3,6 +3,7 @@ import { QueryCommandInput, TransactWriteCommandInput } from '@aws-sdk/lib-dynam
 
 import { env } from '../configs/env.config';
 import { indianMobilesMatch } from '../domain/indian-mobile';
+import { ledgerPut } from './workforce.repository';
 import { StaffStatus } from '../types/api-types';
 import { StaffDdbItem, StaffPhoneDdbItem } from '../types/repository.types';
 import {
@@ -158,14 +159,41 @@ export class StaffRepository extends BaseRepository {
     ] });
   }
 
-  async deactivateStaff(item: StaffDdbItem): Promise<void> {
+  /** Item 0 holds the vendor lock, so nobody can put the person on a team meanwhile. */
+  async deactivateStaff(item: StaffDdbItem, expectedLedgerVersion: number): Promise<void> {
     const inactive: StaffDdbItem = { ...item, status: 'INACTIVE', updatedAt: new Date().toISOString() };
     const membership = this.membershipItem(inactive);
     await this.transactWrite({ TransactItems: [
+      ledgerPut(this.getTableName(), { vendorId: item.vendorId, expectedVersion: expectedLedgerVersion, at: inactive.updatedAt }) as never,
       { Put: { TableName: this.getTableName(), Item: inactive, ConditionExpression: 'attribute_exists(PK) AND #status = :active', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':active': 'ACTIVE' } } },
       ...(membership ? [{ Put: { TableName: this.getTableName(), Item: membership } }] : []),
       ...(item.userId ? [{ Delete: { TableName: this.getTableName(), Key: { PK: `STAFF_ACTIVE_USER#${item.userId}`, SK: 'MEMBERSHIP' }, ConditionExpression: 'staffId = :staffId', ExpressionAttributeValues: { ':staffId': item.staffId } } }] : []),
     ] });
+  }
+
+  /**
+   * Reactivates the same staff record. Transaction item order is relied on by callers:
+   * 0 staff (must be INACTIVE), 1 phone lock (absent or held by this staff),
+   * 2 membership, 3 active-user lock (one active vendor membership per user).
+   * Crew membership is never restored.
+   */
+  async reactivateStaff(item: StaffDdbItem): Promise<StaffDdbItem> {
+    const active: StaffDdbItem = {
+      ...item,
+      status: 'ACTIVE',
+      ...(item.userId ? {} : { provisioningStatus: 'PENDING' as const }),
+      updatedAt: new Date().toISOString(),
+    };
+    const membership = this.membershipItem(active);
+    await this.transactWrite({ TransactItems: [
+      { Put: { TableName: this.getTableName(), Item: active, ConditionExpression: 'attribute_exists(PK) AND #status = :inactive', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':inactive': 'INACTIVE' } } },
+      { Put: { TableName: this.getTableName(), Item: this.phoneItem(active), ConditionExpression: 'attribute_not_exists(PK) OR staffId = :staffId', ExpressionAttributeValues: { ':staffId': item.staffId } } },
+      ...(membership ? [
+        { Put: { TableName: this.getTableName(), Item: membership } },
+        { Put: { TableName: this.getTableName(), Item: { PK: `STAFF_ACTIVE_USER#${membership.userId}`, SK: 'MEMBERSHIP', userId: membership.userId, vendorId: item.vendorId, staffId: item.staffId, entityType: 'ActiveStaffMembership' }, ConditionExpression: 'attribute_not_exists(PK) OR staffId = :staffId', ExpressionAttributeValues: { ':staffId': item.staffId } } },
+      ] : []),
+    ] });
+    return active;
   }
 
   async listAllStaff(vendorId: string): Promise<StaffDdbItem[]> {

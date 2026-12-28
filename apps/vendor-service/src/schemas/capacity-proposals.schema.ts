@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WORKFORCE_BASED_CAPACITY } from '@api-hub/event-platform';
 import { LambdaRequest } from '@api-hub/utils';
 import { EventSchemaError } from '@api-hub/middleware';
 
@@ -45,7 +46,8 @@ const crewIds = z.array(id).min(1).max(MAX_COMMITMENT_CREWS);
 export const ServiceWindowSchema = z
   .object({
     startDate: date,
-    endDate: date,
+    /** null or omitted = until discontinued. Workforce-based proposals only. */
+    endDate: date.nullish(),
     /** Required for legacy proposals; derived from capacityTerms when those are sent. */
     dailyWindow: interval.optional(),
     daysOfWeek: z.array(dayOfWeek).max(7).optional(),
@@ -58,13 +60,17 @@ export const ServiceWindowSchema = z
  */
 export const CapacityTermsSchema = z
   .object({
+    /** The members of one team are independent workers; the platform picks the team on accept. */
+    capacityMode: z.literal(WORKFORCE_BASED_CAPACITY).optional(),
+    visitWindowId: id.optional(),
     capacityUnit: z.literal(CAPACITY_UNIT.CREW_MINUTES),
     timezone: z.string().trim().min(1).max(64),
     workingDays: z.array(dayOfWeek).min(1).max(7),
     workingIntervals: z.array(interval).min(1).max(MAX_DAILY_INTERVALS),
     breakIntervals: z.array(interval).max(MAX_BREAK_INTERVALS).default([]),
     supportedOfferingIds: z.array(id).min(1).max(MAX_SUPPORTED_OFFERINGS).optional(),
-    operationalBufferPercent: z.number().int().min(0).max(MAX_OPERATIONAL_BUFFER_PERCENT).default(0),
+    /** Default 0; workforce-based proposals default to the vendor's planned utilisation. */
+    operationalBufferPercent: z.number().int().min(0).max(MAX_OPERATIONAL_BUFFER_PERCENT).optional(),
     crewIds: crewIds.optional(),
     crewCount: z.number().int().min(1).max(MAX_COMMITMENT_CREWS).optional(),
     crewSchedules: z
@@ -153,8 +159,30 @@ export const CreateCapacityProposalRequestSchema = z.preprocess(
           message: 'dailyWindow is required unless capacityTerms are provided',
         });
       }
+      if (!value.serviceWindow.endDate && value.capacityTerms?.capacityMode !== WORKFORCE_BASED_CAPACITY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['serviceWindow', 'endDate'],
+          message: 'endDate is required unless capacityMode is WORKFORCE_BASED',
+        });
+      }
     }),
 );
+
+/** The proposal as it would be created, checked against the vendor's teams. Nothing is stored. */
+export const ProposalFeasibilityRequestSchema = z
+  .object({
+    vendorId: id,
+    communityId,
+    packageScope: PackageScopeSchema.partial({ label: true }),
+    serviceWindow: ServiceWindowSchema,
+    quantity,
+    capacityTerms: CapacityTermsSchema,
+    teamId: id.optional(),
+  })
+  .strict();
+
+export type ProposalFeasibilityRequest = z.infer<typeof ProposalFeasibilityRequestSchema>;
 
 export const SendCapacityProposalRequestSchema = z.preprocess(
   emptyToObject,
@@ -226,6 +254,8 @@ function parse<S extends z.ZodType>(schema: S, req: LambdaRequest): z.output<S> 
 
 export const validateCreateCapacityProposalRequest = (req: LambdaRequest) =>
   parse(CreateCapacityProposalRequestSchema, req);
+export const validateProposalFeasibilityRequest = (req: LambdaRequest) =>
+  parse(ProposalFeasibilityRequestSchema, req);
 export const validateSendCapacityProposalRequest = (req: LambdaRequest) =>
   parse(SendCapacityProposalRequestSchema, req);
 export const validateReviseCapacityProposalRequest = (req: LambdaRequest) =>

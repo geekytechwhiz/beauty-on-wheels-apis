@@ -15,6 +15,8 @@ import type * as BookingsRepoModule from '../repositories/bookings.repository';
 import type * as WebhookModule from './razorpay-webhook.service';
 import type * as RulesModule from '../domain/v2-visit-rules';
 import type * as UtilsModule from '@api-hub/utils';
+import type * as GenerationModule from './visit-generation.service';
+import type * as ScheduleRepoModule from '../repositories/plan-schedule.repository';
 import type * as HelperModule from './plan-checkout-v2.test-helper';
 type FakeAvailability = HelperModule.FakeAvailability;
 type FakeRazorpay = HelperModule.FakeRazorpay;
@@ -42,6 +44,8 @@ describeLocal('V2 plan checkout on DynamoDB Local', () => {
   let rules: typeof RulesModule;
   let utils: typeof UtilsModule;
   let helper: typeof HelperModule;
+  let generation: typeof GenerationModule;
+  let scheduleRepoModule: typeof ScheduleRepoModule;
 
   let plans: PlansRepoModule.CustomerPlansRepository;
   let checkoutRepo: CheckoutRepoModule.PlanCheckoutRepository;
@@ -79,6 +83,8 @@ describeLocal('V2 plan checkout on DynamoDB Local', () => {
     rules = await import('../domain/v2-visit-rules');
     utils = await import('@api-hub/utils');
     helper = await import('./plan-checkout-v2.test-helper');
+    generation = await import('./visit-generation.service');
+    scheduleRepoModule = await import('../repositories/plan-schedule.repository');
   });
 
   beforeEach(() => {
@@ -90,6 +96,10 @@ describeLocal('V2 plan checkout on DynamoDB Local', () => {
     razorpay = new helper.FakeRazorpay();
     service = new svc.PlanCheckoutV2Service({
       plans,
+      generation: new generation.VisitGenerationService({
+        plans, schedules: new scheduleRepoModule.PlanScheduleRepository(() => 2), checkout: checkoutRepo, capacity: availability,
+        config: () => v2Config, clock: () => clock.now,
+      }),
       checkout: checkoutRepo,
       capacity: availability,
       razorpay: () => razorpay,
@@ -178,7 +188,8 @@ describeLocal('V2 plan checkout on DynamoDB Local', () => {
     expect(visits.filter((visit) => visit.entitlementStatus === 'paid')).toHaveLength(12);
     expect(visits.filter((visit) => visit.entitlementStatus === 'renewalReserved')).toHaveLength(36);
     expect(visits.reduce((sum, visit) => sum + visit.durationMinutes, 0)).toBe(480);
-    expect(visits.every((visit) => visit.status === 'SCHEDULED' && visit.assignmentStatus === 'UNASSIGNED'
+    expect(visits.every((visit) => visit.status === 'SCHEDULED' && visit.assignmentStatus === 'ASSIGNED'
+      && visit.crewAssignment?.crewId === 'crew-1' && visit.crewAssignment.assignedBy === 'capacityAllocation'
       && visit.allocatedCrewId === 'crew-1' && visit.serviceDate === visit.scheduleStartDate)).toBe(true);
 
     const activated = await reloadPlan(plan.planId);
@@ -211,6 +222,63 @@ describeLocal('V2 plan checkout on DynamoDB Local', () => {
     const attemptId = (await reloadPlan(second.planId)).activeCheckoutAttemptId!;
     expect(await checkoutRepo.getAttempt(second.planId, attemptId)).toMatchObject({ checkoutState: 'failed', status: 'FAILED' });
     expect(availability.held).toBe(480);
+  });
+
+  it('EG-N06, N07 turning auto-renewal off keeps paid visits and gives back every later cycle once', async () => {
+    const plan = await newPlan();
+    const pending = await initiate(plan);
+    await expect(service.disableAutoRenew(await reloadPlan(plan.planId))).rejects.toMatchObject({ code: 'PLAN_NOT_PAID' });
+    await service.recordCapture({ planId: plan.planId, paymentId: pending.paymentId, providerPaymentId: `sandbox_${pending.paymentId}`, source: 'sandbox' });
+
+    const stopped = await service.disableAutoRenew(await reloadPlan(plan.planId));
+    expect(stopped).toMatchObject({ autoRenew: false, paidBillingCycles: [1], remainingVisits: 12 });
+    const visits = await plans.listVisits(plan.planId);
+    expect(visits.filter((visit) => visit.entitlementStatus === 'paid' && visit.status === 'SCHEDULED')).toHaveLength(12);
+    expect(visits.filter((visit) => visit.entitlementStatus === 'released' && visit.status === 'CANCELLED')).toHaveLength(36);
+    expect(availability).toMatchObject({ sold: 120, renewal: 0 });
+
+    await expect(service.disableAutoRenew(await reloadPlan(plan.planId))).resolves.toMatchObject({ version: stopped.version });
+  });
+
+  const quotedDates = (start: string) => Array.from({ length: 12 }, (_, index) => ({
+    serviceId: 'exterior-wash',
+    serviceDate: new Date(Date.parse(`${start}T00:00:00Z`) + (index + 1) * 86_400_000).toISOString().slice(0, 10),
+  }));
+
+  it('plans from the requested start and the chosen day, and proceeds when the quoted dates still hold', async () => {
+    const plan = await newPlan({ requestedStartDate: '2026-12-25', preferredServiceDay: 'FRI', quotedSchedule: quotedDates('2026-12-25') });
+    await expect(initiate(plan)).resolves.toMatchObject({ checkoutState: 'paymentPending' });
+    expect(availability.prepared[0]).toMatchObject({ planningStartDate: '2026-12-25', preferredDays: ['FRI'] });
+  });
+
+  it('EG-Q12 holds nothing and opens no payment when the quoted dates are gone', async () => {
+    const plan = await newPlan({ quotedSchedule: quotedDates('2026-12-22') });
+    availability.shiftDays = 7;
+    await expect(initiate(plan)).rejects.toMatchObject({ code: 'QUOTE_SCHEDULE_CHANGED', statusCode: 409 });
+    expect(availability.calls).not.toContain('hold');
+    expect(availability.held).toBe(0);
+    const attemptId = (await reloadPlan(plan.planId)).activeCheckoutAttemptId!;
+    expect(await checkoutRepo.getAttempt(plan.planId, attemptId)).toMatchObject({ checkoutState: 'failed', status: 'FAILED' });
+  });
+
+  it('lets concurrent purchases use one quote exactly once', async () => {
+    const quoteId = `QT-${process.pid}-${Date.now()}`;
+    await plans.createQuote({
+      quoteId, customerId: 'customer-q', offeringId: 'pkg-monthly', packageName: 'Wash', packageVersion: 3, vendorId: 'vendor-1',
+      vehicleId: 'veh-1', vehicleType: 'SEDAN', communityId: 'community-1',
+      visitWindow: { visitWindowId: 'morning', label: 'Morning', preferredDays: ['MON'] }, autoRenew: false, totalMinor: 1999, currency: 'INR',
+      billingPeriod: 'monthly', timezone: 'Asia/Kolkata', startDate: '2026-12-22', billingCycles: [], occurrences: [],
+      createdAt: clock.now.toISOString(), validUntil: '2026-12-22T04:40:00.000Z',
+    });
+    const template = await newPlan();
+    const attempts = await Promise.allSettled(['a', 'b', 'c'].map((suffix) =>
+      plans.createPlan({ ...template, planId: `${template.planId}-${suffix}`, customerId: 'customer-q', quoteId }, 'hash', `key-${quoteId}-${suffix}`)));
+    expect(attempts.filter((entry) => entry.status === 'fulfilled')).toHaveLength(1);
+    const stored = await plans.getQuote(quoteId);
+    expect(await plans.getPlan(stored!.planId!)).not.toBeNull();
+    expect(stored).not.toHaveProperty('expiresAt');
+    // A stranger's transaction cannot consume it either.
+    await expect(plans.createPlan({ ...template, planId: `${template.planId}-x`, customerId: 'stranger', quoteId }, 'hash', `key-${quoteId}-x`)).rejects.toThrow();
   });
 
   it('keeps one live attempt per plan: a second Idempotency-Key returns the attempt already holding capacity', async () => {
@@ -507,7 +575,7 @@ describeLocal('V2 plan checkout on DynamoDB Local', () => {
     expect(await plans.listVisits(plan.planId)).toHaveLength(4);
   });
 
-  it('only paid visits may be delivered; crew and date must match the sold allocation', async () => {
+  it('only paid visits may be delivered; sold allocation commitments remain unchanged', async () => {
     const plan = await newPlan();
     const pending = await initiate(plan, 'sb-gate');
     await service.recordCapture({ planId: plan.planId, paymentId: pending.paymentId, providerPaymentId: `sandbox_${pending.paymentId}`, source: 'sandbox' });
@@ -517,11 +585,6 @@ describeLocal('V2 plan checkout on DynamoDB Local', () => {
 
     expect(() => rules.assertVisitDeliverable(paid)).not.toThrow();
     expect(() => rules.assertVisitDeliverable(reserved)).toThrow(expect.objectContaining({ code: 'VISIT_ENTITLEMENT_UNPAID' }));
-    const range = { scheduleStartDate: paid.serviceDate!, scheduleEndDate: paid.serviceDate! };
-    expect(() => rules.assertV2AssignmentAllowed(paid, { crewId: 'crew-1', ...range })).not.toThrow();
-    expect(() => rules.assertV2AssignmentAllowed(paid, { crewId: 'crew-2', ...range })).toThrow(expect.objectContaining({ code: 'CREW_ASSIGNMENT_CONFLICT' }));
-    expect(() => rules.assertV2AssignmentAllowed(paid, { crewId: 'crew-1', scheduleStartDate: '2027-06-01', scheduleEndDate: '2027-06-02' }))
-      .toThrow(expect.objectContaining({ code: 'ALLOCATION_TRANSFER_NOT_SUPPORTED' }));
     expect(() => rules.assertV2CommitmentUnchanged(paid, 'reschedule')).toThrow(expect.objectContaining({ code: 'ALLOCATION_TRANSFER_NOT_SUPPORTED' }));
   });
 

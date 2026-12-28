@@ -93,8 +93,11 @@ export class SupplyImpactService {
     });
 
     const boundaries = parseBlockBoundaries(pool.blockBoundaries.join(','));
+    // Same absences the published inventory was planned with.
+    const published = await this.repository.getJob(pool.capacityPoolId, pool.activeInventoryRevision);
+    const unavailableStaff = new Set(published?.unavailableStaff ?? []);
     const planned: PlannedBlock[] = [];
-    for (const date of eachDate(from, to)) planned.push(...planDate(contributions, date, boundaries).blocks);
+    for (const date of eachDate(from, to)) planned.push(...planDate(contributions, date, boundaries, { unavailableStaff }).blocks);
     const stored = (await this.query.bucketsInRange(pool.capacityPoolId, from, to)).filter(
       (bucket) => !bucket.retired || bucket.heldMinutes + bucket.soldMinutes > 0,
     );

@@ -1,8 +1,20 @@
+import { civilDateInTimezone } from '@api-hub/event-platform';
 import { BaseError, NotFoundError, ValidationError } from '@api-hub/utils';
 
 import { capacityInventoryConfig, type CapacityInventoryConfig } from '../config';
-import { daysBetweenInclusive, eachDate, eachMonth, isCivilDateString } from '../domain/calendar';
+import { addDays, daysBetweenInclusive, eachDate, eachMonth, isCivilDateString } from '../domain/calendar';
 import type { CapacityBucket } from '../domain/capacity-bucket';
+import {
+  CAPACITY_READINESS_REASON,
+  addReadinessBucket,
+  emptyReadinessTotals,
+  evaluatePoolReadiness,
+  isUnresolvedConflict,
+  overallReadiness,
+  type CapacityReadinessReason,
+  type CapacityReadinessStatus,
+  type PoolReadiness,
+} from '../domain/capacity-readiness';
 import {
   DATE_CAPACITY_STATE,
   GENERATION_STATUS,
@@ -21,6 +33,8 @@ import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
 
 const MAX_POOLS_PER_SCOPE = 50;
 const MAX_SCOPE_QUERY_DAYS = 31;
+const READINESS_DEFAULT_DAYS = 7;
+const READINESS_CONFLICT_SCAN = 50;
 
 export const QUERY_PURPOSE = {
   INSPECTION: 'inspection',
@@ -156,6 +170,7 @@ export class CapacityQueryService {
   constructor(
     private readonly repository: CapacityInventoryRepository = getCapacityInventoryRepository(),
     private readonly config: CapacityInventoryConfig = capacityInventoryConfig(),
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   /** Rejects sale-time use of inventory that is not authoritative. */
@@ -255,6 +270,58 @@ export class CapacityQueryService {
         ...overall,
         utilizationPercent: overall.sellableMinutes > 0 ? Math.round((demand / overall.sellableMinutes) * 10_000) / 100 : null,
       },
+      pools: rows,
+      truncated: Boolean(page.nextCursor),
+    };
+  }
+
+  /**
+   * Phase 8.4 G-06: per-pool readiness of a vendor's commitment inventory over a range
+   * (default: the next 7 days in each pool's time zone). Advisory and read-only.
+   */
+  async getVendorReadiness(input: { vendorId?: unknown; fromDate?: unknown; toDate?: unknown; communityId?: unknown }): Promise<{
+    vendorId: string;
+    status: CapacityReadinessStatus;
+    reasonCodes: CapacityReadinessReason[];
+    pools: Array<PoolSummary & { range: { fromDate: string; toDate: string }; readiness: PoolReadiness }>;
+    truncated: boolean;
+  }> {
+    const vendorId = requireText(input.vendorId, 'vendorId');
+    const communityId = typeof input.communityId === 'string' && input.communityId.trim() ? input.communityId.trim() : undefined;
+    if ((input.fromDate === undefined) !== (input.toDate === undefined)) {
+      throw new ValidationError('fromDate and toDate must be supplied together');
+    }
+    const explicit = input.fromDate === undefined ? undefined : requireRange(input, MAX_SCOPE_QUERY_DAYS);
+    const page = await this.repository.listPoolIdsForVendor(vendorId, MAX_POOLS_PER_SCOPE);
+    const pools = (await this.repository.batchGetPools(page.items))
+      .filter((pool) => pool.vendorId === vendorId && (!communityId || pool.communityId === communityId))
+      .sort((left, right) => left.capacityPoolId.localeCompare(right.capacityPoolId));
+    const rows = [];
+    for (const pool of pools) {
+      const fromDate = explicit?.from ?? civilDateInTimezone(this.now(), pool.timezone);
+      const toDate = explicit?.to ?? addDays(fromDate, READINESS_DEFAULT_DAYS - 1);
+      const totals = emptyReadinessTotals();
+      for (const bucket of await this.bucketsInRange(pool.capacityPoolId, fromDate, toDate)) addReadinessBucket(totals, bucket);
+      const conflicts = await this.repository.listPoolConflicts(pool.capacityPoolId, READINESS_CONFLICT_SCAN);
+      const readiness = evaluatePoolReadiness({
+        pool,
+        generationStatus: poolGenerationStatus(pool),
+        range: { fromDate, toDate },
+        totals,
+        openConflicts: {
+          count: conflicts.items.filter(isUnresolvedConflict).length,
+          truncated: Boolean(conflicts.nextCursor),
+        },
+      });
+      rows.push({ ...summarizePool(pool), range: { fromDate, toDate }, readiness });
+    }
+    const reasonCodes = rows.length === 0
+      ? [CAPACITY_READINESS_REASON.NO_POOLS]
+      : [...new Set(rows.flatMap((row) => row.readiness.reasonCodes))];
+    return {
+      vendorId,
+      status: overallReadiness(rows.map((row) => row.readiness.status)),
+      reasonCodes,
       pools: rows,
       truncated: Boolean(page.nextCursor),
     };

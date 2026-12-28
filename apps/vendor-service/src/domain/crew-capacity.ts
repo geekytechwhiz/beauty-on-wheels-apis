@@ -1,10 +1,14 @@
 import { createHash } from 'crypto';
 
 import {
+  OPEN_ENDED_SUPPLY_DATE,
+  WORKFORCE_BASED_CAPACITY,
   isSupportedCommitmentTimezone,
   productiveCrewDayMinutes,
   resolveCrewDaySchedules,
+  resolveWorkforceLanes,
   zonedTimeToUtcMs as sharedZonedTimeToUtcMs,
+  type CommitmentWorkforce,
 } from '@api-hub/event-platform';
 import { ConflictError, ValidationError } from '@api-hub/utils';
 
@@ -59,6 +63,9 @@ export const CAPACITY_CHANGE_KIND = {
   EXCEPTIONS_CHANGED: 'exceptionsChanged',
   BUFFER_CHANGED: 'bufferChanged',
   QUANTITY_CHANGED: 'quantityChanged',
+  /** Members, their schedules or skills changed on the team behind the commitment. */
+  WORKFORCE_CHANGED: 'workforceChanged',
+  SALES_STATE_CHANGED: 'salesStateChanged',
   CANCELLED: 'cancelled',
 } as const;
 
@@ -132,6 +139,18 @@ export interface CrewCapacityTerms {
   crewCount?: number;
   crewSchedules?: CrewScheduleOverride[];
   exceptions?: CapacityException[];
+  /** Present = the members of one team are independent workers; the validity may be open-ended. */
+  capacityMode?: typeof WORKFORCE_BASED_CAPACITY;
+  /** Catalog visit window the hours were taken from. Informational: the hours decide. */
+  visitWindowId?: string;
+  /** Time and people one visit needs, taken from Service Catalog when the proposal was made. */
+  workload?: { visitDurationMinutes: number; requiredWorkers: number };
+  /** Commitments only: the coverage used and the team's members with their own hours. */
+  workforce?: CommitmentWorkforce;
+}
+
+export function isWorkforceBased(terms: Pick<CrewCapacityTerms, 'capacityMode'> | null | undefined): boolean {
+  return terms?.capacityMode === WORKFORCE_BASED_CAPACITY;
 }
 
 export interface CommittedCapacitySummary {
@@ -333,6 +352,16 @@ function normalizeIdList(
   return ids;
 }
 
+/** Days of an open-ended range used for totals and pattern checks. */
+export const OPEN_ENDED_HORIZON_DAYS = 366;
+
+/** A range that can be iterated: open-ended validity is cut after OPEN_ENDED_HORIZON_DAYS. */
+export function boundedRange(range: EffectiveRange): EffectiveRange {
+  return range.effectiveTo === OPEN_ENDED_SUPPLY_DATE
+    ? { ...range, effectiveTo: addDays(range.effectiveFrom, OPEN_ENDED_HORIZON_DAYS - 1) }
+    : range;
+}
+
 export function validateEffectiveRange(range: EffectiveRange, maxDays = 366): EffectiveRange {
   const from = parseCivilDate(range.effectiveFrom, 'effectiveFrom');
   const to = parseCivilDate(range.effectiveTo, 'effectiveTo');
@@ -354,7 +383,12 @@ export function validateCrewCapacityTerms(
   range: EffectiveRange,
   options: { requireCrews: boolean },
 ): CrewCapacityTerms {
-  validateEffectiveRange(range);
+  const workforceBased = isWorkforceBased(terms);
+  if (workforceBased && range.effectiveTo === OPEN_ENDED_SUPPLY_DATE) {
+    parseCivilDate(range.effectiveFrom, 'effectiveFrom');
+  } else {
+    validateEffectiveRange(range);
+  }
   if (terms.capacityUnit !== CAPACITY_UNIT.CREW_MINUTES) {
     throw invalid('UNSUPPORTED_CAPACITY_UNIT', 'capacityUnit', `capacityUnit must be ${CAPACITY_UNIT.CREW_MINUTES}`);
   }
@@ -365,6 +399,12 @@ export function validateCrewCapacityTerms(
   const working = normalizeIntervals(terms.workingIntervals, 'workingIntervals', MAX_DAILY_INTERVALS);
   if (working.intervals.length === 0) {
     throw invalid('WORKING_INTERVALS_REQUIRED', 'workingIntervals', 'At least one working interval is required');
+  }
+  if (workforceBased && working.intervals.length !== 1) {
+    throw invalid('SINGLE_WINDOW_REQUIRED', 'workingIntervals', 'A workforce-based commitment covers exactly one service window');
+  }
+  if (workforceBased && (terms.crewSchedules?.length || (terms.crewIds?.length ?? 1) !== 1 || (terms.crewCount ?? 1) !== 1)) {
+    throw invalid('SINGLE_TEAM_REQUIRED', 'crewIds', 'A workforce-based commitment is delivered by exactly one team without schedule overrides');
   }
   const breaks = normalizeIntervals(terms.breakIntervals ?? [], 'breakIntervals', MAX_BREAK_INTERVALS);
   assertBreaksInsideWorking(breaks.minutes, working.minutes, 'breakIntervals');
@@ -429,9 +469,14 @@ export function validateCrewCapacityTerms(
     ...(terms.crewCount !== undefined ? { crewCount: terms.crewCount } : {}),
     ...(crewSchedules.length > 0 ? { crewSchedules } : {}),
     ...(exceptions.length > 0 ? { exceptions } : {}),
+    ...(terms.capacityMode ? { capacityMode: terms.capacityMode } : {}),
+    ...(terms.visitWindowId ? { visitWindowId: terms.visitWindowId } : {}),
+    ...(terms.workload ? { workload: terms.workload } : {}),
+    ...(terms.workforce ? { workforce: terms.workforce } : {}),
   };
 
-  const servesAnyDate = eachDate(range.effectiveFrom, range.effectiveTo)
+  const iterable = boundedRange(range);
+  const servesAnyDate = eachDate(iterable.effectiveFrom, iterable.effectiveTo)
     .some((date) => schedulesForDate(normalized, date).some((schedule) => schedule.working.length > 0));
   if (!servesAnyDate) {
     throw invalid(
@@ -603,23 +648,38 @@ function nominalMinutesByDay(terms: CrewCapacityTerms): Partial<Record<DayOfWeek
   return byDay;
 }
 
-/** Committed operational supply in integer crew minutes. */
+/**
+ * Committed operational supply in integer minutes: crew minutes, or worker minutes of every
+ * member for workforce-based terms. Open-ended validity is totalled over the first
+ * OPEN_ENDED_HORIZON_DAYS.
+ */
 export function calculateCommittedCapacity(
   terms: CrewCapacityTerms,
   range: EffectiveRange,
 ): CommittedCapacitySummary {
   const crewIds = calculationCrewIds(terms);
+  const { workforce } = terms;
+  const peakByDay: Partial<Record<DayOfWeek, number>> = {};
   let total = 0;
   let serviceDayCount = 0;
-  for (const date of eachDate(range.effectiveFrom, range.effectiveTo)) {
+  const iterable = boundedRange(range);
+  for (const date of eachDate(iterable.effectiveFrom, iterable.effectiveTo)) {
     let day = 0;
-    for (const minutes of productiveMinutesByCrewForDate(terms, date).values()) {
-      day += minutes;
+    if (workforce) {
+      for (const lane of resolveWorkforceLanes({ ...terms, workforce }, date)) {
+        day += wallMinutes(lane.segments);
+      }
+      const weekday = weekdayOf(date);
+      if (day > (peakByDay[weekday] ?? 0)) peakByDay[weekday] = day;
+    } else {
+      for (const minutes of productiveMinutesByCrewForDate(terms, date).values()) {
+        day += minutes;
+      }
     }
     total += day;
     if (day > 0) serviceDayCount += 1;
   }
-  const productiveCrewMinutesByDay = nominalMinutesByDay(terms);
+  const productiveCrewMinutesByDay = workforce ? peakByDay : nominalMinutesByDay(terms);
   const buffer = terms.operationalBufferPercent;
   return {
     capacityUnit: CAPACITY_UNIT.CREW_MINUTES,
@@ -751,7 +811,10 @@ export function findCrewAssignmentConflicts(
     const shared = crews.filter((crewId) => other.terms.crewIds?.includes(crewId));
     if (shared.length === 0) continue;
     const from = candidate.effectiveFrom > other.effectiveFrom ? candidate.effectiveFrom : other.effectiveFrom;
-    const to = candidate.effectiveTo < other.effectiveTo ? candidate.effectiveTo : other.effectiveTo;
+    const to = boundedRange({
+      effectiveFrom: from,
+      effectiveTo: candidate.effectiveTo < other.effectiveTo ? candidate.effectiveTo : other.effectiveTo,
+    }).effectiveTo;
     // Pad one day: different timezones can map one local date onto adjacent UTC dates.
     const paddedFrom = addDays(from, -1);
     const paddedTo = addDays(to, 1);
@@ -856,7 +919,8 @@ export function assessSupplyChange(
   }
 
   let anyCrewDayReduced = false;
-  for (const date of eachDate(before.effectiveFrom, before.effectiveTo)) {
+  const compared = boundedRange(before);
+  for (const date of eachDate(compared.effectiveFrom, compared.effectiveTo)) {
     const was = productiveMinutesByCrewForDate(before.terms, date);
     const now = date > after.effectiveTo || date < after.effectiveFrom
       ? new Map<string, number>()

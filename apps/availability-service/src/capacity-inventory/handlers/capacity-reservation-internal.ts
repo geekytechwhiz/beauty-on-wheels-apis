@@ -3,11 +3,14 @@ import type { Context } from 'aws-lambda';
 import { CAPACITY_ERROR, capacityError } from '../domain/reservation-errors';
 import { getCapacityReservationRepository } from '../repositories/capacity-reservation.repository';
 import { getAllocationMigrationService } from '../services/allocation-migration.service';
+import { getAllocationTransferService } from '../services/allocation-transfer.service';
 import { AllocationPlanningService, getAllocationPlanningService, requiredText } from '../services/allocation-planning.service';
 import { getPackageAvailabilityService } from '../services/package-availability.service';
 import { CapacityConflictRecorder } from '../services/capacity-conflicts';
 import { getCapacityReservationService } from '../services/capacity-reservation.service';
 import { getRenewalCapacityService } from '../services/renewal-capacity.service';
+import { getRenewalExtensionService } from '../services/renewal-extension.service';
+import { getScheduleRevisionService } from '../services/schedule-revision.service';
 import { getReservationAuditService } from '../services/reservation-audit.service';
 import { getSupplyFenceService } from '../services/supply-fence.service';
 import { capacityInventoryConfig } from '../config';
@@ -30,6 +33,9 @@ function planningService(): AllocationPlanningService {
 
 export const prepareCapacityAllocation = internal('prepareCapacityAllocation', (input) => planningService().prepare(input));
 
+/** Read-only schedule feasibility for Booking's customer quote. */
+export const quoteCapacityAllocation = internal('quoteCapacityAllocation', (input) => getAllocationPlanningService().quote(input));
+
 export const getCapacityAllocationManifest = internal<{ manifestId?: unknown }>('getCapacityAllocationManifest', (input) =>
   getAllocationPlanningService().getManifest(input.manifestId),
 );
@@ -43,8 +49,21 @@ export const releasePlanCapacity = internal('releasePlanCapacity', (input) => ge
 /** Phase 4: a paid renewal turns the next renewal-reserved cycle into confirmed capacity. */
 export const confirmRenewalCycle = internal('confirmRenewalCycle', (input) => getRenewalCapacityService().confirmCycle(input));
 
-/** Phase 4: gives back renewal-reserved capacity from a billing cycle onwards (lapse, cancellation). */
-export const releaseRenewalCycles = internal('releaseRenewalCycles', (input) => getRenewalCapacityService().releaseCycles(input));
+/**
+ * Phase 4: gives back renewal-reserved capacity from a billing cycle onwards (lapse, auto-renewal off).
+ * With `fromDate` instead of a cycle, a cancelled plan also gives back its paid visits from that date.
+ */
+export const releaseRenewalCycles = internal<{ reservationId?: unknown; fromDate?: unknown }>('releaseRenewalCycles', (input) =>
+  input.fromDate !== undefined ? getRenewalCapacityService().releasePlan(input) : getRenewalCapacityService().releaseCycles(input),
+);
+
+/**
+ * Keeps an auto-renewing plan reserved through the rolling horizon; adds only cycles that are missing.
+ * With `preferredDays`, moves cycles that are already reserved to other weekdays.
+ */
+export const extendRenewalCycles = internal<{ reservationId?: unknown; preferredDays?: unknown }>('extendRenewalCycles', (input) =>
+  input.preferredDays !== undefined ? getScheduleRevisionService().revise(input) : getRenewalExtensionService().extend(input),
+);
 
 export const getPlanCapacityReservation = internal<{ reservationId?: unknown; paymentAttemptId?: unknown }>(
   'getPlanCapacityReservation',
@@ -74,6 +93,16 @@ export const releaseCapacitySupplyFence = internal('releaseCapacitySupplyFence',
 
 export const migrateReservationAllocation = internal('migrateReservationAllocation', (input) =>
   getAllocationMigrationService().migrate(input),
+);
+
+/** Phase 8.4: manager reassignment / reschedule of one confirmed allocation within its pool. */
+export const transferReservationAllocation = internal('transferReservationAllocation', (input) =>
+  getAllocationTransferService().transfer(input),
+);
+
+/** Phase 8.4: crews with free capacity that could take one confirmed allocation on a date. */
+export const listAllocationTransferTargets = internal('listAllocationTransferTargets', (input) =>
+  getAllocationTransferService().listTargets(input),
 );
 
 export const auditCapacityReservations = internal<{

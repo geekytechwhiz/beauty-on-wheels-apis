@@ -1,7 +1,11 @@
 import { BaseRepository } from '@api-hub/utils';
 import { QueryCommandInput } from '@aws-sdk/lib-dynamodb';
 
+import { civilDateInTimezone } from '@api-hub/event-platform';
+
 import { env } from '../configs/env.config';
+import { CAPACITY_BUSINESS_TIMEZONE } from '../domain/capacity-commitment';
+import { withCurrentStaff } from '../domain/workforce';
 import { CrewStatus } from '../types/api-types';
 import { CrewDdbItem } from '../types/repository.types';
 import { VendorKeyBuilder } from '../utils/constants/vendor-key-builder';
@@ -18,40 +22,23 @@ export type CrewPageResult = {
   lastEvaluatedKey?: Record<string, unknown>;
 };
 
+/** `staffIds` as of today: planned joins and leaves take effect without a write. */
+function asOfToday(item: CrewDdbItem): CrewDdbItem {
+  return withCurrentStaff(item, civilDateInTimezone(new Date(), CAPACITY_BUSINESS_TIMEZONE));
+}
+
+/** Reads. Every team write goes through WorkforceRepository, which holds the vendor lock. */
 export class CrewRepository extends BaseRepository {
   public getTableName() {
     return env.DYNAMODB_TABLE_NAME;
   }
 
-  async createCrew(item: CrewDdbItem): Promise<void> {
-    await this.transactWrite({
-      TransactItems: [
-        {
-          ConditionCheck: {
-            TableName: this.getTableName(),
-            Key: {
-              PK: VendorKeyBuilder.vendorPk(item.vendorId),
-              SK: VendorKeyBuilder.vendorSk(),
-            },
-            ConditionExpression: 'attribute_exists(PK) AND attribute_exists(SK)',
-          },
-        },
-        {
-          Put: {
-            TableName: this.getTableName(),
-            Item: item,
-            ConditionExpression: 'attribute_not_exists(PK) AND attribute_not_exists(SK)',
-          },
-        },
-      ],
-    });
-  }
-
   async getCrew(vendorId: string, crewId: string): Promise<CrewDdbItem | null> {
-    return this.get<CrewDdbItem>(this.getTableName(), {
+    const item = await this.get<CrewDdbItem>(this.getTableName(), {
       PK: VendorKeyBuilder.vendorPk(vendorId),
       SK: VendorKeyBuilder.crewSk(crewId),
     });
+    return item ? asOfToday(item) : null;
   }
 
   async listCrews(params: CrewListQueryParams): Promise<CrewPageResult> {
@@ -75,11 +62,12 @@ export class CrewRepository extends BaseRepository {
       };
     }
 
-    return this.queryPage<CrewDdbItem>(queryParams);
+    const page = await this.queryPage<CrewDdbItem>(queryParams);
+    return { ...page, items: page.items.map(asOfToday) };
   }
 
   async listAllCrews(vendorId: string): Promise<CrewDdbItem[]> {
-    return this.queryAll<CrewDdbItem>({
+    const items = await this.queryAll<CrewDdbItem>({
       TableName: this.getTableName(),
       KeyConditionExpression: 'PK = :pk AND begins_with(SK, :skPrefix)',
       ExpressionAttributeValues: {
@@ -87,27 +75,7 @@ export class CrewRepository extends BaseRepository {
         ':skPrefix': VendorKeyBuilder.crewSkPrefix(),
       },
     });
-  }
-
-  async updateCrew(item: CrewDdbItem, expectedRevision: number): Promise<void> {
-    await this.transactWrite({
-      TransactItems: [
-        {
-          Put: {
-            TableName: this.getTableName(),
-            Item: {
-              ...item,
-              revision: expectedRevision + 1,
-            },
-            ConditionExpression:
-              'attribute_exists(PK) AND attribute_exists(SK) AND revision = :expected',
-            ExpressionAttributeValues: {
-              ':expected': expectedRevision,
-            },
-          },
-        },
-      ],
-    });
+    return items.map(asOfToday);
   }
 }
 

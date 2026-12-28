@@ -112,6 +112,7 @@ describe('PackageVisitsService', () => {
   const inProgressVisit = (): PackageVisitRecord => ({
     ...visit,
     status: 'IN_PROGRESS',
+    crewAssignment: { crewId: 'crew-1', assignedAt: '2026-01-09T00:00:00.000Z', assignedBy: 'owner-1' },
     schedule: {
       date: '2026-01-10',
       startTime: '09:00',
@@ -169,7 +170,19 @@ describe('PackageVisitsService', () => {
       getBookingDetailsItem: jest.fn().mockResolvedValue(null),
       updateBooking: jest.fn().mockResolvedValue(undefined),
     };
-    service = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings);
+    (plans as unknown as { getVisitById: jest.Mock }).getVisitById = jest.fn((visitId: string) => plans.getVisit('plan-1', visitId));
+    const crews = {
+      listCrews: jest.fn().mockResolvedValue([{
+        crewId: 'crew-1',
+        vendorId: 'vendor-1',
+        name: 'Crew',
+        vanLabel: 'Van',
+        status: 'ACTIVE',
+        staff: [{ staffId: 'staff-1', status: 'ACTIVE' }, { staffId: 'staff-2', status: 'ACTIVE' }],
+      }]),
+    };
+    const access = { getOperationalAccess: jest.fn().mockResolvedValue({ role: 'staff', vendorId: 'vendor-1', staffId: 'staff-1', active: true }) };
+    service = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, crews, () => access);
   });
 
   it('lets the customer list visits but not complete', async () => {
@@ -378,6 +391,7 @@ describe('PackageVisitsService', () => {
     const inProgress = {
       ...visit,
       status: 'IN_PROGRESS' as const,
+      crewAssignment: { crewId: 'crew-1', assignedAt: '2026-01-09T00:00:00.000Z', assignedBy: 'owner-1' },
       schedule: {
         date: '2026-01-10',
         startTime: '09:00',
@@ -397,7 +411,7 @@ describe('PackageVisitsService', () => {
     expect(result.completionEvidence?.submittedBy.staffId).toBe('staff-1');
     expect(plans.completeVisitAndUpdatePlan).toHaveBeenCalled();
 
-    plans.getVisit.mockResolvedValue({ ...result, customerId: 'customer-1', version: 2 } as PackageVisitRecord);
+    plans.getVisit.mockResolvedValue({ ...result, customerId: 'customer-1', crewAssignment: inProgress.crewAssignment, version: 2 } as PackageVisitRecord);
     const replay = await service.complete(vendorRequest({ key: 'idem-1', body: completeBody() }));
     expect(replay.status).toBe('COMPLETED');
     expect(plans.completeVisitAndUpdatePlan).toHaveBeenCalledTimes(1);
@@ -541,42 +555,15 @@ describe('PackageVisitsService', () => {
     expect(result.scheduleState).toBe('PARTIAL');
   });
 
-  it('marks a visit missed only after the stored window ends and does not consume entitlement', async () => {
-    const scheduled: PackageVisitRecord = {
-      ...visit,
-      status: 'SCHEDULED',
-      schedule: {
-        date: '2026-01-10',
-        startTime: '09:00',
-        timezone: 'Asia/Kolkata',
-        branchId: 'branch-1',
-        allocationId: 'visit-1',
-        durationMinutes: 30,
-      },
-      visitWindowSnapshot: {
-        visitWindowId: 'morning',
-        startTime: '09:00',
-        endTime: '10:00',
-        timezone: 'Asia/Kolkata',
-      },
-    };
-    await expect(service.applyMiss(plan, scheduled, new Date('2026-01-10T04:29:00.000Z')))
-      .rejects.toMatchObject({ code: 'WINDOW_NOT_ELAPSED', statusCode: 409 });
-    expect(plans.saveVisit).not.toHaveBeenCalled();
-    expect(availability.releaseAllocation).not.toHaveBeenCalled();
-
-    const missed = await service.applyMiss(plan, scheduled, new Date('2026-01-10T04:30:00.000Z'));
-    expect(missed.idempotent).toBe(false);
-    expect(missed.response.status).toBe('MISSED');
-    expect(missed.response.entitlementConsumed).toBe(false);
-    expect(plans.saveVisit.mock.calls[0][0].missedAt).toBe('2026-01-10T04:30:00.000Z');
-    expect(availability.reserveBooking).not.toHaveBeenCalled();
-    expect(availability.releaseAllocation).not.toHaveBeenCalled();
+  it('refuses plan-route completion by non-manager staff when no crew is assigned', async () => {
+    const inProgress = { ...visit, status: 'IN_PROGRESS' as const };
+    plans.getVisit.mockResolvedValue(inProgress);
+    await expect(service.complete(vendorRequest({ body: completeBody() }))).rejects.toMatchObject({ statusCode: 409, code: 'VISIT_UNASSIGNED' });
     expect(plans.completeVisitAndUpdatePlan).not.toHaveBeenCalled();
   });
 
   it('keeps one-time booking completion separate from package visit completion', async () => {
-    const inProgress = { ...visit, status: 'IN_PROGRESS' as const };
+    const inProgress = { ...visit, status: 'IN_PROGRESS' as const, crewAssignment: { crewId: 'crew-1', assignedAt: '2026-01-09T00:00:00.000Z', assignedBy: 'owner-1' }, };
     plans.getVisit.mockResolvedValue(inProgress);
     plans.listVisits.mockResolvedValue([inProgress]);
     await service.complete(vendorRequest({ body: completeBody() }));

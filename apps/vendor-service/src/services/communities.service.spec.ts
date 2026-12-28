@@ -93,6 +93,7 @@ describe('partner community directory and coverage', () => {
   let communitiesRepository: jest.Mocked<CommunitiesRepository>;
   let vendorsRepository: jest.Mocked<VendorsRepository>;
   let staffRepository: jest.Mocked<Pick<StaffRepository, 'listMembershipsByUserId'>>;
+  const syncSalesState = jest.fn().mockResolvedValue([]);
   let service: CommunitiesService;
 
   beforeEach(() => {
@@ -109,11 +110,13 @@ describe('partner community directory and coverage', () => {
       getVendorById: jest.fn().mockResolvedValue(vendorItem()),
       transactVendorProfile: jest.fn().mockResolvedValue(undefined),
     } as unknown as jest.Mocked<VendorsRepository>;
+    syncSalesState.mockClear();
     staffRepository = { listMembershipsByUserId: jest.fn().mockResolvedValue([]) };
     service = new CommunitiesService(
       communitiesRepository,
       vendorsRepository,
       staffRepository as unknown as StaffRepository,
+      () => ({ syncSalesState }),
     );
   });
 
@@ -373,6 +376,7 @@ describe('partner community directory and coverage', () => {
         approvalUpdatedBy: 'admin-1',
       });
       expect(result.data.historyEntry?.toStatus).toBe('APPROVED');
+    expect(syncSalesState).toHaveBeenCalledWith(expect.objectContaining({ vendorId: expect.any(String), actorId: expect.any(String) }));
     });
 
     it('is idempotent for the same status and 404s for a community the vendor does not cover', async () => {

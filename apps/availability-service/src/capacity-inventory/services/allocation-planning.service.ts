@@ -1,14 +1,15 @@
 import { randomUUID } from 'node:crypto';
 
+import type { CapacityQuote } from '@api-hub/event-platform';
 import { createLogger } from '@api-hub/observability';
 import { ConditionalWriteConflictError } from '@api-hub/utils';
 
 import { capacityInventoryConfig, type CapacityInventoryConfig } from '../config';
 import { isCivilDateString } from '../domain/calendar';
 import type { CapacityPool } from '../domain/records';
-import { planAllocations, type AllocationPlanResult, type PlannedOccurrence } from '../domain/allocation-planner';
+import { planWithFewestCrews, type AllocationPlanResult, type PlannedOccurrence } from '../domain/allocation-planner';
 import { checksumOf, manifestChecksum, occurrenceIdFor, sha256 } from '../domain/manifest';
-import type { RecurrencePlan } from '../domain/recurrence';
+import { parsePreferredWeekdays, serviceDayOptions, type RecurrencePlan } from '../domain/recurrence';
 import { MANIFEST_SCHEMA_VERSION, MANIFEST_STATUS, RESERVATION_EXECUTION_MODE } from '../domain/reservation-constants';
 import { CAPACITY_ERROR, CapacityReservationError, capacityError, type CapacityErrorCode } from '../domain/reservation-errors';
 import type { AllocationManifest, AllocationManifestLine } from '../domain/reservation-records';
@@ -21,7 +22,7 @@ import {
   getCapacityReservationRepository,
   type CapacityReservationRepository,
 } from '../repositories/capacity-reservation.repository';
-import { buildPoolRecurrence, loadPoolBuckets, selectCandidatePools } from './allocation-candidates';
+import { buildPoolRecurrence, loadCommercialUsage, loadPoolBuckets, selectCandidatePools } from './allocation-candidates';
 import { systemClock, type Clock } from './capacity-generation.service';
 import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
 
@@ -32,6 +33,7 @@ export const IDEMPOTENCY_SCOPE = {
   HOLD: 'hold',
   CONFIRM: 'confirm',
   RELEASE: 'release',
+  EXTEND: 'extend',
   SUPPLY_FENCE: 'supplyFence',
 } as const;
 
@@ -45,8 +47,14 @@ export interface PrepareAllocationInput {
   visitWindowId?: unknown;
   planningStartDate?: unknown;
   autoRenew?: unknown;
+  /** Customer-selected subset of the window's days. */
+  preferredDays?: unknown;
   idempotencyKey?: unknown;
   correlationId?: unknown;
+}
+
+export function crewMinutesOf(occurrences: readonly PlannedOccurrence[]): number {
+  return occurrences.reduce((sum, occurrence) => sum + occurrence.crewMinutes, 0);
 }
 
 export function requiredText(value: unknown, field: string, max = 200): string {
@@ -64,6 +72,69 @@ export function assertReservationsEnabled(config: CapacityInventoryConfig): void
   if (config.reservationMode !== RESERVATION_EXECUTION_MODE.NON_PRODUCTION && config.reservationMode !== RESERVATION_EXECUTION_MODE.SCOPED) {
     throw capacityError(CAPACITY_ERROR.RESERVATIONS_DISABLED, 'Capacity reservations are disabled in this environment');
   }
+}
+
+export type QuoteAllocationInput = Omit<PrepareAllocationInput, 'planId' | 'customerId' | 'idempotencyKey'>;
+
+interface PlanningRequest {
+  communityId: string;
+  offeringId: string;
+  vehicleType: string;
+  visitWindowId: string;
+  planningStartDate: string;
+  offeringRevision?: number;
+  autoRenew: boolean;
+  preferredDays?: string[];
+}
+
+function planningRequest(input: QuoteAllocationInput): PlanningRequest {
+  const planningStartDate = requiredText(input.planningStartDate, 'planningStartDate');
+  if (!isCivilDateString(planningStartDate)) {
+    throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'planningStartDate must be YYYY-MM-DD');
+  }
+  if (typeof input.autoRenew !== 'boolean') {
+    throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'autoRenew must be a boolean');
+  }
+  if (input.offeringRevision !== undefined && (!Number.isInteger(input.offeringRevision) || (input.offeringRevision as number) < 1)) {
+    throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'offeringRevision must be a positive integer');
+  }
+  const days = input.preferredDays;
+  if (days !== undefined && (!Array.isArray(days) || days.length === 0 || days.length > 7 || days.some((day) => typeof day !== 'string'))) {
+    throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'preferredDays must list 1 to 7 days');
+  }
+  return {
+    communityId: requiredText(input.communityId, 'communityId'),
+    offeringId: requiredText(input.offeringId, 'offeringId'),
+    vehicleType: requiredText(input.vehicleType, 'vehicleType'),
+    visitWindowId: requiredText(input.visitWindowId, 'visitWindowId'),
+    planningStartDate,
+    ...(input.offeringRevision !== undefined ? { offeringRevision: input.offeringRevision as number } : {}),
+    autoRenew: input.autoRenew,
+    ...(days !== undefined ? { preferredDays: days as string[] } : {}),
+  };
+}
+
+/**
+ * Keeps only the window days the customer chose. A day outside the window is refused, never ignored,
+ * and so is a choice that leaves out a day the package itself fixes.
+ */
+function narrowToChosenDays(requirements: CatalogAllocationRequirements, chosen: readonly string[] | undefined): CatalogAllocationRequirements {
+  if (!chosen) return requirements;
+  const wanted = parsePreferredWeekdays(chosen);
+  const offered = parsePreferredWeekdays(requirements.visitWindow.preferredDays);
+  if ([...wanted].some((day) => !offered.has(day))) {
+    throw capacityError(CAPACITY_ERROR.VISIT_WINDOW_NOT_SUPPORTED, 'The selected service day is not offered in this visit window', {
+      offeredDays: requirements.visitWindow.preferredDays,
+    });
+  }
+  const fixed = requirements.services.flatMap((service) => service.recurrence?.daysOfWeek ?? []);
+  if (fixed.some((day) => !wanted.has([...parsePreferredWeekdays([day])][0]))) {
+    throw capacityError(CAPACITY_ERROR.VISIT_WINDOW_NOT_SUPPORTED, `This package is always serviced on ${[...new Set(fixed)].join(', ')}`, {
+      fixedDays: [...new Set(fixed)],
+    });
+  }
+  const preferredDays = requirements.visitWindow.preferredDays.filter((day) => wanted.has([...parsePreferredWeekdays([day])][0]));
+  return { ...requirements, visitWindow: { ...requirements.visitWindow, preferredDays } };
 }
 
 /** Capacity rejections that discovery may have advertised as feasible. */
@@ -107,23 +178,8 @@ export class AllocationPlanningService {
     const request = {
       planId: requiredText(input.planId, 'planId'),
       customerId: requiredText(input.customerId, 'customerId'),
-      communityId: requiredText(input.communityId, 'communityId'),
-      offeringId: requiredText(input.offeringId, 'offeringId'),
-      vehicleType: requiredText(input.vehicleType, 'vehicleType'),
-      visitWindowId: requiredText(input.visitWindowId, 'visitWindowId'),
-      planningStartDate: requiredText(input.planningStartDate, 'planningStartDate'),
-      ...(input.offeringRevision !== undefined ? { offeringRevision: input.offeringRevision } : {}),
-      autoRenew: input.autoRenew,
+      ...planningRequest(input),
     };
-    if (!isCivilDateString(request.planningStartDate)) {
-      throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'planningStartDate must be YYYY-MM-DD');
-    }
-    if (typeof request.autoRenew !== 'boolean') {
-      throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'autoRenew must be a boolean');
-    }
-    if (request.offeringRevision !== undefined && (!Number.isInteger(request.offeringRevision) || (request.offeringRevision as number) < 1)) {
-      throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'offeringRevision must be a positive integer');
-    }
     const idempotencyKey = requiredText(input.idempotencyKey, 'idempotencyKey');
     const correlationId = optionalText(input.correlationId, 'correlationId');
     const requestChecksum = checksumOf(request);
@@ -134,21 +190,13 @@ export class AllocationPlanningService {
 
     let resolved: CatalogAllocationRequirements | undefined;
     try {
-      const requirements = await this.catalog.resolve(
-        {
-          packageId: request.offeringId,
-          communityId: request.communityId,
-          vehicleType: request.vehicleType,
-          visitWindowId: request.visitWindowId,
-          ...(request.offeringRevision !== undefined ? { packageRevision: request.offeringRevision as number } : {}),
-        },
-        correlationId,
-      );
-      resolved = requirements;
-      const chosen = await this.choosePool(requirements, request.planningStartDate, request.autoRenew);
+      const requirements = await this.requirementsFor(request, correlationId);
+      // A customer's single-day choice says nothing about the whole window, so it is not fed back to discovery.
+      if (!request.preferredDays) resolved = requirements;
+      const { requirements: planned, ...chosen } = await this.chooseDaysAndPool(requirements, request);
       const manifest = this.buildManifest({
-        request: { ...request, autoRenew: request.autoRenew },
-        requirements,
+        request,
+        requirements: planned,
         chosen,
         requestChecksum,
         correlationId,
@@ -198,6 +246,58 @@ export class AllocationPlanningService {
     }
   }
 
+  /**
+   * Same pool selection, recurrence and bin-packing as `prepare`, but read-only.
+   * The answer is advisory: the hold at checkout re-validates every bucket.
+   */
+  async quote(input: QuoteAllocationInput): Promise<CapacityQuote> {
+    assertReservationsEnabled(this.config);
+    const request = planningRequest(input);
+    const offered = await this.requirementsFor(request, optionalText(input.correlationId, 'correlationId'));
+    const { requirements, pool, recurrence, plan } = await this.chooseDaysAndPool(offered, request);
+    const window = requirements.visitWindow;
+    return {
+      offeringId: request.offeringId,
+      offeringRevision: requirements.packageRevision,
+      visitWindow: {
+        visitWindowId: window.visitWindowId,
+        label: window.label,
+        allDay: window.allDay,
+        ...(window.startTime ? { startTime: window.startTime } : {}),
+        ...(window.endTime ? { endTime: window.endTime } : {}),
+        preferredDays: window.preferredDays,
+      },
+      timezone: pool.timezone,
+      billingPeriod: recurrence.billingPeriod,
+      autoRenew: request.autoRenew,
+      planningStartDate: recurrence.planningStartDate,
+      planningEndDateExclusive: recurrence.planningEndDateExclusive,
+      billingCycles: recurrence.cycles.map(({ billingCycle, startDate, endDateExclusive }) => ({ billingCycle, startDate, endDateExclusive })),
+      occurrences: plan.occurrences.map(({ billingCycle, cycleOccurrence, serviceId, serviceDate, durationMinutes }) => ({
+        billingCycle,
+        cycleOccurrence,
+        serviceId,
+        serviceDate,
+        durationMinutes,
+      })),
+      totalServiceOccurrences: recurrence.totalServiceOccurrences,
+    };
+  }
+
+  private async requirementsFor(request: PlanningRequest, correlationId?: string): Promise<CatalogAllocationRequirements> {
+    const requirements = await this.catalog.resolve(
+      {
+        packageId: request.offeringId,
+        communityId: request.communityId,
+        vehicleType: request.vehicleType,
+        visitWindowId: request.visitWindowId,
+        ...(request.offeringRevision !== undefined ? { packageRevision: request.offeringRevision } : {}),
+      },
+      correlationId,
+    );
+    return narrowToChosenDays(requirements, request.preferredDays);
+  }
+
   async getManifest(manifestId: unknown): Promise<{ manifest: AllocationManifest; lines: AllocationManifestLine[] }> {
     const id = requiredText(manifestId, 'manifestId');
     const manifest = await this.repository.getManifest(id);
@@ -217,6 +317,21 @@ export class AllocationPlanningService {
     return manifest;
   }
 
+  /** Without a customer choice, takes the best-spread days that have capacity; the caller shows them before payment. */
+  private async chooseDaysAndPool(offered: CatalogAllocationRequirements, request: Pick<PlanningRequest, 'planningStartDate' | 'autoRenew'>) {
+    let firstFailure: unknown;
+    for (const preferredDays of serviceDayOptions(offered.services, offered.visitWindow.preferredDays)) {
+      const requirements = { ...offered, visitWindow: { ...offered.visitWindow, preferredDays } };
+      try {
+        return { requirements, ...(await this.choosePool(requirements, request.planningStartDate, request.autoRenew)) };
+      } catch (error) {
+        if (!(error instanceof CapacityReservationError) || !CAPACITY_REJECTIONS.has(error.reservationCode)) throw error;
+        firstFailure ??= error;
+      }
+    }
+    throw firstFailure;
+  }
+
   private async choosePool(
     requirements: CatalogAllocationRequirements,
     planningStartDate: string,
@@ -227,12 +342,13 @@ export class AllocationPlanningService {
     for (const pool of pools) {
       const recurrence = buildPoolRecurrence(requirements, pool, planningStartDate, autoRenew, this.clock.now(), this.config);
       const buckets = await loadPoolBuckets(this.repository, pool.capacityPoolId, recurrence, requirements.sales.capacityCommitmentIds);
-      const plan = planAllocations({
+      const plan = planWithFewestCrews({
         capacityPoolId: pool.capacityPoolId,
         offeringId: requirements.packageId,
         visitWindow: requirements.visitWindow,
         recurrence,
         buckets,
+        commercialUsage: await loadCommercialUsage(this.repository, pool.capacityPoolId, buckets),
         ...(pool.coverageThrough ? { coverageThrough: pool.coverageThrough } : {}),
       });
       if (plan.ok) successes.push({ pool, recurrence, plan });
@@ -286,7 +402,7 @@ export class AllocationPlanningService {
         manifestId,
         ordinal,
         allocationLineId: `${manifestId}#${ordinal}`,
-        occurrenceId: occurrenceIdFor(input.request.planId, occurrence.serviceId, occurrence.billingCycle, occurrence.cycleOccurrence),
+        occurrenceId: occurrenceIdFor(input.request.planId, occurrence.serviceId, occurrence.serviceDate),
         billingCycle: occurrence.billingCycle,
         cycleOccurrence: occurrence.cycleOccurrence,
         serviceId: occurrence.serviceId,
@@ -295,7 +411,7 @@ export class AllocationPlanningService {
         vendorId: pool.vendorId,
         capacityPoolId: pool.capacityPoolId,
         crewResourceId: occurrence.crewId,
-        requiredCrewMinutes: occurrence.durationMinutes,
+        requiredCrewMinutes: occurrence.crewMinutes,
         bucketAllocations: occurrence.parts,
       };
     });
@@ -330,7 +446,7 @@ export class AllocationPlanningService {
         startDate: cycle.startDate,
         endDateExclusive: cycle.endDateExclusive,
         serviceOccurrences: cycle.services.reduce((sum, service) => sum + service.occurrences, 0),
-        crewMinutes: cycle.crewMinutes,
+        crewMinutes: crewMinutesOf(plan.occurrences.filter((occurrence) => occurrence.billingCycle === cycle.billingCycle)),
       })),
       unplannedTrailingDays: recurrence.unplannedTrailingDays,
       services: input.requirements.services.map((service) => ({
@@ -338,9 +454,11 @@ export class AllocationPlanningService {
         name: service.name,
         visitsPerPeriod: service.visitsPerPeriod,
         durationMinutes: service.durationMinutes,
+        ...(service.requiredWorkers !== undefined ? { requiredWorkers: service.requiredWorkers } : {}),
+        ...(service.recurrence ? { recurrence: service.recurrence } : {}),
       })),
       totalServiceOccurrences: recurrence.totalServiceOccurrences,
-      totalCrewMinutes: recurrence.totalCrewMinutes,
+      totalCrewMinutes: crewMinutesOf(plan.occurrences),
       vendorId: pool.vendorId,
       capacityPoolId: pool.capacityPoolId,
       sourceInventoryRevision: pool.activeInventoryRevision,

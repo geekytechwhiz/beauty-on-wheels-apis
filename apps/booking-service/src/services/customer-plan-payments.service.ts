@@ -21,6 +21,7 @@ import {
   planVisitSlotDemand,
   validityEndsAt,
 } from '../domain/package-visit';
+import { normalizeVisitDay } from '../domain/visit-recurrence';
 import { BookingError } from '../errors';
 import {
   CatalogPackageGateway,
@@ -31,6 +32,7 @@ import { CAPACITY_ENGINE, CAPACITY_ENGINE_SETTING, engineForNewPlans } from '../
 import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
 import { CHECKOUT_METRIC, recordCheckoutMetric } from './checkout-metrics';
 import { getPlanCheckoutV2Service, PlanCheckoutV2Service } from './plan-checkout-v2.service';
+import { getPlanRenewalsService, PlanRenewalsService } from './plan-renewals.service';
 import { PAYMENT_CAPTURE_SOURCE } from '../types/plan-checkout.types';
 import { getVendorGateway, VendorGateway } from '../integrations/vendor.client';
 import {
@@ -85,6 +87,7 @@ export class CustomerPlanPaymentsService {
     private readonly packages: CatalogPackageGateway = getCatalogPackageGateway(),
     private readonly v2Factory: () => PlanCheckoutV2Service = () => getPlanCheckoutV2Service(this.plans),
     private readonly capacity: () => CapacityReservationGateway = getCapacityReservationGateway,
+    private readonly renewals: () => Pick<PlanRenewalsService, 'pay'> = () => getPlanRenewalsService(this.plans),
   ) {}
 
   private get v2(): PlanCheckoutV2Service {
@@ -104,6 +107,10 @@ export class CustomerPlanPaymentsService {
     if (replay) return toResponse(await this.reconcileExpiry(replay));
 
     const plan = await this.requireOwnedPlan(planId, customerId, 'Not authorized to pay for this plan');
+    if (plan.capacityEngine === CAPACITY_ENGINE.V2 && plan.paymentStatus === 'PAID') {
+      // Same endpoint, next cycle: a paid auto-renewing plan pays its due renewal here.
+      return toResponse(await this.renewals().pay({ plan, idempotencyKey, provider: resolveProvider() }));
+    }
     if (plan.paymentStatus === 'PAID' || plan.status === 'ACTIVE' || plan.status === 'AWAITING_FIRST_JOB') {
       throw new BusinessRuleError('Plan is already paid');
     }
@@ -574,12 +581,14 @@ function mapPreferredDays(
   days: CustomerPlanRecord['visitWindow']['preferredDays'],
 ): Array<'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'> | undefined {
   if (!days?.length) return undefined;
-  const mapped = [...new Set(
-    days
-      .map((day) => VISIT_DAY_TO_DOW[day])
-      .filter((day): day is typeof VISIT_DAY_TO_DOW[keyof typeof VISIT_DAY_TO_DOW] => Boolean(day)),
-  )];
-  return mapped.length ? mapped : undefined;
+  // Dropping an unknown day would silently widen or change what the customer bought.
+  return [...new Set(days.map((day) => {
+    const known = normalizeVisitDay(day);
+    if (!known) {
+      throw new BookingError('SERVICE_DAYS_INVALID', `Invalid preferred day ${day}`, 409, 'visitWindow.preferredDays', false);
+    }
+    return VISIT_DAY_TO_DOW[known];
+  }))];
 }
 
 let service: CustomerPlanPaymentsService;

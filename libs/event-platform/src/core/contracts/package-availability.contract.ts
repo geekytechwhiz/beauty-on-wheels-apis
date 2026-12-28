@@ -13,6 +13,8 @@
  * not authoritative (`bookable` is false for shadow inventory).
  */
 
+import type { ServiceRecurrence } from './service-recurrence.contract';
+
 export const PACKAGE_AVAILABILITY_OPERATION = {
   GET: 'getPackageAvailability',
 } as const;
@@ -94,6 +96,8 @@ export interface PackageAvailabilityRequirements {
     categoryId: string;
     visitsPerPeriod: number;
     durationMinutes: number;
+    /** Admin rule; absent = `visitsPerPeriod` visits per billing cycle. */
+    recurrence?: ServiceRecurrence;
   }>;
   sales: {
     communityId: string;

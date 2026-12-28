@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 
+import { OPEN_ENDED_SUPPLY_DATE, civilDateInTimezone } from '@api-hub/event-platform';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 import {
   ConditionalWriteConflictError,
@@ -17,13 +18,16 @@ import {
   CAPACITY_COMMITMENT_STATUS,
   CapacityCommitmentDdbItem,
   CapacityCommitmentStatus,
+  CAPACITY_BUSINESS_TIMEZONE,
   DEFAULT_MAX_VISITS_PER_CREW_PER_DAY,
   PackageScope,
   PayoutRate,
   ServiceWindow,
+  ServiceWindowDto,
   assertCapacityAvailable,
   commitmentIdForProposal,
   packageScopeForWrite,
+  toServiceWindowDto,
   validateServiceWindow,
 } from '../domain/capacity-commitment';
 import {
@@ -56,6 +60,7 @@ import {
   buildSupplyRecords,
   commitmentSchemaVersion,
   isCrewMinuteCommitment,
+  isWorkforceCommitment,
 } from '../domain/commitment-supply';
 import { isCommunityId } from '../domain/community';
 import {
@@ -64,10 +69,23 @@ import {
   CrewCapacityTerms,
   calculateCommittedCapacity,
   capacityPoolIdFor,
+  isWorkforceBased,
   legacyDailyEnvelope,
   validateCrewCapacityTerms,
 } from '../domain/crew-capacity';
+import {
+  buildTeamCoverage,
+  coverageIdFor,
+  isOccupying,
+  toOpenEnded,
+  workforceTerms,
+  type CoverageTerms,
+  type TeamCoverageDdbItem,
+} from '../domain/team-coverage';
+import { TEAM_CONFLICT } from '../domain/team-overlap';
+import { RESTRICTED_FUNCTION, assertFunctionNotRestricted } from '../domain/vendor-restriction';
 import { VENDOR_CAPABILITY } from '../domain/vendor-self';
+import { evaluateTeams } from '../domain/workforce-planning';
 import {
   CapabilitiesRepository,
   getCapabilitiesRepository,
@@ -91,11 +109,14 @@ import type {
   CounterCapacityProposalRequest,
   CreateCapacityProposalRequest,
   DeclineCapacityProposalRequest,
+  ProposalFeasibilityRequest,
   ReviseCapacityProposalRequest,
   SendCapacityProposalRequest,
 } from '../schemas/capacity-proposals.schema';
 import { VendorDdbItem } from '../types/repository.types';
+import { WorkforceRepository, getWorkforceRepository } from '../repositories/workforce.repository';
 import { CrewSupplyGuard, assertCrewsFree } from './crew-supply-guard';
+import { WorkforceService, getWorkforceService, type FeasibilityDto } from './workforce.service';
 import {
   CAPACITY_COMMITMENT_ENTITY_TYPE,
   CAPACITY_IDEMPOTENCY_ENTITY_TYPE,
@@ -131,10 +152,12 @@ export interface CapacityCommitmentDto {
   vendorId: string;
   communityId: string;
   scope: PackageScope;
-  window: ServiceWindow;
+  window: ServiceWindowDto;
   quantity: number;
   rate: PayoutRate;
   status: CapacityCommitmentDdbItem['status'];
+  /** New sales are stopped; paid visits continue. */
+  salesBlocked: boolean;
   reservedSoldQuantity: number;
   createdBy: string;
   createdAt: string;
@@ -177,6 +200,8 @@ export interface CapacityProposalsServiceOptions {
   now?: () => Date;
   maxVisitsPerCrewPerDay?: number;
   capabilitiesRepository?: CapabilitiesRepository;
+  workforceRepository?: Pick<WorkforceRepository, 'loadState' | 'listCoverages' | 'getSettings'>;
+  workforce?: Pick<WorkforceService, 'feasibility'>;
 }
 
 export class CapacityProposalsService {
@@ -187,6 +212,8 @@ export class CapacityProposalsService {
   private readonly now: () => Date;
   private readonly maxVisitsPerCrewPerDay: number;
   private readonly crewSupply: CrewSupplyGuard;
+  private readonly workforceRepository: Pick<WorkforceRepository, 'loadState' | 'listCoverages' | 'getSettings'>;
+  private readonly workforce: () => Pick<WorkforceService, 'feasibility'>;
 
   constructor(
     private readonly repository: CapacityProposalsRepository = getCapacityProposalsRepository(),
@@ -200,10 +227,13 @@ export class CapacityProposalsService {
     this.now = options.now ?? (() => new Date());
     this.maxVisitsPerCrewPerDay =
       options.maxVisitsPerCrewPerDay ?? DEFAULT_MAX_VISITS_PER_CREW_PER_DAY;
+    this.workforceRepository = options.workforceRepository ?? getWorkforceRepository();
+    this.workforce = () => options.workforce ?? getWorkforceService();
     this.crewSupply = new CrewSupplyGuard(
       crewRepository,
       staffRepository,
       options.capabilitiesRepository ?? getCapabilitiesRepository(),
+      this.workforceRepository,
     );
   }
 
@@ -239,7 +269,10 @@ export class CapacityProposalsService {
       throw new ValidationError('Invalid communityId');
     }
     const packageScope = await this.assertPackageScope(body.packageScope, request);
-    const { serviceWindow, capacityTerms } = resolveProposalSupply(body, packageScope.offeringId as string);
+    const { serviceWindow, capacityTerms } = await this.proposalSupply(body, packageScope.offeringId as string);
+    if (capacityTerms) {
+      await this.assertProposalOfferings(body.vendorId, capacityTerms.supportedOfferingIds, request);
+    }
     const sendNow = body.sendImmediately !== false;
     const now = this.now();
     if (sendNow) {
@@ -332,6 +365,71 @@ export class CapacityProposalsService {
     return { data: this.present(item, actor) };
   }
 
+  /**
+   * POST /capacity-proposals/feasibility. Which team of the vendor could deliver the proposal,
+   * and what stands in the way. Stores nothing; accept repeats every check.
+   */
+  async previewproposalfeasibility(request: LambdaRequest): Promise<{ data: FeasibilityDto }> {
+    this.adminActor(request);
+    const body = request.body as ProposalFeasibilityRequest;
+    if (!(await this.vendorsRepository.getVendorById(body.vendorId))) {
+      throw new NotFoundError('Vendor not found');
+    }
+    const offeringId = body.packageScope.offeringId;
+    const { serviceWindow, capacityTerms } = await this.proposalSupply(body, offeringId);
+    return { data: await this.feasibilityOf(body, serviceWindow, capacityTerms, body.teamId) };
+  }
+
+  /** GET /vendors/{vendorId}/capacity-proposals/{proposalId}/feasibility. Same answer for the vendor. */
+  async getvendorproposalfeasibility(request: LambdaRequest): Promise<{ data: FeasibilityDto }> {
+    const vendorId = getVendorId(request);
+    const actor = await this.authorizeVendor(request, vendorId, 'read');
+    const proposal = await this.requireVendorProposal(vendorId, getPathParam(request, 'proposalId'), actor);
+    return { data: await this.feasibilityOf(proposal, proposal.serviceWindow, proposal.capacityTerms, queryText(request, 'teamId')) };
+  }
+
+  private async feasibilityOf(
+    proposal: Pick<CapacityProposalDdbItem, 'vendorId' | 'communityId' | 'quantity'>,
+    window: ServiceWindow,
+    terms: CrewCapacityTerms | undefined,
+    teamId: string | undefined,
+  ): Promise<FeasibilityDto> {
+    if (!terms || !isWorkforceBased(terms)) {
+      throw new ValidationError('Feasibility is available for workforce-based proposals', [
+        { code: 'WORKFORCE_TERMS_REQUIRED', field: 'capacityTerms.capacityMode', message: 'Send capacityMode WORKFORCE_BASED' },
+      ]);
+    }
+    return this.workforce().feasibility({
+      vendorId: proposal.vendorId,
+      terms: coverageTermsOf(proposal.communityId, window, terms),
+      offeringIds: terms.supportedOfferingIds,
+      visitsPerDay: proposal.quantity,
+      workload: terms.workload,
+      operationalBufferPercent: terms.operationalBufferPercent,
+      breakIntervals: terms.breakIntervals,
+      teamId,
+    });
+  }
+
+  /** Validated terms. Workforce-based proposals also record the workload and planned utilisation used. */
+  private async proposalSupply(
+    body: Pick<CreateCapacityProposalRequest, 'vendorId' | 'capacityTerms'> & { serviceWindow: CreateCapacityProposalRequest['serviceWindow'] },
+    primaryOfferingId: string,
+  ): Promise<{ serviceWindow: ServiceWindow; capacityTerms?: CrewCapacityTerms }> {
+    const terms = body.capacityTerms;
+    if (terms?.capacityMode === undefined) return resolveProposalSupply(body, primaryOfferingId);
+    const offeringIds = [...new Set([primaryOfferingId, ...(terms.supportedOfferingIds ?? [])])];
+    const [workload, settings] = await Promise.all([
+      this.catalog.packageWorkload(offeringIds),
+      this.workforceRepository.getSettings(body.vendorId),
+    ]);
+    const resolved = resolveProposalSupply({
+      ...body,
+      capacityTerms: { ...terms, operationalBufferPercent: terms.operationalBufferPercent ?? 100 - settings.utilizationPercent },
+    }, primaryOfferingId);
+    return { ...resolved, capacityTerms: { ...resolved.capacityTerms!, workload } };
+  }
+
   /** POST /capacity-proposals/{proposalId}/send. DRAFT -> SENT. */
   async sendcapacityproposal(
     request: LambdaRequest,
@@ -345,6 +443,14 @@ export class CapacityProposalsService {
       body,
       load: (proposalId) => this.requireProposalById(proposalId),
       requireApprovedCoverage: true,
+      precheck: async (proposal) => {
+        if (proposal.capacityTerms) {
+          await this.crewSupply.assertOfferingsSupported(
+            proposal.vendorId,
+            proposal.capacityTerms.supportedOfferingIds,
+          );
+        }
+      },
       compute: (proposal, now) => {
         assertCanTransition(proposal, PROPOSAL_ACTION.SEND);
         const responseDeadline = body.responseDeadline ?? proposal.responseDeadline;
@@ -653,6 +759,7 @@ export class CapacityProposalsService {
   ): Promise<{ data: CapacityProposalResult }> {
     const vendorId = getVendorId(request);
     const actor = await this.authorizeVendor(request, vendorId, 'write');
+    assertFunctionNotRestricted(actor.vendor, RESTRICTED_FUNCTION.PROPOSAL_ACCEPTANCE);
     const proposalId = getPathParam(request, 'proposalId');
     return this.accept({
       request,
@@ -672,6 +779,7 @@ export class CapacityProposalsService {
   ): Promise<{ data: CapacityProposalResult }> {
     const vendorId = getVendorId(request);
     const actor = await this.authorizeVendor(request, vendorId, 'write');
+    assertFunctionNotRestricted(actor.vendor, RESTRICTED_FUNCTION.PROPOSAL_ACCEPTANCE);
     const body = request.body as CounterCapacityProposalRequest;
     return this.mutate({
       request,
@@ -682,7 +790,8 @@ export class CapacityProposalsService {
       expireWhenPastDeadline: true,
       precheck: async (proposal) => {
         if (body.crewIds) {
-          this.crewTermsFor(proposal, body.crewIds);
+          if (isWorkforceBased(proposal.capacityTerms)) assertOneTeam(body.crewIds);
+          else this.crewTermsFor(proposal, body.crewIds);
           await this.crewSupply.assertCrewsAssignable(proposal.vendorId, body.crewIds);
         }
       },
@@ -898,8 +1007,10 @@ export class CapacityProposalsService {
     assertCanTransition(proposal, input.action);
     // Refuse accept of legacy proposals that only have serviceScopeCode / lack offeringId.
     const commitmentScope = packageScopeForWrite(proposal.packageScope);
-    const crewTerms = proposal.capacityTerms || requestedCrewIds
-      ? this.crewTermsFor(proposal, requestedCrewIds ?? proposal.counter?.crewIds ?? proposal.capacityTerms?.crewIds)
+    const chosenCrewIds = requestedCrewIds ?? proposal.counter?.crewIds ?? proposal.capacityTerms?.crewIds;
+    const workforceBased = isWorkforceBased(proposal.capacityTerms);
+    let crewTerms = !workforceBased && (proposal.capacityTerms || requestedCrewIds)
+      ? this.crewTermsFor(proposal, chosenCrewIds)
       : null;
     await this.communitiesRepository.assertApprovedCoverage(
       proposal.vendorId,
@@ -910,27 +1021,36 @@ export class CapacityProposalsService {
       await this.crewSupply.assertOfferingsSupported(proposal.vendorId, crewTerms.supportedOfferingIds);
     }
 
-    // Read the ledger first, then the commitments. A commitment written in between bumps the
-    // ledger, so the conditional ledger write below fails instead of overselling.
-    const ledger = await this.repository.getLedger(proposal.vendorId);
-    const expectedLedgerVersion = ledger?.version ?? 0;
-    const [crews, commitments] = await Promise.all([
-      this.crewRepository.listAllCrews(proposal.vendorId),
-      this.repository.listCommitments(proposal.vendorId),
-    ]);
-    const activeCrewCount = crews.filter((crew) => crew.status === 'ACTIVE').length;
-    assertCapacityAvailable({
-      commitments,
-      window: proposal.serviceWindow,
-      quantity: proposal.quantity,
-      activeCrewCount,
-      maxVisitsPerCrewPerDay: this.maxVisitsPerCrewPerDay,
-    });
-
     const at = now.toISOString();
     const commitmentId = commitmentIdForProposal(proposal.proposalId);
-    if (crewTerms) {
-      assertCrewsFree({
+    let expectedLedgerVersion: number;
+    let newCoverage: TeamCoverageDdbItem | undefined;
+    if (workforceBased) {
+      const planned = await this.planWorkforceAccept(proposal, commitmentId, chosenCrewIds, { actorId: actor.userId, at });
+      ({ expectedLedgerVersion, newCoverage } = planned);
+      crewTerms = planned.terms;
+    } else {
+      // Read the ledger first, then the commitments. A commitment written in between bumps the
+      // ledger, so the conditional ledger write below fails instead of overselling.
+      const ledger = await this.repository.getLedger(proposal.vendorId);
+      expectedLedgerVersion = ledger?.version ?? 0;
+      const [crews, commitments, coverages] = await Promise.all([
+        this.crewRepository.listAllCrews(proposal.vendorId),
+        this.repository.listCommitments(proposal.vendorId),
+        this.workforceRepository.listCoverages(proposal.vendorId),
+      ]);
+      // Teams with recurring coverage sell their time per member, not as visits per crew.
+      const coveredTeams = new Set(coverages.filter(isOccupying).map((item) => item.teamId));
+      const activeCrewCount = crews.filter((crew) =>
+        crew.status === 'ACTIVE' && crew.staffIds.length > 0 && !coveredTeams.has(crew.crewId)).length;
+      assertCapacityAvailable({
+        commitments: commitments.filter((item) => !isWorkforceCommitment(item)),
+        window: proposal.serviceWindow,
+        quantity: proposal.quantity,
+        activeCrewCount,
+        maxVisitsPerCrewPerDay: this.maxVisitsPerCrewPerDay,
+      });
+      if (crewTerms) assertCrewsFree({
         commitmentId,
         communityId: proposal.communityId,
         effectiveFrom: proposal.serviceWindow.startDate,
@@ -979,6 +1099,7 @@ export class CapacityProposalsService {
         }),
       }
       : legacyCommitment;
+    if (crewTerms && !workforceBased) await this.crewSupply.assertClearOfTeamCoverage(commitment, this.today());
     const supply = isCrewMinuteCommitment(commitment)
       ? {
         ...buildSupplyRecords({
@@ -991,6 +1112,7 @@ export class CapacityProposalsService {
         }),
         poolMember: buildPoolMember(commitment),
         crewIds: commitment.capacityTerms.crewIds,
+        ...(newCoverage ? { newCoverage } : {}),
       }
       : undefined;
     const note = (input.body as { note?: string } | undefined)?.note;
@@ -1021,6 +1143,7 @@ export class CapacityProposalsService {
     } catch (err) {
       if (
         err instanceof ConditionalWriteConflictError
+        && !isConditionalWriteConflictAtIndex(err, ACCEPT_TX.LEDGER)
         && (err.failedTransactItemIndexes ?? []).some((index) => index >= ACCEPT_TX.CREW_CHECKS_FROM)
       ) {
         throw new ConflictError('An assigned crew is no longer ACTIVE. Reload crews and retry.', [
@@ -1070,6 +1193,74 @@ export class CapacityProposalsService {
     });
     return {
       data: { ...this.present(next, actor), commitment: toCommitmentDto(commitment) },
+    };
+  }
+
+  private today(): string {
+    return civilDateInTimezone(this.now(), CAPACITY_BUSINESS_TIMEZONE);
+  }
+
+  /**
+   * Picks the team for a workforce-based proposal and builds its terms. All decisions use one
+   * state of the vendor; the ledger version read with it must still hold when the accept
+   * commits. Reuses matching coverage, otherwise creates it in the same transaction.
+   */
+  private async planWorkforceAccept(
+    proposal: CapacityProposalDdbItem,
+    commitmentId: string,
+    crewIds: readonly string[] | undefined,
+    context: { actorId: string; at: string },
+  ): Promise<{ expectedLedgerVersion: number; terms: CrewCapacityTerms & { crewIds: string[] }; newCoverage?: TeamCoverageDdbItem }> {
+    const terms = proposal.capacityTerms!;
+    if (crewIds) assertOneTeam(crewIds);
+    const teamId = crewIds?.[0];
+    await this.crewSupply.assertOfferingsSupported(proposal.vendorId, terms.supportedOfferingIds);
+    const state = await this.workforceRepository.loadState(proposal.vendorId);
+    const today = this.today();
+    const coverageTerms = coverageTermsOf(proposal.communityId, proposal.serviceWindow, terms);
+    const evaluations = evaluateTeams({
+      terms: coverageTerms,
+      offeringIds: terms.supportedOfferingIds,
+      visitsPerDay: proposal.quantity,
+      workload: terms.workload,
+      operationalBufferPercent: terms.operationalBufferPercent,
+      breakIntervals: terms.breakIntervals,
+    }, state, today, teamId);
+    const selected = evaluations.find((item) => item.eligible);
+    if (!selected) {
+      const conflicts = evaluations.flatMap((item) => item.conflicts);
+      throw new ConflictError(
+        teamId ? (conflicts[0]?.message ?? 'The team is not active') : 'No team of this vendor can deliver the proposal',
+        conflicts.length > 0
+          ? conflicts.map((conflict) => ({ field: 'crewIds', ...conflict }))
+          : [{ code: TEAM_CONFLICT.INSUFFICIENT_WORKFORCE, field: 'crewIds', message: 'The vendor has no matching active team' }],
+      );
+    }
+    const reused = state.coverages.find((item) => item.coverageId === selected.reusableCoverageId);
+    const coverage = reused ?? buildTeamCoverage({
+      coverageId: coverageIdFor(proposal.vendorId, commitmentId),
+      vendorId: proposal.vendorId,
+      teamId: selected.teamId,
+      terms: coverageTerms,
+      ...context,
+    });
+    return {
+      expectedLedgerVersion: state.ledgerVersion,
+      ...(reused ? {} : { newCoverage: coverage }),
+      terms: validateCrewCapacityTerms({
+        ...workforceTerms({
+          coverage,
+          team: state.teams.find((team) => team.crewId === selected.teamId)!,
+          staff: state.staff,
+          offeringIds: terms.supportedOfferingIds,
+          operationalBufferPercent: terms.operationalBufferPercent,
+          breakIntervals: terms.breakIntervals,
+          maxVisitsPerDay: proposal.quantity,
+          workload: terms.workload,
+          today,
+        }),
+        ...(terms.exceptions ? { exceptions: terms.exceptions } : {}),
+      }, { effectiveFrom: proposal.serviceWindow.startDate, effectiveTo: proposal.serviceWindow.endDate }, { requireCrews: true }) as CrewCapacityTerms & { crewIds: string[] },
     };
   }
 
@@ -1402,6 +1593,22 @@ export class CapacityProposalsService {
     return { offeringId, label };
   }
 
+  /**
+   * Accept refuses offerings the vendor has not enabled, so a proposal carrying them
+   * can never be accepted. Reject it before it reaches the vendor.
+   */
+  private async assertProposalOfferings(
+    vendorId: string,
+    offeringIds: readonly string[],
+    request: LambdaRequest,
+  ): Promise<void> {
+    await this.catalog.assertPackagesExist(
+      offeringIds.map((packageId) => ({ packageId, enabled: true })),
+      readAuthorization(request),
+    );
+    await this.crewSupply.assertOfferingsSupported(vendorId, offeringIds);
+  }
+
   private parseCommitmentFilters(request: LambdaRequest): {
     vendorId?: string;
     communityId?: string;
@@ -1483,10 +1690,11 @@ function toCommitmentDto(item: CapacityCommitmentDdbItem): CapacityCommitmentDto
     vendorId: item.vendorId,
     communityId: item.communityId,
     scope: item.scope,
-    window: item.window,
+    window: toServiceWindowDto(item.window),
     quantity: item.quantity,
     rate: item.rate,
     status: item.status,
+    salesBlocked: item.salesBlocked === true,
     reservedSoldQuantity: item.reservedSoldQuantity,
     createdBy: item.createdBy,
     createdAt: item.createdAt,
@@ -1509,16 +1717,21 @@ function toCommitmentDto(item: CapacityCommitmentDdbItem): CapacityCommitmentDto
  * that disagrees with the terms is rejected rather than silently replaced.
  */
 function resolveProposalSupply(
-  body: CreateCapacityProposalRequest,
+  body: Pick<CreateCapacityProposalRequest, 'serviceWindow' | 'capacityTerms'>,
   primaryOfferingId: string,
 ): { serviceWindow: ServiceWindow; capacityTerms?: CrewCapacityTerms } {
   if (!body.capacityTerms) {
     return { serviceWindow: validateServiceWindow(body.serviceWindow as ServiceWindow) };
   }
-  const range = { effectiveFrom: body.serviceWindow.startDate, effectiveTo: body.serviceWindow.endDate };
+  const endDate = body.serviceWindow.endDate ?? OPEN_ENDED_SUPPLY_DATE;
+  const range = { effectiveFrom: body.serviceWindow.startDate, effectiveTo: endDate };
   const extraOfferings = (body.capacityTerms.supportedOfferingIds ?? []).filter((id) => id !== primaryOfferingId);
   const capacityTerms = validateCrewCapacityTerms(
-    { ...body.capacityTerms, supportedOfferingIds: [primaryOfferingId, ...extraOfferings] },
+    {
+      ...body.capacityTerms,
+      supportedOfferingIds: [primaryOfferingId, ...extraOfferings],
+      operationalBufferPercent: body.capacityTerms.operationalBufferPercent ?? 0,
+    },
     range,
     { requireCrews: false },
   );
@@ -1539,12 +1752,33 @@ function resolveProposalSupply(
   return {
     serviceWindow: validateServiceWindow({
       startDate: sent.startDate,
-      endDate: sent.endDate,
+      endDate,
       dailyWindow: envelope.dailyWindow,
       daysOfWeek: envelope.daysOfWeek,
     }),
     capacityTerms,
   };
+}
+
+function coverageTermsOf(communityId: string, window: ServiceWindow, terms: CrewCapacityTerms): CoverageTerms {
+  return {
+    communityId,
+    ...(terms.visitWindowId ? { visitWindowId: terms.visitWindowId } : {}),
+    daysOfWeek: terms.workingDays,
+    startTime: terms.workingIntervals[0].startTime,
+    endTime: terms.workingIntervals[0].endTime,
+    timezone: terms.timezone,
+    effectiveFrom: window.startDate,
+    effectiveTo: toOpenEnded(window.endDate),
+  };
+}
+
+function assertOneTeam(crewIds: readonly string[]): void {
+  if (crewIds.length !== 1) {
+    throw new ValidationError('A workforce-based commitment is delivered by one team', [
+      { code: 'SINGLE_TEAM_REQUIRED', field: 'crewIds', message: 'Choose one team' },
+    ]);
+  }
 }
 
 function correlationIdOf(request: LambdaRequest): string | undefined {

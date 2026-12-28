@@ -159,8 +159,11 @@ export function getCallerPermissions(request: LambdaRequest): string[] {
  * VENDOR may be granted at trusted staff-create account provisioning time.
  * REGISTRANT/GUEST may create only with a phone number Identity marked verified.
  */
-export function assertCanCreateVendor(request: LambdaRequest): string {
-  const userId = getAuthenticatedUserId(request);
+export function assertCanCreateVendor(
+  request: LambdaRequest,
+  resolvedUserId?: string,
+): string {
+  const userId = resolvedUserId ?? getAuthenticatedUserId(request);
   if (isRegistrationOnlyCaller(request)) {
     if (request.context.authContext?.phoneVerified !== true) {
       throw new ForbiddenError('A verified phone number is required for vendor registration');

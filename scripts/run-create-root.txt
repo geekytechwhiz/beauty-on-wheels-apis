@@ -1,7 +1,7 @@
 node scripts/bootstrap-first-admin.mjs \
   --stage dev \
   --table identity-table-dev \
-  --user-table aps1dev-user-service-dev-user \
+  --user-table user-dev \
   --api-base-url "https://9c575iz2j0.execute-api.ap-south-1.amazonaws.com/dev" \
   --destination "+919090909090" \
   --approved-by "alice@example.com" \
@@ -22,7 +22,7 @@ node scripts/bootstrap-first-admin.mjs \
 # node scripts/bootstrap-first-admin.mjs \
 #   --stage dev \
 #   --table identity-table-dev \
-#   --user-table aps1dev-user-service-dev-user \
+#   --user-table user-dev \
 #   --api-base-url "https://9c575iz2j0.execute-api.ap-south-1.amazonaws.com/dev" \
 #   --destination "+919090909090" \
 #   --approved-by "alice@example.com" \

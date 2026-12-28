@@ -1,3 +1,4 @@
+import { OPEN_ENDED_SUPPLY_DATE, type VendorCommitmentSupply } from '@api-hub/event-platform';
 import { BaseError, ValidationError } from '@api-hub/utils';
 
 import { DayOfWeek } from '../types/api-types';
@@ -7,7 +8,7 @@ import {
   CapacityCommitmentStatus,
   packageScopeOfferingId,
 } from './capacity-commitment';
-import { CrewMinuteCommitment } from './commitment-supply';
+import { CrewMinuteCommitment, isWorkforceCommitment } from './commitment-supply';
 import {
   CapacityChangeKind,
   CapacityException,
@@ -121,8 +122,8 @@ export interface CapacityChangeRequestDdbItem {
 
 export type CapacityChangeRequestResponse = Omit<
   CapacityChangeRequestDdbItem,
-  'PK' | 'SK' | 'GSI1PK' | 'GSI1SK' | 'entityType' | 'version'
->;
+  'PK' | 'SK' | 'GSI1PK' | 'GSI1SK' | 'entityType' | 'version' | 'requestedEffectiveTo'
+> & { requestedEffectiveTo?: string | null };
 
 export const capacityChangeKeys = {
   pk: (vendorId: string) => `VENDOR#${vendorId}`,
@@ -141,7 +142,7 @@ export function toChangeResponse(item: CapacityChangeRequestDdbItem): CapacityCh
     PK: _pk, SK: _sk, GSI1PK: _g1pk, GSI1SK: _g1sk, entityType: _type, version: _version,
     ...response
   } = item;
-  return response;
+  return response.requestedEffectiveTo === OPEN_ENDED_SUPPLY_DATE ? { ...response, requestedEffectiveTo: null } : response;
 }
 
 export interface ApprovalOutcome {
@@ -193,6 +194,29 @@ export function evaluateApproval(input: {
   };
 }
 
+/** Terms a team's coverage or membership decides; a change request cannot override them. */
+const COVERAGE_OWNED_TERMS = ['crewIds', 'workingDays', 'workingIntervals', 'crewSchedules'] as const;
+
+export function assertChangeAllowed(
+  commitment: CrewMinuteCommitment,
+  change: { requestedTerms?: CapacityTermsChange; requestedEffectiveTo?: string },
+): void {
+  if (!isWorkforceCommitment(commitment)) {
+    if (change.requestedEffectiveTo === OPEN_ENDED_SUPPLY_DATE) {
+      throw new ValidationError('Only workforce-based commitments can run until discontinued', [
+        { code: 'END_DATE_REQUIRED', field: 'requestedEffectiveTo', message: 'Send an end date' },
+      ]);
+    }
+    return;
+  }
+  const field = COVERAGE_OWNED_TERMS.find((item) => change.requestedTerms?.[item] !== undefined);
+  if (field) {
+    throw new ValidationError('Days, hours and team are changed on the team coverage', [
+      { code: 'CHANGE_TEAM_COVERAGE', field: `requestedTerms.${field}`, message: `Update coverage ${commitment.capacityTerms.workforce.coverageId}` },
+    ]);
+  }
+}
+
 /** Proposed crew-minute supply after applying a change to the live commitment. Validated. */
 export function proposedSupplyState(
   commitment: CrewMinuteCommitment,
@@ -207,6 +231,7 @@ export function proposedSupplyState(
   delete merged.crewCount;
   if (!merged.crewSchedules?.length) delete merged.crewSchedules;
   if (!merged.exceptions?.length) delete merged.exceptions;
+  if (merged.workforce) merged.workforce = { ...merged.workforce, maxVisitsPerDay: Math.max(1, change.requestedQuantity) };
 
   const effectiveFrom = commitment.window.startDate;
   const effectiveTo = change.requestedEffectiveTo ?? commitment.window.endDate;
@@ -246,9 +271,8 @@ export interface CommitmentObligations {
 
 /**
  * Decides whether a supply reduction (or cancellation) puts accepted obligations at
- * risk. Phase 1 reads the legacy counters on the commitment. Phase 2 replaces this
- * with an Availability Service check of allocated and held inventory against the
- * proposed supply snapshot; the approval flow does not change.
+ * risk: legacy counters on the commitment, and for crew-minute supply the visits held and
+ * sold in Availability.
  */
 export interface SupplyReductionValidator {
   obligationsAtRisk(input: {
@@ -257,6 +281,8 @@ export interface SupplyReductionValidator {
     reducesSupply: boolean;
     cancel: boolean;
     requestedQuantity: number;
+    /** Crew-minute commitments: the supply that would be published. */
+    proposedSupply?: VendorCommitmentSupply;
   }): Promise<boolean>;
 }
 
@@ -266,6 +292,18 @@ export const legacyObligationValidator: SupplyReductionValidator = {
     return ((reducesSupply || cancel) && held) || obligations.reservedSoldQuantity > requestedQuantity;
   },
 };
+
+export function reductionValidatorWithInventory(
+  inventory: { reservationsAtRisk(proposedSupply: VendorCommitmentSupply): Promise<boolean> },
+): SupplyReductionValidator {
+  return {
+    async obligationsAtRisk(input) {
+      if (await legacyObligationValidator.obligationsAtRisk(input)) return true;
+      if (!input.proposedSupply || !(input.reducesSupply || input.cancel)) return false;
+      return inventory.reservationsAtRisk(input.proposedSupply);
+    },
+  };
+}
 
 export function obligationsOf(commitment: CapacityCommitmentDdbItem): CommitmentObligations {
   return {

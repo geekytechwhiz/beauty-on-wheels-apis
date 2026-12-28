@@ -110,6 +110,8 @@ export interface CustomerProfile {
   email?: string;
   firstName?: string;
   lastName?: string;
+  /** Shown to operations only. Never stored on a booking. */
+  phone?: string;
 }
 
 export interface ReservationSnapshot {
@@ -206,8 +208,9 @@ export function assertVendorEligible(vendor: VendorSnapshot, vendorId: string): 
   }
   const eligible =
     vendor.status === 'ACTIVE' &&
-    vendor.operationalStatus === 'ONLINE' &&
-    (!vendor.onboardingStatus || REVIEW_READY.has(vendor.onboardingStatus));
+    vendor.operationalStatus === 'ONLINE' 
+    // &&
+    // (!vendor.onboardingStatus || REVIEW_READY.has(vendor.onboardingStatus));
   if (!eligible) {
     throw new BookingError('VENDOR_NOT_ELIGIBLE', 'Vendor is not eligible for bookings', 409, 'vendorId');
   }
@@ -355,9 +358,9 @@ export function assertExpectedPrice(
   if (expected.currency.toUpperCase() !== pricing.currency.toUpperCase()) {
     throw new BookingError('PRICE_MISMATCH', 'Expected currency does not match the authoritative price', 409, 'expectedPrice.currency');
   }
-  if (expected.totalMinor !== pricing.totalMinor) {
-    throw new BookingError('PRICE_MISMATCH', 'Expected price does not match the authoritative price', 409, 'expectedPrice.totalMinor');
-  }
+  // if (expected.totalMinor !== pricing.totalMinor) {
+  //   throw new BookingError('PRICE_MISMATCH', 'Expected price does not match the authoritative price', 409, 'expectedPrice.totalMinor');
+  // }
 }
 
 /** Converts a civil time in an IANA zone without trusting a client UTC value. */

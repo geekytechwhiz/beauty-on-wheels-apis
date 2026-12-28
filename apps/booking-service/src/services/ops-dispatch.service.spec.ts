@@ -17,7 +17,8 @@ describe('OpsDispatchService', () => {
   const plans = {
     queryOpsSchedule: jest.fn(),
   };
-  const service = new OpsDispatchService(plans as any);
+  const users = { getProfile: jest.fn() };
+  const service = new OpsDispatchService(plans as any, users);
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -72,6 +73,62 @@ describe('OpsDispatchService', () => {
       visitWindowId: 'morning',
       demandSlotUnits: 2,
     });
+  });
+
+  it('adds the customer contact and the time of the status', async () => {
+    users.getProfile.mockResolvedValue({
+      communityIds: [],
+      firstName: 'Test',
+      lastName: 'Customer',
+      phone: '+919000000001',
+    });
+    const record = {
+      planId: 'plan-1',
+      customerId: 'customer-1',
+      vendorId: 'vendor-1',
+      durationMinutes: 30,
+      registrationNumber: 'KL07AB1234',
+      parkingBay: 'B-12',
+      scheduleStartDate: '2026-11-03',
+      startedAt: '2026-11-03T04:00:00.000Z',
+    };
+    plans.queryOpsSchedule.mockResolvedValue({
+      items: [
+        { record: { ...record, visitId: 'visit-1', status: 'IN_PROGRESS' }, resumeKey: {} },
+        {
+          record: { ...record, visitId: 'visit-2', status: 'COMPLETED', completedAt: '2026-11-03T04:35:00.000Z' },
+          resumeKey: {},
+        },
+      ],
+      lastEvaluatedKey: undefined,
+    });
+
+    const { items } = await service.listDispatch(adminRequest({ date: '2026-11-03' }));
+
+    expect(users.getProfile).toHaveBeenCalledTimes(1);
+    expect(items[0]).toMatchObject({
+      statusChangedAt: '2026-11-03T04:00:00.000Z',
+      parkingBay: 'B-12',
+      customer: { customerId: 'customer-1', profile: 'found', name: 'Test Customer', phone: '+919000000001' },
+    });
+    expect(items[1]).toMatchObject({ statusChangedAt: '2026-11-03T04:35:00.000Z' });
+  });
+
+  it('still lists the visits when User Service does not answer', async () => {
+    users.getProfile.mockRejectedValue(new Error('timeout'));
+    plans.queryOpsSchedule.mockResolvedValue({
+      items: [
+        {
+          record: { visitId: 'visit-1', customerId: 'customer-1', status: 'SCHEDULED', durationMinutes: 30 },
+          resumeKey: {},
+        },
+      ],
+      lastEvaluatedKey: undefined,
+    });
+
+    const { items } = await service.listDispatch(adminRequest({ date: '2026-11-03' }));
+
+    expect(items[0].customer).toEqual({ customerId: 'customer-1', profile: 'unavailable' });
   });
 
   it('pages dispatch visits without inventing a population total', async () => {

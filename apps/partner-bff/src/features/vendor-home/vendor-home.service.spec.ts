@@ -1,5 +1,6 @@
 import { BaseError, ForbiddenError } from '@api-hub/utils';
 
+import type { AvailabilityInternalClient } from '../../clients/availability-internal.client';
 import type {
   PartnerActor,
   PartnerInternalClient,
@@ -536,4 +537,108 @@ describe('VendorHomeService', () => {
   });
 
    
+
+  describe('Phase 8.4 G-07 operations section', () => {
+    const readiness = {
+      vendorId: 'vendor-1',
+      status: 'attention' as const,
+      reasonCodes: ['obligationsNotReconciled'],
+      truncated: false,
+      pools: [{
+        capacityPoolId: 'pool-1',
+        communityId: 'community-1',
+        crewIds: ['crew-1'],
+        inventoryMode: 'shadow',
+        generationStatus: 'ready',
+        consistent: true,
+        obligationCoverage: 'notReconciled',
+        range: { fromDate: '2026-11-13', toDate: '2026-11-19' },
+        readiness: {
+          status: 'attention' as const,
+          reasonCodes: ['obligationsNotReconciled'],
+          openConflicts: { count: 1, truncated: false },
+          totals: {
+            sellableMinutes: 960, heldMinutes: 0, soldMinutes: 240, renewalReservedMinutes: 60,
+            availableMinutes: 720, deficitMinutes: 0, salesBlockedMinutes: 0, supplyConflictMinutes: 0,
+            pendingMigrationMinutes: 0, overcommittedBuckets: 0,
+          },
+        },
+      }],
+    };
+    const staffDay = {
+      vendorId: 'vendor-1',
+      fromDate: '2026-11-13',
+      toDate: '2026-11-13',
+      rosterAvailable: true,
+      days: [{ date: '2026-11-13', summary: { available: 3, unavailable: 1, notConfirmed: 2 }, staff: [] }],
+    };
+    const availability = (overrides: Partial<AvailabilityInternalClient> = {}): AvailabilityInternalClient => ({
+      getVendorCapacityReadiness: jest.fn(async () => readiness),
+      getVendorStaffAvailability: jest.fn(async () => staffDay),
+      ...overrides,
+    });
+
+    it('adds readiness and today staff availability for an owner', async () => {
+      const source = availability();
+      const result = await new VendorHomeService(client(), () => now, source).get(ownerActor, { upcomingDays: 3 });
+      expect(result.operations).toEqual({
+        capacityReadiness: {
+          status: 'attention',
+          reasonCodes: ['obligationsNotReconciled'],
+          pools: [{
+            capacityPoolId: 'pool-1',
+            communityId: 'community-1',
+            status: 'attention',
+            reasonCodes: ['obligationsNotReconciled'],
+            range: { fromDate: '2026-11-13', toDate: '2026-11-19' },
+            unit: 'minutes',
+            sellableMinutes: 960,
+            soldMinutes: 240,
+            heldMinutes: 0,
+            renewalReservedMinutes: 60,
+            availableMinutes: 720,
+            openConflictCount: 1,
+          }],
+        },
+        staffAvailability: { date: '2026-11-13', rosterAvailable: true, available: 3, unavailable: 1, notConfirmed: 2 },
+      });
+      expect(source.getVendorStaffAvailability).toHaveBeenCalledWith({ vendorId: 'vendor-1', fromDate: '2026-11-13', toDate: '2026-11-13' });
+      expect(result.meta.partialData).toBe(false);
+    });
+
+    it('marks failed operations sections unavailable instead of reporting zeros', async () => {
+      const result = await new VendorHomeService(client(), () => now, availability({
+        getVendorCapacityReadiness: jest.fn(async () => { throw new BaseError('down', 502, 'DEPENDENCY_UNAVAILABLE'); }),
+        getVendorStaffAvailability: jest.fn(async () => { throw new BaseError('down', 502, 'DEPENDENCY_UNAVAILABLE'); }),
+      })).get(ownerActor, { upcomingDays: 3 });
+      expect(result.home).not.toBeNull();
+      expect(result.operations).toEqual({ capacityReadiness: null, staffAvailability: null });
+      expect(result.meta).toMatchObject({
+        partialData: true,
+        unavailableSections: ['operations.capacityReadiness', 'operations.staffAvailability'],
+      });
+    });
+
+    it('never loads colleagues availability or readiness for staff without capacity permission', async () => {
+      const source = availability();
+      const stub = client({
+        readVendor: jest.fn(async () => ({ vendorContext: staffContext(), sourceAsOf: now.toISOString() })),
+      });
+      const result = await new VendorHomeService(stub, () => now, source).get(staffActor, { upcomingDays: 3 });
+      expect(result.operations).toEqual({ capacityReadiness: null, staffAvailability: null });
+      expect(source.getVendorStaffAvailability).not.toHaveBeenCalled();
+      expect(source.getVendorCapacityReadiness).not.toHaveBeenCalled();
+      expect(result.meta.unavailableSections).toEqual(['home']);
+    });
+
+    it('returns empty operations for a vendor that is not dashboard-eligible', async () => {
+      const source = availability();
+      const stub = client({
+        readVendor: jest.fn(async () => ({ vendorContext: ownerContext({ nextAction: 'COMPLETE_ONBOARDING' }), sourceAsOf: now.toISOString() })),
+      });
+      const result = await new VendorHomeService(stub, () => now, source).get(ownerActor, { upcomingDays: 3 });
+      expect(result.operations).toEqual({ capacityReadiness: null, staffAvailability: null });
+      expect(source.getVendorCapacityReadiness).not.toHaveBeenCalled();
+    });
+  });
 });

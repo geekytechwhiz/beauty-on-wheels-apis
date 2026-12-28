@@ -139,6 +139,12 @@ export const CatalogKeyBuilder = {
 
     platformPackageSalesPrefix: () => 'SALES#',
 
+    /** Immutable copy of every saved sales-control version. Does not match the SALES# prefix. */
+    platformPackageSalesHistorySk: (communityId: string, version: number) =>
+        `SALES_HISTORY#${communityId}#${String(version).padStart(10, '0')}`,
+
+    platformPackageSalesHistoryPrefix: (communityId: string) => `SALES_HISTORY#${communityId}#`,
+
     platformPackageCommunityGsi3Sk: (categoryId: string, packageId: string) =>
         `PLATFORM_PACKAGE#${categoryId}#${packageId}`,
 

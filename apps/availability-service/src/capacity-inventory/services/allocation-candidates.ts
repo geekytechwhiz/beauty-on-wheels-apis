@@ -3,7 +3,8 @@ import { civilDateInTimezone } from '@api-hub/event-platform';
 import type { CapacityInventoryConfig } from '../config';
 import { addDays, eachMonth } from '../domain/calendar';
 import { INVENTORY_MODE } from '../domain/constants';
-import type { CapacityBucket } from '../domain/capacity-bucket';
+import { commercialUsageKey } from '../domain/allocation-planner';
+import { bucketCommitmentIds, type CapacityBucket } from '../domain/capacity-bucket';
 import type { CapacityPool } from '../domain/records';
 import { planRecurrence, type RecurrencePlan } from '../domain/recurrence';
 import { MAX_CANDIDATE_POOLS, MAX_MANIFEST_OCCURRENCES } from '../domain/reservation-constants';
@@ -19,7 +20,7 @@ import type { CapacityInventoryRepository } from '../repositories/capacity-inven
 const MAX_COMMUNITY_POOLS = 200;
 const POOL_PAGE_SIZE = 50;
 
-export type CandidateRepository = Pick<CapacityInventoryRepository, 'listPoolIdsForCommunity' | 'batchGetPools' | 'listBuckets'>;
+export type CandidateRepository = Pick<CapacityInventoryRepository, 'listPoolIdsForCommunity' | 'batchGetPools' | 'listBuckets' | 'listCommercialUsage'>;
 
 export interface PoolCandidateFailure {
   capacityPoolId: string;
@@ -114,5 +115,23 @@ export async function loadPoolBuckets(
   }
   if (commitmentIds.length === 0) return buckets;
   const allowed = new Set(commitmentIds);
-  return buckets.filter((bucket) => allowed.has(bucket.commitmentId));
+  return buckets.filter((bucket) => bucketCommitmentIds(bucket).some((id) => allowed.has(id)));
+}
+
+/** Visits already sold per date and commitment; only workforce-based supply is counted. */
+export async function loadCommercialUsage(
+  repository: Pick<CandidateRepository, 'listCommercialUsage'>,
+  capacityPoolId: string,
+  buckets: readonly CapacityBucket[],
+): Promise<Map<string, number>> {
+  const dates = buckets.filter((bucket) => bucket.commercialLimits?.length).map((bucket) => bucket.date).sort();
+  const usage = new Map<string, number>();
+  if (dates.length === 0) return usage;
+  const [from, to] = [dates[0], dates[dates.length - 1]];
+  for (const month of eachMonth(from, to)) {
+    for (const row of await repository.listCommercialUsage(capacityPoolId, month, from, to)) {
+      usage.set(commercialUsageKey(row.date, row.commitmentId), row.usedVisits);
+    }
+  }
+  return usage;
 }

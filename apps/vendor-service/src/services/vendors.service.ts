@@ -6,8 +6,10 @@ import {
 } from '@api-hub/authentication-core';
 import { createChildLogger, createLogger, getLoggerContext } from '@api-hub/observability';
 import {
+  BaseError,
   ConditionalWriteConflictError, ConflictError,
   EntityIdGenerator,
+  ForbiddenError,
   LambdaRequest,
   normalizePhoneNumber,
   NotFoundError,
@@ -16,6 +18,7 @@ import {
 import { randomUUID } from 'crypto';
 
 import { CapabilitiesMapper } from '../mappers/capabilities.mapper';
+import { CrewMapper } from '../mappers/crew.mapper';
 import { CommunitiesMapper } from '../mappers/communities.mapper';
 import { OwnerMapper } from '../mappers/owner.mapper';
 import { VendorsMapper } from '../mappers/vendors.mapper';
@@ -79,6 +82,19 @@ import {
   getCapabilitiesRepository,
 } from '../repositories/capabilities.repository';
 import {
+  PLATFORM_TERMS_ACCEPTANCE_ENTITY,
+  PlatformTermsConfig,
+  platformTermsBlockDashboard,
+  platformTermsConfigFromEnv,
+  platformTermsStatus,
+  PLATFORM_TERMS_STATUS,
+  toPlatformTermsView,
+} from '../domain/platform-terms';
+import {
+  AcceptPlatformTermsRequest,
+  PlatformTermsView,
+} from '../types/api-types';
+import {
   AcceptVendorDetailsRequest,
   CreateVendorRequest,
   CreateVendorRequestSchema,
@@ -126,6 +142,11 @@ import {
   CapabilitiesService,
   getCapabilitiesService,
 } from './capabilities.service';
+import {
+  linkVendorOwner,
+  VendorOwnerLinkConflictError,
+} from './vendor-owner-linkage';
+import { getWorkforceService, type WorkforceService } from './workforce.service';
 
 const baseLogger = createLogger({
   service: 'vendors-service',
@@ -157,10 +178,17 @@ export class VendorsService {
     private readonly staff: StaffRepository = getStaffRepository(),
     private readonly identityDirectory?: AuthUserDirectory,
     private readonly capabilitiesRepository: CapabilitiesRepository = getCapabilitiesRepository(),
-    private readonly capabilities: Pick<CapabilitiesService, 'buildInitialCapabilities'> = getCapabilitiesService(),
+    private readonly capabilities: Pick<
+      CapabilitiesService,
+      'buildInitialCapabilities'
+    > = getCapabilitiesService(),
     postalLookup?: PostalPlaceLookup,
+    private readonly platformTermsConfig: () => PlatformTermsConfig = () =>
+      platformTermsConfigFromEnv(),
+    private readonly workforce: () => Pick<WorkforceService, 'syncSalesState'> = getWorkforceService,
   ) {
-    this.postalLookup = postalLookup ?? new CommunityPostalPlaceLookup(communitiesRepository);
+    this.postalLookup =
+      postalLookup ?? new CommunityPostalPlaceLookup(communitiesRepository);
   }
 
   private async requireVendor(vendorId: string) {
@@ -187,14 +215,86 @@ export class VendorsService {
     };
   }
 
+  async getVendorByOwnerUserId(request: LambdaRequest): Promise<Vendor> {
+    assertActiveVendorRoute(request);
+    const userId = await ensureCanonicalUserId(request, this.identityDirectory);
+    const vendor = await this.resolveOwnedVendor(
+      userId,
+      request.context.authContext?.identityId,
+    );
+    if (!vendor) {
+      throw new NotFoundError('Vendor not found');
+    }
+    return VendorsMapper.toDomain(vendor);
+  }
+
+  private async resolveOwnedVendor(
+    userId: string,
+    identityId: string | undefined,
+  ): Promise<VendorDdbItem | null> {
+    return (
+      (await this.lookupOwnedVendor(userId)) ??
+      (await this.recoverOwnerLinkFromIdentity(userId, identityId))
+    );
+  }
+
+  /**
+   * Staff-created vendors have no owner until Vendor.AccountProvisioned is
+   * consumed. Identity's VENDOR role mapping is the authoritative link, so a
+   * missed or delayed event is repaired on the owner's first lookup.
+   */
+  private async recoverOwnerLinkFromIdentity(
+    userId: string,
+    identityId: string | undefined,
+  ): Promise<VendorDdbItem | null> {
+    const vendorId = await this.repository.getIdentityVendorRoleVendorId(userId);
+    if (!vendorId) {
+      return null;
+    }
+    const vendor = await this.repository.getVendorById(vendorId);
+    if (!vendor) {
+      return null;
+    }
+    if (vendor.ownerUserId === userId) {
+      return vendor;
+    }
+    try {
+      const linked = await linkVendorOwner(this.repository, vendor, {
+        userId,
+        identityId: vendor.identityId ? undefined : identityId,
+      });
+      this.logger.info({
+        event: 'vendor_owner_link_recovered',
+        vendorId,
+        userId,
+      });
+      return linked;
+    } catch (err) {
+      if (err instanceof VendorOwnerLinkConflictError) {
+        this.logger.warn({
+          event: 'vendor_owner_link_conflict',
+          vendorId,
+          userId,
+          reason: err.message,
+        });
+        return null;
+      }
+      throw err;
+    }
+  }
+
   async getMyVendor(request: LambdaRequest): Promise<VendorSelfLookup> {
     assertActiveVendorRoute(request);
     const userId = getAuthenticatedUserId(request);
-    const vendor = await this.lookupOwnedVendor(userId);
+    const vendor = await this.resolveOwnedVendor(
+      userId,
+      request.context.authContext?.identityId,
+    );
 
     if (!vendor) {
       const memberships = await this.staff.listMembershipsByUserId(userId);
-      const membership = memberships.find((item) => item.status === 'ACTIVE') ?? memberships[0];
+      const membership =
+        memberships.find((item) => item.status === 'ACTIVE') ?? memberships[0];
       if (!membership) {
         return {
           hasVendor: false,
@@ -208,12 +308,15 @@ export class VendorsService {
           nextAction: VENDOR_NEXT_ACTION.START_ONBOARDING,
         };
       }
-      const active = membership.status === 'ACTIVE' && employer.status === 'ACTIVE';
+      const active =
+        membership.status === 'ACTIVE' && employer.status === 'ACTIVE';
       return {
         hasVendor: true,
         vendorId: employer.vendorId,
         status: resolveVendorSelfStatus(employer),
-        nextAction: active ? VENDOR_NEXT_ACTION.OPEN_VENDOR_DASHBOARD : VENDOR_NEXT_ACTION.VIEW_ACCOUNT_STATUS,
+        nextAction: active
+          ? VENDOR_NEXT_ACTION.OPEN_VENDOR_DASHBOARD
+          : VENDOR_NEXT_ACTION.VIEW_ACCOUNT_STATUS,
         membership: {
           role: VENDOR_MEMBERSHIP_ROLE.STAFF,
           staffId: membership.staffId,
@@ -222,6 +325,7 @@ export class VendorsService {
       };
     }
 
+    const terms = this.platformTermsConfig();
     return {
       hasVendor: true,
       vendorId: vendor.vendorId,
@@ -230,13 +334,114 @@ export class VendorsService {
         currentStep: vendor.currentSection,
         completed: isOnboardingComplete(vendor.onboardingStatus),
       },
-      nextAction: resolveVendorNextAction(vendor),
+      nextAction: resolveVendorNextAction(vendor, {
+        platformTermsBlocked: platformTermsBlockDashboard(terms, vendor),
+      }),
       membership: {
         role: VENDOR_MEMBERSHIP_ROLE.OWNER,
         permissions: [...OWNER_WORKSPACE_PERMISSIONS],
       },
       detailsAcceptance: toDetailsAcceptance(vendor),
+      platformTerms: toPlatformTermsView(terms, vendor),
     };
+  }
+
+  async getPlatformTerms(request: LambdaRequest): Promise<PlatformTermsView> {
+    const vendor = await this.requireVendor(getVendorId(request));
+    assertVendorAccess(request, vendor);
+    return toPlatformTermsView(this.platformTermsConfig(), vendor);
+  }
+
+  /**
+   * Only the vendor owner can accept, and only the version currently published.
+   * Admin callers can read status but never accept on a vendor's behalf.
+   */
+  async acceptPlatformTerms(
+    request: LambdaRequest,
+  ): Promise<PlatformTermsView> {
+    const vendorId = getVendorId(request);
+    const existing = await this.requireVendor(vendorId);
+    assertActiveVendorRoute(request);
+    const userId = getAuthenticatedUserId(request);
+    if (existing.ownerUserId !== userId) {
+      throw new ForbiddenError(
+        'Only the vendor owner can accept platform terms',
+      );
+    }
+    const config = this.platformTermsConfig();
+    const body = request.body as AcceptPlatformTermsRequest;
+    if (!config.current) {
+      throw new BaseError(
+        'Platform terms are not published',
+        409,
+        'PLATFORM_TERMS_NOT_CONFIGURED',
+      );
+    }
+    if (
+      body.version !== config.current.version ||
+      (config.current.documentSha256 &&
+        body.documentSha256 !== config.current.documentSha256)
+    ) {
+      throw new BaseError(
+        'Platform terms changed. Reload and review the current version.',
+        409,
+        'PLATFORM_TERMS_VERSION_MISMATCH',
+        undefined,
+        { metadata: { currentVersion: config.current.version } },
+      );
+    }
+    if (
+      platformTermsStatus(config, existing) === PLATFORM_TERMS_STATUS.ACCEPTED
+    ) {
+      return toPlatformTermsView(config, existing);
+    }
+    const acceptedAt = new Date().toISOString();
+    const updated: VendorDdbItem = {
+      ...existing,
+      platformTermsAcceptedVersion: config.current.version,
+      platformTermsAcceptedAt: acceptedAt,
+      platformTermsAcceptedBy: userId,
+      updatedAt: acceptedAt,
+    };
+    try {
+      await this.repository.transactVendorProfile({
+        profile: updated,
+        expectedUpdatedAt: existing.updatedAt,
+        puts: [
+          {
+            condition: 'not_exists',
+            item: {
+              PK: existing.PK,
+              SK: `PLATFORM_TERMS_ACCEPTANCE#${config.current.version}`,
+              entityType: PLATFORM_TERMS_ACCEPTANCE_ENTITY,
+              vendorId,
+              version: config.current.version,
+              documentUrl: config.current.documentUrl,
+              ...(config.current.documentSha256
+                ? { documentSha256: config.current.documentSha256 }
+                : {}),
+              acceptedAt,
+              acceptedBy: userId,
+            },
+          },
+        ],
+      });
+    } catch (err) {
+      if (!(err instanceof ConditionalWriteConflictError)) throw err;
+      const current = await this.requireVendor(vendorId);
+      if (
+        platformTermsStatus(config, current) === PLATFORM_TERMS_STATUS.ACCEPTED
+      ) {
+        return toPlatformTermsView(config, current);
+      }
+      throw new ConflictError('Platform terms acceptance conflict');
+    }
+    this.logger.info({
+      event: 'accept_platform_terms_success',
+      vendorId,
+      version: config.current.version,
+    });
+    return toPlatformTermsView(config, updated);
   }
 
   async createvendor(request: LambdaRequest): Promise<Vendor> {
@@ -262,7 +467,9 @@ export class VendorsService {
     }
     const phoneDetails = normalizePhoneNumber(rawLoginPhone);
     if (!phoneDetails.isValid || !phoneDetails.e164) {
-      throw new ValidationError('ownerDetails.phoneNumber must be a valid phone number');
+      throw new ValidationError(
+        'ownerDetails.phoneNumber must be a valid phone number',
+      );
     }
     return this.createOwnedVendor(input, createdBy, phoneDetails.e164, request);
   }
@@ -273,13 +480,14 @@ export class VendorsService {
    */
   private async prepareCreateOwner(request: LambdaRequest): Promise<string> {
     const auth = request.context.authContext;
-    if (auth?.identityId && !auth.userId?.trim()) {
-      await ensureCanonicalUserId(request, this.identityDirectory);
-    }
+    const resolvedUserId =
+      auth?.identityId && !auth.userId?.trim()
+        ? await ensureCanonicalUserId(request, this.identityDirectory)
+        : undefined;
     if (isRegistrationOnlyCaller(request)) {
       await this.hydrateVerifiedPhone(request);
     }
-    return assertCanCreateVendor(request);
+    return assertCanCreateVendor(request, resolvedUserId);
   }
 
   private identityLookup(): AuthUserDirectory | undefined {
@@ -315,7 +523,6 @@ export class VendorsService {
     }
   }
 
- 
   private async createOwnedVendor(
     input: CreateVendorRequest,
     createdBy: string,
@@ -369,18 +576,26 @@ export class VendorsService {
             city: locationInput.city,
             district: locationInput.district,
             state: locationInput.state,
-            country:  'IN',
-            postalCode: locationInput.postalCode 
+            country: 'IN',
+            postalCode: locationInput.postalCode,
           },
           { createdAt },
         )
       : undefined;
 
     const capabilities = input.capabilities
-      ? await this.capabilities.buildInitialCapabilities(vendorId, input.capabilities, request)
+      ? await this.capabilities.buildInitialCapabilities(
+          vendorId,
+          input.capabilities,
+          request,
+        )
       : undefined;
     const operatingPreferences = input.operatingPreferences
-      ? this.operatingPreferencesItem(vendorId, input.operatingPreferences.serviceWindowIds, createdAt)
+      ? this.operatingPreferencesItem(
+          vendorId,
+          input.operatingPreferences.serviceWindowIds,
+          createdAt,
+        )
       : undefined;
     const indicativeCapacity = input.initialCapacity
       ? this.indicativeCapacityItem(vendorId, input.initialCapacity, createdAt)
@@ -396,13 +611,30 @@ export class VendorsService {
     );
 
     const sectionItems: Array<Record<string, unknown>> = [];
-    if (address) sectionItems.push(address as unknown as Record<string, unknown>);
-    if (capabilities) sectionItems.push(capabilities as unknown as Record<string, unknown>);
-    if (operatingPreferences) sectionItems.push(operatingPreferences as unknown as Record<string, unknown>);
-    if (indicativeCapacity) sectionItems.push(indicativeCapacity as unknown as Record<string, unknown>);
-    const fitsInOneTransaction = sectionItems.length + communityItems.length <= 22;
+    if (address)
+      sectionItems.push(address as unknown as Record<string, unknown>);
+    if (capabilities)
+      sectionItems.push(capabilities as unknown as Record<string, unknown>);
+    if (operatingPreferences)
+      sectionItems.push(
+        operatingPreferences as unknown as Record<string, unknown>,
+      );
+    if (indicativeCapacity)
+      sectionItems.push(
+        indicativeCapacity as unknown as Record<string, unknown>,
+      );
+    sectionItems.push(
+      CrewMapper.defaultTeam(vendorId, createdAt) as unknown as Record<string, unknown>,
+    );
+    const fitsInOneTransaction =
+      sectionItems.length + communityItems.length <= 22;
     if (fitsInOneTransaction) {
-      profile = { ...profile, communityIds: communityCoverage.map((community) => community.communityId) };
+      profile = {
+        ...profile,
+        communityIds: communityCoverage.map(
+          (community) => community.communityId,
+        ),
+      };
     } else {
       profile = {
         ...profile,
@@ -437,14 +669,14 @@ export class VendorsService {
     profile = this.withInitialEmailVerification(profile);
 
     const firstWrite: Array<Record<string, unknown>> = fitsInOneTransaction
-      ? [...sectionItems, ...(communityItems as unknown as Array<Record<string, unknown>>)]
+      ? [
+          ...sectionItems,
+          ...(communityItems as unknown as Array<Record<string, unknown>>),
+        ]
       : sectionItems;
 
     try {
-      await this.repository.createVendor(
-        profile,
-        firstWrite,
-      );
+      await this.repository.createVendor(profile, firstWrite);
     } catch (error) {
       if (!(error instanceof ConditionalWriteConflictError)) {
         throw error;
@@ -477,7 +709,9 @@ export class VendorsService {
     };
   }
 
-  private async requestedCommunities(input: CreateVendorRequest): Promise<{ communityId: string; communityName: string }[]> {
+  private async requestedCommunities(
+    input: CreateVendorRequest,
+  ): Promise<{ communityId: string; communityName: string }[]> {
     if (!input.communityCoverage) return [];
     const communities = uniqueCommunities(
       input.communityCoverage.communityIds.map((communityId) => ({
@@ -488,16 +722,26 @@ export class VendorsService {
     if (communities.length !== input.communityCoverage.communityIds.length) {
       throw new ValidationError('communityIds contains a duplicate');
     }
-    if (communities.some((community) => !isCommunityId(community.communityId))) {
+    if (
+      communities.some((community) => !isCommunityId(community.communityId))
+    ) {
       throw new ValidationError('Invalid communityId');
     }
     const rejected: { communityId: string; communityName: string }[] = [];
     for (const community of communities) {
-      const record = await this.communitiesRepository.getActiveCommunity(community.communityId);
-      if (!record) rejected.push({ communityId: community.communityId, communityName: community.communityName });
+      const record = await this.communitiesRepository.getActiveCommunity(
+        community.communityId,
+      );
+      if (!record)
+        rejected.push({
+          communityId: community.communityId,
+          communityName: community.communityName,
+        });
     }
     if (rejected.length) {
-      throw new ValidationError(`Unknown or inactive community: ${rejected.join(', ')}`);
+      throw new ValidationError(
+        `Unknown or inactive community: ${rejected.join(', ')}`,
+      );
     }
     return communities;
   }
@@ -541,25 +785,40 @@ export class VendorsService {
     prepared?: VendorCommunityDdbItem[],
   ): Promise<VendorDdbItem> {
     const communities = profile.pendingCommunityIds ?? [];
-    const saved = await this.communitiesRepository.listByVendor(profile.vendorId, { consistent: true });
+    const saved = await this.communitiesRepository.listByVendor(
+      profile.vendorId,
+      { consistent: true },
+    );
     const have = new Set(saved.map((item) => item.communityId));
-    const missing = (prepared ?? communities.map((community) => CommunitiesMapper.toItem({
-      vendor: profile,
-      communityId: community.communityId,
-      communityName: community.communityName,
-      assignedBy: profile.createdBy ?? profile.ownerUserId ?? 'system',
-      assignedAt: profile.createdAt,
-    }))).filter((item) => !have.has(item.communityId));
+    const missing = (
+      prepared ??
+      communities.map((community) =>
+        CommunitiesMapper.toItem({
+          vendor: profile,
+          communityId: community.communityId,
+          communityName: community.communityName,
+          assignedBy: profile.createdBy ?? profile.ownerUserId ?? 'system',
+          assignedAt: profile.createdAt,
+        }),
+      )
+    ).filter((item) => !have.has(item.communityId));
     for (const item of missing) {
       try {
-        await this.repository.putIfAbsent(item as unknown as Record<string, unknown>);
+        await this.repository.putIfAbsent(
+          item as unknown as Record<string, unknown>,
+        );
       } catch (error) {
         if (!(error instanceof ConditionalWriteConflictError)) throw error;
       }
     }
-    const confirmed = await this.communitiesRepository.listByVendor(profile.vendorId, { consistent: true });
+    const confirmed = await this.communitiesRepository.listByVendor(
+      profile.vendorId,
+      { consistent: true },
+    );
     const confirmedIds = new Set(confirmed.map((item) => item.communityId));
-    const stillMissing = communities.filter((community) => !confirmedIds.has(community.communityId));
+    const stillMissing = communities.filter(
+      (community) => !confirmedIds.has(community.communityId),
+    );
     if (stillMissing.length) {
       throw new ConflictError('Vendor onboarding is incomplete; please retry');
     }
@@ -584,16 +843,20 @@ export class VendorsService {
   }
 
   private async presentVendor(profile: VendorDdbItem): Promise<Vendor> {
-    const current = profile.onboardingPersistence === 'incomplete'
-      ? await this.finishPendingCommunities(profile)
-      : profile;
-    const [address, capabilities, coverage, preferences, capacity] = await Promise.all([
-      this.repository.getAddress(current.vendorId),
-      this.capabilitiesRepository.getCapabilities(current.vendorId),
-      this.communitiesRepository.listByVendor(current.vendorId, { consistent: true }),
-      this.repository.getOperatingPreferences(current.vendorId),
-      this.repository.getIndicativeCapacity(current.vendorId),
-    ]);
+    const current =
+      profile.onboardingPersistence === 'incomplete'
+        ? await this.finishPendingCommunities(profile)
+        : profile;
+    const [address, capabilities, coverage, preferences, capacity] =
+      await Promise.all([
+        this.repository.getAddress(current.vendorId),
+        this.capabilitiesRepository.getCapabilities(current.vendorId),
+        this.communitiesRepository.listByVendor(current.vendorId, {
+          consistent: true,
+        }),
+        this.repository.getOperatingPreferences(current.vendorId),
+        this.repository.getIndicativeCapacity(current.vendorId),
+      ]);
     return {
       ...VendorsMapper.toDomain(current, address),
       onboarding: snapshotFromItems({
@@ -837,7 +1100,6 @@ export class VendorsService {
     const vendorId = getVendorId(request);
     const item = await this.requireVendor(vendorId);
     assertVendorAccess(request, item);
- 
 
     this.logger.info({
       event: 'getvendor_start',
@@ -866,8 +1128,8 @@ export class VendorsService {
       );
     }
     if (
-      existing.detailsAcceptedRevision === currentRevision
-      && existing.detailsAcceptedAt
+      existing.detailsAcceptedRevision === currentRevision &&
+      existing.detailsAcceptedAt
     ) {
       return this.presentVendor(existing);
     }
@@ -973,8 +1235,8 @@ export class VendorsService {
   ): Promise<{ data: VendorStatusHistoryEntry[] }> {
     const vendorId = getVendorId(request);
     const item = await this.requireVendor(vendorId);
-    assertVendorAccess(request, item); 
-    
+    assertVendorAccess(request, item);
+
     const items = await this.repository.listStatusHistory(vendorId);
     return {
       data: items.map((item) => ({
@@ -1021,6 +1283,8 @@ export class VendorsService {
         vendorId,
         status,
       });
+      // Repeating a request that failed after the status was saved finishes the job.
+      await this.followStatus(existing, userId, reason);
       return VendorsMapper.toDomain(existing);
     }
 
@@ -1072,7 +1336,19 @@ export class VendorsService {
       correlationId,
     });
 
+    await this.followStatus(updated, userId, reason);
     return VendorsMapper.toDomain(updated);
+  }
+
+  /** A vendor that is not ACTIVE takes no new sales; paid visits stay with its teams. */
+  private async followStatus(vendor: VendorDdbItem, userId: string, reason?: string): Promise<void> {
+    if (vendor.status !== 'ACTIVE' && vendor.status !== 'SUSPENDED' && vendor.status !== 'INACTIVE') return;
+    await this.workforce().syncSalesState({
+      vendorId: vendor.vendorId,
+      actorId: userId,
+      reason: reason?.trim() || `vendor ${vendor.status}`,
+      correlationId: correlationFromContext(),
+    });
   }
 
   private async listVendorsInCommunity(params: {
@@ -1101,7 +1377,7 @@ export class VendorsService {
     const vendorId = getVendorId(request);
     const existing = await this.requireVendor(vendorId);
     assertVendorAccess(request, existing);
- 
+
     const body = request.body as UpdateOperationalStatusRequest;
 
     this.logger.info({
@@ -1177,7 +1453,8 @@ export class VendorsService {
       };
     }
     const memberships = await this.staff.listMembershipsByUserId(trimmed);
-    const membership = memberships.find((item) => item.status === 'ACTIVE') ?? memberships[0];
+    const membership =
+      memberships.find((item) => item.status === 'ACTIVE') ?? memberships[0];
     if (!membership) return { role: 'none', active: false };
     const employer = await this.repository.getVendorById(membership.vendorId);
     if (!employer) return { role: 'none', active: false };

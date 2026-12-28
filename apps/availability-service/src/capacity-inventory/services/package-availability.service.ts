@@ -28,8 +28,8 @@ import {
   type PoolProvenance,
 } from '../domain/package-availability';
 import { CAPACITY_ERROR, CapacityReservationError, capacityError, type CapacityErrorCode } from '../domain/reservation-errors';
-import type { RecurrencePlan } from '../domain/recurrence';
-import { countSubscriptions, type CapacityCandidate } from '../domain/subscription-capacity';
+import { serviceDayOptions, type RecurrencePlan } from '../domain/recurrence';
+import { countBestSelection, type CapacityCandidate } from '../domain/subscription-capacity';
 import { RequirementsSchema } from '../integrations/catalog-requirements.client';
 import {
   PUBLISH_OUTCOME,
@@ -40,7 +40,7 @@ import {
   type ProjectionKey,
   type StoredAvailabilityResult,
 } from '../repositories/package-availability.repository';
-import { buildPoolRecurrence, loadPoolBuckets, selectCandidatePools } from './allocation-candidates';
+import { buildPoolRecurrence, loadCommercialUsage, loadPoolBuckets, selectCandidatePools } from './allocation-candidates';
 import { requiredText } from './allocation-planning.service';
 import { systemClock, type Clock } from './capacity-generation.service';
 import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
@@ -298,12 +298,19 @@ export class PackageAvailabilityService {
       });
     }
 
+    // Until the customer chooses weekdays, every selection the package allows counts.
     let firstRecurrence: RecurrencePlan | undefined;
-    const candidates: CapacityCandidate[] = [];
+    const options = serviceDayOptions(requirements.services, requirements.visitWindow.preferredDays).map((preferredDays) => ({
+      ...requirements,
+      visitWindow: { ...requirements.visitWindow, preferredDays },
+    }));
+    const selections: CapacityCandidate[][] = options.map(() => []);
     for (const pool of pools) {
-      let recurrence: RecurrencePlan;
+      let recurrences: RecurrencePlan[];
       try {
-        recurrence = buildPoolRecurrence(requirements, pool, planningStartDate, autoRenew, this.clock.now(), this.config);
+        recurrences = options.map((option) =>
+          buildPoolRecurrence(option, pool, planningStartDate, autoRenew, this.clock.now(), this.config),
+        );
       } catch (error) {
         if (!(error instanceof CapacityReservationError)) throw error;
         const startDate = error.reservationCode === CAPACITY_ERROR.START_DATE_NOT_PERMITTED;
@@ -315,21 +322,22 @@ export class PackageAvailabilityService {
           reasonCode: startDate ? AVAILABILITY_REASON.START_DATE_NOT_PERMITTED : AVAILABILITY_REASON.UNSUPPORTED_CONFIGURATION,
         });
       }
-      firstRecurrence ??= recurrence;
-      const buckets = await loadPoolBuckets(this.repository, pool.capacityPoolId, recurrence, requirements.sales.capacityCommitmentIds);
-      candidates.push({
+      firstRecurrence ??= recurrences[0];
+      // The planning range does not depend on the weekdays, so each pool is read once.
+      const buckets = await loadPoolBuckets(this.repository, pool.capacityPoolId, recurrences[0], requirements.sales.capacityCommitmentIds);
+      const candidate = {
         capacityPoolId: pool.capacityPoolId,
         crewIds: [...new Set(buckets.map((bucket) => bucket.crewId))].sort(),
-        recurrence,
         buckets,
+        commercialUsage: await loadCommercialUsage(this.repository, pool.capacityPoolId, buckets),
         ...(pool.coverageThrough ? { coverageThrough: pool.coverageThrough } : {}),
-      });
+      };
+      recurrences.forEach((recurrence, index) => selections[index].push({ ...candidate, recurrence }));
     }
 
-    const counted = countSubscriptions({
+    const counted = countBestSelection(selections, {
       offeringId: requirements.packageId,
       visitWindow: requirements.visitWindow,
-      candidates,
       failures,
       evaluationLimit: this.config.availabilityEvaluationLimit,
       limitedThreshold: this.config.availabilityLimitedThreshold,

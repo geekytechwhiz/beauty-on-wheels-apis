@@ -83,6 +83,8 @@ plugins:
   - serverless-dotenv-plugin
   - serverless-auto-swagger
   - serverless-offline
+  - serverless-openapi-documenter
+
 
 custom:
   httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
@@ -126,6 +128,137 @@ custom:
       - swagger.json
     useStage: true
     swaggerPath: swagger
+  documentation:
+    version: '1.1.0'
+    title: WhatsApp Channel Service API
+    description: Meta WhatsApp webhook, outbound text messages, and health endpoints.
+    securitySchemes:
+      bearerAuth:
+        type: http
+        scheme: bearer
+        description: Bearer token required when SERVICE_AUTH_TOKEN is configured, and when the platform authorizer is enabled on the route.
+    servers:
+      - url: https://{apiId}.execute-api.${self:provider.region}.amazonaws.com/{stage}
+        description: Deployed API Gateway stage
+        variables:
+          apiId:
+            default: localhost
+            description: API Gateway id
+          stage:
+            default: ${self:provider.stage}
+            description: Deployment stage
+      - url: http://localhost:4010/${self:provider.stage}
+        description: Local serverless-offline server
+    tags:
+      - name: Webhooks
+        description: Meta WhatsApp webhook verification and events
+      - name: Messages
+        description: Outbound WhatsApp notifications
+      - name: Health
+        description: Service health
+    models:
+      - name: WhatsAppWebhookEvent
+        description: Meta WhatsApp webhook event
+        content:
+          application/json:
+            schema:
+              type: object
+      - name: WhatsAppWebhookChallenge
+        description: Meta webhook challenge
+        content:
+          text/plain:
+            schema:
+              type: string
+      - name: SendWhatsAppMessageRequest
+        description: WhatsApp notification request
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - to
+              properties:
+                to:
+                  type: string
+                  description: Recipient phone number in E.164 form, with or without a leading plus. Example 919876543210.
+                purpose:
+                  type: string
+                  enum:
+                    - authentication
+                    - utility
+                    - marketing
+                  description: Message purpose. Must match the registered template purpose when templateKey is set.
+                templateKey:
+                  type: string
+                  description: Registered internal template key (preferred). Required when session text is disabled. Alternatively send type=template with template.name.
+                type:
+                  type: string
+                  enum:
+                    - template
+                  description: Optional Meta-compatible discriminator. When set to template, message text is not required.
+                template:
+                  type: object
+                  description: Optional Meta-compatible template object. name is resolved against the template registry (key or metaName).
+                  properties:
+                    name:
+                      type: string
+                    language:
+                      type: object
+                      properties:
+                        code:
+                          type: string
+                    components:
+                      type: array
+                      items:
+                        type: object
+                locale:
+                  type: string
+                  description: Optional language override. Defaults to the template registry language.
+                parameters:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Template body variables. OTP values must not be logged by callers.
+                correlationId:
+                  type: string
+                idempotencyKey:
+                  type: string
+                message:
+                  type: string
+                  description: Development-only session text when WHATSAPP_ALLOW_SESSION_TEXT=true and templateKey/template are omitted.
+      - name: SendWhatsAppMessageResponse
+        description: WhatsApp notification response
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  properties:
+                    notificationId:
+                      type: string
+                    messageId:
+                      type: string
+                    to:
+                      type: string
+                    status:
+                      type: string
+                      enum:
+                        - queued
+                        - submitted
+                        - sent
+                        - delivered
+                        - read
+                        - failed
+                    purpose:
+                      type: string
+                    templateKey:
+                      type: string
+                    idempotentReplay:
+                      type: boolean
   serverless-offline:
     httpPort: 4010
     lambdaPort: 4012
@@ -143,18 +276,89 @@ functions:
           cors: ${self:custom.httpCors}
           summary: Verify the Meta WhatsApp webhook
           description: Returns the hub.challenge when hub.verify_token matches. This route is public because Meta calls it.
+          documentation:
+            summary: Verify the Meta WhatsApp webhook
+            description: Returns the hub.challenge when hub.verify_token matches. This route is public because Meta calls it.
+            operationId: verifyWhatsAppWebhook
+            tags:
+              - Webhooks
+            security: []
+            queryParams:
+              - name: hub.mode
+                required: true
+                schema:
+                  type: string
+              - name: hub.verify_token
+                required: true
+                schema:
+                  type: string
+              - name: hub.challenge
+                required: true
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: '200'
+                responseBody:
+                  description: hub.challenge echoed as plain text
+                responseModels:
+                  text/plain: WhatsAppWebhookChallenge
+              - statusCode: '403'
+                responseBody:
+                  description: Verification token did not match
       - http:
           path: /webhooks/whatsapp
           method: post
           cors: ${self:custom.httpCors}
           summary: Receive Meta WhatsApp webhook events
           description: Validates the X-Hub-Signature-256 header, then enqueues the payload for conversation processing.
+          documentation:
+            summary: Receive Meta WhatsApp webhook events
+            description: Validates the X-Hub-Signature-256 header, then enqueues the payload for conversation processing.
+            operationId: receiveWhatsAppWebhook
+            tags:
+              - Webhooks
+            security: []
+            headerParams:
+              - name: X-Hub-Signature-256
+                required: true
+                description: sha256 HMAC of the raw body using the Meta app secret
+                schema:
+                  type: string
+            requestBody:
+              description: Meta WhatsApp webhook event
+              required: true
+            requestModels:
+              application/json: WhatsAppWebhookEvent
+            methodResponses:
+              - statusCode: '200'
+                responseBody:
+                  description: Event accepted and queued
+              - statusCode: '400'
+                responseBody:
+                  description: Body is not JSON
+              - statusCode: '401'
+                responseBody:
+                  description: Invalid signature
+              - statusCode: '500'
+                responseBody:
+                  description: Webhook processing failed
       - http:
           path: /health
           method: get
           cors: ${self:custom.httpCors}
           summary: Liveness check
           description: Returns ok without reading Secrets Manager or calling downstream services.
+          documentation:
+            summary: Liveness check
+            description: Returns ok without reading Secrets Manager or calling downstream services.
+            operationId: getHealth
+            tags:
+              - Health
+            security: []
+            methodResponses:
+              - statusCode: '200'
+                responseBody:
+                  description: Service is up
 
   sendMessage:
     handler: src/handlers/messages.handler
@@ -169,6 +373,53 @@ functions:
           # authorizer: ${self:custom.securedAuthorizer}
           summary: Send a WhatsApp notification
           description: Server-to-server send of registered templates (or development session text). Enable custom.securedAuthorizer on deployed stages. Credentials come from Secrets Manager or a local WHATSAPP_TOKEN override.
+          documentation:
+            summary: Send a WhatsApp notification
+            description: Server-to-server send of registered templates (or development session text). Enable custom.securedAuthorizer on deployed stages. Credentials come from Secrets Manager or a local WHATSAPP_TOKEN override.
+            operationId: sendWhatsAppMessage
+            tags:
+              - Messages
+            security:
+              - {}
+              - bearerAuth: []
+            headerParams:
+              - name: X-Idempotency-Key
+                required: false
+                schema:
+                  type: string
+              - name: X-Correlation-Id
+                required: false
+                schema:
+                  type: string
+            requestBody:
+              description: WhatsApp notification to send
+              required: true
+            requestModels:
+              application/json: SendWhatsAppMessageRequest
+            methodResponses:
+              - statusCode: '200'
+                responseBody:
+                  description: Meta accepted the message for delivery (status=submitted). Delivery/read come from webhooks.
+                responseModels:
+                  application/json: SendWhatsAppMessageResponse
+              - statusCode: '400'
+                responseBody:
+                  description: Missing or invalid fields / unknown template
+              - statusCode: '401'
+                responseBody:
+                  description: Caller or Meta authentication failed
+              - statusCode: '403'
+                responseBody:
+                  description: Caller, consent, allowlist, or Meta authorization failed
+              - statusCode: '500'
+                responseBody:
+                  description: WhatsApp configuration incomplete or Secrets Manager access denied
+              - statusCode: '502'
+                responseBody:
+                  description: Meta API or network failure
+              - statusCode: '504'
+                responseBody:
+                  description: Meta API timed out
 
   inbound:
     handler: src/handlers/inbound.handler

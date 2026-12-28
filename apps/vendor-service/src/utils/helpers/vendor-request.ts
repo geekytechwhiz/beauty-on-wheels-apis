@@ -49,27 +49,8 @@ export function getAuthenticatedUserId(request: LambdaRequest): string {
   if (userId) {
     return userId;
   }
-  if (getRequestIdentityId(request)) {
-    throw new UnauthorizedError('Authenticated user id is required');
-  }
+  
   throw new UnauthorizedError('Unauthorized');
-}
-
-export function assignCanonicalUserId(
-  request: LambdaRequest,
-  userId: string,
-): void {
-  const currentUser = request.context.userContext ?? {};
-  request.context.userContext = {
-    ...currentUser,
-    userId,
-  };
-  if (request.context.authContext) {
-    request.context.authContext = {
-      ...request.context.authContext,
-      userId,
-    };
-  }
 }
 
 export function getPathParam(request: LambdaRequest, name: string): string {

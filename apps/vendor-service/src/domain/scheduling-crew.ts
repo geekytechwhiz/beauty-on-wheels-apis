@@ -59,7 +59,7 @@ export function toSchedulingCrew(
   });
   const availabilityReason = crew.status !== 'ACTIVE'
     ? 'CREW_INACTIVE' as const
-    : staff.filter((member) => member.status === 'ACTIVE').length < 2
+    : !staff.some((member) => member.status === 'ACTIVE')
       ? 'INSUFFICIENT_ACTIVE_STAFF' as const
       : undefined;
   const pointOfContact = options.includePointOfContact ? resolvePointOfContact(crew, staffIds, staffById) : undefined;

@@ -1,3 +1,4 @@
+import { defaultTeamId } from '../mappers/crew.mapper';
 import { LambdaRequest } from '@api-hub/utils';
 import {
   ConditionalWriteConflictError,
@@ -117,6 +118,10 @@ describe('VendorsService', () => {
       staffRepository as unknown as StaffRepository,
       undefined,
       capabilitiesRepository as unknown as CapabilitiesRepository,
+      undefined,
+      undefined,
+      undefined,
+      () => ({ syncSalesState: jest.fn().mockResolvedValue([]) }),
     );
   });
 
@@ -168,7 +173,7 @@ describe('VendorsService', () => {
       GSI1PK: 'VENDOR',
       GSI1SK: `STATUS#PENDING_VERIFICATION#OPERATIONAL#OFFLINE#${profile.createdAt}#${result.vendorId}`,
     });
-    expect(additional).toEqual([]);
+    expect(additional).toEqual([expect.objectContaining({ entityType: 'Crew', isDefault: true })]);
     expect(result.onboarding?.initialCapacity).toBeNull();
     expect(result.onboarding?.communityCoverage.communities).toEqual([]);
   });
@@ -301,6 +306,8 @@ describe('VendorsService', () => {
       expect.objectContaining({ entityType: 'VendorIndicativeCapacity', capacityKind: 'indicative' }),
       expect.objectContaining({ entityType: 'VendorCommunity', approvalStatus: 'REQUESTED', communityId: 'com-1' }),
     ]));
+    const teams = (additional as Array<Record<string, unknown>>).filter((item) => item.entityType === 'Crew');
+    expect(teams).toEqual([expect.objectContaining({ crewId: defaultTeamId(result.vendorId), isDefault: true, status: 'ACTIVE', members: [] })]);
     expect(result).not.toHaveProperty('locality');
   });
 
@@ -998,6 +1005,69 @@ describe('VendorsService', () => {
         hasVendor: false,
         nextAction: 'START_ONBOARDING',
       });
+    });
+  });
+
+  describe('getVendorByOwnerUserId', () => {
+    beforeEach(() => {
+      (repository as unknown as Record<string, jest.Mock>).getIdentityVendorRoleVendorId =
+        jest.fn().mockResolvedValue(null);
+    });
+
+    function staffCreated(overrides: Partial<VendorDdbItem> = {}): VendorDdbItem {
+      const { ownerUserId: _owner, ...rest } = vendorItem();
+      return { ...rest, accountProvisioningStatus: 'PENDING', ...overrides } as VendorDdbItem;
+    }
+
+    it('returns the vendor linked through the ownership lock', async () => {
+      repository.getOwnershipVendorId.mockResolvedValue('vendor-1');
+      const result = await service.getVendorByOwnerUserId(vendorAuthorized(['VENDOR']));
+      expect(result.vendorId).toBe('vendor-1');
+      expect(repository.updateVendor).not.toHaveBeenCalled();
+    });
+
+    it('repairs the owner link from the Identity VENDOR role when provisioning linkage is missing', async () => {
+      const identityRole = (repository as unknown as Record<string, jest.Mock>)
+        .getIdentityVendorRoleVendorId;
+      identityRole.mockResolvedValue('vendor-1');
+      repository.getVendorById.mockResolvedValue(staffCreated());
+
+      const result = await service.getVendorByOwnerUserId(vendorAuthorized(['VENDOR']));
+
+      expect(identityRole).toHaveBeenCalledWith('user-1');
+      expect(result.vendorId).toBe('vendor-1');
+      expect(repository.updateVendor).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ownerUserId: 'user-1',
+          identityId: 'sub-1',
+          accountProvisioningStatus: 'COMPLETED',
+        }),
+      );
+      expect(repository.putIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({ GSI1PK: 'OWNER#user-1', vendorId: 'vendor-1' }),
+      );
+      expect(repository.putOwnershipIfAbsent).toHaveBeenCalledWith(
+        expect.objectContaining({ PK: 'OWNER#user-1', vendorId: 'vendor-1' }),
+      );
+    });
+
+    it('does not re-point a vendor owned by another account', async () => {
+      (repository as unknown as Record<string, jest.Mock>)
+        .getIdentityVendorRoleVendorId.mockResolvedValue('vendor-1');
+      repository.getVendorById.mockResolvedValue(
+        staffCreated({ ownerUserId: 'someone-else' }),
+      );
+
+      await expect(
+        service.getVendorByOwnerUserId(vendorAuthorized(['VENDOR'])),
+      ).rejects.toThrow('Vendor not found');
+      expect(repository.updateVendor).not.toHaveBeenCalled();
+    });
+
+    it('returns not found when the user has no vendor anywhere', async () => {
+      await expect(
+        service.getVendorByOwnerUserId(vendorAuthorized(['VENDOR'])),
+      ).rejects.toThrow('Vendor not found');
     });
   });
 

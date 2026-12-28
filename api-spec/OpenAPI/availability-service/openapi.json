@@ -2,6 +2,200 @@
   "openapi": "3.0.4",
   "components": {
     "schemas": {
+      "StaffAvailabilityDay": {
+        "type": "object",
+        "required": [
+          "date",
+          "staffId",
+          "status",
+          "editable"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "staffId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable",
+              "notConfirmed"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "leave",
+              "sick",
+              "personal",
+              "other"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "revision": {
+            "type": "integer",
+            "description": "Send as expectedRevision on the next PUT. Absent when the day was never declared."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "editable": {
+            "type": "boolean",
+            "description": "False for past days and days beyond the declaration horizon (default 14 days)."
+          }
+        }
+      },
+      "StaffAvailabilityDeclaration": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "unavailable"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "leave",
+              "sick",
+              "personal",
+              "other"
+            ],
+            "description": "Only with status unavailable."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Only with status unavailable."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "StaffAvailabilityRange": {
+        "type": "object",
+        "properties": {
+          "staffId": {
+            "type": "string"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffAvailabilityDay"
+            }
+          }
+        }
+      },
+      "VendorStaffAvailability": {
+        "type": "object",
+        "properties": {
+          "vendorId": {
+            "type": "string"
+          },
+          "fromDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "toDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "rosterAvailable": {
+            "type": "boolean"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "summary": {
+                  "type": "object",
+                  "properties": {
+                    "available": {
+                      "type": "integer"
+                    },
+                    "unavailable": {
+                      "type": "integer"
+                    },
+                    "notConfirmed": {
+                      "type": "integer",
+                      "nullable": true
+                    }
+                  }
+                },
+                "staff": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "staffId": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "available",
+                          "unavailable",
+                          "notConfirmed"
+                        ]
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "revision": {
+                        "type": "integer"
+                      },
+                      "crewIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "onActiveCrew": {
+                        "type": "boolean"
+                      },
+                      "editable": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "Slot": {
         "type": "object",
         "properties": {
@@ -132,6 +326,694 @@
           }
         }
       },
+      "CapacityOverviewResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "fromDate",
+              "toDate",
+              "totals",
+              "dates",
+              "pools",
+              "truncated"
+            ],
+            "properties": {
+              "vendorId": {
+                "type": "string"
+              },
+              "communityId": {
+                "type": "string"
+              },
+              "fromDate": {
+                "type": "string"
+              },
+              "toDate": {
+                "type": "string"
+              },
+              "totals": {
+                "type": "object",
+                "required": [
+                  "productiveMinutes",
+                  "bufferMinutes",
+                  "sellableMinutes",
+                  "heldMinutes",
+                  "soldMinutes",
+                  "renewalReservedMinutes",
+                  "availableMinutes",
+                  "blockedMinutes",
+                  "deficitMinutes",
+                  "utilizationPercent"
+                ],
+                "properties": {
+                  "productiveMinutes": {
+                    "type": "integer"
+                  },
+                  "bufferMinutes": {
+                    "type": "integer"
+                  },
+                  "sellableMinutes": {
+                    "type": "integer"
+                  },
+                  "heldMinutes": {
+                    "type": "integer"
+                  },
+                  "soldMinutes": {
+                    "type": "integer",
+                    "description": "Paid visits plus renewalReservedMinutes"
+                  },
+                  "renewalReservedMinutes": {
+                    "type": "integer"
+                  },
+                  "availableMinutes": {
+                    "type": "integer"
+                  },
+                  "blockedMinutes": {
+                    "type": "integer",
+                    "description": "Planned but not sellable now"
+                  },
+                  "deficitMinutes": {
+                    "type": "integer"
+                  },
+                  "utilizationPercent": {
+                    "type": "number",
+                    "nullable": true,
+                    "description": "Held and sold share of sellable minutes. null without supply"
+                  }
+                }
+              },
+              "dates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "state",
+                    "workers",
+                    "productiveMinutes",
+                    "bufferMinutes",
+                    "sellableMinutes",
+                    "heldMinutes",
+                    "soldMinutes",
+                    "renewalReservedMinutes",
+                    "availableMinutes",
+                    "blockedMinutes",
+                    "deficitMinutes",
+                    "utilizationPercent"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "description": "YYYY-MM-DD"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "notGenerated",
+                        "supplied",
+                        "zeroSupply"
+                      ]
+                    },
+                    "workers": {
+                      "type": "integer",
+                      "description": "Team members with planned time"
+                    },
+                    "productiveMinutes": {
+                      "type": "integer"
+                    },
+                    "bufferMinutes": {
+                      "type": "integer"
+                    },
+                    "sellableMinutes": {
+                      "type": "integer"
+                    },
+                    "heldMinutes": {
+                      "type": "integer"
+                    },
+                    "soldMinutes": {
+                      "type": "integer",
+                      "description": "Paid visits plus renewalReservedMinutes"
+                    },
+                    "renewalReservedMinutes": {
+                      "type": "integer"
+                    },
+                    "availableMinutes": {
+                      "type": "integer"
+                    },
+                    "blockedMinutes": {
+                      "type": "integer",
+                      "description": "Planned but not sellable now"
+                    },
+                    "deficitMinutes": {
+                      "type": "integer"
+                    },
+                    "utilizationPercent": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "Held and sold share of sellable minutes. null without supply"
+                    }
+                  }
+                }
+              },
+              "pools": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "capacityPoolId",
+                    "vendorId",
+                    "communityId",
+                    "timezone",
+                    "crewIds",
+                    "inventoryMode",
+                    "generationStatus",
+                    "consistent",
+                    "workforceBased",
+                    "teamIds",
+                    "totals",
+                    "openShortages",
+                    "openConflicts",
+                    "commitments"
+                  ],
+                  "properties": {
+                    "capacityPoolId": {
+                      "type": "string"
+                    },
+                    "vendorId": {
+                      "type": "string"
+                    },
+                    "communityId": {
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "type": "string"
+                    },
+                    "crewIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "inventoryMode": {
+                      "type": "string"
+                    },
+                    "sellable": {
+                      "type": "boolean"
+                    },
+                    "generationStatus": {
+                      "type": "string",
+                      "enum": [
+                        "notGenerated",
+                        "generating",
+                        "ready",
+                        "failed"
+                      ]
+                    },
+                    "consistent": {
+                      "type": "boolean"
+                    },
+                    "activeInventoryRevision": {
+                      "type": "integer"
+                    },
+                    "desiredInventoryRevision": {
+                      "type": "integer"
+                    },
+                    "coverageFrom": {
+                      "type": "string"
+                    },
+                    "coverageThrough": {
+                      "type": "string",
+                      "description": "Last generated day of the rolling horizon"
+                    },
+                    "obligationCoverage": {
+                      "type": "string"
+                    },
+                    "lastPublishedAt": {
+                      "type": "string"
+                    },
+                    "workforceBased": {
+                      "type": "boolean"
+                    },
+                    "teamIds": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "totals": {
+                      "type": "object",
+                      "required": [
+                        "productiveMinutes",
+                        "bufferMinutes",
+                        "sellableMinutes",
+                        "heldMinutes",
+                        "soldMinutes",
+                        "renewalReservedMinutes",
+                        "availableMinutes",
+                        "blockedMinutes",
+                        "deficitMinutes",
+                        "utilizationPercent"
+                      ],
+                      "properties": {
+                        "productiveMinutes": {
+                          "type": "integer"
+                        },
+                        "bufferMinutes": {
+                          "type": "integer"
+                        },
+                        "sellableMinutes": {
+                          "type": "integer"
+                        },
+                        "heldMinutes": {
+                          "type": "integer"
+                        },
+                        "soldMinutes": {
+                          "type": "integer",
+                          "description": "Paid visits plus renewalReservedMinutes"
+                        },
+                        "renewalReservedMinutes": {
+                          "type": "integer"
+                        },
+                        "availableMinutes": {
+                          "type": "integer"
+                        },
+                        "blockedMinutes": {
+                          "type": "integer",
+                          "description": "Planned but not sellable now"
+                        },
+                        "deficitMinutes": {
+                          "type": "integer"
+                        },
+                        "utilizationPercent": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "Held and sold share of sellable minutes. null without supply"
+                        }
+                      }
+                    },
+                    "openShortages": {
+                      "type": "integer"
+                    },
+                    "openConflicts": {
+                      "type": "integer"
+                    },
+                    "commitments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "commitmentId",
+                          "status",
+                          "salesBlocked",
+                          "offeringIds",
+                          "effectiveFrom",
+                          "effectiveTo",
+                          "maxVisitsPerDay",
+                          "usedVisits"
+                        ],
+                        "properties": {
+                          "commitmentId": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "salesBlocked": {
+                            "type": "boolean"
+                          },
+                          "offeringIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "effectiveFrom": {
+                            "type": "string"
+                          },
+                          "effectiveTo": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "null = until discontinued"
+                          },
+                          "maxVisitsPerDay": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "Commercial ceiling per day. null = limited by the workforce only"
+                          },
+                          "usedVisits": {
+                            "type": "integer",
+                            "description": "Visits counted against the ceiling in the range"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "truncated": {
+                "type": "boolean",
+                "description": "More than 50 pools exist"
+              }
+            }
+          }
+        }
+      },
+      "CapacityCalendarResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "pool",
+              "dates"
+            ],
+            "properties": {
+              "pool": {
+                "type": "object",
+                "required": [
+                  "capacityPoolId",
+                  "vendorId",
+                  "communityId",
+                  "timezone",
+                  "crewIds",
+                  "inventoryMode",
+                  "generationStatus",
+                  "consistent"
+                ],
+                "properties": {
+                  "capacityPoolId": {
+                    "type": "string"
+                  },
+                  "vendorId": {
+                    "type": "string"
+                  },
+                  "communityId": {
+                    "type": "string"
+                  },
+                  "timezone": {
+                    "type": "string"
+                  },
+                  "crewIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "inventoryMode": {
+                    "type": "string"
+                  },
+                  "sellable": {
+                    "type": "boolean"
+                  },
+                  "generationStatus": {
+                    "type": "string",
+                    "enum": [
+                      "notGenerated",
+                      "generating",
+                      "ready",
+                      "failed"
+                    ]
+                  },
+                  "consistent": {
+                    "type": "boolean"
+                  },
+                  "activeInventoryRevision": {
+                    "type": "integer"
+                  },
+                  "desiredInventoryRevision": {
+                    "type": "integer"
+                  },
+                  "coverageFrom": {
+                    "type": "string"
+                  },
+                  "coverageThrough": {
+                    "type": "string",
+                    "description": "Last generated day of the rolling horizon"
+                  },
+                  "obligationCoverage": {
+                    "type": "string"
+                  },
+                  "lastPublishedAt": {
+                    "type": "string"
+                  }
+                }
+              },
+              "dates": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "date",
+                    "state",
+                    "workers",
+                    "productiveMinutes",
+                    "bufferMinutes",
+                    "sellableMinutes",
+                    "heldMinutes",
+                    "soldMinutes",
+                    "renewalReservedMinutes",
+                    "availableMinutes",
+                    "blockedMinutes",
+                    "deficitMinutes",
+                    "utilizationPercent",
+                    "slots"
+                  ],
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "description": "YYYY-MM-DD"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "notGenerated",
+                        "supplied",
+                        "zeroSupply"
+                      ]
+                    },
+                    "workers": {
+                      "type": "integer",
+                      "description": "Team members with planned time"
+                    },
+                    "productiveMinutes": {
+                      "type": "integer"
+                    },
+                    "bufferMinutes": {
+                      "type": "integer"
+                    },
+                    "sellableMinutes": {
+                      "type": "integer"
+                    },
+                    "heldMinutes": {
+                      "type": "integer"
+                    },
+                    "soldMinutes": {
+                      "type": "integer",
+                      "description": "Paid visits plus renewalReservedMinutes"
+                    },
+                    "renewalReservedMinutes": {
+                      "type": "integer"
+                    },
+                    "availableMinutes": {
+                      "type": "integer"
+                    },
+                    "blockedMinutes": {
+                      "type": "integer",
+                      "description": "Planned but not sellable now"
+                    },
+                    "deficitMinutes": {
+                      "type": "integer"
+                    },
+                    "utilizationPercent": {
+                      "type": "number",
+                      "nullable": true,
+                      "description": "Held and sold share of sellable minutes. null without supply"
+                    },
+                    "slots": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "teamId",
+                          "startTime",
+                          "endTime",
+                          "sellableMinutes",
+                          "heldMinutes",
+                          "soldMinutes",
+                          "availableMinutes",
+                          "deficitMinutes",
+                          "status",
+                          "blockReasons",
+                          "commitmentIds"
+                        ],
+                        "properties": {
+                          "teamId": {
+                            "type": "string"
+                          },
+                          "workerId": {
+                            "type": "string",
+                            "description": "Staff id. Absent for a crew that works as one unit"
+                          },
+                          "startTime": {
+                            "type": "string",
+                            "description": "HH:mm"
+                          },
+                          "endTime": {
+                            "type": "string",
+                            "description": "HH:mm"
+                          },
+                          "sellableMinutes": {
+                            "type": "integer"
+                          },
+                          "heldMinutes": {
+                            "type": "integer"
+                          },
+                          "soldMinutes": {
+                            "type": "integer"
+                          },
+                          "availableMinutes": {
+                            "type": "integer"
+                          },
+                          "deficitMinutes": {
+                            "type": "integer"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "blockReasons": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "commitmentIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "CapacityIssueListResponse": {
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "truncated"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "conflictId",
+                    "capacityPoolId",
+                    "vendorId",
+                    "communityId",
+                    "kind",
+                    "status",
+                    "details",
+                    "occurrences",
+                    "detectedAt",
+                    "lastSeenAt"
+                  ],
+                  "properties": {
+                    "conflictId": {
+                      "type": "string"
+                    },
+                    "capacityPoolId": {
+                      "type": "string"
+                    },
+                    "vendorId": {
+                      "type": "string"
+                    },
+                    "communityId": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "overcommitted",
+                        "supplyIntegrity",
+                        "duplicateCrewContribution",
+                        "blockLayoutChanged",
+                        "poolMismatch",
+                        "generationFailed",
+                        "contributorLimit",
+                        "insufficientReplacementCapacity",
+                        "missingAllocationOwnership",
+                        "reservationBalanceDrift",
+                        "pendingAllocationMigration",
+                        "unresolvedLegacyObligations",
+                        "stuckSupplyFence",
+                        "reservationWorkflow",
+                        "capacityShortfall"
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "crewId": {
+                      "type": "string"
+                    },
+                    "blockId": {
+                      "type": "string"
+                    },
+                    "commitmentId": {
+                      "type": "string"
+                    },
+                    "commitmentVersion": {
+                      "type": "integer"
+                    },
+                    "details": {
+                      "type": "object"
+                    },
+                    "occurrences": {
+                      "type": "integer"
+                    },
+                    "detectedAt": {
+                      "type": "string"
+                    },
+                    "lastSeenAt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "nextCursor": {
+                "type": "string"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      },
       "ErrorResponse": {
         "type": "object",
         "properties": {
@@ -215,6 +1097,12 @@
           }
         }
       },
+      "fromDate": {
+        "type": "string"
+      },
+      "toDate": {
+        "type": "string"
+      },
       "Access-Control-Allow-Origin": {
         "type": "string",
         "default": "*",
@@ -224,10 +1112,13 @@
         "type": "boolean",
         "default": true
       },
-      "holdId": {
+      "date": {
         "type": "string"
       },
       "vendorId": {
+        "type": "string"
+      },
+      "holdId": {
         "type": "string"
       },
       "slotId": {
@@ -237,15 +1128,6 @@
         "type": "string"
       },
       "communityId": {
-        "type": "string"
-      },
-      "fromDate": {
-        "type": "string"
-      },
-      "toDate": {
-        "type": "string"
-      },
-      "date": {
         "type": "string"
       },
       "branchId": {
@@ -261,6 +1143,35 @@
         "type": "integer"
       },
       "nextToken": {
+        "type": "string"
+      },
+      "capacityPoolId": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "overcommitted",
+          "supplyIntegrity",
+          "duplicateCrewContribution",
+          "blockLayoutChanged",
+          "poolMismatch",
+          "generationFailed",
+          "contributorLimit",
+          "insufficientReplacementCapacity",
+          "missingAllocationOwnership",
+          "reservationBalanceDrift",
+          "pendingAllocationMigration",
+          "unresolvedLegacyObligations",
+          "stuckSupplyFence",
+          "reservationWorkflow",
+          "capacityShortfall"
+        ]
+      },
+      "limit-3638abe3-81e3-42c5-b955-5167a444d0d2": {
+        "type": "string"
+      },
+      "cursor": {
         "type": "string"
       }
     },
@@ -283,6 +1194,444 @@
     }
   ],
   "paths": {
+    "/staff/me/availability": {
+      "get": {
+        "summary": "List my availability for a date range",
+        "description": "",
+        "operationId": "staffAvailability",
+        "parameters": [
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "Inclusive start (YYYY-MM-DD). Defaults to today (Asia/Kolkata).",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fromDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "Inclusive end (YYYY-MM-DD). Range at most 31 days.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/toDate"
+            }
+          }
+        ],
+        "tags": [
+          "Availability"
+        ],
+        "responses": {
+          "200": {
+            "description": "Days in range; undeclared days are notConfirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAvailabilityRange"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "STAFF_ACCESS_REQUIRED or STAFF_INACTIVE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "VENDOR_MEMBERSHIP_UNAVAILABLE; fails closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/staff/me/availability/{date}": {
+      "get": {
+        "summary": "Get my availability for one day",
+        "description": "",
+        "operationId": "staffAvailability-90377958-e535-4e7a-a780-7af01e43bd60",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "description": "YYYY-MM-DD",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/date"
+            }
+          }
+        ],
+        "tags": [
+          "Availability"
+        ],
+        "responses": {
+          "200": {
+            "description": "Day availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAvailabilityDay"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not active staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Declare my availability for one day",
+        "description": "Revision-fenced. Resending the current declaration is a no-op that returns the stored day. Declaring unavailable does not cancel or reassign visits; managers act on it.",
+        "operationId": "staffAvailability-f34fb9d7-a82a-4644-b3bb-1c640deee2f6",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "description": "YYYY-MM-DD; today up to 14 days ahead",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/date"
+            }
+          }
+        ],
+        "tags": [
+          "Availability"
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffAvailabilityDay"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not active staff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AVAILABILITY_REVISION_CONFLICT (details.currentRevision)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AVAILABILITY_DATE_NOT_EDITABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/staff-availability": {
+      "get": {
+        "summary": "Vendor staff availability (manager)",
+        "description": "Active vendor owner of vendorId or platform admin. Staff on active crews with no declaration are notConfirmed; if the roster cannot be read, rosterAvailable is false and notConfirmed is null.",
+        "operationId": "staffAvailability-d3371214-d951-4bdc-95c4-eb2130827f30",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Vendor id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "Single day (YYYY-MM-DD); alternative to fromDate/toDate",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/date"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "Inclusive start",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fromDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "Inclusive end; range at most 31 days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/toDate"
+            }
+          }
+        ],
+        "tags": [
+          "Availability"
+        ],
+        "responses": {
+          "200": {
+            "description": "Per-day staff availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorStaffAvailability"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the vendor owner",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Vendor membership unavailable; fails closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/slot-holds": {
       "post": {
         "summary": "Create slot hold",
@@ -1417,6 +2766,468 @@
           },
           "400": {
             "description": "Request failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capacity/overview": {
+      "get": {
+        "summary": "Get capacity overview",
+        "description": "Administrators only. Minutes per day and team for one vendor (up to 93 days) or one community (up to 31 days). At least one of vendorId and communityId is required.",
+        "operationId": "getCapacityOverview",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "query",
+            "description": "Vendor",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "communityId",
+            "in": "query",
+            "description": "Community",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/communityId"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "YYYY-MM-DD. Default today",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fromDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "YYYY-MM-DD. Default 14 days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/toDate"
+            }
+          }
+        ],
+        "tags": [
+          "Capacity"
+        ],
+        "responses": {
+          "200": {
+            "description": "Get capacity overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityOverviewResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capacity/pools/{capacityPoolId}/calendar": {
+      "get": {
+        "summary": "Get team calendar",
+        "description": "Administrators only. Working time and load of every member per day, up to 31 days.",
+        "operationId": "getCapacityCalendar",
+        "parameters": [
+          {
+            "name": "capacityPoolId",
+            "in": "path",
+            "description": "capacityPoolId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/capacityPoolId"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "YYYY-MM-DD. Default today",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fromDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "YYYY-MM-DD. Default 14 days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/toDate"
+            }
+          }
+        ],
+        "tags": [
+          "Capacity"
+        ],
+        "responses": {
+          "200": {
+            "description": "Get team calendar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityCalendarResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not allowed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Pool not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/capacity/issues": {
+      "get": {
+        "summary": "List capacity issues",
+        "description": "Administrators only. Unresolved shortages and conflicts of a vendor or community, or of the whole platform with paging.",
+        "operationId": "listCapacityIssues",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "query",
+            "description": "Vendor",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "communityId",
+            "in": "query",
+            "description": "Community",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/communityId"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "Only this kind",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/kind"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 200. Platform-wide list only",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/limit-3638abe3-81e3-42c5-b955-5167a444d0d2"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Next page. Platform-wide list only",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/cursor"
+            }
+          }
+        ],
+        "tags": [
+          "Capacity"
+        ],
+        "responses": {
+          "200": {
+            "description": "List capacity issues",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapacityIssueListResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller is not allowed",
             "content": {
               "application/json": {
                 "schema": {

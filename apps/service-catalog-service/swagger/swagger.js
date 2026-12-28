@@ -382,7 +382,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Customer package page including vendorId"
+            "description": "Customer package page; vendorId and fulfilmentVendorIds are deprecated"
           }
         }
       },

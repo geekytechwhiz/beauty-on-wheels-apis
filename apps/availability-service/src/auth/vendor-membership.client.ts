@@ -20,6 +20,8 @@ export type VendorMembershipRole = (typeof VENDOR_MEMBERSHIP_ROLE)[keyof typeof 
 export interface VendorMembership {
   role: VendorMembershipRole;
   vendorId?: string;
+  /** Present for staff memberships. */
+  staffId?: string;
   active: boolean;
 }
 
@@ -47,6 +49,7 @@ const ResponseSchema = z.union([
     data: z.object({
       role: z.enum([VENDOR_MEMBERSHIP_ROLE.OWNER, VENDOR_MEMBERSHIP_ROLE.STAFF, VENDOR_MEMBERSHIP_ROLE.NONE]),
       vendorId: z.string().min(1).optional(),
+      staffId: z.string().min(1).optional(),
       active: z.boolean(),
     }).passthrough(),
   }),

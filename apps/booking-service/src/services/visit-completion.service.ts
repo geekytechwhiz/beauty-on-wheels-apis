@@ -76,7 +76,18 @@ export class VisitCompletionService {
     if (!visit) throw new NotFoundError('Visit not found');
     assertVisitScope(actor, visit);
     assertEvidenceMutable(visit);
-    if (visit.status !== PACKAGE_VISIT_STATUS.IN_PROGRESS && visit.status !== PACKAGE_VISIT_STATUS.COMPLETED) {
+    const body = parseEvidenceUploadUrlBody(request.body);
+    if (body.phase === 'MISSED') {
+      if (visit.status !== PACKAGE_VISIT_STATUS.SCHEDULED) {
+        throw new BookingError(
+          'VISIT_NOT_SCHEDULED',
+          'Missed-visit evidence can be uploaded only before a scheduled visit is marked missed',
+          409,
+          'visitId',
+          false,
+        );
+      }
+    } else if (visit.status !== PACKAGE_VISIT_STATUS.IN_PROGRESS && visit.status !== PACKAGE_VISIT_STATUS.COMPLETED) {
       throw new BookingError(
         'VISIT_NOT_STARTED',
         'Evidence can be uploaded once the visit is in progress',
@@ -85,7 +96,6 @@ export class VisitCompletionService {
         false,
       );
     }
-    const body = parseEvidenceUploadUrlBody(request.body);
     const objectKey = `${evidencePrefix(visit.vendorId, visit.visitId)}${evidenceFileName(body, randomUUID(), extensionForContentType(body.contentType))}`;
     const upload = await this.storage().createUploadUrl({ objectKey, contentType: body.contentType });
     return { ...upload, angle: body.angle, phase: body.phase };

@@ -111,10 +111,50 @@ export interface ManagerWorkPage {
 }
 
 export interface ManagerPlanningPage extends Omit<ManagerWorkPage, 'issues' | 'issuesAvailable' | 'crewSummaries' | 'total'> {
-  counts: { scheduled: number; assigned: number; unassigned: number };
+  counts: { scheduled: number; assigned: number; unassigned: number; renewalReserved?: number };
   /** Whole requested planning scope; never derived from the current page. */
-  capacityWorkload?: { assignedCapacityUnits: number };
+  capacityWorkload?: {
+    unit?: 'minutes';
+    scheduledWorkloadMinutes?: number;
+    assignedWorkloadMinutes?: number;
+    unassignedWorkloadMinutes?: number;
+    renewalReservedWorkloadMinutes?: number;
+    scheduledVisitCount?: number;
+    assignedVisitCount?: number;
+    /** @deprecated Legacy 30-minute units; superseded by the minute fields. */
+    assignedCapacityUnits?: number;
+  };
   tab: 'unassigned' | 'assigned' | 'availability';
+}
+
+interface OutlookWorkload {
+  visits: number;
+  minutes: number;
+  paymentPendingVisits: number;
+  paymentPendingMinutes: number;
+  unassignedVisits: number;
+}
+
+export interface ManagerOutlook {
+  timezone: string;
+  fromDate: string;
+  toDate: string;
+  days: Array<OutlookWorkload & {
+    date: string;
+    groups: Array<OutlookWorkload & { crewId?: string; communityId?: string; visitWindowId?: string; visitWindowName?: string }>;
+  }>;
+  exceptions: Array<{
+    planId: string;
+    communityId?: string;
+    kind: string;
+    code: string;
+    message: string;
+    affectedFromDate?: string;
+    openedAt: string;
+    updatedAt: string;
+  }>;
+  exceptionsTruncated: boolean;
+  sourceAsOf: string;
 }
 
 export interface SchedulingCrew {
@@ -125,7 +165,7 @@ export interface SchedulingCrew {
   status: string;
   availabilityStatus: 'AVAILABLE' | 'UNAVAILABLE';
   availabilityReason?: 'CREW_INACTIVE' | 'INSUFFICIENT_ACTIVE_STAFF';
-  /** Daily workload limit in the Vendor capacity slot-unit. */
+  /** Legacy per-crew daily visit limit from Vendor. A visit count, not crew minutes. */
   capacityPerDay: number;
   staff: Array<{ staffId: string; name?: string; status: string }>;
   /** Designated contact, else the first ACTIVE member. Omitted when no member is active. */
@@ -165,6 +205,8 @@ export interface CapacityProposalSource {
   packageScope?: Record<string, unknown>;
   serviceWindow?: Record<string, unknown>;
   counter?: Record<string, unknown>;
+  proposedPayoutRate?: { amountMinor: number; currency: string };
+  capacitySummary?: { peakDailyProductiveCrewMinutes?: number };
 }
 
 export interface VendorContextSource {
@@ -256,9 +298,9 @@ export interface PartnerInternalClient {
   resolveOperationalAccess(userId: string): Promise<OperationalAccess>;
   readBooking(
     actor: PartnerActor,
-    action: 'overview' | 'work' | 'planning' | 'homeSummary',
+    action: 'overview' | 'work' | 'planning' | 'homeSummary' | 'outlook',
     query: object,
-  ): Promise<ManagerOverview | ManagerWorkPage | ManagerPlanningPage | VendorHomeSummarySource>;
+  ): Promise<ManagerOverview | ManagerWorkPage | ManagerPlanningPage | VendorHomeSummarySource | ManagerOutlook>;
   readVendor(
     actor: PartnerActor,
     query: {
@@ -327,16 +369,16 @@ export class HttpPartnerInternalClient implements PartnerInternalClient {
 
   async readBooking(
     actor: PartnerActor,
-    action: 'overview' | 'work' | 'planning' | 'homeSummary',
+    action: 'overview' | 'work' | 'planning' | 'homeSummary' | 'outlook',
     query: object,
-  ): Promise<ManagerOverview | ManagerWorkPage | ManagerPlanningPage | VendorHomeSummarySource> {
+  ): Promise<ManagerOverview | ManagerWorkPage | ManagerPlanningPage | VendorHomeSummarySource | ManagerOutlook> {
     return this.post(
       this.config.bookingBaseUrl,
       '/internal/partner/manager/read',
       { actor, action, query },
       `Booking ${action}`,
       READ_TIMEOUT_MS,
-    ) as Promise<ManagerOverview | ManagerWorkPage | ManagerPlanningPage | VendorHomeSummarySource>;
+    ) as Promise<ManagerOverview | ManagerWorkPage | ManagerPlanningPage | VendorHomeSummarySource | ManagerOutlook>;
   }
 
   async readVendor(

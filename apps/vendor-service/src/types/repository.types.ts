@@ -1,3 +1,5 @@
+import type { RestrictedFunction } from '../domain/vendor-restriction';
+import type { StaffWorkSchedule, TeamMember } from '../domain/workforce';
 import {
   Address,
   BankAccountType,
@@ -56,6 +58,10 @@ export interface VendorDdbItem {
   /** Manager confirmation of the support-prepared profile at a specific revision. */
   detailsAcceptedRevision?: number;
   detailsAcceptedAt?: string;
+  /** Platform terms version accepted by the vendor owner (Phase 8.4 G-09). */
+  platformTermsAcceptedVersion?: string;
+  platformTermsAcceptedAt?: string;
+  platformTermsAcceptedBy?: string;
   applicationId?: string;
   communityIds?: string[];
   /**
@@ -66,6 +72,10 @@ export interface VendorDdbItem {
   /** Present only when the initial create has not finished its community rows. */
   onboardingPersistence?: 'incomplete';
   latestReview?: VendorStatusReviewRecord;
+  /** Corrections Carish asked for. Kept only while onboardingStatus is CHANGES_REQUESTED. */
+  changeRequest?: VendorChangeRequestRecord;
+  /** Temporary restriction of an ACTIVE vendor. Not a lifecycle status. */
+  restriction?: VendorRestrictionRecord;
   primaryBranchId?: string;
   emailVerificationRequestId?: string;
   emailVerificationOtp?: string;
@@ -92,6 +102,45 @@ export interface VendorDdbItem {
   meta?: {
     correlationId?: string;
   };
+}
+
+export interface VendorChangeIssueRecord {
+  issueId: string;
+  section: OnboardingSection;
+  documentId?: string;
+  documentType?: DocumentType;
+  message: string;
+  /** Set when the vendor saved the section after the request. */
+  updatedAt?: string;
+}
+
+export interface VendorChangeRequestRecord {
+  requestedAt: string;
+  requestedBy: string;
+  note?: string;
+  issues: VendorChangeIssueRecord[];
+}
+
+export interface VendorRestrictionRecord {
+  restrictionId: string;
+  reason: string;
+  restrictedFunctions: RestrictedFunction[];
+  requiredActions: string[];
+  imposedAt: string;
+  imposedBy: string;
+}
+
+/** Immutable audit row for review decisions that leave the lifecycle status alone. */
+export interface VendorReviewHistoryDdbItem {
+  PK: string;
+  SK: string;
+  vendorId: string;
+  action: 'changesRequested' | 'restrictionSet' | 'restrictionLifted';
+  actorId: string;
+  at: string;
+  changeRequest?: VendorChangeRequestRecord;
+  restriction?: VendorRestrictionRecord;
+  entityType: 'VendorReviewHistory';
 }
 
 export interface VendorOwnerDdbItem {
@@ -223,6 +272,10 @@ export interface StaffDdbItem {
   status: StaffStatus;
   provisioningStatus?: 'PENDING' | 'COMPLETED' | 'FAILED';
   identityId?: string;
+  /** Personal hours. Absent = works whenever the team works. */
+  workSchedule?: StaffWorkSchedule;
+  /** Offerings the person may deliver. Absent = every offering. */
+  offeringIds?: string[];
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -245,7 +298,14 @@ export interface CrewDdbItem {
   vendorId: string;
   name: string;
   vanLabel: string;
+  /** Staff on the team today. Derived from `members` when those are present. */
   staffIds: string[];
+  /** Effective-dated membership, past periods included. Absent on crews saved before it existed. */
+  members?: TeamMember[];
+  /** Exclusive equipment. Two teams that list the same item cannot work at the same time. */
+  equipmentIds?: string[];
+  /** The team created together with the vendor. */
+  isDefault?: boolean;
   /** Designated crew contact; must be one of `staffIds`. Absent on crews created before designation existed. */
   pointOfContactStaffId?: string;
   status: CrewStatus;

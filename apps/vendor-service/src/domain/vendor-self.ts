@@ -54,6 +54,7 @@ export const VENDOR_NEXT_ACTION = {
   OPEN_VENDOR_DASHBOARD: 'OPEN_VENDOR_DASHBOARD',
   COMPLETE_VENDOR_SETUP: 'COMPLETE_VENDOR_SETUP',
   ACCEPT_VENDOR_DETAILS: 'ACCEPT_VENDOR_DETAILS',
+  ACCEPT_PLATFORM_TERMS: 'ACCEPT_PLATFORM_TERMS',
   VIEW_ACCOUNT_STATUS: 'VIEW_ACCOUNT_STATUS',
   CORRECT_APPLICATION: 'CORRECT_APPLICATION',
 } as const;
@@ -120,6 +121,7 @@ export function resolveVendorNextAction(
     VendorSelfSource,
     'status' | 'onboardingStatus' | 'revision' | 'detailsAcceptedRevision'
   > | null,
+  options: { platformTermsBlocked?: boolean } = {},
 ): VendorNextAction {
   if (!vendor) {
     return VENDOR_NEXT_ACTION.START_ONBOARDING;
@@ -139,6 +141,9 @@ export function resolveVendorNextAction(
     }
     if (!isDetailsAcceptanceCurrent(vendor)) {
       return VENDOR_NEXT_ACTION.ACCEPT_VENDOR_DETAILS;
+    }
+    if (options.platformTermsBlocked) {
+      return VENDOR_NEXT_ACTION.ACCEPT_PLATFORM_TERMS;
     }
     return VENDOR_NEXT_ACTION.OPEN_VENDOR_DASHBOARD;
   }

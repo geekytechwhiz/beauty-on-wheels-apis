@@ -2,11 +2,15 @@ import { InvokeCommand, LambdaClient } from '@aws-sdk/client-lambda';
 import { BaseError } from '@api-hub/utils';
 
 import { env } from '../configs/env.config';
+import { normalizeServiceDay, type ServiceDay } from '../domain/sales-supply';
 
 export interface CapacityCommitmentServiceWindow {
   /** YYYY-MM-DD civil dates, inclusive. */
   startDate: string;
   endDate: string;
+  /** Absent means every day in the range. */
+  daysOfWeek?: ServiceDay[];
+  dailyWindow?: { startTime: string; endTime: string };
 }
 
 export interface CapacityCommitmentFact {
@@ -113,7 +117,33 @@ function parseServiceWindow(value: unknown): CapacityCommitmentServiceWindow | u
   if (!CIVIL_DATE.test(startDate) || !CIVIL_DATE.test(endDate) || endDate < startDate) {
     return undefined;
   }
-  return { startDate, endDate };
+  const days = parseDays(window.daysOfWeek);
+  if (days === null) return undefined;
+  const daily = asRecord(window.dailyWindow);
+  const hasHours = window.dailyWindow !== undefined && window.dailyWindow !== null;
+  if (hasHours && !(isClock(daily.startTime) && isClock(daily.endTime) && daily.endTime > daily.startTime)) {
+    return undefined;
+  }
+  return {
+    startDate,
+    endDate,
+    ...(days ? { daysOfWeek: days } : {}),
+    ...(hasHours ? { dailyWindow: { startTime: daily.startTime as string, endTime: daily.endTime as string } } : {}),
+  };
+}
+
+function isClock(value: unknown): value is string {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+/** undefined = every day; null = unreadable, so the caller fails closed instead of guessing. */
+function parseDays(value: unknown): ServiceDay[] | undefined | null {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) return null;
+  if (value.length === 0) return undefined;
+  const days = value.map(normalizeServiceDay);
+  if (days.some((day) => day === undefined)) return null;
+  return [...new Set(days as ServiceDay[])];
 }
 
 export class LambdaVendorCapacityCommitmentSource implements VendorCapacityCommitmentSource {

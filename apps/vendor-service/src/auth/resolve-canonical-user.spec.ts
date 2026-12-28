@@ -57,7 +57,27 @@ describe('ensureCanonicalUserId', () => {
     await expect(ensureCanonicalUserId(req, directory)).resolves.toBe(
       'u-93ea906d-4161-4f4b-871a-3fd42fa24ccc',
     );
-    expect(req.context.userContext?.userId).toBe(
+  });
+
+  it('does not write to a frozen request context', async () => {
+    directory.findUserByIdentityId.mockResolvedValue({
+      userId: 'u-93ea906d-4161-4f4b-871a-3fd42fa24ccc',
+      identityId: 'cognito-sub-1',
+      status: 'active',
+    });
+    const req = request(
+      Object.freeze({
+        authContext: {
+          identityId: 'cognito-sub-1',
+          roles: [],
+          permissions: [],
+          claims: {},
+        },
+        userContext: { userId: 'cognito-sub-1', identityId: 'cognito-sub-1' },
+      }),
+    );
+
+    await expect(ensureCanonicalUserId(req, directory)).resolves.toBe(
       'u-93ea906d-4161-4f4b-871a-3fd42fa24ccc',
     );
   });

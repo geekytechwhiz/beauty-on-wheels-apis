@@ -9,7 +9,7 @@ const correlationOf = (request: LambdaRequest) => ({
   correlationId: (request.context as { correlationId?: string } | undefined)?.correlationId,
 });
 
-export const handlePostCustomerPlan = withApiHandler(
+const createPlan = withApiHandler(
   { operation: 'postcustomerplan', useLegacyResponseFormat: true },
   async (request: LambdaRequest) => {
     const data = await getCustomerPlansService().create(request);
@@ -21,6 +21,22 @@ export const handlePostCustomerPlan = withApiHandler(
   },
 );
 
+const createQuote = withApiHandler(
+  { operation: 'postcustomerplanquote', useLegacyResponseFormat: true },
+  async (request: LambdaRequest) => {
+    const data = await getCustomerPlansService().createQuote(request);
+    return createdResponse(data, {
+      title: 'CUSTOMER_PLAN_QUOTED',
+      description: 'Schedule is available; nothing is reserved until checkout',
+      severity: 'SUCCESS',
+    }, correlationOf(request));
+  },
+);
+
+/** One Lambda serves both routes because the stack is close to CloudFormation's 500-resource limit. */
+export const handlePostCustomerPlan: typeof createPlan = (event, context) =>
+  ((event as { resource?: unknown }).resource === '/customer-plans/quotes' ? createQuote : createPlan)(event, context);
+
 export const handleListCustomerPlans = withApiHandler(
   { operation: 'getcustomerplans' },
   async (request: LambdaRequest) => getCustomerPlansService().list(request),
@@ -31,10 +47,27 @@ export const handleListAdminCustomerPlans = withApiHandler(
   async (request: LambdaRequest) => getCustomerPlansService().listAdmin(request),
 );
 
-export const handleGetCustomerPlan = withApiHandler(
+const getPlan = withApiHandler(
   { operation: 'getcustomerplan' },
   async (request: LambdaRequest) => getCustomerPlansService().get(request),
 );
+
+const disableAutoRenew = withApiHandler(
+  { operation: 'disableplanautorenew' },
+  async (request: LambdaRequest) => getCustomerPlansService().disableAutoRenew(request),
+);
+
+const updatePlan = withApiHandler(
+  { operation: 'updatecustomerplan' },
+  async (request: LambdaRequest) => getCustomerPlansService().update(request),
+);
+
+/** Shares one Lambda for the same reason as plan creation. */
+export const handleGetCustomerPlan: typeof getPlan = (event, context) => {
+  const { resource, httpMethod } = event as { resource?: unknown; httpMethod?: unknown };
+  if (resource === '/customer-plans/{planId}/auto-renew/disable') return disableAutoRenew(event, context);
+  return (httpMethod === 'PATCH' ? updatePlan : getPlan)(event, context);
+};
 
 export const handlePostPlanPayment = withApiHandler(
   { operation: 'postcustomerplanpayment', useLegacyResponseFormat: true },

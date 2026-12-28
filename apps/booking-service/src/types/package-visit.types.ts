@@ -102,12 +102,26 @@ export interface PackageVisitCrewAssignment {
   assignedStaffIds?: string[];
 }
 
+/** One team member's place on a visit. A visit has `requiredWorkers` places. */
+export interface PackageVisitClaim {
+  staffId: string;
+  claimedAt: string;
+  /** A place taken before the visit starts is given back at this time. Absent once the visit has started. */
+  expiresAt?: string;
+}
+
 /** Immutable assignment-history event kinds. */
 export const VISIT_ASSIGNMENT_EVENT = {
   INITIALIZED: 'INITIALIZED',
   ASSIGNED: 'ASSIGNED',
   REASSIGNED: 'REASSIGNED',
   UNASSIGNED: 'UNASSIGNED',
+  /** A team member took a place on a visit from the shared team queue. */
+  CLAIMED: 'CLAIMED',
+  /** A team member gave the place back before starting. */
+  RELEASED: 'RELEASED',
+  /** A further team member joined a started visit that needs several workers. */
+  JOINED: 'JOINED',
 } as const;
 
 export type VisitAssignmentEvent =
@@ -245,6 +259,10 @@ export interface PackageVisitRecord {
   assignmentStatus?: VisitAssignmentStatus;
   /** Present only while this visit is assigned to a vendor crew. Cleared on cancel and reschedule. */
   crewAssignment?: PackageVisitCrewAssignment;
+  /** Workers one visit needs at the same time. Absent means one. */
+  requiredWorkers?: number;
+  /** Team members who took the visit from the shared queue. Cleared when the crew or date changes. */
+  claims?: PackageVisitClaim[];
   /** When true, remainingVisits / entitlement accounting already applied. */
   entitlementConsumed: boolean;
   version: number;
@@ -285,12 +303,38 @@ export interface PackageVisitRecord {
   allocationLineId?: string;
   reservationId?: string;
   billingCycle?: number;
+  /** V2: schedule revision that planned this visit, and the day it was first planned for. Rescheduling changes neither. */
+  planScheduleId?: string;
+  scheduleVersion?: number;
+  originalOccurrenceDate?: string;
   /** V2: only `paid` visits may start or complete. */
   entitlementStatus?: VisitEntitlementStatus;
   /** V2: crew whose minutes Availability sold for this visit. */
   allocatedCrewId?: string;
   capacityPoolId?: string;
+  /**
+   * Fence written by an allocation transfer before it touches Availability.
+   * While present, start/complete/miss/assign/reschedule are refused.
+   */
+  pendingTransfer?: { operationId: string; startedAt: string };
+  /** Set when status becomes MISSED through the staff route. */
+  missedBy?: string;
+  missedReason?: MissedVisitReason;
+  missedNotes?: string;
+  /** Object keys issued by the evidence upload-url route for this visit. */
+  missedEvidenceKeys?: string[];
 }
+
+/** Why a crew could not deliver a visit. camelCase values per the platform wire format. */
+export const MISSED_VISIT_REASON = {
+  CUSTOMER_UNAVAILABLE: 'customerUnavailable',
+  VEHICLE_NOT_FOUND: 'vehicleNotFound',
+  ACCESS_DENIED: 'accessDenied',
+  WEATHER: 'weather',
+  CREW_UNAVAILABLE: 'crewUnavailable',
+  OTHER: 'other',
+} as const;
+export type MissedVisitReason = (typeof MISSED_VISIT_REASON)[keyof typeof MISSED_VISIT_REASON];
 
 /**
  * Customer and plan visit responses do not expose crew assignment, the internal
@@ -298,8 +342,34 @@ export interface PackageVisitRecord {
  */
 export type PackageVisitResponse = Omit<
   PackageVisitRecord,
-  'customerId' | 'version' | 'crewAssignment' | 'reviewNote' | 'agreedVendorRateMinor'
->;
+  'customerId' | 'version' | 'crewAssignment' | 'claims' | 'reviewNote' | 'agreedVendorRateMinor'
+> & {
+  /** Whether the visit is paid for, separate from its status. V2 visits only. */
+  paymentEligibility?: PaymentEligibility;
+};
+
+export const PAYMENT_ELIGIBILITY = {
+  COVERED: 'covered',
+  /** Its billing cycle is reserved and not paid yet. */
+  PENDING_RENEWAL: 'pendingRenewal',
+  /** Its day has come and the cycle is still not paid; it cannot be started. */
+  PAYMENT_REQUIRED: 'paymentRequired',
+  /** Its capacity was given back. */
+  RELEASED: 'released',
+} as const;
+export type PaymentEligibility = (typeof PAYMENT_ELIGIBILITY)[keyof typeof PAYMENT_ELIGIBILITY];
+
+/** A later wash of the schedule that has no visit record yet. It cannot be opened, moved or started. */
+export interface ProjectedOccurrence {
+  projected: true;
+  occurrenceId: string;
+  serviceId: string;
+  serviceName: string;
+  serviceDate: string;
+  durationMinutes: number;
+  billingCycle: number;
+  paymentEligibility: PaymentEligibility;
+}
 
 export interface CustomerPackageVisitResponse extends PackageVisitResponse {
   assignedWasher: { staffId: string; displayName: string; verified: boolean } | null;
@@ -341,6 +411,8 @@ export interface PackageVisitProgress {
 
 export interface PackageVisitListPage {
   items: PackageVisitResponse[];
+  /** Only with `includeProjected=true`, on the last page. */
+  projected?: ProjectedOccurrence[];
   nextCursor?: string;
   hasMore: boolean;
 }

@@ -7,8 +7,11 @@
  * compile-time compatibility spec, so drift fails the build of the owner.
  */
 
+import type { ServiceRecurrence } from './service-recurrence.contract';
+
 export const CAPACITY_RESERVATION_OPERATION = {
   PREPARE: 'prepareCapacityAllocation',
+  QUOTE: 'quoteCapacityAllocation',
   GET_MANIFEST: 'getCapacityAllocationManifest',
   HOLD: 'holdPlanCapacity',
   CONFIRM: 'confirmPlanCapacity',
@@ -17,6 +20,7 @@ export const CAPACITY_RESERVATION_OPERATION = {
   LIST_ALLOCATIONS: 'getReservationAllocations',
   CONFIRM_RENEWAL_CYCLE: 'confirmRenewalCycle',
   RELEASE_RENEWAL_CYCLES: 'releaseRenewalCycles',
+  EXTEND_RENEWAL_CYCLES: 'extendRenewalCycles',
 } as const;
 export type CapacityReservationOperation =
   (typeof CAPACITY_RESERVATION_OPERATION)[keyof typeof CAPACITY_RESERVATION_OPERATION];
@@ -86,6 +90,7 @@ export const CAPACITY_CONTRACT_ERROR = {
   RESERVATIONS_DISABLED: 'RESERVATIONS_DISABLED',
   RESERVATION_NOT_FOUND: 'RESERVATION_NOT_FOUND',
   RESERVATION_IN_PROGRESS: 'RESERVATION_IN_PROGRESS',
+  RESERVATION_STATE_CONFLICT: 'RESERVATION_STATE_CONFLICT',
   RESERVATION_EXPIRED: 'RESERVATION_EXPIRED',
   RESERVATION_ALREADY_CONFIRMED: 'RESERVATION_ALREADY_CONFIRMED',
   RESERVATION_RELEASED: 'RESERVATION_RELEASED',
@@ -129,8 +134,36 @@ export interface CapacityPrepareRequest {
   /** YYYY-MM-DD in the pool timezone. */
   planningStartDate: string;
   autoRenew: boolean;
+  /** Customer-selected subset of the window's days. Omit to use every day of the window. */
+  preferredDays?: string[];
   idempotencyKey: string;
   correlationId?: string;
+}
+
+/** Read-only planning request: nothing is stored or reserved. */
+export type CapacityQuoteRequest = Omit<CapacityPrepareRequest, 'planId' | 'customerId' | 'idempotencyKey'>;
+
+export interface CapacityQuoteOccurrence {
+  billingCycle: number;
+  cycleOccurrence: number;
+  serviceId: string;
+  serviceDate: string;
+  durationMinutes: number;
+}
+
+/** Feasible schedule at the time of asking. Carries no vendor, pool or crew identity. */
+export interface CapacityQuote {
+  offeringId: string;
+  offeringRevision: number;
+  visitWindow: CapacityManifestVisitWindow;
+  timezone: string;
+  billingPeriod: string;
+  autoRenew: boolean;
+  planningStartDate: string;
+  planningEndDateExclusive: string;
+  billingCycles: Array<{ billingCycle: number; startDate: string; endDateExclusive: string }>;
+  occurrences: CapacityQuoteOccurrence[];
+  totalServiceOccurrences: number;
 }
 
 export interface CapacityManifestBillingCycle {
@@ -167,6 +200,16 @@ export interface CapacityManifest {
   planningEndDateExclusive: string;
   billingCycleCount: number;
   billingCycles: CapacityManifestBillingCycle[];
+  /** Per-visit work sold for each service. Absent only on manifests older than this field. */
+  services?: Array<{
+    serviceId: string;
+    name: string;
+    visitsPerPeriod: number;
+    durationMinutes: number;
+    requiredWorkers?: number;
+    /** Rule the plan was sold with. Absent = `visitsPerPeriod` visits per cycle. */
+    recurrence?: ServiceRecurrence;
+  }>;
   totalServiceOccurrences: number;
   totalCrewMinutes: number;
   vendorId: string;
@@ -243,6 +286,56 @@ export interface CapacityRenewalReleaseRequest {
   fromBillingCycle: number;
   reason: CapacityRenewalReleaseReason;
   idempotencyKey: string;
+}
+
+/** Plan cancelled: gives back paid and renewal capacity from a date on. Refunds are Booking's concern. */
+export interface CapacityPlanReleaseRequest {
+  reservationId: string;
+  /** YYYY-MM-DD in the pool timezone; earlier visits keep their capacity. */
+  fromDate: string;
+  /** Visits already being carried out. */
+  keepOrdinals?: number[];
+  idempotencyKey: string;
+}
+
+/**
+ * Moves whole future billing cycles to other weekdays. Replacement capacity is reserved in the same
+ * transaction that gives the old capacity back, one cycle at a time. Safe to repeat.
+ */
+export interface CapacityScheduleRevisionRequest {
+  reservationId: string;
+  fromBillingCycle: number;
+  preferredDays: string[];
+}
+
+export interface CapacityScheduleRevisionResult {
+  reservationId: string;
+  preferredDays: string[];
+  /** Cycles now on the requested days, with their visits per service. */
+  billingCycles: Array<{ billingCycle: number; visitsByService: Record<string, number> }>;
+  /** Later cycles keep their old days: capacity went to someone else after the first cycles moved. */
+  blocked?: { code: string; message: string; billingCycle: number };
+}
+
+/** A billing cycle reserved after the plan's first horizon. */
+export interface CapacityRenewalExtension {
+  billingCycle: number;
+  startDate: string;
+  endDateExclusive: string;
+  /** Lines continue the plan's ordinals; read them with getCapacityAllocationManifest. */
+  manifestId: string;
+}
+
+/** Safe to repeat: only cycles that are missing and fit the rolling horizon are added. */
+export interface CapacityRenewalExtensionResult {
+  reservationId: string;
+  billingCycleCount: number;
+  /** Every cycle ever added, so a caller that lost an answer can catch up. */
+  extensions: CapacityRenewalExtension[];
+  /** First pool-local date on which the next cycle fits the horizon. */
+  nextEligibleDate: string;
+  /** The next cycle fits the horizon but could not be reserved now. Its dates are the missing coverage. */
+  blocked?: { code: string; message: string; billingCycle: number; startDate: string; endDateExclusive: string };
 }
 
 export interface CapacityReservation {

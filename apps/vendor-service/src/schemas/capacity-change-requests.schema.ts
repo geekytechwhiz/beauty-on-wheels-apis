@@ -6,10 +6,9 @@ import { CapacityTermsSchema } from './capacity-proposals.schema';
 
 /** Every field optional; timezone, unit and crewCount cannot change on a commitment. */
 export const CapacityTermsChangeSchema = CapacityTermsSchema
-  .omit({ capacityUnit: true, timezone: true, crewCount: true })
+  .omit({ capacityUnit: true, timezone: true, crewCount: true, capacityMode: true, visitWindowId: true })
   .extend({
     breakIntervals: CapacityTermsSchema.shape.breakIntervals.removeDefault().optional(),
-    operationalBufferPercent: CapacityTermsSchema.shape.operationalBufferPercent.removeDefault().optional(),
   })
   .partial()
   .strict();
@@ -21,7 +20,8 @@ export const CreateCapacityChangeRequestSchema = z.object({
   /** Crew-minute commitments: crews, hours, days, exceptions, offerings, buffer. */
   requestedTerms: CapacityTermsChangeSchema.optional(),
   /** Crew-minute commitments: new effectiveTo (extend or shorten validity). */
-  requestedEffectiveTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** null = until discontinued (workforce-based commitments only). */
+  requestedEffectiveTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   cancel: z.literal(true).optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict().superRefine((value, ctx) => {

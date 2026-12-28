@@ -63340,6 +63340,7 @@ var ddbDocClient = import_lib_dynamodb.DynamoDBDocumentClient.from(ddbClient, {
 var DEFAULT_CORS_ALLOWED_ORIGINS = [
   "https://lustroluxe.com",
   "https://www.lustroluxe.com",
+  "http://dev.carish.s3-website.ap-south-1.amazonaws.com",
   "http://localhost:8081",
   "http://127.0.0.1:8081",
   "http://localhost:3000",

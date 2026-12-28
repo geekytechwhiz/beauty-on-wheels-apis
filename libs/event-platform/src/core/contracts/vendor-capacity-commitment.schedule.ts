@@ -1,4 +1,4 @@
-import type { VendorCommitmentSupply } from './vendor-capacity-commitment.events';
+import type { CommitmentWorkforce, VendorCommitmentSupply } from './vendor-capacity-commitment.events';
 
 /**
  * Canonical interpretation of crew-minute supply terms. Vendor Service (commitment
@@ -204,4 +204,57 @@ export function productiveCrewDayMinutes(
   const sum = (intervals: readonly MinuteInterval[]) =>
     intervals.reduce((total, interval) => total + elapsedZonedMinutes(date, interval, timezone), 0);
   return Math.max(0, sum(schedule.working) - sum(schedule.breaks));
+}
+
+export function intersectSegments(left: readonly MinuteInterval[], right: readonly MinuteInterval[]): MinuteInterval[] {
+  const result: MinuteInterval[] = [];
+  for (const a of left) {
+    for (const b of right) {
+      const start = Math.max(a.start, b.start);
+      const end = Math.min(a.end, b.end);
+      if (start < end) result.push({ start, end });
+    }
+  }
+  return result.sort((a, b) => a.start - b.start);
+}
+
+/** One worker's productive time for a commitment on one date. */
+export interface WorkforceLane {
+  memberId: string;
+  segments: MinuteInterval[];
+  /** Offerings of the commitment this member may deliver. */
+  offeringIds: string[];
+}
+
+/**
+ * Members who can work the commitment on `date`, each with the part of the service
+ * window covered by their own schedule. The team's breaks, dated exceptions and working
+ * days apply to every member; members without a schedule work the whole window.
+ */
+export function resolveWorkforceLanes(
+  terms: CrewScheduleTerms & Pick<VendorCommitmentSupply, 'supportedOfferingIds'> & { workforce: CommitmentWorkforce },
+  date: string,
+): WorkforceLane[] {
+  const { workforce } = terms;
+  const [team] = resolveCrewDaySchedules(terms, [workforce.teamId], date);
+  const window = productiveSegments(team);
+  if (window.length === 0) return [];
+  const weekday = weekdayOfCivilDate(date);
+  const lanes = new Map<string, WorkforceLane>();
+  for (const member of workforce.members) {
+    if (date < member.effectiveFrom || (member.effectiveTo !== null && date > member.effectiveTo)) continue;
+    if (member.workingDays && !member.workingDays.includes(weekday)) continue;
+    const offeringIds = member.offeringIds
+      ? terms.supportedOfferingIds.filter((offeringId) => member.offeringIds?.includes(offeringId))
+      : [...terms.supportedOfferingIds];
+    if (offeringIds.length === 0) continue;
+    const personal = productiveSegments({
+      working: member.workingIntervals ? toMinuteIntervals(member.workingIntervals) : window,
+      breaks: toMinuteIntervals(member.breakIntervals ?? []),
+    });
+    const segments = intersectSegments(window, personal);
+    // Overlapping membership rows of one person never count twice.
+    if (segments.length > 0 && !lanes.has(member.memberId)) lanes.set(member.memberId, { memberId: member.memberId, segments, offeringIds });
+  }
+  return [...lanes.values()].sort((a, b) => (a.memberId < b.memberId ? -1 : 1));
 }

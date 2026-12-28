@@ -2,7 +2,7 @@ jest.mock('../events/publish-staff-account-provisioning', () => ({
   publishStaffAccountProvisioningRequested: jest.fn().mockResolvedValue(undefined),
 }));
 
-import { LambdaRequest } from '@api-hub/utils';
+import { ConditionalWriteConflictError, LambdaRequest } from '@api-hub/utils';
 import {
   ConflictError,
   ForbiddenError,
@@ -14,7 +14,6 @@ import { ValidationError } from '@api-hub/utils';
 
 import { publishStaffAccountProvisioningRequested } from '../events/publish-staff-account-provisioning';
 import { StaffService } from './staff.service';
-import { CrewRepository } from '../repositories/crew.repository';
 import { StaffRepository } from '../repositories/staff.repository';
 import { VendorsRepository } from '../repositories/vendors.repository';
 import { CrewDdbItem, StaffDdbItem, VendorDdbItem } from '../types/repository.types';
@@ -93,7 +92,7 @@ function staffItem(overrides: Partial<StaffDdbItem> = {}): StaffDdbItem {
 describe('StaffService', () => {
   let repository: jest.Mocked<StaffRepository>;
   let vendorsRepository: jest.Mocked<VendorsRepository>;
-  let crews: jest.Mocked<CrewRepository>;
+  let workforce: { loadState: jest.Mock };
   let service: StaffService;
 
   beforeEach(() => {
@@ -107,17 +106,16 @@ describe('StaffService', () => {
       listMembershipsByUserId: jest.fn().mockResolvedValue([]),
       updateStaff: jest.fn(),
       deactivateStaff: jest.fn(),
+      reactivateStaff: jest.fn(async (item: StaffDdbItem) => ({ ...item, status: 'ACTIVE' })),
     } as unknown as jest.Mocked<StaffRepository>;
 
     vendorsRepository = {
       getVendorById: jest.fn().mockResolvedValue(vendorItem()),
     } as unknown as jest.Mocked<VendorsRepository>;
 
-    crews = {
-      listAllCrews: jest.fn().mockResolvedValue([]),
-    } as unknown as jest.Mocked<CrewRepository>;
+    workforce = { loadState: jest.fn().mockResolvedValue({ ledgerVersion: 7, teams: [] }) };
 
-    service = new StaffService(repository, vendorsRepository, crews);
+    service = new StaffService(repository, vendorsRepository, workforce);
   });
 
   describe('listvendorstaff', () => {
@@ -338,12 +336,13 @@ describe('StaffService', () => {
           staffId: 'staff-1',
           status: 'ACTIVE',
         }),
+        7,
       );
     });
 
     it('rejects deactivation while the staff member is on an active crew', async () => {
       repository.getStaff.mockResolvedValue(staffItem());
-      crews.listAllCrews.mockResolvedValue([{
+      workforce.loadState.mockResolvedValue({ ledgerVersion: 7, teams: [{
         PK: 'VENDOR#vendor-1',
         SK: 'CREW#crew-1',
         crewId: 'crew-1',
@@ -356,7 +355,7 @@ describe('StaffService', () => {
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
         entityType: 'Crew',
-      } satisfies CrewDdbItem]);
+      } satisfies CrewDdbItem] });
 
       await expect(
         service.deactivatevendorstaff(
@@ -366,7 +365,7 @@ describe('StaffService', () => {
           }),
         ),
       ).rejects.toThrow(ConflictError);
-      expect(repository.updateStaff).not.toHaveBeenCalled();
+      expect(repository.deactivateStaff).not.toHaveBeenCalled();
     });
 
     it('allows an active BUDDY with membership to read, and denies management', async () => {
@@ -403,6 +402,79 @@ describe('StaffService', () => {
       await expect(
         service.deactivatevendorstaff(reader),
       ).rejects.toThrow(ForbiddenError);
+    });
+  });
+
+  describe('Phase 8.4 G-10 reactivatevendorstaff', () => {
+    const request = (overrides: Record<string, unknown> = {}) => authRequest({
+      pathParameters: { vendorId: 'vendor-1', staffId: 'staff-1' },
+      params: { vendorId: 'vendor-1', staffId: 'staff-1' },
+      ...overrides,
+    });
+    const conflictAt = (index: number) => new ConditionalWriteConflictError(new Error('x'), { failedTransactItemIndexes: [index] });
+
+    it('reactivates the same record without restoring crews', async () => {
+      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE', userId: 'staff-user-1' }));
+      const result = await service.reactivatevendorstaff(request());
+      expect(result).toMatchObject({ staffId: 'staff-1', status: 'ACTIVE', crewMembershipRestored: false });
+      expect(repository.reactivateStaff).toHaveBeenCalledWith(expect.objectContaining({ staffId: 'staff-1', status: 'INACTIVE' }));
+      expect(workforce.loadState).not.toHaveBeenCalled();
+      expect(publishProvisioning).not.toHaveBeenCalled();
+    });
+
+    it('is idempotent for an already active member', async () => {
+      repository.getStaff.mockResolvedValue(staffItem());
+      await expect(service.reactivatevendorstaff(request())).resolves.toMatchObject({ status: 'ACTIVE' });
+      expect(repository.reactivateStaff).not.toHaveBeenCalled();
+    });
+
+    it('re-sends account provisioning for a member who was never provisioned', async () => {
+      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE', provisioningStatus: 'FAILED' }));
+      await service.reactivatevendorstaff(request());
+      expect(publishProvisioning).toHaveBeenCalledWith(
+        expect.objectContaining({ vendorId: 'vendor-1', staffId: 'staff-1', phoneNumber: '+919900112233' }),
+        expect.any(String),
+      );
+    });
+
+    it('refuses when the person is active at another vendor or the phone moved', async () => {
+      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE', userId: 'staff-user-1' }));
+      repository.reactivateStaff.mockRejectedValueOnce(conflictAt(3));
+      await expect(service.reactivatevendorstaff(request())).rejects.toMatchObject({ statusCode: 409, code: 'STAFF_ACTIVE_ELSEWHERE' });
+      repository.reactivateStaff.mockRejectedValueOnce(conflictAt(1));
+      await expect(service.reactivatevendorstaff(request())).rejects.toMatchObject({ statusCode: 409, code: 'STAFF_PHONE_IN_USE' });
+    });
+
+    it('treats a concurrent reactivation as success', async () => {
+      repository.getStaff
+        .mockResolvedValueOnce(staffItem({ status: 'INACTIVE' }))
+        .mockResolvedValueOnce(staffItem({ status: 'ACTIVE' }));
+      repository.reactivateStaff.mockRejectedValueOnce(conflictAt(0));
+      await expect(service.reactivatevendorstaff(request())).resolves.toMatchObject({ status: 'ACTIVE' });
+    });
+
+    it('requires staff:manage', async () => {
+      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE' }));
+      vendorsRepository.getVendorById.mockResolvedValue({ ...vendorItem(), ownerUserId: 'someone-else' });
+      await expect(service.reactivatevendorstaff(request())).rejects.toThrow(ForbiddenError);
+      expect(repository.reactivateStaff).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getStaffByUserId', () => {
+    it('returns 404 instead of crashing when the user has no membership', async () => {
+      repository.listMembershipsByUserId.mockResolvedValue([]);
+      await expect(service.getStaffByUserId('nobody')).rejects.toThrow(NotFoundError);
+    });
+
+    it('prefers the active membership and strips keys', async () => {
+      repository.listMembershipsByUserId.mockResolvedValue([
+        { PK: 'STAFF_USER#u', SK: 'VENDOR#v-old', userId: 'u', vendorId: 'v-old', staffId: 's-old', status: 'INACTIVE', entityType: 'StaffMembership' },
+        { PK: 'STAFF_USER#u', SK: 'VENDOR#v-1', userId: 'u', vendorId: 'v-1', staffId: 's-1', status: 'ACTIVE', entityType: 'StaffMembership' },
+      ]);
+      await expect(service.getStaffByUserId(' u ')).resolves.toEqual({
+        userId: 'u', vendorId: 'v-1', staffId: 's-1', status: 'ACTIVE', entityType: 'StaffMembership',
+      });
     });
   });
 });

@@ -56,5 +56,7 @@ export const env = {
    * vendorId/fulfilmentVendorIds once clients no longer depend on them.
    */
   CUSTOMER_PACKAGE_VENDOR_FIELDS: process.env.CUSTOMER_PACKAGE_VENDOR_FIELDS || 'include',
+  /** Days ahead a customer may start; must equal Availability's CAPACITY_MAX_FUTURE_START_DAYS. */
+  CAPACITY_MAX_FUTURE_START_DAYS: process.env.CAPACITY_MAX_FUTURE_START_DAYS || '7',
   STAGE: process.env.STAGE || process.env.AWS_STAGE || '',
 };

@@ -1,6 +1,9 @@
 import { ValidationError } from '@api-hub/utils';
 
+import type { CapacityEngine } from '../configs/capacity-v2.config';
+import type { VisitEntitlementStatus } from '../types/plan-checkout.types';
 import { visitCoversDate, visitHasDatedCommitment, visitIndexDate } from './package-visit';
+import { VisitActionEligibility, entitlementBlocker, evaluateVisitActions } from './visit-eligibility';
 import {
   PACKAGE_VISIT_STATUS,
   PackageVisitRecord,
@@ -60,6 +63,8 @@ export interface VendorVisitMetrics {
   missed: number;
   cancelled: number;
   completionPercent: number;
+  /** Scheduled V2 visits whose renewal is not yet paid. Excluded from expected and waiting. */
+  renewalReserved: number;
 }
 
 export interface VendorVisitAttentionGroup {
@@ -88,6 +93,7 @@ export interface VendorVisitDemandGroup {
   inProgress: number;
   completed: number;
   missed: number;
+  renewalReserved: number;
 }
 
 export interface VendorVisitSummary {
@@ -133,6 +139,12 @@ export interface VendorPackageVisitItem {
     name: string;
     estimatedMinutes: number;
   };
+  capacityEngine: CapacityEngine;
+  entitlementStatus?: VisitEntitlementStatus;
+  allocatedCrewId?: string;
+  transferPending: boolean;
+  /** Advisory for the manager UI; every mutation re-checks on the server. */
+  allowedActions: VisitActionEligibility;
 }
 
 export function calendarDateInTimeZone(now: Date, timeZone = OPERATIONS_TIMEZONE): string {
@@ -305,7 +317,7 @@ export function visitOverlapsRange(visit: PackageVisitRecord, fromDate: string, 
   return Boolean(date) && date! >= fromDate && date! <= toDate;
 }
 
-export function toVendorPackageVisit(visit: PackageVisitRecord): VendorPackageVisitItem {
+export function toVendorPackageVisit(visit: PackageVisitRecord, now: Date = new Date()): VendorPackageVisitItem {
   return {
     visitId: visit.visitId,
     planId: visit.planId,
@@ -330,7 +342,16 @@ export function toVendorPackageVisit(visit: PackageVisitRecord): VendorPackageVi
       name: visit.serviceName,
       estimatedMinutes: visit.durationMinutes,
     },
+    capacityEngine: visit.capacityEngine ?? 'legacy',
+    ...(visit.entitlementStatus ? { entitlementStatus: visit.entitlementStatus } : {}),
+    ...(visit.allocatedCrewId ? { allocatedCrewId: visit.allocatedCrewId } : {}),
+    transferPending: Boolean(visit.pendingTransfer),
+    allowedActions: evaluateVisitActions(visit, { kind: 'manager' }, now),
   };
+}
+
+export function isRenewalReservedVisit(visit: PackageVisitRecord): boolean {
+  return visit.status === PACKAGE_VISIT_STATUS.SCHEDULED && entitlementBlocker(visit) !== null;
 }
 
 function countsAs(status: PackageVisitStatus, group: readonly PackageVisitStatus[]): boolean {
@@ -360,7 +381,7 @@ export function summarizeVendorVisits(input: {
   const todayVisits = inRange.filter((visit) => visitCoversDate(visit, input.today));
   const metrics = metricsFor(todayVisits);
   const groups = demandGroups(inRange, input.fromDate, input.toDate);
-  const demandVisits = inRange.filter((visit) => countsAs(visit.status, VISIT_METRIC_STATUS.expected));
+  const demandVisits = inRange.filter((visit) => countsAs(visit.status, VISIT_METRIC_STATUS.expected) && !isRenewalReservedVisit(visit));
   const days = eachDate(input.fromDate, input.toDate).map((date) => ({
     date,
     count: demandVisits.filter((visit) => visitCoversDate(visit, date)).length,
@@ -397,7 +418,8 @@ function uniqueByVisitId(visits: readonly PackageVisitRecord[]): PackageVisitRec
 }
 
 function metricsFor(visits: readonly PackageVisitRecord[]): VendorVisitMetrics {
-  const expected = visits.filter((visit) => countsAs(visit.status, VISIT_METRIC_STATUS.expected));
+  const renewalReserved = visits.filter(isRenewalReservedVisit).length;
+  const expected = visits.filter((visit) => countsAs(visit.status, VISIT_METRIC_STATUS.expected) && !isRenewalReservedVisit(visit));
   const completed = expected.filter((visit) => countsAs(visit.status, VISIT_METRIC_STATUS.completed)).length;
   const inProgress = expected.filter((visit) => countsAs(visit.status, VISIT_METRIC_STATUS.inProgress)).length;
   const waiting = expected.filter((visit) => countsAs(visit.status, VISIT_METRIC_STATUS.waiting)).length;
@@ -411,13 +433,14 @@ function metricsFor(visits: readonly PackageVisitRecord[]): VendorVisitMetrics {
     missed,
     cancelled,
     completionPercent: completionPercent(completed, expected.length),
+    renewalReserved,
   };
 }
 
 function attentionGroups(visits: readonly PackageVisitRecord[]): VendorVisitAttentionGroup[] {
   const groups = new Map<string, VendorVisitAttentionGroup>();
   for (const visit of visits) {
-    if (!countsAs(visit.status, VISIT_METRIC_STATUS.waiting)) continue;
+    if (!countsAs(visit.status, VISIT_METRIC_STATUS.waiting) || isRenewalReservedVisit(visit)) continue;
     const communityId = visit.communityId ?? '';
     const visitWindowId = visit.visitWindowId ?? '';
     const key = `${communityId}\u0000${visitWindowId}`;
@@ -439,7 +462,7 @@ function attentionGroups(visits: readonly PackageVisitRecord[]): VendorVisitAtte
 function communitySummaries(visits: readonly PackageVisitRecord[]): VendorVisitCommunitySummary[] {
   const groups = new Map<string, PackageVisitRecord[]>();
   for (const visit of visits) {
-    if (!countsAs(visit.status, VISIT_METRIC_STATUS.expected)) continue;
+    if (!countsAs(visit.status, VISIT_METRIC_STATUS.expected) || isRenewalReservedVisit(visit)) continue;
     const communityId = visit.communityId ?? '';
     groups.set(communityId, [...(groups.get(communityId) ?? []), visit]);
   }
@@ -481,7 +504,13 @@ function demandGroups(
         inProgress: 0,
         completed: 0,
         missed: 0,
+        renewalReserved: 0,
       };
+      if (isRenewalReservedVisit(visit)) {
+        current.renewalReserved += 1;
+        groups.set(key, current);
+        continue;
+      }
       current.scheduled += 1;
       if (countsAs(visit.status, VISIT_METRIC_STATUS.waiting)) current.waiting += 1;
       if (countsAs(visit.status, VISIT_METRIC_STATUS.inProgress)) current.inProgress += 1;

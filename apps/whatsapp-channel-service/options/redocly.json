@@ -1,0 +1,8 @@
+{
+  "struct": "error",
+  "path-parameters-defined": "error",
+  "operation-2xx-response": "error",
+  "operation-4xx-response": "off",
+  "operation-operationId-unique": "error",
+  "path-declaration-must-exist": "error"
+}

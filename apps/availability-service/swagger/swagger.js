@@ -6,6 +6,101 @@
     "version": "1"
   },
   "paths": {
+    "/staff/me/availability": {
+      "get": {
+        "summary": "staffAvailability",
+        "description": "",
+        "operationId": "staffAvailability.get./staff/me/availability",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/staff/me/availability/{date}": {
+      "get": {
+        "summary": "staffAvailability",
+        "description": "",
+        "operationId": "staffAvailability.get./staff/me/availability/{date}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      },
+      "put": {
+        "summary": "staffAvailability",
+        "description": "",
+        "operationId": "staffAvailability.put./staff/me/availability/{date}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/staff-availability": {
+      "get": {
+        "summary": "staffAvailability",
+        "description": "",
+        "operationId": "staffAvailability.get./vendors/{vendorId}/staff-availability",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
     "/slot-holds": {
       "post": {
         "summary": "Create slot hold",
@@ -461,6 +556,70 @@
             "type": "string"
           }
         ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/capacity/overview": {
+      "get": {
+        "summary": "capacityAdmin",
+        "description": "",
+        "operationId": "capacityAdmin.get./capacity/overview",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/capacity/pools/{capacityPoolId}/calendar": {
+      "get": {
+        "summary": "capacityAdmin",
+        "description": "",
+        "operationId": "capacityAdmin.get./capacity/pools/{capacityPoolId}/calendar",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "capacityPoolId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/capacity/issues": {
+      "get": {
+        "summary": "capacityAdmin",
+        "description": "",
+        "operationId": "capacityAdmin.get./capacity/issues",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "200 response"

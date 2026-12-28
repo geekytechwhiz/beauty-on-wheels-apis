@@ -37,10 +37,10 @@ describe('staff and crew request schemas', () => {
     });
   });
 
-  it('rejects a crew with one member', () => {
-    expect(() => validateCreateCrewRequest({
+  it('accepts a crew of any size', () => {
+    expect(validateCreateCrewRequest({
       body: { name: 'Morning Crew A', vanLabel: 'Van KL-07', staffIds: ['staff-1'] },
-    } as LambdaRequest)).toThrow(/Request validation failed/);
+    } as LambdaRequest)).toMatchObject({ staffIds: ['staff-1'] });
   });
 
   it('accepts a non-negative integer planning visit limit and rejects an invalid limit', () => {

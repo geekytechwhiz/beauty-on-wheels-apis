@@ -488,6 +488,33 @@ export class CapacityReservationRepository extends CapacityInventoryRepository {
     };
   }
 
+  /** Available → renewal-reserved for a cycle added to a confirmed plan. Same sellability proof as a hold. */
+  bucketRenewalReserveAction(ref: BucketRef, minutes: number, expectedSupplyRevision: number, spanOutLineId: string | undefined, now: string): TransactAction {
+    return {
+      Update: {
+        TableName: this.getTableName(),
+        Key: this.bucketKeyOf(ref),
+        UpdateExpression:
+          'SET soldMinutes = soldMinutes + :minutes, renewalReservedMinutes = if_not_exists(renewalReservedMinutes, :zero) + :minutes, availableMinutes = availableMinutes - :minutes, #version = #version + :one, updatedAt = :now' +
+          (spanOutLineId ? ', spanOutLineId = :spanOut' : ''),
+        ConditionExpression:
+          '#status = :active AND retired = :false AND availableMinutes >= :minutes AND inventoryRevision = :revision' +
+          (spanOutLineId ? ' AND attribute_not_exists(spanOutLineId)' : ''),
+        ExpressionAttributeNames: { '#status': 'status', '#version': 'version' },
+        ExpressionAttributeValues: {
+          ':minutes': minutes,
+          ':zero': 0,
+          ':one': 1,
+          ':now': now,
+          ':active': 'active',
+          ':false': false,
+          ':revision': expectedSupplyRevision,
+          ...(spanOutLineId ? { ':spanOut': spanOutLineId } : {}),
+        },
+      },
+    };
+  }
+
   /** Renewal-reserved → paid: sold minutes are unchanged; only the renewal share shrinks. */
   bucketRenewalConfirmAction(ref: BucketRef, minutes: number, now: string): TransactAction {
     return {
@@ -541,6 +568,56 @@ export class CapacityReservationRepository extends CapacityInventoryRepository {
         ExpressionAttributeValues: values,
       },
     };
+  }
+
+  /**
+   * Moves the visits-per-date counters of commercially counted allocations, one write per
+   * (pool, date, commitment). Adding visits proves the commitment's daily ceiling still has
+   * room; removing them is unconditional so a release can never be refused.
+   */
+  commercialUsageActions(
+    visits: ReadonlyArray<{ capacityPoolId: string; date: string; commitmentId?: string; maxVisitsPerDay?: number }>,
+    direction: 1 | -1,
+    now: string,
+  ): TransactAction[] {
+    const groups = new Map<string, { capacityPoolId: string; date: string; commitmentId: string; count: number; max?: number }>();
+    for (const visit of visits) {
+      if (!visit.commitmentId) continue;
+      const key = `${visit.capacityPoolId}|${visit.date}|${visit.commitmentId}`;
+      const group = groups.get(key) ?? { capacityPoolId: visit.capacityPoolId, date: visit.date, commitmentId: visit.commitmentId, count: 0 };
+      group.count += 1;
+      if (visit.maxVisitsPerDay !== undefined) group.max = visit.maxVisitsPerDay;
+      groups.set(key, group);
+    }
+    return [...groups.values()].map((group) => ({
+      Update: {
+        TableName: this.getTableName(),
+        Key: {
+          PK: CapacityKeys.bucketPk(group.capacityPoolId, monthOf(group.date)),
+          SK: CapacityKeys.commercialUsageSk(group.date, group.commitmentId),
+        },
+        UpdateExpression:
+          'SET usedVisits = if_not_exists(usedVisits, :zero) + :count, capacityPoolId = :pool, #date = :date, commitmentId = :commitment, entityType = :entity, schemaVersion = :schema, updatedAt = :now',
+        ...(direction === 1 && group.max !== undefined
+          ? {
+              ConditionExpression:
+                group.count <= group.max ? 'attribute_not_exists(usedVisits) OR usedVisits <= :room' : 'attribute_exists(PK) AND usedVisits <= :room',
+            }
+          : {}),
+        ExpressionAttributeNames: { '#date': 'date' },
+        ExpressionAttributeValues: {
+          ':zero': 0,
+          ':count': direction * group.count,
+          ':pool': group.capacityPoolId,
+          ':date': group.date,
+          ':commitment': group.commitmentId,
+          ':entity': CAPACITY_ENTITY.COMMERCIAL_USAGE,
+          ':schema': CAPACITY_SCHEMA_VERSION,
+          ':now': now,
+          ...(direction === 1 && group.max !== undefined ? { ':room': group.max - group.count } : {}),
+        },
+      },
+    }));
   }
 
   /** Read-modify-write bucket replacement for releases and migrations (recomputed balances). */

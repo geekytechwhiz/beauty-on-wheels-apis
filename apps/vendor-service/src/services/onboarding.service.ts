@@ -2,8 +2,11 @@ import { ConditionalWriteConflictError, ConflictError, LambdaRequest, NotFoundEr
 import { randomUUID } from 'crypto';
 
 import { resolveCoverageApprovalStatus, uniqueCommunities } from '../domain/community';
-import { ONBOARDING_SECTION_ORDER, ONBOARDING_STATUS } from '../domain/onboarding';
+import { ONBOARDING_SECTION_ORDER, ONBOARDING_STATUS, preservedOnboardingStatus } from '../domain/onboarding';
+import { markSectionsUpdated, toChangeRequestView, withoutChangeRequest } from '../domain/vendor-review';
 import { computeStateFromAggregate, toVendorAggregate, VendorAggregate } from '../domain/vendor-aggregate';
+import { evaluateOperationalRequirements } from '../domain/operational-requirements';
+import { PlatformTermsConfig, platformTermsConfigFromEnv } from '../domain/platform-terms';
 import { CapabilitiesMapper } from '../mappers/capabilities.mapper';
 import { BankDetailsMapper } from '../mappers/bank-and-branches.mapper';
 import { CommunitiesMapper } from '../mappers/communities.mapper';
@@ -27,6 +30,7 @@ export class OnboardingService {
   constructor(
     private readonly vendors: VendorsRepository = getVendorsRepository(),
     private readonly communities: CommunitiesRepository = getCommunitiesRepository(),
+    private readonly platformTermsConfig: () => PlatformTermsConfig = () => platformTermsConfigFromEnv(),
   ) {}
 
   private async requireAccessibleVendor(request: LambdaRequest): Promise<VendorDdbItem> {
@@ -49,6 +53,7 @@ export class OnboardingService {
       profile.onboardingStatus === ONBOARDING_STATUS.AWAITING_EMAIL_VERIFICATION
       ? computed.completedSections : persistedCompleted;
     const incomplete = ONBOARDING_SECTION_ORDER.filter((section) => !completed.includes(section));
+    const changeRequest = toChangeRequestView(profile, aggregate);
     return {
       vendorId: profile.vendorId,
       status: profile.onboardingStatus,
@@ -60,6 +65,7 @@ export class OnboardingService {
       requiredSections: ONBOARDING_SECTION_ORDER,
       incompleteSections: incomplete,
       recommendedNextStep: incomplete[0],
+      ...(changeRequest ? { changeRequest } : {}),
       sections: {
         BUSINESS_INFO: profile.businessName ? {
           businessType: profile.businessType ?? 'BUSINESS', businessName: profile.businessName,
@@ -109,7 +115,18 @@ export class OnboardingService {
 
   async getvendoronboarding(request: LambdaRequest): Promise<OnboardingResponse> {
     const vendor = await this.requireAccessibleVendor(request);
-    return this.response(await this.aggregate(vendor.vendorId));
+    const items = await this.vendors.queryVendorItems(vendor.vendorId);
+    const aggregate = toVendorAggregate(items);
+    const response = this.response(aggregate);
+    return {
+      ...response,
+      operationalRequirements: evaluateOperationalRequirements({
+        profile: aggregate.profile!,
+        communities: aggregate.communities,
+        partitionItems: items as ReadonlyArray<{ entityType?: string }>,
+        platformTerms: this.platformTermsConfig(),
+      }),
+    };
   }
 
   private assertDraftMutable(profile: VendorDdbItem): void {
@@ -153,14 +170,15 @@ export class OnboardingService {
     }
 
     const computed = computeStateFromAggregate(aggregate);
+    const updatedAt = new Date().toISOString();
     const next: VendorDdbItem = {
-      ...aggregate.profile!,
-      onboardingStatus: computed.status,
+      ...markSectionsUpdated(aggregate.profile!, Object.keys(body.sections), updatedAt),
+      onboardingStatus: preservedOnboardingStatus(profile.onboardingStatus, computed.status),
       currentSection: computed.currentSection,
       completedSections: computed.completedSections,
       lastVisitedStep: body.lastVisitedStep ?? profile.lastVisitedStep,
       revision: actualRevision + 1,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
     };
     aggregate.profile = next;
     try {
@@ -281,7 +299,7 @@ export class OnboardingService {
     if (!profile.emailVerifiedAt && !hasValidRegisteredEmail(profile.email)) throw new ValidationError('A verified business email is required before submission');
     const token = !profile.emailVerifiedAt ? generateVendorEmailVerificationOtp(profile.vendorId) : undefined;
     const next: VendorDdbItem = {
-      ...profile,
+      ...withoutChangeRequest(profile),
       onboardingStatus: profile.emailVerifiedAt ? ONBOARDING_STATUS.PENDING_REVIEW : ONBOARDING_STATUS.AWAITING_EMAIL_VERIFICATION,
       completedSections: computed.completedSections, currentSection: computed.currentSection,
       revision: revision + 1, updatedAt: now.toISOString(),

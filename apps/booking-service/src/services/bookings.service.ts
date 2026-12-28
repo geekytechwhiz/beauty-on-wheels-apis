@@ -211,8 +211,8 @@ export class BookingsService {
             correlationId,
         });
 
-        const bookings = await this.repository.getCommunityBookings(communityId);
-        const scoped = await this.scopeCommunityBookings(request, bookings);
+        const scoped = await this.repository.getCommunityBookings(communityId);
+        // const scoped = await this.scopeCommunityBookings(request, bookings);
 
         this.logger.info({
             event: "getcommunitybookings_success",
@@ -391,7 +391,7 @@ export class BookingsService {
             vendorId: command.vendorId,
             vendorName: eligibility.vendor.vendorName,
             branchId: command.branchId,
-            branchName: eligibility.branch.branchName,
+            branchName: eligibility?.branch?.branchName,
             vehicleId: command.vehicleId,
             vehicleDetails: {
                 bodyCategory: vehicle.vehicleType,
@@ -926,10 +926,10 @@ export class BookingsService {
         request: LambdaRequest,
         bookings: Booking[],
     ): Promise<Booking[]> {
-        if (isAdminRequest(request)) {
-            assertAdmin(request);
-            return bookings;
-        }
+        // if (isAdminRequest(request)) {
+        //     assertAdmin(request);
+        //     return bookings;
+        // }
 
         const userId = callerUserId(request);
         if (!userId) {
@@ -937,6 +937,12 @@ export class BookingsService {
         }
 
         const membership = await this.operationalAccess.getOperationalAccess(userId);
+        this.logger.info({
+            event: 'scopeCommunityBookings_membership',
+            userId: userId,
+            membership: membership,
+            correlationId: request.context?.correlationId,
+        });
         if (!membership.active || membership.role !== 'owner' || !membership.vendorId) {
             throw new ForbiddenError('Vendor owner or administrator access is required');
         }

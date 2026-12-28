@@ -1,11 +1,11 @@
 {
   "item": [
     {
-      "id": "5a7a40c5-5e56-47e0-b79f-298654a3e891",
+      "id": "3d73c02a-e9bb-41ce-8edc-3128db67b579",
       "name": "partner/{vendorId}",
       "item": [
         {
-          "id": "4d1a60f8-c846-4ebe-b8e4-a849899c3d9e",
+          "id": "0eac2c8b-c7da-47c6-9532-7f54a7ff7084",
           "name": "Get vendor home dashboard",
           "request": {
             "name": "Get vendor home dashboard",
@@ -44,7 +44,7 @@
           },
           "response": [
             {
-              "id": "8cd732b0-39ca-4313-a8a6-bc83e9ead13f",
+              "id": "83af70c7-ca62-412c-b7e1-520f0fb4dcab",
               "name": "Vendor home dashboard response",
               "originalRequest": {
                 "url": {
@@ -104,12 +104,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"vendor\": {\n      \"vendorId\": \"string\",\n      \"membership\": {\n        \"role\": \"staff\",\n        \"permissions\": [\n          \"string\",\n          \"string\"\n        ],\n        \"staffId\": \"string\"\n      },\n      \"status\": \"string\",\n      \"nextAction\": \"string\",\n      \"onboarding\": {},\n      \"detailsAcceptance\": {}\n    },\n    \"home\": {\n      \"date\": \"1995-12-31\",\n      \"timezone\": \"string\",\n      \"today\": {},\n      \"tomorrow\": {},\n      \"upcoming\": {}\n    },\n    \"capacity\": {\n      \"pendingProposals\": [\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 7362,\n          \"status\": \"COUNTERED\",\n          \"responseDeadline\": \"2023-12-22T14:25:44.791Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": true,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        },\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 4654,\n          \"status\": \"SENT\",\n          \"responseDeadline\": \"1965-04-29T19:26:12.946Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": true,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        }\n      ],\n      \"commitments\": [\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 9132,\n          \"status\": \"ACTIVE\",\n          \"reservedSoldQuantity\": 6880,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        },\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 9614,\n          \"status\": \"ACTIVE\",\n          \"reservedSoldQuantity\": 1206,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        }\n      ]\n    },\n    \"meta\": {\n      \"generatedAt\": \"1978-10-22T08:24:11.503Z\",\n      \"partialData\": false,\n      \"unavailableSections\": [\n        \"home\",\n        \"capacity.pendingProposals\"\n      ],\n      \"dashboardEligible\": false\n    }\n  },\n  \"meta\": {}\n}",
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"vendor\": {\n      \"vendorId\": \"string\",\n      \"membership\": {\n        \"role\": \"owner\",\n        \"permissions\": [\n          \"string\",\n          \"string\"\n        ],\n        \"staffId\": \"string\"\n      },\n      \"status\": \"string\",\n      \"nextAction\": \"string\",\n      \"onboarding\": {},\n      \"detailsAcceptance\": {}\n    },\n    \"home\": {\n      \"date\": \"1975-05-22\",\n      \"timezone\": \"string\",\n      \"today\": {},\n      \"tomorrow\": {},\n      \"upcoming\": {}\n    },\n    \"capacity\": {\n      \"pendingProposals\": [\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 5180,\n          \"status\": \"SENT\",\n          \"responseDeadline\": \"1959-01-21T00:20:07.813Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": false,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        },\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 7995,\n          \"status\": \"SENT\",\n          \"responseDeadline\": \"1947-04-02T02:04:41.801Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": true,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        }\n      ],\n      \"commitments\": [\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 9711,\n          \"status\": \"CHANGE_PENDING\",\n          \"reservedSoldQuantity\": 2464,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        },\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 9002,\n          \"status\": \"CHANGE_PENDING\",\n          \"reservedSoldQuantity\": 707,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        }\n      ]\n    },\n    \"operations\": {\n      \"capacityReadiness\": {\n        \"status\": \"ready\",\n        \"reasonCodes\": [\n          \"string\",\n          \"string\"\n        ],\n        \"pools\": [\n          {\n            \"capacityPoolId\": \"string\",\n            \"communityId\": \"string\",\n            \"status\": \"notReady\",\n            \"reasonCodes\": [\n              \"string\",\n              \"string\"\n            ],\n            \"range\": {},\n            \"unit\": \"minutes\",\n            \"sellableMinutes\": 5276,\n            \"soldMinutes\": 7724,\n            \"heldMinutes\": 6203,\n            \"renewalReservedMinutes\": 3671,\n            \"availableMinutes\": 5689,\n            \"openConflictCount\": 5511\n          },\n          {\n            \"capacityPoolId\": \"string\",\n            \"communityId\": \"string\",\n            \"status\": \"attention\",\n            \"reasonCodes\": [\n              \"string\",\n              \"string\"\n            ],\n            \"range\": {},\n            \"unit\": \"minutes\",\n            \"sellableMinutes\": 9748,\n            \"soldMinutes\": 6276,\n            \"heldMinutes\": 9220,\n            \"renewalReservedMinutes\": 4219,\n            \"availableMinutes\": 1747,\n            \"openConflictCount\": 3132\n          }\n        ]\n      },\n      \"staffAvailability\": {\n        \"date\": \"1986-08-27\",\n        \"rosterAvailable\": false,\n        \"available\": 2194,\n        \"unavailable\": 2614,\n        \"notConfirmed\": 348\n      }\n    },\n    \"meta\": {\n      \"generatedAt\": \"2011-10-23T02:38:41.395Z\",\n      \"partialData\": false,\n      \"unavailableSections\": [\n        \"capacity.pendingProposals\",\n        \"operations.staffAvailability\"\n      ],\n      \"dashboardEligible\": true\n    }\n  },\n  \"meta\": {}\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "d7f64aa9-19b3-4612-8265-dea1975d7cd3",
+              "id": "95c1a816-799c-4289-8837-c033b734823f",
               "name": "Invalid vendorId",
               "originalRequest": {
                 "url": {
@@ -174,7 +174,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "e3865582-3a16-4680-9a02-44b70d935578",
+              "id": "e87b72b1-c2a8-4fb8-80df-9933fc96f910",
               "name": "Missing or invalid application authentication",
               "originalRequest": {
                 "url": {
@@ -239,7 +239,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "43a3a570-a388-4eb3-86a8-471fc994c606",
+              "id": "3e1e097e-1ab6-4eb1-9fcd-cc725a04b32f",
               "name": "Caller lacks vendor membership or owner access for home-summary",
               "originalRequest": {
                 "url": {
@@ -304,7 +304,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "c4e45d59-b25f-47f8-983e-43bb5d942184",
+              "id": "8bc606e7-731a-41d5-8226-d57fc28f8e37",
               "name": "Vendor not found",
               "originalRequest": {
                 "url": {
@@ -369,7 +369,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "019bba52-8e13-438a-b92c-4d0237f1ca33",
+              "id": "63709ae5-6280-4ff1-8d9c-08d88e9a3d9b",
               "name": "Core dependency failure (vendor context or home summary)",
               "originalRequest": {
                 "url": {
@@ -440,11 +440,11 @@
           }
         },
         {
-          "id": "7fbfe9de-ddd0-407b-9e81-1c0461bd459c",
+          "id": "2d54f83a-f616-4bc1-b464-24add05beb94",
           "name": "manager",
           "item": [
             {
-              "id": "3f46e8fe-3c07-4128-a2ce-bf8bc724163c",
+              "id": "141b5bf4-fb8a-441e-837d-450d5ef46f19",
               "name": "Get vendor home dashboard",
               "request": {
                 "name": "Get vendor home dashboard",
@@ -497,7 +497,7 @@
               },
               "response": [
                 {
-                  "id": "c43b246e-43fd-4018-bcce-61e62ceceabf",
+                  "id": "20e74627-ab6e-456b-ad9e-e72817b09463",
                   "name": "Vendor home BFF response",
                   "originalRequest": {
                     "url": {
@@ -567,12 +567,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"vendor\": {\n      \"vendorId\": \"string\",\n      \"membership\": {\n        \"role\": \"owner\",\n        \"permissions\": [\n          \"string\",\n          \"string\"\n        ],\n        \"staffId\": \"string\"\n      },\n      \"status\": \"string\",\n      \"nextAction\": \"string\",\n      \"onboarding\": {},\n      \"detailsAcceptance\": {}\n    },\n    \"home\": {\n      \"date\": \"1963-10-02\",\n      \"timezone\": \"string\",\n      \"today\": {},\n      \"tomorrow\": {},\n      \"upcoming\": {}\n    },\n    \"capacity\": {\n      \"pendingProposals\": [\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 1410,\n          \"status\": \"SENT\",\n          \"responseDeadline\": \"2023-05-23T01:00:12.141Z\",\n          \"actionable\": true,\n          \"isPastDeadline\": false,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        },\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 1383,\n          \"status\": \"COUNTERED\",\n          \"responseDeadline\": \"2023-11-03T20:53:57.787Z\",\n          \"actionable\": true,\n          \"isPastDeadline\": false,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        }\n      ],\n      \"commitments\": [\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 7928,\n          \"status\": \"ACTIVE\",\n          \"reservedSoldQuantity\": 5508,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        },\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 3958,\n          \"status\": \"ACTIVE\",\n          \"reservedSoldQuantity\": 7677,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        }\n      ]\n    },\n    \"meta\": {\n      \"generatedAt\": \"2012-03-29T02:40:47.196Z\",\n      \"partialData\": false,\n      \"unavailableSections\": [\n        \"home\",\n        \"capacity.pendingProposals\"\n      ],\n      \"dashboardEligible\": true\n    }\n  },\n  \"meta\": {}\n}",
+                  "body": "{\n  \"success\": false,\n  \"data\": {\n    \"vendor\": {\n      \"vendorId\": \"string\",\n      \"membership\": {\n        \"role\": \"staff\",\n        \"permissions\": [\n          \"string\",\n          \"string\"\n        ],\n        \"staffId\": \"string\"\n      },\n      \"status\": \"string\",\n      \"nextAction\": \"string\",\n      \"onboarding\": {},\n      \"detailsAcceptance\": {}\n    },\n    \"home\": {\n      \"date\": \"1993-10-23\",\n      \"timezone\": \"string\",\n      \"today\": {},\n      \"tomorrow\": {},\n      \"upcoming\": {}\n    },\n    \"capacity\": {\n      \"pendingProposals\": [\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 2557,\n          \"status\": \"SENT\",\n          \"responseDeadline\": \"1993-01-12T03:26:01.503Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": true,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        },\n        {\n          \"proposalId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 6489,\n          \"status\": \"SENT\",\n          \"responseDeadline\": \"1979-10-01T02:38:44.628Z\",\n          \"actionable\": false,\n          \"isPastDeadline\": false,\n          \"packageScope\": {},\n          \"serviceWindow\": {},\n          \"counter\": {}\n        }\n      ],\n      \"commitments\": [\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 295,\n          \"status\": \"CHANGE_PENDING\",\n          \"reservedSoldQuantity\": 9179,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        },\n        {\n          \"commitmentId\": \"string\",\n          \"communityId\": \"string\",\n          \"quantity\": 2562,\n          \"status\": \"ACTIVE\",\n          \"reservedSoldQuantity\": 6790,\n          \"scope\": {},\n          \"window\": {},\n          \"rate\": {}\n        }\n      ]\n    },\n    \"operations\": {\n      \"capacityReadiness\": {\n        \"status\": \"notConfigured\",\n        \"reasonCodes\": [\n          \"string\",\n          \"string\"\n        ],\n        \"pools\": [\n          {\n            \"capacityPoolId\": \"string\",\n            \"communityId\": \"string\",\n            \"status\": \"ready\",\n            \"reasonCodes\": [\n              \"string\",\n              \"string\"\n            ],\n            \"range\": {},\n            \"unit\": \"minutes\",\n            \"sellableMinutes\": 5288,\n            \"soldMinutes\": 7029,\n            \"heldMinutes\": 131,\n            \"renewalReservedMinutes\": 497,\n            \"availableMinutes\": 452,\n            \"openConflictCount\": 6953\n          },\n          {\n            \"capacityPoolId\": \"string\",\n            \"communityId\": \"string\",\n            \"status\": \"notReady\",\n            \"reasonCodes\": [\n              \"string\",\n              \"string\"\n            ],\n            \"range\": {},\n            \"unit\": \"minutes\",\n            \"sellableMinutes\": 2172,\n            \"soldMinutes\": 4187,\n            \"heldMinutes\": 5130,\n            \"renewalReservedMinutes\": 2679,\n            \"availableMinutes\": 9872,\n            \"openConflictCount\": 5203\n          }\n        ]\n      },\n      \"staffAvailability\": {\n        \"date\": \"2000-03-01\",\n        \"rosterAvailable\": false,\n        \"available\": 5503,\n        \"unavailable\": 9807,\n        \"notConfirmed\": 8319\n      }\n    },\n    \"meta\": {\n      \"generatedAt\": \"1964-06-19T09:36:49.017Z\",\n      \"partialData\": false,\n      \"unavailableSections\": [\n        \"capacity.pendingProposals\",\n        \"capacity.commitments\"\n      ],\n      \"dashboardEligible\": false\n    }\n  },\n  \"meta\": {}\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "7b3e3a44-0fbf-4ed5-8a0e-b901f9264eeb",
+                  "id": "7314fe28-6587-4714-aae2-9d89dbc89ac0",
                   "name": "Invalid vendorId",
                   "originalRequest": {
                     "url": {
@@ -647,7 +647,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "b35e4141-06b4-469d-88ab-ef549f262059",
+                  "id": "16595c40-2e5b-4095-90aa-73454e70df47",
                   "name": "Missing or invalid application authentication",
                   "originalRequest": {
                     "url": {
@@ -722,7 +722,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "98cde5ce-de2a-42ac-bfed-66368d815e98",
+                  "id": "c3b06cc0-509a-4ba1-b2bc-71d1833e037b",
                   "name": "Caller lacks vendor membership or owner access for home-summary",
                   "originalRequest": {
                     "url": {
@@ -797,7 +797,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "c05aad32-3c06-4662-bef0-6227d10a951b",
+                  "id": "49f6ea46-d22f-431b-9a49-0932ca91ccbd",
                   "name": "Vendor not found",
                   "originalRequest": {
                     "url": {
@@ -872,7 +872,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "23870510-3475-4dca-9294-3ec40dc11e2c",
+                  "id": "61bcff2c-b5db-4ca5-8ad2-bc39e19c8c56",
                   "name": "Core dependency failure (vendor context or home summary)",
                   "originalRequest": {
                     "url": {
@@ -953,7 +953,7 @@
               }
             },
             {
-              "id": "6ee60608-2aec-430a-8ece-87e357402c62",
+              "id": "f88097c3-ae69-45bf-878b-dca5cc9bbe9c",
               "name": "Read today's work",
               "request": {
                 "name": "Read today's work",
@@ -1030,7 +1030,7 @@
               },
               "response": [
                 {
-                  "id": "e01c149b-afc6-4011-969c-1b66d3af9a28",
+                  "id": "bbe0fec8-3b58-4c8b-b6d7-e00a349342c5",
                   "name": "Manager work response",
                   "originalRequest": {
                     "url": {
@@ -1116,12 +1116,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"2000-10-24T01:21:20.388Z\",\n    \"timezone\": \"Asia/Kolkata\",\n    \"appliedFilters\": {},\n    \"freshness\": {},\n    \"sections\": {},\n    \"data\": {\n      \"summary\": {}\n    },\n    \"pagination\": {\n      \"nextCursor\": \"string\",\n      \"hasMore\": false,\n      \"total\": 3682,\n      \"totalAvailability\": \"available\"\n    }\n  },\n  \"meta\": {}\n}",
+                  "body": "{\n  \"success\": false,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"2014-08-04T16:34:47.569Z\",\n    \"timezone\": \"Asia/Kolkata\",\n    \"appliedFilters\": {},\n    \"freshness\": {},\n    \"sections\": {},\n    \"data\": {\n      \"summary\": {}\n    },\n    \"pagination\": {\n      \"nextCursor\": \"string\",\n      \"hasMore\": true,\n      \"total\": 9185,\n      \"totalAvailability\": \"unavailable\"\n    }\n  },\n  \"meta\": {}\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "2aed42d2-54ce-4c2d-905b-5048ff5b8e62",
+                  "id": "4deea59e-2f21-4c17-be49-a04d3330f0e7",
                   "name": "Invalid filters or cursor",
                   "originalRequest": {
                     "url": {
@@ -1212,7 +1212,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "9f86c0a7-6907-406d-9354-7cfc159b6a97",
+                  "id": "a4a24784-4223-4ac4-b926-892084bc42cc",
                   "name": "Missing or invalid application authentication",
                   "originalRequest": {
                     "url": {
@@ -1303,7 +1303,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "707eb261-cf12-42f1-8322-d64088be387f",
+                  "id": "c7ccd396-00e4-42b3-99a0-be8492e7bd31",
                   "name": "Caller lacks manager membership",
                   "originalRequest": {
                     "url": {
@@ -1400,12 +1400,12 @@
               }
             },
             {
-              "id": "e3e234c8-9707-4b78-936f-1e536bffef3e",
+              "id": "96a874cf-8aeb-44c7-99fd-f518ce8b37b4",
               "name": "Read work planning",
               "request": {
                 "name": "Read work planning",
                 "description": {
-                  "content": "Returns only the requested planning tab. Availability is explicitly unavailable when dated attendance data is not supported. Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.",
+                  "content": "Returns only the requested planning tab. On tab=availability each crew member carries dayAvailability (available, unavailable, notConfirmed, or UNKNOWN when Availability cannot answer) from staff self-declarations, and datedAvailabilityConfirmation summarises the crew (confirmed only when every active member declared available); declarations never cancel or move visits. data.capacity.effectiveOperationalCapacity is in crew minutes (Availability V2 supply, Booking workload minutes) or UNAVAILABLE with a reason, never zero for unknown. configuredCapacity.capacityPerDay is the deprecated legacy per-crew visit limit (capacityUnit legacyVisitLimit). Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.\n",
                   "type": "text/plain"
                 },
                 "url": {
@@ -1477,7 +1477,7 @@
               },
               "response": [
                 {
-                  "id": "380ca81e-72b4-4839-9070-362f46c5d5ab",
+                  "id": "ea565df8-cc81-4348-89e6-4fea7d5a7865",
                   "name": "Manager planning response",
                   "originalRequest": {
                     "url": {
@@ -1563,12 +1563,12 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"1989-05-02T06:04:47.099Z\",\n    \"timezone\": \"Asia/Kolkata\",\n    \"appliedFilters\": {},\n    \"freshness\": {},\n    \"sections\": {},\n    \"data\": {\n      \"counts\": {},\n      \"tab\": \"availability\",\n      \"capacity\": {}\n    },\n    \"pagination\": {\n      \"nextCursor\": \"string\",\n      \"hasMore\": true,\n      \"total\": 3339,\n      \"totalAvailability\": \"unavailable\"\n    }\n  },\n  \"meta\": {}\n}",
+                  "body": "{\n  \"success\": false,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"1954-03-03T10:27:58.575Z\",\n    \"timezone\": \"Asia/Kolkata\",\n    \"appliedFilters\": {},\n    \"freshness\": {},\n    \"sections\": {},\n    \"data\": {\n      \"counts\": {},\n      \"tab\": \"availability\",\n      \"capacity\": {}\n    },\n    \"pagination\": {\n      \"nextCursor\": \"string\",\n      \"hasMore\": false,\n      \"total\": 2115,\n      \"totalAvailability\": \"unavailable\"\n    }\n  },\n  \"meta\": {}\n}",
                   "cookie": [],
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "5be656d5-e488-4661-80cb-58f5947f262f",
+                  "id": "3ef1213f-eca7-480c-aacb-ddd84a7f3568",
                   "name": "Invalid filters or cursor",
                   "originalRequest": {
                     "url": {
@@ -1659,7 +1659,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "85d6fb10-c0dd-4136-a84e-5fa95556c5ed",
+                  "id": "9e9eb6b5-36f4-4982-9390-87583b49672e",
                   "name": "Missing or invalid application authentication",
                   "originalRequest": {
                     "url": {
@@ -1750,7 +1750,7 @@
                   "_postman_previewlanguage": "json"
                 },
                 {
-                  "id": "b823b42d-38ec-4fbe-8a92-d234ea5416c6",
+                  "id": "09993902-fce0-4f4c-adf2-e032706f1283",
                   "name": "Caller lacks manager membership",
                   "originalRequest": {
                     "url": {
@@ -1845,12 +1845,393 @@
               "protocolProfileBehavior": {
                 "disableBodyPruning": true
               }
+            },
+            {
+              "id": "04314dee-79f9-4d46-a595-12228d6b02ca",
+              "name": "Read the crew planning outlook",
+              "request": {
+                "name": "Read the crew planning outlook",
+                "description": {
+                  "content": "Open work per day for the crew planning horizon (14 days by default), grouped by crew, community and visit window, beside the working minutes Availability holds for the same day. Visits reserved for a renewal that is not paid yet are counted apart as paymentPending and may not be started. exceptions lists plans that need attention, shortages lists open capacity problems. capacity and shortages are null, never zero, when Availability cannot answer. Vendor owner or administrator.\n",
+                  "type": "text/plain"
+                },
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "manager",
+                    "outlook"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "disabled": false,
+                      "key": "date",
+                      "value": "<date>",
+                      "description": "First day, YYYY-MM-DD. Default today in the vendor operations timezone."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "days",
+                      "value": "14",
+                      "description": "Number of days, up to the planning horizon."
+                    },
+                    {
+                      "disabled": false,
+                      "key": "communityId",
+                      "value": "<string>",
+                      "description": "Optional community scope."
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "auth": null
+              },
+              "response": [
+                {
+                  "id": "4807acb3-de4d-4179-a592-e37449417a11",
+                  "name": "Crew planning outlook",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "outlook"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "days",
+                          "value": "14"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"2024-12-08T06:33:24.416Z\",\n    \"timezone\": \"Asia/Kolkata\",\n    \"fromDate\": \"1953-01-18\",\n    \"toDate\": \"1963-06-02\",\n    \"sections\": {},\n    \"days\": [\n      {\n        \"date\": \"1998-06-10\",\n        \"visits\": 6436,\n        \"minutes\": 1354,\n        \"paymentPendingVisits\": 8263,\n        \"paymentPendingMinutes\": 9405,\n        \"unassignedVisits\": 8160,\n        \"capacity\": {\n          \"sellableMinutes\": 5127,\n          \"committedMinutes\": 2674,\n          \"availableMinutes\": 7333,\n          \"deficitMinutes\": 762\n        },\n        \"groups\": [\n          {\n            \"crewId\": \"string\",\n            \"crewName\": \"string\",\n            \"communityId\": \"string\",\n            \"communityName\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"visitWindowName\": \"string\",\n            \"visits\": 9698,\n            \"minutes\": 3234,\n            \"paymentPendingVisits\": 4599,\n            \"paymentPendingMinutes\": 4025,\n            \"unassignedVisits\": 3673\n          },\n          {\n            \"crewId\": \"string\",\n            \"crewName\": \"string\",\n            \"communityId\": \"string\",\n            \"communityName\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"visitWindowName\": \"string\",\n            \"visits\": 2041,\n            \"minutes\": 4972,\n            \"paymentPendingVisits\": 3345,\n            \"paymentPendingMinutes\": 7807,\n            \"unassignedVisits\": 9332\n          }\n        ]\n      },\n      {\n        \"date\": \"2022-06-17\",\n        \"visits\": 9678,\n        \"minutes\": 1874,\n        \"paymentPendingVisits\": 7470,\n        \"paymentPendingMinutes\": 7176,\n        \"unassignedVisits\": 2176,\n        \"capacity\": {\n          \"sellableMinutes\": 3658,\n          \"committedMinutes\": 5230,\n          \"availableMinutes\": 6695,\n          \"deficitMinutes\": 8653\n        },\n        \"groups\": [\n          {\n            \"crewId\": \"string\",\n            \"crewName\": \"string\",\n            \"communityId\": \"string\",\n            \"communityName\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"visitWindowName\": \"string\",\n            \"visits\": 7802,\n            \"minutes\": 9362,\n            \"paymentPendingVisits\": 134,\n            \"paymentPendingMinutes\": 7845,\n            \"unassignedVisits\": 2044\n          },\n          {\n            \"crewId\": \"string\",\n            \"crewName\": \"string\",\n            \"communityId\": \"string\",\n            \"communityName\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"visitWindowName\": \"string\",\n            \"visits\": 3461,\n            \"minutes\": 8304,\n            \"paymentPendingVisits\": 8623,\n            \"paymentPendingMinutes\": 7330,\n            \"unassignedVisits\": 4810\n          }\n        ]\n      }\n    ],\n    \"exceptions\": [\n      {\n        \"planId\": \"string\",\n        \"communityId\": \"string\",\n        \"kind\": \"visitMismatch\",\n        \"code\": \"string\",\n        \"message\": \"string\",\n        \"affectedFromDate\": \"1962-08-24\",\n        \"openedAt\": \"2023-08-13T17:49:00.042Z\",\n        \"updatedAt\": \"2020-07-05T20:14:07.353Z\"\n      },\n      {\n        \"planId\": \"string\",\n        \"communityId\": \"string\",\n        \"kind\": \"scheduleChangeIncomplete\",\n        \"code\": \"string\",\n        \"message\": \"string\",\n        \"affectedFromDate\": \"1959-08-11\",\n        \"openedAt\": \"1950-05-02T11:16:51.318Z\",\n        \"updatedAt\": \"2023-06-05T00:37:12.771Z\"\n      }\n    ],\n    \"exceptionsTruncated\": false\n  }\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "f0af5de7-ff43-4dc5-831e-c143f6484077",
+                  "name": "Invalid filters",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "outlook"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "days",
+                          "value": "14"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "c595ec1e-d5ce-49ae-ac09-1d73461b1a6b",
+                  "name": "Missing or invalid application authentication",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "outlook"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "days",
+                          "value": "14"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Unauthorized",
+                  "code": 401,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "id": "7535dce8-4cb5-4b69-994d-0020a7ef472f",
+                  "name": "Caller lacks manager membership",
+                  "originalRequest": {
+                    "url": {
+                      "path": [
+                        "partner",
+                        ":vendorId",
+                        "manager",
+                        "outlook"
+                      ],
+                      "host": [
+                        "{{baseUrl}}"
+                      ],
+                      "query": [
+                        {
+                          "key": "date",
+                          "value": "<date>"
+                        },
+                        {
+                          "key": "days",
+                          "value": "14"
+                        },
+                        {
+                          "key": "communityId",
+                          "value": "<string>"
+                        }
+                      ],
+                      "variable": [
+                        {
+                          "disabled": false,
+                          "type": "any",
+                          "value": "<string>",
+                          "key": "vendorId",
+                          "description": "(Required) Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor."
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "description": {
+                          "content": "Added as a part of security scheme: bearer",
+                          "type": "text/plain"
+                        },
+                        "key": "Authorization",
+                        "value": "Bearer <token>"
+                      },
+                      {
+                        "key": "Accept",
+                        "value": "application/json"
+                      }
+                    ],
+                    "method": "GET",
+                    "body": {}
+                  },
+                  "status": "Forbidden",
+                  "code": 403,
+                  "header": [
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                      "key": "Access-Control-Allow-Origin",
+                      "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                    },
+                    {
+                      "disabled": false,
+                      "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                      "key": "Access-Control-Allow-Credentials",
+                      "value": "true"
+                    },
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+                  "cookie": [],
+                  "_postman_previewlanguage": "json"
+                }
+              ],
+              "event": [],
+              "protocolProfileBehavior": {
+                "disableBodyPruning": true
+              }
             }
           ],
           "event": []
         },
         {
-          "id": "3d2be5ac-14c1-4dac-9d52-4b4aeb384280",
+          "id": "a7e52462-5a83-4c85-940a-efe4d4d0a577",
           "name": "Get vendor package availability",
           "request": {
             "name": "Get vendor package availability",
@@ -1908,7 +2289,7 @@
           },
           "response": [
             {
-              "id": "5185b980-097f-44d0-af7f-fce92f99a72a",
+              "id": "eab983ac-8338-4919-8fdc-b71ab16c270d",
               "name": "Vendor package availability",
               "originalRequest": {
                 "url": {
@@ -1981,12 +2362,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"vendorId\": \"string\",\n    \"pools\": [\n      {\n        \"capacityPoolId\": \"string\",\n        \"communityId\": \"string\",\n        \"range\": {\n          \"fromDate\": \"1975-01-27\",\n          \"toDate\": \"1961-02-12\"\n        },\n        \"totals\": {\n          \"sellableMinutes\": 9100,\n          \"heldMinutes\": 4465,\n          \"soldMinutes\": 1679,\n          \"renewalReservedMinutes\": 2931,\n          \"availableMinutes\": 3908,\n          \"deficitMinutes\": 3146,\n          \"salesBlockedMinutes\": 8117,\n          \"supplyConflictMinutes\": 5068,\n          \"pendingMigrationMinutes\": 1076,\n          \"overcommittedBuckets\": 1918\n        },\n        \"profiles\": [\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": true,\n            \"fresh\": false,\n            \"packageRevision\": 9599,\n            \"planningStartDate\": \"2000-10-31\",\n            \"autoRenew\": false,\n            \"availableSubscriptions\": 2903,\n            \"calculatedAt\": \"1964-09-01T20:19:14.044Z\"\n          },\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": true,\n            \"fresh\": true,\n            \"packageRevision\": 6367,\n            \"planningStartDate\": \"1963-07-14\",\n            \"autoRenew\": false,\n            \"availableSubscriptions\": 9719,\n            \"calculatedAt\": \"1971-01-16T16:37:02.093Z\"\n          }\n        ],\n        \"inventoryMode\": \"string\",\n        \"activeInventoryRevision\": 9267,\n        \"coverageThrough\": \"2025-05-12\"\n      },\n      {\n        \"capacityPoolId\": \"string\",\n        \"communityId\": \"string\",\n        \"range\": {\n          \"fromDate\": \"1975-01-17\",\n          \"toDate\": \"1999-03-29\"\n        },\n        \"totals\": {\n          \"sellableMinutes\": 8488,\n          \"heldMinutes\": 3810,\n          \"soldMinutes\": 5482,\n          \"renewalReservedMinutes\": 8876,\n          \"availableMinutes\": 8574,\n          \"deficitMinutes\": 6117,\n          \"salesBlockedMinutes\": 6208,\n          \"supplyConflictMinutes\": 3410,\n          \"pendingMigrationMinutes\": 5969,\n          \"overcommittedBuckets\": 4875\n        },\n        \"profiles\": [\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": false,\n            \"fresh\": false,\n            \"packageRevision\": 4785,\n            \"planningStartDate\": \"1999-05-03\",\n            \"autoRenew\": false,\n            \"availableSubscriptions\": 5014,\n            \"calculatedAt\": \"2025-01-05T22:54:31.463Z\"\n          },\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": false,\n            \"fresh\": true,\n            \"packageRevision\": 7032,\n            \"planningStartDate\": \"1949-01-15\",\n            \"autoRenew\": false,\n            \"availableSubscriptions\": 6740,\n            \"calculatedAt\": \"2013-03-03T20:40:58.895Z\"\n          }\n        ],\n        \"inventoryMode\": \"string\",\n        \"activeInventoryRevision\": 1999,\n        \"coverageThrough\": \"1993-01-17\"\n      }\n    ]\n  }\n}",
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"vendorId\": \"string\",\n    \"pools\": [\n      {\n        \"capacityPoolId\": \"string\",\n        \"communityId\": \"string\",\n        \"range\": {\n          \"fromDate\": \"1958-12-15\",\n          \"toDate\": \"1981-12-08\"\n        },\n        \"totals\": {\n          \"sellableMinutes\": 9028,\n          \"heldMinutes\": 7391,\n          \"soldMinutes\": 6090,\n          \"renewalReservedMinutes\": 3676,\n          \"availableMinutes\": 9897,\n          \"deficitMinutes\": 5383,\n          \"salesBlockedMinutes\": 3353,\n          \"supplyConflictMinutes\": 9033,\n          \"pendingMigrationMinutes\": 3048,\n          \"overcommittedBuckets\": 8393\n        },\n        \"profiles\": [\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": true,\n            \"fresh\": true,\n            \"packageRevision\": 9545,\n            \"planningStartDate\": \"2019-10-25\",\n            \"autoRenew\": true,\n            \"availableSubscriptions\": 4461,\n            \"calculatedAt\": \"1979-11-17T23:20:30.727Z\"\n          },\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": true,\n            \"fresh\": false,\n            \"packageRevision\": 2114,\n            \"planningStartDate\": \"1971-11-30\",\n            \"autoRenew\": true,\n            \"availableSubscriptions\": 8753,\n            \"calculatedAt\": \"2026-01-29T08:45:02.768Z\"\n          }\n        ],\n        \"inventoryMode\": \"string\",\n        \"activeInventoryRevision\": 7849,\n        \"coverageThrough\": \"1961-04-07\"\n      },\n      {\n        \"capacityPoolId\": \"string\",\n        \"communityId\": \"string\",\n        \"range\": {\n          \"fromDate\": \"1992-07-24\",\n          \"toDate\": \"1971-06-09\"\n        },\n        \"totals\": {\n          \"sellableMinutes\": 5620,\n          \"heldMinutes\": 5346,\n          \"soldMinutes\": 3616,\n          \"renewalReservedMinutes\": 7285,\n          \"availableMinutes\": 2671,\n          \"deficitMinutes\": 5406,\n          \"salesBlockedMinutes\": 3476,\n          \"supplyConflictMinutes\": 6397,\n          \"pendingMigrationMinutes\": 715,\n          \"overcommittedBuckets\": 721\n        },\n        \"profiles\": [\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": true,\n            \"fresh\": true,\n            \"packageRevision\": 8944,\n            \"planningStartDate\": \"1986-09-29\",\n            \"autoRenew\": false,\n            \"availableSubscriptions\": 2351,\n            \"calculatedAt\": \"1983-08-05T08:58:00.573Z\"\n          },\n          {\n            \"packageId\": \"string\",\n            \"visitWindowId\": \"string\",\n            \"status\": \"string\",\n            \"countClassification\": \"string\",\n            \"sharedWithOtherVendors\": false,\n            \"fresh\": false,\n            \"packageRevision\": 4022,\n            \"planningStartDate\": \"1990-06-06\",\n            \"autoRenew\": true,\n            \"availableSubscriptions\": 9691,\n            \"calculatedAt\": \"2003-07-25T01:38:28.902Z\"\n          }\n        ],\n        \"inventoryMode\": \"string\",\n        \"activeInventoryRevision\": 8182,\n        \"coverageThrough\": \"1950-12-21\"\n      }\n    ]\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "0f4c09e1-9bea-4e22-a7a0-e15e4f935b7c",
+              "id": "1277e7d0-b53c-412b-ab01-78000e3cedc6",
               "name": "Invalid date range or filters",
               "originalRequest": {
                 "url": {
@@ -2064,7 +2445,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "508e7fed-00b3-41ea-9cce-4868a83a0741",
+              "id": "b14d4d5e-6502-436d-a65b-ef35f14ae14b",
               "name": "Missing or invalid application authentication",
               "originalRequest": {
                 "url": {
@@ -2142,7 +2523,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "e5beaecd-91d1-4fd1-b81c-5b5645a9e629",
+              "id": "ff01461b-9381-4ccb-be99-3cfe5fdb0d1c",
               "name": "Caller lacks vendor capacity access",
               "originalRequest": {
                 "url": {
@@ -2220,7 +2601,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "81cdc27f-837a-440f-af56-9a64d9bff43b",
+              "id": "114a03f4-1518-4a2a-bf92-bc2e143a92e5",
               "name": "Availability Service or vendor context unavailable",
               "originalRequest": {
                 "url": {
@@ -2302,6 +2683,836 @@
           "protocolProfileBehavior": {
             "disableBodyPruning": true
           }
+        },
+        {
+          "id": "f3366f16-36da-45c7-9a9f-6c9c03ec0e85",
+          "name": "Get vendor capacity overview",
+          "request": {
+            "name": "Get vendor capacity overview",
+            "description": {
+              "content": "Owner, staff with communities:manage or administrator. Minutes per day, team and community, commercial limits and open issues. Same access rule as /availability. Read-only.",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "partner",
+                ":vendorId",
+                "capacity"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "disabled": false,
+                  "key": "fromDate",
+                  "value": "<string>",
+                  "description": "YYYY-MM-DD. Default today"
+                },
+                {
+                  "disabled": false,
+                  "key": "toDate",
+                  "value": "<string>",
+                  "description": "YYYY-MM-DD. Default 14 days"
+                },
+                {
+                  "disabled": false,
+                  "key": "communityId",
+                  "value": "<string>",
+                  "description": "Only this community"
+                }
+              ],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<string>",
+                  "key": "vendorId",
+                  "description": "(Required) vendorId"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "59f66346-d69c-46ac-b46a-9013ce55f460",
+              "name": "Get vendor capacity overview",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) vendorId"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"data\": {\n    \"schemaVersion\": \"1.0\",\n    \"asOf\": \"1977-02-10T21:07:18.922Z\",\n    \"vendorId\": \"string\",\n    \"fromDate\": \"string\",\n    \"toDate\": \"string\",\n    \"totals\": {\n      \"productiveMinutes\": 7247,\n      \"bufferMinutes\": 3582,\n      \"sellableMinutes\": 6457,\n      \"heldMinutes\": 1528,\n      \"soldMinutes\": 9473,\n      \"renewalReservedMinutes\": 6651,\n      \"availableMinutes\": 2801,\n      \"blockedMinutes\": 1375,\n      \"deficitMinutes\": 7372,\n      \"utilizationPercent\": 2754.741693858582\n    },\n    \"dates\": [\n      {\n        \"date\": \"string\",\n        \"state\": \"notGenerated\",\n        \"workers\": 97,\n        \"productiveMinutes\": 9658,\n        \"bufferMinutes\": 3213,\n        \"sellableMinutes\": 8101,\n        \"heldMinutes\": 6162,\n        \"soldMinutes\": 9400,\n        \"renewalReservedMinutes\": 9291,\n        \"availableMinutes\": 1962,\n        \"blockedMinutes\": 1113,\n        \"deficitMinutes\": 8891,\n        \"utilizationPercent\": 6201.137564226\n      },\n      {\n        \"date\": \"string\",\n        \"state\": \"notGenerated\",\n        \"workers\": 3666,\n        \"productiveMinutes\": 3414,\n        \"bufferMinutes\": 9639,\n        \"sellableMinutes\": 8026,\n        \"heldMinutes\": 2322,\n        \"soldMinutes\": 5091,\n        \"renewalReservedMinutes\": 3169,\n        \"availableMinutes\": 2938,\n        \"blockedMinutes\": 9860,\n        \"deficitMinutes\": 8687,\n        \"utilizationPercent\": 8384.01932256892\n      }\n    ],\n    \"pools\": [\n      {\n        \"capacityPoolId\": \"string\",\n        \"vendorId\": \"string\",\n        \"communityId\": \"string\",\n        \"timezone\": \"string\",\n        \"crewIds\": [\n          \"string\",\n          \"string\"\n        ],\n        \"inventoryMode\": \"string\",\n        \"generationStatus\": \"failed\",\n        \"consistent\": false,\n        \"workforceBased\": false,\n        \"teamIds\": [\n          \"string\",\n          \"string\"\n        ],\n        \"totals\": {\n          \"productiveMinutes\": 3027,\n          \"bufferMinutes\": 459,\n          \"sellableMinutes\": 9444,\n          \"heldMinutes\": 1715,\n          \"soldMinutes\": 630,\n          \"renewalReservedMinutes\": 3450,\n          \"availableMinutes\": 8481,\n          \"blockedMinutes\": 9599,\n          \"deficitMinutes\": 1721,\n          \"utilizationPercent\": 6321.581225019597\n        },\n        \"openShortages\": 4165,\n        \"openConflicts\": 3832,\n        \"commitments\": [\n          {\n            \"commitmentId\": \"string\",\n            \"status\": \"string\",\n            \"salesBlocked\": true,\n            \"offeringIds\": [\n              \"string\",\n              \"string\"\n            ],\n            \"effectiveFrom\": \"string\",\n            \"effectiveTo\": \"string\",\n            \"maxVisitsPerDay\": 9378,\n            \"usedVisits\": 1587\n          },\n          {\n            \"commitmentId\": \"string\",\n            \"status\": \"string\",\n            \"salesBlocked\": true,\n            \"offeringIds\": [\n              \"string\",\n              \"string\"\n            ],\n            \"effectiveFrom\": \"string\",\n            \"effectiveTo\": \"string\",\n            \"maxVisitsPerDay\": 5759,\n            \"usedVisits\": 5936\n          }\n        ],\n        \"sellable\": false,\n        \"activeInventoryRevision\": 1199,\n        \"desiredInventoryRevision\": 1237,\n        \"coverageFrom\": \"string\",\n        \"coverageThrough\": \"string\",\n        \"obligationCoverage\": \"string\",\n        \"lastPublishedAt\": \"string\"\n      },\n      {\n        \"capacityPoolId\": \"string\",\n        \"vendorId\": \"string\",\n        \"communityId\": \"string\",\n        \"timezone\": \"string\",\n        \"crewIds\": [\n          \"string\",\n          \"string\"\n        ],\n        \"inventoryMode\": \"string\",\n        \"generationStatus\": \"failed\",\n        \"consistent\": false,\n        \"workforceBased\": true,\n        \"teamIds\": [\n          \"string\",\n          \"string\"\n        ],\n        \"totals\": {\n          \"productiveMinutes\": 7121,\n          \"bufferMinutes\": 6433,\n          \"sellableMinutes\": 6513,\n          \"heldMinutes\": 1977,\n          \"soldMinutes\": 1678,\n          \"renewalReservedMinutes\": 4230,\n          \"availableMinutes\": 1486,\n          \"blockedMinutes\": 3249,\n          \"deficitMinutes\": 7277,\n          \"utilizationPercent\": 4327.99166282324\n        },\n        \"openShortages\": 9742,\n        \"openConflicts\": 82,\n        \"commitments\": [\n          {\n            \"commitmentId\": \"string\",\n            \"status\": \"string\",\n            \"salesBlocked\": true,\n            \"offeringIds\": [\n              \"string\",\n              \"string\"\n            ],\n            \"effectiveFrom\": \"string\",\n            \"effectiveTo\": \"string\",\n            \"maxVisitsPerDay\": 1779,\n            \"usedVisits\": 4737\n          },\n          {\n            \"commitmentId\": \"string\",\n            \"status\": \"string\",\n            \"salesBlocked\": false,\n            \"offeringIds\": [\n              \"string\",\n              \"string\"\n            ],\n            \"effectiveFrom\": \"string\",\n            \"effectiveTo\": \"string\",\n            \"maxVisitsPerDay\": 9577,\n            \"usedVisits\": 7633\n          }\n        ],\n        \"sellable\": false,\n        \"activeInventoryRevision\": 4086,\n        \"desiredInventoryRevision\": 294,\n        \"coverageFrom\": \"string\",\n        \"coverageThrough\": \"string\",\n        \"obligationCoverage\": \"string\",\n        \"lastPublishedAt\": \"string\"\n      }\n    ],\n    \"truncated\": false,\n    \"issues\": [\n      {\n        \"conflictId\": \"string\",\n        \"capacityPoolId\": \"string\",\n        \"vendorId\": \"string\",\n        \"communityId\": \"string\",\n        \"kind\": \"duplicateCrewContribution\",\n        \"status\": \"string\",\n        \"details\": {},\n        \"occurrences\": 1919,\n        \"detectedAt\": \"string\",\n        \"lastSeenAt\": \"string\",\n        \"date\": \"string\",\n        \"crewId\": \"string\",\n        \"blockId\": \"string\",\n        \"commitmentId\": \"string\",\n        \"commitmentVersion\": 7725\n      },\n      {\n        \"conflictId\": \"string\",\n        \"capacityPoolId\": \"string\",\n        \"vendorId\": \"string\",\n        \"communityId\": \"string\",\n        \"kind\": \"unresolvedLegacyObligations\",\n        \"status\": \"string\",\n        \"details\": {},\n        \"occurrences\": 2994,\n        \"detectedAt\": \"string\",\n        \"lastSeenAt\": \"string\",\n        \"date\": \"string\",\n        \"crewId\": \"string\",\n        \"blockId\": \"string\",\n        \"commitmentId\": \"string\",\n        \"commitmentVersion\": 5293\n      }\n    ],\n    \"issuesTruncated\": true,\n    \"communityId\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "ddf042c0-90cf-42a8-9c39-84543662f17c",
+              "name": "Invalid request",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) vendorId"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "b357b1f3-4b59-41d2-a84d-dc1da125bdda",
+              "name": "Authentication is required",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) vendorId"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "f3be1bc0-8602-407f-b007-98761963b7fb",
+              "name": "Caller is not allowed",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) vendorId"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "fa1983f4-fb52-4dc8-81ed-7018f001b349",
+              "name": "Availability Service or vendor context unavailable",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<string>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) vendorId"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Bad Gateway",
+              "code": 502,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "2494a19f-ec78-432e-b082-a60210cc0d9e",
+          "name": "Get vendor commitment inventory readiness",
+          "request": {
+            "name": "Get vendor commitment inventory readiness",
+            "description": {
+              "content": "Per-pool readiness of the vendor's crew-minute inventory (Availability getVendorCapacityReadiness): generation, coverage, open conflicts, blocked minutes and whether legacy obligations are reconciled, each with camelCase reason codes. A vendor without V2 pools is notConfigured, never zero capacity. Same access rule as /availability. Advisory and read-only.\n",
+              "type": "text/plain"
+            },
+            "url": {
+              "path": [
+                "partner",
+                ":vendorId",
+                "capacity-readiness"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [
+                {
+                  "disabled": false,
+                  "key": "fromDate",
+                  "value": "<date>",
+                  "description": "YYYY-MM-DD; with toDate. Defaults to today in each pool timezone."
+                },
+                {
+                  "disabled": false,
+                  "key": "toDate",
+                  "value": "<date>",
+                  "description": "YYYY-MM-DD; with fromDate. Defaults to fromDate plus 6 days; at most 31 days."
+                },
+                {
+                  "disabled": false,
+                  "key": "communityId",
+                  "value": "<string>",
+                  "description": "Optional community filter."
+                }
+              ],
+              "variable": [
+                {
+                  "disabled": false,
+                  "type": "any",
+                  "value": "<string>",
+                  "key": "vendorId",
+                  "description": "(Required) Target vendor selector; must match the caller's membership."
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "auth": null
+          },
+          "response": [
+            {
+              "id": "68c24796-0c64-48fa-ab09-3919d30f12bd",
+              "name": "Readiness",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity-readiness"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; must match the caller's membership."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "OK",
+              "code": 200,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"schemaVersion\": \"1.0\",\n  \"asOf\": \"2011-07-24T13:42:27.580Z\",\n  \"vendorId\": \"string\",\n  \"status\": \"attention\",\n  \"reasonCodes\": [\n    \"noPools\",\n    \"openConflicts\"\n  ],\n  \"pools\": [\n    {\n      \"capacityPoolId\": \"string\",\n      \"communityId\": \"string\",\n      \"crewIds\": [\n        \"string\",\n        \"string\"\n      ],\n      \"inventoryMode\": \"string\",\n      \"generationStatus\": \"ready\",\n      \"consistent\": false,\n      \"coverageFrom\": \"2017-06-08\",\n      \"coverageThrough\": \"1999-04-03\",\n      \"obligationCoverage\": \"notReconciled\",\n      \"range\": {\n        \"fromDate\": \"2008-05-26\",\n        \"toDate\": \"1963-02-02\"\n      },\n      \"readiness\": {\n        \"status\": \"notReady\",\n        \"reasonCodes\": [\n          \"string\",\n          \"string\"\n        ],\n        \"openConflicts\": {\n          \"count\": 976,\n          \"truncated\": true\n        },\n        \"totals\": {\n          \"sellableMinutes\": 294,\n          \"heldMinutes\": 7679,\n          \"soldMinutes\": 1382,\n          \"renewalReservedMinutes\": 572,\n          \"availableMinutes\": 8595,\n          \"deficitMinutes\": 8982,\n          \"salesBlockedMinutes\": 7791,\n          \"supplyConflictMinutes\": 3263,\n          \"pendingMigrationMinutes\": 1897,\n          \"overcommittedBuckets\": 6165\n        }\n      }\n    },\n    {\n      \"capacityPoolId\": \"string\",\n      \"communityId\": \"string\",\n      \"crewIds\": [\n        \"string\",\n        \"string\"\n      ],\n      \"inventoryMode\": \"string\",\n      \"generationStatus\": \"notGenerated\",\n      \"consistent\": true,\n      \"coverageFrom\": \"2007-11-13\",\n      \"coverageThrough\": \"2018-10-20\",\n      \"obligationCoverage\": \"reconciled\",\n      \"range\": {\n        \"fromDate\": \"2003-06-28\",\n        \"toDate\": \"1979-04-19\"\n      },\n      \"readiness\": {\n        \"status\": \"notReady\",\n        \"reasonCodes\": [\n          \"string\",\n          \"string\"\n        ],\n        \"openConflicts\": {\n          \"count\": 6214,\n          \"truncated\": false\n        },\n        \"totals\": {\n          \"sellableMinutes\": 1318,\n          \"heldMinutes\": 7200,\n          \"soldMinutes\": 2922,\n          \"renewalReservedMinutes\": 8893,\n          \"availableMinutes\": 5488,\n          \"deficitMinutes\": 3454,\n          \"salesBlockedMinutes\": 9795,\n          \"supplyConflictMinutes\": 536,\n          \"pendingMigrationMinutes\": 5854,\n          \"overcommittedBuckets\": 3286\n        }\n      }\n    }\n  ],\n  \"truncated\": false\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "cd0b7cbe-5c47-450d-98ed-43717603acf3",
+              "name": "Invalid date range or filters",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity-readiness"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; must match the caller's membership."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "58105501-c374-46ca-84fd-2cf048318885",
+              "name": "Caller lacks vendor capacity access",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity-readiness"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; must match the caller's membership."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            },
+            {
+              "id": "ce552148-c6ac-475b-ae10-3a1a48d843e6",
+              "name": "Availability Service or vendor context unavailable",
+              "originalRequest": {
+                "url": {
+                  "path": [
+                    "partner",
+                    ":vendorId",
+                    "capacity-readiness"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [
+                    {
+                      "key": "fromDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "toDate",
+                      "value": "<date>"
+                    },
+                    {
+                      "key": "communityId",
+                      "value": "<string>"
+                    }
+                  ],
+                  "variable": [
+                    {
+                      "disabled": false,
+                      "type": "any",
+                      "value": "<string>",
+                      "key": "vendorId",
+                      "description": "(Required) Target vendor selector; must match the caller's membership."
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "description": {
+                      "content": "Added as a part of security scheme: bearer",
+                      "type": "text/plain"
+                    },
+                    "key": "Authorization",
+                    "value": "Bearer <token>"
+                  },
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET",
+                "body": {}
+              },
+              "status": "Bad Gateway",
+              "code": 502,
+              "header": [
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                  "key": "Access-Control-Allow-Origin",
+                  "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+                },
+                {
+                  "disabled": false,
+                  "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                  "key": "Access-Control-Allow-Credentials",
+                  "value": "true"
+                },
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"success\": false,\n  \"error\": {\n    \"code\": \"string\",\n    \"message\": \"string\"\n  },\n  \"meta\": {}\n}",
+              "cookie": [],
+              "_postman_previewlanguage": "json"
+            }
+          ],
+          "event": [],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
         }
       ],
       "event": []
@@ -2325,7 +3536,7 @@
     ]
   },
   "info": {
-    "_postman_id": "6c283705-1426-42ba-bbfc-2725c3c04ec4",
+    "_postman_id": "b1704e8f-4962-4370-9940-d15084b44611",
     "name": "Carish partner-bff API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": {

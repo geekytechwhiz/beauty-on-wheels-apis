@@ -4,11 +4,12 @@ import { visitSlotUnits } from './ops-supply-demand';
 import {
   billingPeriodsInHorizon,
   expandPreferredServiceDates,
-  planServiceStartDate,
+  planningStartDate,
   requirePreferredDays,
-  resolvePlanTimezone,
   visitHorizonEndDate,
 } from './visit-recurrence';
+import { paymentEligibilityOf } from './v2-visit-rules';
+import { addCalendarDays } from './vendor-package-visits';
 import { authoritativeWindowClock, mergeWindowSnapshot } from './visit-window';
 import { BookingError } from '../errors';
 import {
@@ -148,6 +149,10 @@ export function planVisitSlotDemand(
  * Dates come from preferredDays × [activation civil day, horizon end] in the
  * plan window timezone (fallback Asia/Kolkata). Auto-renew expands one period's
  * entitlements across six calendar months; otherwise one billing period.
+ * Visits fill preferred dates in order, cycling back to the first date for the
+ * next service, so different services may share a day. One service never gets
+ * two visits on the same day: visits beyond its preferred dates in the horizon
+ * continue on the preferred dates after it.
  * Visits start SCHEDULED + UNASSIGNED. Missing preferredDays is a hard error.
  */
 export function materializePackageVisits(input: MaterializeVisitInput): PackageVisitRecord[] {
@@ -155,8 +160,7 @@ export function materializePackageVisits(input: MaterializeVisitInput): PackageV
   const durationByService = durationLookup(plan.includedServices, plan.entitlements);
   const nameByService = nameLookup(plan.includedServices, plan.entitlements);
   const preferredDays = requirePreferredDays(plan.visitWindow.preferredDays);
-  const timezone = resolvePlanTimezone(plan);
-  const startDate = planServiceStartDate(now, timezone);
+  const startDate = planningStartDate(plan, now);
   const endDate = visitHorizonEndDate(startDate, plan);
   const serviceDates = expandPreferredServiceDates(startDate, endDate, preferredDays);
   if (serviceDates.length === 0) {
@@ -177,20 +181,18 @@ export function materializePackageVisits(input: MaterializeVisitInput): PackageV
   );
   const visits: PackageVisitRecord[] = [];
   let ordinal = 0;
-  let dateCursor = 0;
+
+  // Every week has a preferred day, so N weeks always hold the N dates one service can overflow by.
+  const largestCount = Math.max(0, ...plan.entitlements.map((entry) => entry.quantity * periods));
+  const overflowDates = expandPreferredServiceDates(
+    addCalendarDays(endDate, 1),
+    addCalendarDays(endDate, Math.min(999, Math.max(0, largestCount - serviceDates.length)) * 7),
+    preferredDays,
+  );
 
   for (const entitlement of plan.entitlements) {
     const count = entitlement.quantity * periods;
     for (let sequence = 1; sequence <= count; sequence += 1) {
-      if (dateCursor >= serviceDates.length) {
-        throw new BookingError(
-          'SERVICE_DAYS_EXHAUSTED',
-          'Not enough preferred-day occurrences in the visit horizon for plan entitlements',
-          409,
-          'visitWindow.preferredDays',
-          false,
-        );
-      }
       if (ordinal >= 999) {
         throw new BookingError(
           'VISIT_HORIZON_TOO_LARGE',
@@ -200,8 +202,10 @@ export function materializePackageVisits(input: MaterializeVisitInput): PackageV
           false,
         );
       }
-      const serviceDate = serviceDates[dateCursor];
-      dateCursor += 1;
+      // Payment is already taken, so extra visits run past the horizon instead of failing or doubling up a day.
+      const serviceDate = sequence <= serviceDates.length
+        ? serviceDates[ordinal % serviceDates.length]
+        : overflowDates[sequence - serviceDates.length - 1];
       ordinal += 1;
       visits.push({
         visitId: EntityIdGenerator.ServiceVisitId(),
@@ -370,28 +374,25 @@ export function deriveScheduleState(visits: PackageVisitRecord[]): PackageSchedu
   return PACKAGE_SCHEDULE_STATE.PARTIAL;
 }
 
-export function toVisitResponse(record: PackageVisitRecord): PackageVisitResponse {
+export function toVisitResponse(record: PackageVisitRecord, now = new Date()): PackageVisitResponse {
   const {
     customerId: _customerId,
     version: _version,
     crewAssignment: _crewAssignment,
+    claims: _claims,
     reviewNote: _reviewNote,
     agreedVendorRateMinor: _agreedVendorRateMinor,
     ...response
   } = record;
-  return response;
+  const paymentEligibility = paymentEligibilityOf(record, now);
+  return { ...response, ...(paymentEligibility ? { paymentEligibility } : {}) };
 }
 
 /** Drops a crew assignment without changing visit lifecycle status or dated commitment. */
 export function withoutCrewAssignment(visit: PackageVisitRecord): PackageVisitRecord {
-  if (!visit.crewAssignment && visit.assignmentStatus !== VISIT_ASSIGNMENT_STATUS.ASSIGNED) {
-    return {
-      ...visit,
-      assignmentStatus: VISIT_ASSIGNMENT_STATUS.UNASSIGNED,
-    };
-  }
   const next = { ...visit, assignmentStatus: VISIT_ASSIGNMENT_STATUS.UNASSIGNED };
   delete next.crewAssignment;
+  delete next.claims;
   return next;
 }
 
@@ -454,17 +455,6 @@ export function earliestConfirmedServiceDate(
     if (!earliest || date < earliest) earliest = date;
   }
   return earliest;
-}
-
-export function commitmentSnapshot(visit: PackageVisitRecord): PackageVisitScheduleHistoryEntry['from'] {
-  return {
-    ...(visit.schedule ?? {}),
-    ...(visit.scheduleStartDate ? { scheduleStartDate: visit.scheduleStartDate } : {}),
-    ...(visit.scheduleEndDate ? { scheduleEndDate: visit.scheduleEndDate } : {}),
-    ...(visit.visitWindowId ? { visitWindowId: visit.visitWindowId } : {}),
-    ...(visit.scheduleId ? { scheduleId: visit.scheduleId } : {}),
-    ...(visit.crewAssignment?.crewId ? { crewId: visit.crewAssignment.crewId } : {}),
-  };
 }
 
 export function clearVisitCommitment(visit: PackageVisitRecord): PackageVisitRecord {

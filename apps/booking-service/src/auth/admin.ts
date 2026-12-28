@@ -7,6 +7,7 @@ const ADMIN_ROLES = new Set([
   'platform_admin',
   'platformadmin',
   'admin_staff',
+  "bu"
 ]);
 
 function rolesOf(request: LambdaRequest): string[] {

@@ -20,6 +20,7 @@ import {
   computeOnboardingState,
   isBusinessInfoComplete,
 } from '../domain/onboarding';
+import { toRestrictionView } from '../domain/vendor-restriction';
 import {
   VENDOR_ADDRESS_ENTITY_TYPE,
   VENDOR_ENTITY_TYPE,
@@ -67,6 +68,7 @@ export class VendorsMapper {
       latestReview: item.latestReview
         ? VendorsMapper.toReview(item.latestReview)
         : undefined,
+      ...(item.restriction ? { restriction: toRestrictionView(item.restriction) } : {}),
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
     };

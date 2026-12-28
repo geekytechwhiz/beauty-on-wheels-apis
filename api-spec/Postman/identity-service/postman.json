@@ -1,7 +1,7 @@
 {
   "item": [
     {
-      "id": "9afcc7c1-ddc1-433b-a41d-8647c548d7e2",
+      "id": "54cfcdd1-fec5-40e7-9a5e-1a88bf66cf32",
       "name": "GET /health",
       "request": {
         "name": "GET /health",
@@ -43,7 +43,7 @@
       },
       "response": [
         {
-          "id": "d91faf03-1bcd-4d8b-8d01-db2be062a8a6",
+          "id": "616d37c2-4a4b-473e-a6e5-4afb52c49965",
           "name": "GET /health",
           "originalRequest": {
             "url": {
@@ -111,7 +111,7 @@
           "_postman_previewlanguage": "json"
         },
         {
-          "id": "10f946ee-bc12-4513-9af0-c6b891bc54f7",
+          "id": "44541336-1e42-4fd3-8540-5790ef2f6c42",
           "name": "Request failed",
           "originalRequest": {
             "url": {
@@ -174,7 +174,7 @@
               "value": "application/json"
             }
           ],
-          "body": "{\n  \"success\": true,\n  \"statusCode\": 312,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+          "body": "{\n  \"success\": true,\n  \"statusCode\": 1292,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
           "cookie": [],
           "_postman_previewlanguage": "json"
         }
@@ -185,11 +185,11 @@
       }
     },
     {
-      "id": "ab2443f1-6a1d-4090-ba6d-04abeb3b824e",
+      "id": "7c919f85-e084-4e9d-9fdf-b7ea6951a879",
       "name": "auth",
       "item": [
         {
-          "id": "0ca986a9-3f5b-4ea0-b1ae-365f25e86f4b",
+          "id": "8868d88a-8160-4993-abb3-8773f87acb99",
           "name": "Register a new user",
           "request": {
             "name": "Register a new user",
@@ -245,7 +245,7 @@
           },
           "response": [
             {
-              "id": "eefaa336-a313-499b-a704-8a1c69c53163",
+              "id": "70e9313b-a029-433a-9532-76d578b629ab",
               "name": "User created",
               "originalRequest": {
                 "url": {
@@ -317,12 +317,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"id\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"status\": \"PENDING_VERIFICATION\",\n  \"roles\": [\n    \"string\",\n    \"string\"\n  ]\n}",
+              "body": "{\n  \"id\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"status\": \"LOCKED\",\n  \"roles\": [\n    \"string\",\n    \"string\"\n  ]\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "992c9d93-41d4-4546-9bac-7d9f8aab0f02",
+              "id": "b8027b9d-0e8a-4e23-b85c-9788eac6a51b",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -394,7 +394,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -405,7 +405,7 @@
           }
         },
         {
-          "id": "cf26a1b1-26d6-4862-b250-2d6b3d3d2163",
+          "id": "39f0a662-4ceb-495e-be6f-2bd6b6ffbb74",
           "name": "Login",
           "request": {
             "name": "Login",
@@ -461,7 +461,7 @@
           },
           "response": [
             {
-              "id": "b8abdd0c-2ce2-4bd2-bef6-67ce5d9f624f",
+              "id": "0a089ad7-e73d-40fd-be08-32a0aeda72f9",
               "name": "Login successful",
               "originalRequest": {
                 "url": {
@@ -533,12 +533,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"accessToken\": \"string\",\n  \"refreshToken\": \"string\",\n  \"expiresIn\": 46,\n  \"tokenType\": \"string\"\n}",
+              "body": "{\n  \"accessToken\": \"string\",\n  \"refreshToken\": \"string\",\n  \"expiresIn\": 6330,\n  \"tokenType\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "0da58a3a-2c73-4a1d-8ad3-ae13c2d4f3d5",
+              "id": "edc78918-d0c9-403b-a663-758ae135a83a",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -610,7 +610,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -621,7 +621,7 @@
           }
         },
         {
-          "id": "7b69c961-7904-4bd2-815a-e2506db84203",
+          "id": "0a0316b2-9b7d-4af7-afa6-50edb71fbe8f",
           "name": "Refresh access token",
           "request": {
             "name": "Refresh access token",
@@ -677,7 +677,7 @@
           },
           "response": [
             {
-              "id": "acd67dd3-509b-4fab-b616-cf1b8703210a",
+              "id": "89398897-01e1-43ef-9f7f-f184d565e53d",
               "name": "Token refreshed",
               "originalRequest": {
                 "url": {
@@ -749,12 +749,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"accessToken\": \"string\",\n  \"refreshToken\": \"string\",\n  \"expiresIn\": 46,\n  \"tokenType\": \"string\"\n}",
+              "body": "{\n  \"accessToken\": \"string\",\n  \"refreshToken\": \"string\",\n  \"expiresIn\": 6330,\n  \"tokenType\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "f591fc15-c14b-4e66-a822-a6b6a6a71de8",
+              "id": "7fa406f5-b250-4983-9b8c-b50bb8837434",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -826,7 +826,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -837,7 +837,7 @@
           }
         },
         {
-          "id": "7eebc7bf-8907-4c2f-a19d-7e765e2ebf43",
+          "id": "28061d6e-650e-4919-a44c-0acff46b61b1",
           "name": "Logout current session",
           "request": {
             "name": "Logout current session",
@@ -880,7 +880,7 @@
           },
           "response": [
             {
-              "id": "278da53a-caf3-4ab8-9deb-df6f420861f5",
+              "id": "eebd45fe-383e-4f05-9832-0f5a2379b440",
               "name": "Logged out",
               "originalRequest": {
                 "url": {
@@ -945,7 +945,7 @@
               "_postman_previewlanguage": "text"
             },
             {
-              "id": "1600c7d3-d140-4cd6-a9fc-ae0173e157ae",
+              "id": "0ce9a958-f4e1-4c53-bcc3-fd0bb6419065",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -1009,7 +1009,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -1020,7 +1020,7 @@
           }
         },
         {
-          "id": "f4029e57-25af-4b67-8c1b-bbc573220663",
+          "id": "3f355e4d-c04f-4f15-95ba-0a5b0bd3b0e2",
           "name": "Change password",
           "request": {
             "name": "Change password",
@@ -1076,7 +1076,7 @@
           },
           "response": [
             {
-              "id": "94df8a03-6c6b-4174-a6a4-915076d58acc",
+              "id": "cb14f7d5-82ec-4bbc-bdf9-77d2dcd67c33",
               "name": "Password changed",
               "originalRequest": {
                 "url": {
@@ -1149,7 +1149,7 @@
               "_postman_previewlanguage": "text"
             },
             {
-              "id": "829a2020-7f2c-4b20-91e6-557761017a93",
+              "id": "4ed2cf16-ae74-4e68-b01a-2176392f4ec9",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -1221,7 +1221,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -1235,11 +1235,11 @@
       "event": []
     },
     {
-      "id": "390ea2aa-d15f-468a-9e1e-f4ac343441e7",
+      "id": "5664afbe-b12c-461e-93b9-cb4f9e31f67c",
       "name": "otp",
       "item": [
         {
-          "id": "dd46283c-fa22-4b0e-80e8-1d597f24bd6b",
+          "id": "42054a1c-1155-4c1a-893f-d4b33e19be36",
           "name": "Send OTP",
           "request": {
             "name": "Send OTP",
@@ -1295,7 +1295,7 @@
           },
           "response": [
             {
-              "id": "0a43c00a-f014-4f2f-8fa9-1f081fc3b334",
+              "id": "5740c1b1-6ed3-48a1-8ddd-9939968fb990",
               "name": "OTP sent",
               "originalRequest": {
                 "url": {
@@ -1372,7 +1372,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "42014430-8405-417e-97ca-a324b5fe5737",
+              "id": "57d549f0-b092-4b7e-80da-65ba129131c2",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -1444,7 +1444,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -1455,7 +1455,7 @@
           }
         },
         {
-          "id": "cff283ff-517b-4383-80b6-b517db32f0d7",
+          "id": "a420be90-ba64-47a6-a317-c64be0e09f88",
           "name": "Verify OTP",
           "request": {
             "name": "Verify OTP",
@@ -1511,7 +1511,7 @@
           },
           "response": [
             {
-              "id": "95d131e8-2b5d-468b-9a51-b2409f8b508e",
+              "id": "e689971d-ff9c-4a73-9f02-448f1c392710",
               "name": "OTP verified",
               "originalRequest": {
                 "url": {
@@ -1583,12 +1583,12 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"accessToken\": \"string\",\n  \"refreshToken\": \"string\",\n  \"expiresIn\": 46,\n  \"tokenType\": \"string\"\n}",
+              "body": "{\n  \"accessToken\": \"string\",\n  \"refreshToken\": \"string\",\n  \"expiresIn\": 6330,\n  \"tokenType\": \"string\"\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "cd62583c-c592-4388-933b-a99d215db41b",
+              "id": "4f457ad2-8eb3-46f0-8cae-34602ba8cf43",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -1660,7 +1660,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -1674,7 +1674,7 @@
       "event": []
     },
     {
-      "id": "59b5ddc8-05af-41a7-b82b-42a6cbf4ed30",
+      "id": "5ba228fa-ed50-4692-bf92-4fcedcbb954a",
       "name": "Current authenticated user",
       "request": {
         "name": "Current authenticated user",
@@ -1716,7 +1716,7 @@
       },
       "response": [
         {
-          "id": "965e427d-0327-4c87-83f8-f0a7e7226ced",
+          "id": "06adde85-5416-4478-8afc-b54f3ea976ab",
           "name": "Profile",
           "originalRequest": {
             "url": {
@@ -1779,12 +1779,12 @@
               "value": "application/json"
             }
           ],
-          "body": "{\n  \"id\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"status\": \"PENDING_VERIFICATION\",\n  \"roles\": [\n    \"string\",\n    \"string\"\n  ]\n}",
+          "body": "{\n  \"id\": \"string\",\n  \"email\": \"string\",\n  \"phone\": \"string\",\n  \"status\": \"DISABLED\",\n  \"roles\": [\n    \"string\",\n    \"string\"\n  ]\n}",
           "cookie": [],
           "_postman_previewlanguage": "json"
         },
         {
-          "id": "822ef1aa-066c-4810-a07b-2e36c4aece82",
+          "id": "d9381fe0-1317-4949-9376-22aba68b2c58",
           "name": "Request failed",
           "originalRequest": {
             "url": {
@@ -1847,7 +1847,7 @@
               "value": "application/json"
             }
           ],
-          "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+          "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
           "cookie": [],
           "_postman_previewlanguage": "json"
         }
@@ -1858,11 +1858,197 @@
       }
     },
     {
-      "id": "27ae06c1-ee64-4652-83d5-183b17942d3c",
+      "id": "de8cd95c-9ebf-4c2f-8758-9a008696b5fe",
+      "name": "Current identity provisioning status",
+      "request": {
+        "name": "Current identity provisioning status",
+        "description": {
+          "content": "Authenticated caller only. Reports whether the caller's identity and profile provisioning has completed. Response shape is not yet pinned by a published model; clients should treat unknown fields as optional.",
+          "type": "text/plain"
+        },
+        "url": {
+          "path": [
+            "identity",
+            "me",
+            "provisioning-status"
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": [
+            {
+              "description": "API Gateway id",
+              "type": "any",
+              "value": "{{apiId}}",
+              "key": "apiId"
+            },
+            {
+              "description": "Deployment stage",
+              "type": "any",
+              "value": "{{stage}}",
+              "key": "stage"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "method": "GET",
+        "auth": null
+      },
+      "response": [
+        {
+          "id": "a15b27dc-c08b-432b-bb4d-cc115687c5ab",
+          "name": "Provisioning status",
+          "originalRequest": {
+            "url": {
+              "path": [
+                "identity",
+                "me",
+                "provisioning-status"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "description": "API Gateway id",
+                  "type": "any",
+                  "value": "{{apiId}}",
+                  "key": "apiId"
+                },
+                {
+                  "description": "Deployment stage",
+                  "type": "any",
+                  "value": "{{stage}}",
+                  "key": "stage"
+                }
+              ]
+            },
+            "header": [
+              {
+                "description": {
+                  "content": "Added as a part of security scheme: bearer",
+                  "type": "text/plain"
+                },
+                "key": "Authorization",
+                "value": "Bearer <token>"
+              }
+            ],
+            "method": "GET",
+            "body": {}
+          },
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "disabled": false,
+              "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+              "key": "Access-Control-Allow-Origin",
+              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+            },
+            {
+              "disabled": false,
+              "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+              "key": "Access-Control-Allow-Credentials",
+              "value": "true"
+            },
+            {
+              "key": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": "",
+          "cookie": [],
+          "_postman_previewlanguage": "text"
+        },
+        {
+          "id": "e4575567-149e-4078-82d9-448a8a77fdf9",
+          "name": "Unauthenticated",
+          "originalRequest": {
+            "url": {
+              "path": [
+                "identity",
+                "me",
+                "provisioning-status"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "description": "API Gateway id",
+                  "type": "any",
+                  "value": "{{apiId}}",
+                  "key": "apiId"
+                },
+                {
+                  "description": "Deployment stage",
+                  "type": "any",
+                  "value": "{{stage}}",
+                  "key": "stage"
+                }
+              ]
+            },
+            "header": [
+              {
+                "description": {
+                  "content": "Added as a part of security scheme: bearer",
+                  "type": "text/plain"
+                },
+                "key": "Authorization",
+                "value": "Bearer <token>"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "body": {}
+          },
+          "status": "Unauthorized",
+          "code": 401,
+          "header": [
+            {
+              "disabled": false,
+              "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+              "key": "Access-Control-Allow-Origin",
+              "value": "https://lustroluxe.com,https://www.lustroluxe.com,http://dev.carish.s3-website.ap-south-1.amazonaws.com,http://localhost:8081,http://127.0.0.1:8081,http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173,http://localhost:19006,http://localhost:8080"
+            },
+            {
+              "disabled": false,
+              "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+              "key": "Access-Control-Allow-Credentials",
+              "value": "true"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+          "cookie": [],
+          "_postman_previewlanguage": "json"
+        }
+      ],
+      "event": [],
+      "protocolProfileBehavior": {
+        "disableBodyPruning": true
+      }
+    },
+    {
+      "id": "95364d8f-300c-49e2-9f26-2e37dc64c585",
       "name": "sessions",
       "item": [
         {
-          "id": "43e3558a-6ece-47c9-9c45-6226eee35b99",
+          "id": "cb9185a3-391c-41c5-b468-28f9aacc29a1",
           "name": "List active sessions",
           "request": {
             "name": "List active sessions",
@@ -1904,7 +2090,7 @@
           },
           "response": [
             {
-              "id": "400fcd9c-533c-47b2-befc-0c1b59e6285c",
+              "id": "7b599406-f288-44e5-8178-97bc6f8275ed",
               "name": "Sessions",
               "originalRequest": {
                 "url": {
@@ -1972,7 +2158,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "1949e7d5-7380-4ba3-b513-c72181b8eb9c",
+              "id": "068310fe-8b42-4470-b0db-9ce4d695d0ef",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -2035,7 +2221,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -2046,7 +2232,7 @@
           }
         },
         {
-          "id": "0d488508-ddbc-442d-927d-40f6803fb130",
+          "id": "2254bbf2-d3a1-45bf-8cf8-c210d0a37ceb",
           "name": "Logout from all devices",
           "request": {
             "name": "Logout from all devices",
@@ -2088,7 +2274,7 @@
           },
           "response": [
             {
-              "id": "8aef9dc4-0fa5-4342-9932-a6904a098e66",
+              "id": "2b461c84-8a2f-4a1c-8871-1324d4410034",
               "name": "All sessions revoked",
               "originalRequest": {
                 "url": {
@@ -2152,7 +2338,7 @@
               "_postman_previewlanguage": "text"
             },
             {
-              "id": "444119d6-9541-4d37-a2c1-82b841f3bfa7",
+              "id": "38a27d6a-cd85-4e87-a03e-93500b47b750",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -2215,7 +2401,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -2226,7 +2412,7 @@
           }
         },
         {
-          "id": "0f510b09-5af6-45ab-acb4-ad660f4f9236",
+          "id": "dfaae2c0-d4c7-4ac1-93ab-e8f815c5f053",
           "name": "Revoke a session",
           "request": {
             "name": "Revoke a session",
@@ -2276,7 +2462,7 @@
           },
           "response": [
             {
-              "id": "e50b178e-13de-409c-acc3-df4e0c881fd0",
+              "id": "e4dbc76e-bdd1-4347-a515-cb8c7084cdc4",
               "name": "Session revoked",
               "originalRequest": {
                 "url": {
@@ -2348,7 +2534,7 @@
               "_postman_previewlanguage": "text"
             },
             {
-              "id": "e444a5e8-3fe3-46a0-b322-94be749dffde",
+              "id": "6abdd1ca-8fd0-4575-a97f-bc66182a1090",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -2419,7 +2605,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -2433,7 +2619,7 @@
       "event": []
     },
     {
-      "id": "1b081044-407c-4be1-8e8a-c11a5abf8f1a",
+      "id": "2e99e15d-e6b2-429a-a52b-6501bfe71939",
       "name": "List roles",
       "request": {
         "name": "List roles",
@@ -2475,7 +2661,7 @@
       },
       "response": [
         {
-          "id": "45cd68dc-810b-4e72-93f2-af7110fefffd",
+          "id": "09a51ee9-99fa-48dd-a707-65a4009619aa",
           "name": "Roles list",
           "originalRequest": {
             "url": {
@@ -2543,7 +2729,7 @@
           "_postman_previewlanguage": "json"
         },
         {
-          "id": "275d20f2-745b-4650-9739-cdada525e0b2",
+          "id": "a40469cb-2f60-418f-9161-407856ce233d",
           "name": "Request failed",
           "originalRequest": {
             "url": {
@@ -2606,7 +2792,7 @@
               "value": "application/json"
             }
           ],
-          "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+          "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
           "cookie": [],
           "_postman_previewlanguage": "json"
         }
@@ -2617,7 +2803,7 @@
       }
     },
     {
-      "id": "3976a86a-0bc1-415d-8ea1-a833b511d365",
+      "id": "b2e2e36d-1543-40b4-8909-f6909e589a8f",
       "name": "List permissions",
       "request": {
         "name": "List permissions",
@@ -2659,7 +2845,7 @@
       },
       "response": [
         {
-          "id": "02247124-ee8e-4fd3-93f2-9f31ac23a2f8",
+          "id": "3cfa4b57-3e31-4d64-9eee-41909e364855",
           "name": "Permissions list",
           "originalRequest": {
             "url": {
@@ -2727,7 +2913,7 @@
           "_postman_previewlanguage": "json"
         },
         {
-          "id": "876a9886-d2e6-4972-ae36-cdd378ec287d",
+          "id": "7cffa12e-9002-4f8a-843b-ca5f862d5076",
           "name": "Request failed",
           "originalRequest": {
             "url": {
@@ -2790,7 +2976,7 @@
               "value": "application/json"
             }
           ],
-          "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+          "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
           "cookie": [],
           "_postman_previewlanguage": "json"
         }
@@ -2801,11 +2987,11 @@
       }
     },
     {
-      "id": "6b612933-ecbf-4238-bc83-ed066249e74a",
+      "id": "be8749cd-977b-4074-b20d-76719adacc43",
       "name": "users/{userId}/roles",
       "item": [
         {
-          "id": "5e134770-051a-42fb-a9a9-383a0a2b0a30",
+          "id": "04ca3282-0d8c-4fec-b2d7-801a10012c0a",
           "name": "Assign the ADMIN application role",
           "request": {
             "name": "Assign the ADMIN application role",
@@ -2869,7 +3055,7 @@
           },
           "response": [
             {
-              "id": "68b10106-dcdb-4471-aca2-a3711eaa5845",
+              "id": "17f0fc18-3dac-4f22-8c26-0d66108508b7",
               "name": "ADMIN role stored",
               "originalRequest": {
                 "url": {
@@ -2954,7 +3140,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "f9f98dfa-147b-424b-a47b-1c810203f86e",
+              "id": "a426babb-2a68-48a9-8368-26bc25286558",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -3034,7 +3220,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -3045,7 +3231,7 @@
           }
         },
         {
-          "id": "a83101de-c73f-4334-b6fe-9ddcf79448a5",
+          "id": "7f157478-b0b2-491a-8312-aff5739d45ad",
           "name": "Remove the ADMIN application role",
           "request": {
             "name": "Remove the ADMIN application role",
@@ -3104,7 +3290,7 @@
           },
           "response": [
             {
-              "id": "13381610-f1cd-44b2-9156-04c541bcd5b3",
+              "id": "066df7de-d8dd-427b-8542-e9065eb60fe9",
               "name": "ADMIN role removed",
               "originalRequest": {
                 "url": {
@@ -3189,7 +3375,7 @@
               "_postman_previewlanguage": "json"
             },
             {
-              "id": "21c1b591-328d-4bd7-afc7-3747a328db21",
+              "id": "2c23ea91-77a1-4e5f-97fd-22e4336d60dc",
               "name": "Request failed",
               "originalRequest": {
                 "url": {
@@ -3269,7 +3455,7 @@
                   "value": "application/json"
                 }
               ],
-              "body": "{\n  \"success\": false,\n  \"statusCode\": 295,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 6625,\n  \"message\": {\n    \"title\": \"string\",\n    \"description\": \"string\",\n    \"severity\": \"string\"\n  },\n  \"data\": {},\n  \"error\": {\n    \"code\": \"string\",\n    \"details\": [\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      },\n      {\n        \"field\": \"string\",\n        \"message\": \"string\"\n      }\n    ]\n  },\n  \"meta\": {\n    \"correlationId\": \"string\",\n    \"timestamp\": \"string\",\n    \"version\": \"string\"\n  }\n}",
               "cookie": [],
               "_postman_previewlanguage": "json"
             }
@@ -3319,7 +3505,7 @@
     ]
   },
   "info": {
-    "_postman_id": "480b505f-ed01-4096-834e-a9e5a55d0c8c",
+    "_postman_id": "ce6cd682-86f2-4344-a4ff-82fbbe5b793e",
     "name": "Carish identity-service API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": {

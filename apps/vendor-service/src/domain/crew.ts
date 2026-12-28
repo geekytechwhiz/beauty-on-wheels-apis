@@ -28,8 +28,8 @@ export function assertCrewComposition(input: {
   }
 
   const staffIds = input.staffIds.map((id) => id.trim());
-  if (staffIds.some((id) => !id) || staffIds.length < 2) {
-    throw new ValidationError('A crew needs at least two staff members');
+  if (staffIds.some((id) => !id)) {
+    throw new ValidationError('Staff ids cannot be blank');
   }
   if (new Set(staffIds).size !== staffIds.length) {
     throw new ValidationError('A crew cannot list the same staff member more than once');

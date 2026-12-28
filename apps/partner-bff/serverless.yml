@@ -26,6 +26,11 @@ provider:
     # IAM-invoked Availability vendor view (Phase 6). The vendorId sent is always the authorized actor's.
     VENDOR_PACKAGE_AVAILABILITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getVendorPackageAvailability
     VENDOR_PACKAGE_AVAILABILITY_TIMEOUT_MS: "5000"
+    # Phase 8.4: IAM-invoked Availability readiness (G-06/G-07/G-08) and staff day availability (G-02).
+    AVAILABILITY_CAPACITY_READINESS_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getVendorCapacityReadiness
+    AVAILABILITY_CAPACITY_OVERVIEW_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getVendorCapacityOverview
+    AVAILABILITY_STAFF_AVAILABILITY_FUNCTION: aps1dev-availability-api-${self:provider.stage}-getVendorStaffAvailability
+    AVAILABILITY_INTERNAL_TIMEOUT_MS: "4000"
   iam:
     role:
       statements:
@@ -34,6 +39,9 @@ provider:
             - lambda:InvokeFunction
           Resource:
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_PACKAGE_AVAILABILITY_FUNCTION}
+            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CAPACITY_READINESS_FUNCTION}
+            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_STAFF_AVAILABILITY_FUNCTION}
+            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_CAPACITY_OVERVIEW_FUNCTION}
 
 custom:
   httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
@@ -67,6 +75,66 @@ custom:
       - name: Vendor Home
         description: Approved vendor dashboard BFF composition (vendor context, home summary, capacity widgets).
     models:
+      - name: VendorCapacityReadinessResponse
+        description: Commitment inventory readiness (Phase 8.4 G-06). Minutes are crew minutes.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [schemaVersion, asOf, vendorId, status, reasonCodes, pools, truncated]
+              properties:
+                schemaVersion: { type: string, enum: ['1.0'] }
+                asOf: { type: string, format: date-time }
+                vendorId: { type: string }
+                status: { type: string, enum: [ready, attention, notReady, notConfigured] }
+                reasonCodes:
+                  type: array
+                  items:
+                    type: string
+                    enum: [noPools, notGenerated, generating, generationFailed, coverageGap, noSellableSupply, openConflicts, overcommitted, supplyConflict, pendingMigration, salesBlocked, obligationsNotReconciled]
+                truncated: { type: boolean, description: More than 50 pools; only the first 50 are evaluated. }
+                pools:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      capacityPoolId: { type: string }
+                      communityId: { type: string }
+                      crewIds: { type: array, items: { type: string } }
+                      inventoryMode: { type: string }
+                      generationStatus: { type: string, enum: [notGenerated, generating, ready, failed] }
+                      consistent: { type: boolean }
+                      coverageFrom: { type: string, format: date }
+                      coverageThrough: { type: string, format: date }
+                      obligationCoverage: { type: string, enum: [notReconciled, reconciled] }
+                      range:
+                        type: object
+                        properties:
+                          fromDate: { type: string, format: date }
+                          toDate: { type: string, format: date }
+                      readiness:
+                        type: object
+                        properties:
+                          status: { type: string, enum: [ready, attention, notReady] }
+                          reasonCodes: { type: array, items: { type: string } }
+                          openConflicts:
+                            type: object
+                            properties:
+                              count: { type: integer }
+                              truncated: { type: boolean }
+                          totals:
+                            type: object
+                            properties:
+                              sellableMinutes: { type: integer }
+                              heldMinutes: { type: integer }
+                              soldMinutes: { type: integer }
+                              renewalReservedMinutes: { type: integer }
+                              availableMinutes: { type: integer }
+                              deficitMinutes: { type: integer }
+                              salesBlockedMinutes: { type: integer }
+                              supplyConflictMinutes: { type: integer }
+                              pendingMigrationMinutes: { type: integer }
+                              overcommittedBuckets: { type: integer }
       - name: VendorPackageAvailabilityResponse
         description: >
           Vendor-scoped crew-minute balances per capacity pool and the discovery status of package
@@ -138,6 +206,9 @@ custom:
           or when the caller is staff (booking home-summary remains owner-or-admin). Optional capacity
           widget failures set meta.partialData and meta.unavailableSections without failing the request.
           Community display names are never fabricated when the source only has communityId.
+          data.operations (Phase 8.4) carries capacityReadiness (owners, communities:manage, admins) and today's
+          staffAvailability summary (owners and admins). Each is null when not permitted or when Availability
+          fails; failures are listed in meta.unavailableSections. Unknown counts are null, never zero.
         content:
           application/json:
             schema:
@@ -147,7 +218,7 @@ custom:
                 success: { type: boolean }
                 data:
                   type: object
-                  required: [vendor, home, capacity, meta]
+                  required: [vendor, home, capacity, operations, meta]
                   properties:
                     vendor:
                       type: object
@@ -208,6 +279,42 @@ custom:
                               rate: { type: object }
                               status: { type: string, enum: [ACTIVE, CHANGE_PENDING] }
                               reservedSoldQuantity: { type: integer }
+                    operations:
+                      type: object
+                      required: [capacityReadiness, staffAvailability]
+                      properties:
+                        capacityReadiness:
+                          type: object
+                          nullable: true
+                          properties:
+                            status: { type: string, enum: [ready, attention, notReady, notConfigured] }
+                            reasonCodes: { type: array, items: { type: string } }
+                            pools:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  capacityPoolId: { type: string }
+                                  communityId: { type: string }
+                                  status: { type: string, enum: [ready, attention, notReady] }
+                                  reasonCodes: { type: array, items: { type: string } }
+                                  range: { type: object }
+                                  unit: { type: string, enum: [minutes] }
+                                  sellableMinutes: { type: integer }
+                                  soldMinutes: { type: integer }
+                                  heldMinutes: { type: integer }
+                                  renewalReservedMinutes: { type: integer }
+                                  availableMinutes: { type: integer }
+                                  openConflictCount: { type: integer }
+                        staffAvailability:
+                          type: object
+                          nullable: true
+                          properties:
+                            date: { type: string, format: date }
+                            rosterAvailable: { type: boolean }
+                            available: { type: integer }
+                            unavailable: { type: integer }
+                            notConfirmed: { type: integer, nullable: true }
                     meta:
                       type: object
                       required: [generatedAt, partialData, unavailableSections, dashboardEligible]
@@ -218,7 +325,7 @@ custom:
                           type: array
                           items:
                             type: string
-                            enum: [home, capacity.pendingProposals, capacity.commitments]
+                            enum: [home, capacity.pendingProposals, capacity.commitments, operations.capacityReadiness, operations.staffAvailability]
                         dashboardEligible: { type: boolean }
                 meta: { type: object }
       - name: PartnerManagerWorkResponse
@@ -270,6 +377,446 @@ custom:
                     data: { type: object, properties: { counts: { type: object }, tab: { type: string, enum: [unassigned, assigned, availability] }, items: { type: array, items: { type: object } }, capacity: { type: object } } }
                     pagination: { type: object, properties: { nextCursor: { type: string, nullable: true }, hasMore: { type: boolean }, total: { type: integer, nullable: true }, totalAvailability: { type: string, enum: [unavailable] } } }
                 meta: { type: object }
+      - name: PartnerManagerInsightsResponse
+        description: Platform envelope with ranked issues, capacity shortages and growth proposals.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [success, data]
+              properties:
+                success: { type: boolean }
+                data:
+                  type: object
+                  required: [schemaVersion, asOf, timezone, fromDate, toDate, sections, issues, capacityShortage, growth]
+                  properties:
+                    schemaVersion: { type: string, example: '1.0' }
+                    asOf: { type: string, format: date-time }
+                    timezone: { type: string, example: Asia/Kolkata }
+                    fromDate: { type: string, format: date }
+                    toDate: { type: string, format: date }
+                    sections: { type: object, description: 'Availability of issues, capacity, staffAvailability, crews and proposals' }
+                    issues:
+                      type: object
+                      required: [total, bySeverity, items, visitsCheckedThrough]
+                      properties:
+                        total: { type: integer }
+                        visitsCheckedThrough: { type: string, format: date }
+                        bySeverity:
+                          type: object
+                          properties:
+                            critical: { type: integer }
+                            high: { type: integer }
+                            medium: { type: integer }
+                            low: { type: integer }
+                        items:
+                          type: array
+                          maxItems: 20
+                          items:
+                            type: object
+                            required: [kind, severity, recommendedAction, date]
+                            properties:
+                              kind: { type: string, enum: [blockedVisits, overdueVisits, crewUnavailable, unassignedVisits, capacityShortage, staffUnavailable, workRejected, missedVisits, pendingReview] }
+                              severity: { type: string, enum: [critical, high, medium, low] }
+                              recommendedAction: { type: string, enum: [resolveIssue, openVisits, assignCrew, reviewCrew, reviewCapacity, waitForPlatform] }
+                              date: { type: string, format: date }
+                              toDate: { type: string, format: date }
+                              visitCount: { type: integer }
+                              deficitMinutes: { type: integer }
+                              community: { type: object, properties: { communityId: { type: string }, displayName: { type: string } } }
+                              crew: { type: object, properties: { crewId: { type: string }, displayName: { type: string } } }
+                              staff: { type: array, items: { type: object, properties: { staffId: { type: string }, displayName: { type: string } } } }
+                              issueId: { type: string }
+                              issueType: { type: string }
+                              reportedAt: { type: string, format: date-time }
+                    capacityShortage:
+                      type: object
+                      nullable: true
+                      properties:
+                        hasShortage: { type: boolean }
+                        unit: { type: string, enum: [minutes] }
+                        deficitMinutes: { type: integer }
+                        dates:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              date: { type: string, format: date }
+                              requiredMinutes: { type: integer }
+                              workingMinutes: { type: integer }
+                              deficitMinutes: { type: integer }
+                              unavailableStaff: { type: integer, nullable: true }
+                        communities:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              communityId: { type: string }
+                              displayName: { type: string }
+                              deficitMinutes: { type: integer }
+                              openShortages: { type: integer }
+                              crews: { type: array, items: { type: object, properties: { crewId: { type: string }, displayName: { type: string } } } }
+                              commitments:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    commitmentId: { type: string }
+                                    status: { type: string }
+                                    effectiveFrom: { type: string, format: date }
+                                    effectiveTo: { type: string, format: date, nullable: true }
+                                    maxVisitsPerDay: { type: integer, nullable: true }
+                    growth:
+                      type: object
+                      nullable: true
+                      properties:
+                        openProposals: { type: integer }
+                        awaitingYourReply: { type: integer }
+                        showAfterIssues: { type: boolean, description: True while a critical or high issue is open }
+                        earningEstimate: { type: object, nullable: true, description: 'Always null: the payout rate has no stated unit' }
+                        proposals:
+                          type: array
+                          maxItems: 10
+                          items:
+                            type: object
+                            properties:
+                              proposalId: { type: string }
+                              status: { type: string, enum: [SENT, COUNTERED] }
+                              community: { type: object, properties: { communityId: { type: string }, displayName: { type: string } } }
+                              quantity: { type: integer }
+                              responseDeadline: { type: string, format: date-time }
+                              requiredMinutesPerDay: { type: integer, nullable: true }
+                              proposedPayoutRate: { type: object, nullable: true, properties: { amountMinor: { type: integer }, currency: { type: string } } }
+                        utilization:
+                          type: object
+                          nullable: true
+                          properties:
+                            percent: { type: number, nullable: true }
+                            workingMinutes: { type: integer }
+                            availableMinutes: { type: integer }
+                        workforce:
+                          type: object
+                          nullable: true
+                          properties:
+                            availableCrews: { type: integer }
+                            unavailableCrews: { type: integer }
+                            activeCrewMembers: { type: integer }
+      - name: PartnerManagerOutlookResponse
+        description: Platform envelope with the workload and working minutes of each day of the crew planning horizon.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [success, data]
+              properties:
+                success: { type: boolean }
+                data:
+                  type: object
+                  required: [schemaVersion, asOf, timezone, fromDate, toDate, sections, days, shortages, exceptions, exceptionsTruncated]
+                  properties:
+                    schemaVersion: { type: string, example: '1.0' }
+                    asOf: { type: string, format: date-time }
+                    timezone: { type: string, example: Asia/Kolkata }
+                    fromDate: { type: string, format: date }
+                    toDate: { type: string, format: date }
+                    sections: { type: object }
+                    days:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          date: { type: string, format: date }
+                          visits: { type: integer, description: Paid open visits }
+                          minutes: { type: integer }
+                          paymentPendingVisits: { type: integer }
+                          paymentPendingMinutes: { type: integer }
+                          unassignedVisits: { type: integer }
+                          capacity:
+                            type: object
+                            nullable: true
+                            properties:
+                              sellableMinutes: { type: integer }
+                              committedMinutes: { type: integer }
+                              availableMinutes: { type: integer }
+                              deficitMinutes: { type: integer }
+                          groups:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                crewId: { type: string }
+                                crewName: { type: string }
+                                communityId: { type: string }
+                                communityName: { type: string }
+                                visitWindowId: { type: string }
+                                visitWindowName: { type: string }
+                                visits: { type: integer }
+                                minutes: { type: integer }
+                                paymentPendingVisits: { type: integer }
+                                paymentPendingMinutes: { type: integer }
+                                unassignedVisits: { type: integer }
+                    shortages: { type: array, nullable: true, items: { type: object } }
+                    exceptions:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          planId: { type: string }
+                          communityId: { type: string }
+                          kind: { type: string, enum: [coverageMissing, generationFailed, visitMismatch, scheduleChangeIncomplete] }
+                          code: { type: string }
+                          message: { type: string }
+                          affectedFromDate: { type: string, format: date }
+                          openedAt: { type: string, format: date-time }
+                          updatedAt: { type: string, format: date-time }
+                    exceptionsTruncated: { type: boolean }
+      - name: VendorCapacityOverviewResponse
+        description: Capacity of the authorized vendor in working minutes. Shared minutes are counted once.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [success, data]
+              properties:
+                success:
+                  type: boolean
+                data:
+                  type: object
+                  required: [schemaVersion, asOf, vendorId, fromDate, toDate, totals, dates, pools, truncated, issues, issuesTruncated]
+                  properties:
+                    schemaVersion:
+                      type: string
+                      enum: ['1.0']
+                    asOf:
+                      type: string
+                      format: date-time
+                    vendorId:
+                      type: string
+                    communityId:
+                      type: string
+                    fromDate:
+                      type: string
+                    toDate:
+                      type: string
+                    totals:
+                      type: object
+                      required: [productiveMinutes, bufferMinutes, sellableMinutes, heldMinutes, soldMinutes, renewalReservedMinutes, availableMinutes, blockedMinutes, deficitMinutes, utilizationPercent]
+                      properties:
+                        productiveMinutes:
+                          type: integer
+                        bufferMinutes:
+                          type: integer
+                        sellableMinutes:
+                          type: integer
+                        heldMinutes:
+                          type: integer
+                        soldMinutes:
+                          type: integer
+                          description: Paid visits plus renewalReservedMinutes
+                        renewalReservedMinutes:
+                          type: integer
+                        availableMinutes:
+                          type: integer
+                        blockedMinutes:
+                          type: integer
+                          description: Planned but not sellable now
+                        deficitMinutes:
+                          type: integer
+                        utilizationPercent:
+                          type: number
+                          nullable: true
+                          description: Held and sold share of sellable minutes. null without supply
+                    dates:
+                      type: array
+                      items:
+                        type: object
+                        required: [date, state, workers, productiveMinutes, bufferMinutes, sellableMinutes, heldMinutes, soldMinutes, renewalReservedMinutes, availableMinutes, blockedMinutes, deficitMinutes, utilizationPercent]
+                        properties:
+                          date:
+                            type: string
+                            description: YYYY-MM-DD
+                          state:
+                            type: string
+                            enum: [notGenerated, supplied, zeroSupply]
+                          workers:
+                            type: integer
+                            description: Team members with planned time
+                          productiveMinutes:
+                            type: integer
+                          bufferMinutes:
+                            type: integer
+                          sellableMinutes:
+                            type: integer
+                          heldMinutes:
+                            type: integer
+                          soldMinutes:
+                            type: integer
+                            description: Paid visits plus renewalReservedMinutes
+                          renewalReservedMinutes:
+                            type: integer
+                          availableMinutes:
+                            type: integer
+                          blockedMinutes:
+                            type: integer
+                            description: Planned but not sellable now
+                          deficitMinutes:
+                            type: integer
+                          utilizationPercent:
+                            type: number
+                            nullable: true
+                            description: Held and sold share of sellable minutes. null without supply
+                    pools:
+                      type: array
+                      items:
+                        type: object
+                        required: [capacityPoolId, vendorId, communityId, timezone, crewIds, inventoryMode, generationStatus, consistent, workforceBased, teamIds, totals, openShortages, openConflicts, commitments]
+                        properties:
+                          capacityPoolId:
+                            type: string
+                          vendorId:
+                            type: string
+                          communityId:
+                            type: string
+                          timezone:
+                            type: string
+                          crewIds:
+                            type: array
+                            items:
+                              type: string
+                          inventoryMode:
+                            type: string
+                          sellable:
+                            type: boolean
+                          generationStatus:
+                            type: string
+                            enum: [notGenerated, generating, ready, failed]
+                          consistent:
+                            type: boolean
+                          activeInventoryRevision:
+                            type: integer
+                          desiredInventoryRevision:
+                            type: integer
+                          coverageFrom:
+                            type: string
+                          coverageThrough:
+                            type: string
+                            description: Last generated day of the rolling horizon
+                          obligationCoverage:
+                            type: string
+                          lastPublishedAt:
+                            type: string
+                          workforceBased:
+                            type: boolean
+                          teamIds:
+                            type: array
+                            items:
+                              type: string
+                          totals:
+                            type: object
+                            required: [productiveMinutes, bufferMinutes, sellableMinutes, heldMinutes, soldMinutes, renewalReservedMinutes, availableMinutes, blockedMinutes, deficitMinutes, utilizationPercent]
+                            properties:
+                              productiveMinutes:
+                                type: integer
+                              bufferMinutes:
+                                type: integer
+                              sellableMinutes:
+                                type: integer
+                              heldMinutes:
+                                type: integer
+                              soldMinutes:
+                                type: integer
+                                description: Paid visits plus renewalReservedMinutes
+                              renewalReservedMinutes:
+                                type: integer
+                              availableMinutes:
+                                type: integer
+                              blockedMinutes:
+                                type: integer
+                                description: Planned but not sellable now
+                              deficitMinutes:
+                                type: integer
+                              utilizationPercent:
+                                type: number
+                                nullable: true
+                                description: Held and sold share of sellable minutes. null without supply
+                          openShortages:
+                            type: integer
+                          openConflicts:
+                            type: integer
+                          commitments:
+                            type: array
+                            items:
+                              type: object
+                              required: [commitmentId, status, salesBlocked, offeringIds, effectiveFrom, effectiveTo, maxVisitsPerDay, usedVisits]
+                              properties:
+                                commitmentId:
+                                  type: string
+                                status:
+                                  type: string
+                                salesBlocked:
+                                  type: boolean
+                                offeringIds:
+                                  type: array
+                                  items:
+                                    type: string
+                                effectiveFrom:
+                                  type: string
+                                effectiveTo:
+                                  type: string
+                                  nullable: true
+                                  description: null = until discontinued
+                                maxVisitsPerDay:
+                                  type: integer
+                                  nullable: true
+                                  description: Commercial ceiling per day. null = limited by the workforce only
+                                usedVisits:
+                                  type: integer
+                                  description: Visits counted against the ceiling in the range
+                    truncated:
+                      type: boolean
+                      description: More than 50 pools exist
+                    issues:
+                      type: array
+                      description: Unresolved shortages and conflicts
+                      items:
+                        type: object
+                        required: [conflictId, capacityPoolId, vendorId, communityId, kind, status, details, occurrences, detectedAt, lastSeenAt]
+                        properties:
+                          conflictId:
+                            type: string
+                          capacityPoolId:
+                            type: string
+                          vendorId:
+                            type: string
+                          communityId:
+                            type: string
+                          kind:
+                            type: string
+                            enum: [overcommitted, supplyIntegrity, duplicateCrewContribution, blockLayoutChanged, poolMismatch, generationFailed, contributorLimit, insufficientReplacementCapacity, missingAllocationOwnership, reservationBalanceDrift, pendingAllocationMigration, unresolvedLegacyObligations, stuckSupplyFence, reservationWorkflow, capacityShortfall]
+                          status:
+                            type: string
+                          date:
+                            type: string
+                          crewId:
+                            type: string
+                          blockId:
+                            type: string
+                          commitmentId:
+                            type: string
+                          commitmentVersion:
+                            type: integer
+                          details:
+                            type: object
+                          occurrences:
+                            type: integer
+                          detectedAt:
+                            type: string
+                          lastSeenAt:
+                            type: string
+                    issuesTruncated:
+                      type: boolean
+                meta:
+                  type: object
       - name: ErrorResponse
         description: Standard platform error envelope.
         content:
@@ -429,7 +976,14 @@ functions:
           authorizer: ${self:custom.securedAuthorizer}
           documentation:
             summary: Read work planning
-            description: Returns only the requested planning tab. Availability is explicitly unavailable when dated attendance data is not supported. Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.
+            description: >
+              Returns only the requested planning tab. On tab=availability each crew member carries dayAvailability
+              (available, unavailable, notConfirmed, or UNKNOWN when Availability cannot answer) from staff
+              self-declarations, and datedAvailabilityConfirmation summarises the crew (confirmed only when every
+              active member declared available); declarations never cancel or move visits. data.capacity.effectiveOperationalCapacity
+              is in crew minutes (Availability V2 supply, Booking workload minutes) or UNAVAILABLE with a reason, never zero
+              for unknown. configuredCapacity.capacityPerDay is the deprecated legacy per-crew visit limit (capacityUnit legacyVisitLimit).
+              Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.
             tags: [Partner Manager]
             pathParams:
               - name: vendorId
@@ -466,6 +1020,83 @@ functions:
                 responseModels: { application/json: ErrorResponse }
               - statusCode: '403'
                 responseBody: { description: Caller lacks manager membership }
+                responseModels: { application/json: ErrorResponse }
+  managerOutlook:
+    handler: src/main.handleManagerOutlook
+    timeout: 20
+    events:
+      - http:
+          path: /partner/{vendorId}/manager/outlook
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: getManagerOutlook
+            summary: Read the crew planning outlook
+            description: >
+              Open work per day for the crew planning horizon (14 days by default), grouped by crew, community and
+              visit window, beside the working minutes Availability holds for the same day. Visits reserved for a
+              renewal that is not paid yet are counted apart as paymentPending and may not be started. exceptions
+              lists plans that need attention, shortages lists open capacity problems. capacity and shortages are
+              null, never zero, when Availability cannot answer. Vendor owner or administrator.
+            tags: [Partner Manager]
+            pathParams:
+              - name: vendorId
+                description: Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor.
+                schema: { type: string }
+            queryParams:
+              - name: date
+                description: First day, YYYY-MM-DD. Default today in the vendor operations timezone.
+                schema: { type: string, format: date }
+              - name: days
+                description: Number of days, up to the planning horizon.
+                schema: { type: integer, minimum: 1, maximum: 14, default: 14 }
+              - name: communityId
+                description: Optional community scope.
+                schema: { type: string }
+            methodResponses:
+              - statusCode: '200'
+                responseBody: { description: Crew planning outlook }
+                responseModels: { application/json: PartnerManagerOutlookResponse }
+              - statusCode: '400'
+                responseBody: { description: Invalid filters }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '401'
+                responseBody: { description: Missing or invalid application authentication }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '403'
+                responseBody: { description: Caller lacks manager membership }
+                responseModels: { application/json: ErrorResponse }
+  managerInsights:
+    handler: src/main.handleManagerInsights
+    timeout: 20
+    events:
+      - http:
+          path: /partner/{vendorId}/manager/insights
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: getManagerInsights
+            summary: Read issues, capacity shortages and growth for the manager Home
+            description: Ranked operational issues, dates short of capacity and open growth proposals, for the working Home. Visits are checked for the days Booking returns in its overview; capacity for 14 days. Read only. capacityShortage and growth are null, never zero, when their source cannot answer. Vendor owner or administrator.
+            tags: [Partner Manager]
+            pathParams:
+              - name: vendorId
+                description: Target vendor selector; membership is re-checked server-side and must match the caller's active owner vendor.
+                schema: { type: string }
+            methodResponses:
+              - statusCode: '200'
+                responseBody: { description: Manager Home insights }
+                responseModels: { application/json: PartnerManagerInsightsResponse }
+              - statusCode: '401'
+                responseBody: { description: Missing or invalid application authentication }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '403'
+                responseBody: { description: Caller lacks manager membership }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '502'
+                responseBody: { description: Booking is unavailable }
                 responseModels: { application/json: ErrorResponse }
   vendorPackageAvailability:
     handler: src/main.handleVendorAvailability
@@ -509,6 +1140,111 @@ functions:
                 responseModels: { application/json: ErrorResponse }
               - statusCode: '403'
                 responseBody: { description: Caller lacks vendor capacity access, or the pool belongs to another vendor }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '502'
+                responseBody: { description: Availability Service or vendor context unavailable }
+                responseModels: { application/json: ErrorResponse }
+
+  capacityOverview:
+    handler: src/main.handleCapacityOverview
+    timeout: 20
+    events:
+      - http:
+          path: /partner/{vendorId}/capacity
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            operationId: getVendorCapacityOverview
+            summary: "Get vendor capacity overview"
+            description: "Owner, staff with communities:manage or administrator. Minutes per day, team and community, commercial limits and open issues. Same access rule as /availability. Read-only."
+            tags:
+              - Vendor Home
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: "Get vendor capacity overview"
+                responseModels:
+                  application/json: VendorCapacityOverviewResponse
+              - statusCode: "400"
+                responseBody:
+                  description: "Invalid request"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: "Authentication is required"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: "Caller is not allowed"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "502"
+                responseBody:
+                  description: "Availability Service or vendor context unavailable"
+                responseModels:
+                  application/json: ErrorResponse
+            pathParams:
+              - name: vendorId
+                description: vendorId
+                schema:
+                  type: string
+            queryParams:
+              - name: fromDate
+                description: "YYYY-MM-DD. Default today"
+                schema:
+                  type: string
+              - name: toDate
+                description: "YYYY-MM-DD. Default 14 days"
+                schema:
+                  type: string
+              - name: communityId
+                description: "Only this community"
+                schema:
+                  type: string
+
+  capacityReadiness:
+    handler: src/main.handleCapacityReadiness
+    timeout: 20
+    events:
+      - http:
+          path: /partner/{vendorId}/capacity-readiness
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          documentation:
+            summary: Get vendor commitment inventory readiness
+            description: >
+              Per-pool readiness of the vendor's crew-minute inventory (Availability getVendorCapacityReadiness):
+              generation, coverage, open conflicts, blocked minutes and whether legacy obligations are reconciled,
+              each with camelCase reason codes. A vendor without V2 pools is notConfigured, never zero capacity.
+              Same access rule as /availability. Advisory and read-only.
+            tags: [Vendor Home]
+            pathParams:
+              - name: vendorId
+                description: Target vendor selector; must match the caller's membership.
+                schema: { type: string }
+            queryParams:
+              - name: fromDate
+                description: YYYY-MM-DD; with toDate. Defaults to today in each pool timezone.
+                schema: { type: string, format: date }
+              - name: toDate
+                description: YYYY-MM-DD; with fromDate. Defaults to fromDate plus 6 days; at most 31 days.
+                schema: { type: string, format: date }
+              - name: communityId
+                description: Optional community filter.
+                schema: { type: string }
+            methodResponses:
+              - statusCode: '200'
+                responseBody: { description: Readiness }
+                responseModels: { application/json: VendorCapacityReadinessResponse }
+              - statusCode: '400'
+                responseBody: { description: Invalid date range or filters }
+                responseModels: { application/json: ErrorResponse }
+              - statusCode: '403'
+                responseBody: { description: Caller lacks vendor capacity access }
                 responseModels: { application/json: ErrorResponse }
               - statusCode: '502'
                 responseBody: { description: Availability Service or vendor context unavailable }

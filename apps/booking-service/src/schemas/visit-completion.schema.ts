@@ -8,7 +8,7 @@ const ChecklistItemSchema = z.object({
 });
 
 /**
- * Body of both complete routes. Unknown fields (for example a client-supplied
+ * Body of the plan visit completion route. Unknown fields (for example a client-supplied
  * completedAt) are dropped rather than rejected, because the server clock is
  * authoritative.
  */
@@ -47,11 +47,14 @@ export const CompletionReviewSchema = z.object({
 
 export type CompletionReviewInput = z.infer<typeof CompletionReviewSchema>;
 
-/** angle and phase are optional: the published contract needs only contentType, and one post-wash photo is required. */
+/**
+ * angle and phase are optional: the published contract needs only contentType, and one post-wash photo is required.
+ * phase MISSED issues a key for missed-visit evidence on a SCHEDULED visit.
+ */
 export const EvidenceUploadUrlSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
   angle: z.enum(['FRONT', 'REAR', 'DASHBOARD', 'WHEELS']).default('FRONT'),
-  phase: z.enum(['BEFORE', 'AFTER']).default('AFTER'),
+  phase: z.enum(['BEFORE', 'AFTER', 'MISSED']).default('AFTER'),
 }).strict();
 
 export function parseCompleteVisitBody(body: unknown): CompleteVisitInput {

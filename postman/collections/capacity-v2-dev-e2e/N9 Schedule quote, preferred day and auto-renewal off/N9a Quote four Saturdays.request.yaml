@@ -1,0 +1,34 @@
+$kind: http-request
+url: "{{bookingBaseUrl}}/customer-plans/quotes"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "offeringId": "{{packageId}}",
+      "vehicleId": "{{vehicle2Id}}",
+      "location": { "fulfilmentType": "community", "communityId": "{{communityId}}" },
+      "visitWindowId": "{{visitWindowId}}",
+      "preferredServiceDay": "SAT",
+      "requestedStartDate": "{{planStartDate}}",
+      "autoRenew": false
+    }
+auth:
+  type: bearer
+  credentials:
+    token: "{{customer2Token}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      const b = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();
+      const d = (b && b.data && typeof b.data === 'object' && !Array.isArray(b.data) && b.data.data && typeof b.data.data === 'object') ? b.data.data : (b && b.data !== undefined ? b.data : b);
+      const sc = (b && typeof b.statusCode === 'number') ? b.statusCode : pm.response.code;
+      const errCode = b && b.error && (b.error.code || b.error.errorCode);
+      pm.test('status 201', () => pm.expect(sc).to.eql(201));
+      pm.test('four Saturdays, nothing reserved', () => { pm.expect(d.schedule).to.have.length(4); d.schedule.forEach(v => pm.expect(new Date(v.serviceDate + 'T00:00:00Z').getUTCDay()).to.eql(6)); });
+      pm.test('no vendor or crew is exposed', () => pm.expect(JSON.stringify(d)).to.not.match(/vendorId|crewId/));
+      if (d.quoteId) { pm.environment.set('quoteId', d.quoteId); pm.environment.set('quotedTotalMinor', d.totalMinor); }
+    language: text/javascript
+order: 1000

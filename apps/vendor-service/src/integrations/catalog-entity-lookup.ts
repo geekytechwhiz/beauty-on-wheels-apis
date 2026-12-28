@@ -27,6 +27,13 @@ export interface CatalogEntityLookup {
     packages: readonly CatalogPackageCheck[],
     authorizationHeader?: string,
   ): Promise<void>;
+  /** Longest visit and largest group over the offerings, so every one of them fits a planned slot. */
+  packageWorkload(packageIds: readonly string[]): Promise<PackageWorkload>;
+}
+
+export interface PackageWorkload {
+  visitDurationMinutes: number;
+  requiredWorkers: number;
 }
 
 /** Catalog could not answer (outage, throttling, invocation failure). Safe to retry. */
@@ -52,6 +59,7 @@ interface PackageStatusEntry {
   exists: boolean;
   status?: string;
   published: boolean;
+  workload?: PackageWorkload;
 }
 
 function catalogBaseUrl(): string {
@@ -130,19 +138,7 @@ export class CatalogEntityLookupClient implements CatalogEntityLookup {
     if (packages.length === 0) {
       return;
     }
-    const functionName = env.CATALOG_PACKAGE_STATUS_FUNCTION.trim();
-    if (!functionName) {
-      throw new CatalogMisconfiguredError(
-        'CATALOG_PACKAGE_STATUS_FUNCTION is not configured; package references cannot be validated',
-      );
-    }
-    const ids = [...new Set(packages.map((pkg) => pkg.packageId))];
-    const statuses = new Map<string, PackageStatusEntry>();
-    for (let index = 0; index < ids.length; index += PACKAGE_STATUS_BATCH) {
-      for (const entry of await this.invoke(functionName, ids.slice(index, index + PACKAGE_STATUS_BATCH))) {
-        statuses.set(entry.packageId, entry);
-      }
-    }
+    const statuses = await this.packageStatuses(packages.map((pkg) => pkg.packageId));
     for (const pkg of packages) {
       const entry = statuses.get(pkg.packageId);
       if (!entry) {
@@ -155,6 +151,42 @@ export class CatalogEntityLookupClient implements CatalogEntityLookup {
         throw new ValidationError(`Catalog package is not published: ${pkg.packageId}`);
       }
     }
+  }
+
+  async packageWorkload(packageIds: readonly string[]): Promise<PackageWorkload> {
+    const statuses = await this.packageStatuses(packageIds);
+    const workloads = packageIds.map((packageId) => {
+      const workload = statuses.get(packageId)?.workload;
+      if (!workload || workload.visitDurationMinutes < 1) {
+        throw new ValidationError(`Catalog package has no service duration: ${packageId}`, [{
+          code: 'PACKAGE_DURATION_REQUIRED',
+          field: 'packageScope.offeringId',
+          message: 'Set the duration of every included service before planning workforce capacity',
+        }]);
+      }
+      return workload;
+    });
+    return {
+      visitDurationMinutes: Math.max(...workloads.map((item) => item.visitDurationMinutes)),
+      requiredWorkers: Math.max(...workloads.map((item) => item.requiredWorkers)),
+    };
+  }
+
+  private async packageStatuses(packageIds: readonly string[]): Promise<Map<string, PackageStatusEntry>> {
+    const functionName = env.CATALOG_PACKAGE_STATUS_FUNCTION.trim();
+    if (!functionName) {
+      throw new CatalogMisconfiguredError(
+        'CATALOG_PACKAGE_STATUS_FUNCTION is not configured; package references cannot be validated',
+      );
+    }
+    const ids = [...new Set(packageIds)];
+    const statuses = new Map<string, PackageStatusEntry>();
+    for (let index = 0; index < ids.length; index += PACKAGE_STATUS_BATCH) {
+      for (const entry of await this.invoke(functionName, ids.slice(index, index + PACKAGE_STATUS_BATCH))) {
+        statuses.set(entry.packageId, entry);
+      }
+    }
+    return statuses;
   }
 
   private async invoke(functionName: string, packageIds: string[]): Promise<PackageStatusEntry[]> {

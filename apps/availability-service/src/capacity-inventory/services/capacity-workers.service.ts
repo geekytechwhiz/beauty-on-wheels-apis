@@ -12,6 +12,7 @@ import {
   type Clock,
   type GenerationRunResult,
 } from './capacity-generation.service';
+import { WorkforceRebalanceService } from './workforce-rebalance.service';
 import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
 
 const logger = createLogger({ service: 'availability-capacity-workers', redactPII: true });
@@ -25,6 +26,7 @@ export class CapacityWorkersService {
     private readonly generation: CapacityGenerationService = new CapacityGenerationService(repository),
     private readonly config: CapacityInventoryConfig = capacityInventoryConfig(),
     private readonly clock: Clock = systemClock,
+    private readonly rebalance: WorkforceRebalanceService = new WorkforceRebalanceService(undefined, generation, clock),
   ) {}
 
   /** Resumes due generation jobs (new, yielded, retry-scheduled or lease-expired). */
@@ -39,7 +41,7 @@ export class CapacityWorkersService {
         recordCapacityMetric(CAPACITY_METRIC.GENERATION_STUCK);
       }
       try {
-        results.push(await this.generation.run(job.capacityPoolId, job.revision, budget));
+        results.push(await this.rebalance.generateAndRebalance(job.capacityPoolId, job.revision, budget));
       } catch (error) {
         logger.error({
           event: 'capacity_generation_worker_failed',

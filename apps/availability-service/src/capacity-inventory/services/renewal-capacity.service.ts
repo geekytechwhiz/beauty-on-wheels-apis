@@ -2,6 +2,7 @@ import { createLogger } from '@api-hub/observability';
 import { ConditionalWriteConflictError } from '@api-hub/utils';
 
 import { capacityInventoryConfig, type CapacityInventoryConfig } from '../config';
+import { isCivilDateString } from '../domain/calendar';
 import { rebalanceDemand, type CapacityBucket } from '../domain/capacity-bucket';
 import { sha256 } from '../domain/manifest';
 import {
@@ -9,7 +10,7 @@ import {
   RENEWAL_OPERATION,
   RENEWAL_RELEASE_REASON,
   RESERVATION_STATUS,
-  type RenewalOperationKind,
+  type AllocationStatus,
   type RenewalReleaseReason,
 } from '../domain/reservation-constants';
 import { CAPACITY_ERROR, capacityError } from '../domain/reservation-errors';
@@ -25,7 +26,7 @@ import type { TransactAction } from '../repositories/capacity-inventory.reposito
 import { assertReservationsEnabled, requiredText } from './allocation-planning.service';
 import { systemClock, type Clock } from './capacity-generation.service';
 import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
-import { toReservationView, type ReservationView } from './capacity-reservation.service';
+import { spanTokenFor, toReservationView, type ReservationView } from './capacity-reservation.service';
 
 const logger = createLogger({ service: 'availability-capacity-renewals', redactPII: true });
 
@@ -55,20 +56,24 @@ export function renewalChunks(allocations: readonly ReservationAllocation[], max
     const key = keyOf(refOf(allocation));
     groups.set(key, [...(groups.get(key) ?? []), allocation]);
   }
-  const perPiece = Math.max(1, maxWrites - 2);
+  // Worst case per allocation: its ownership record and one commercial usage counter.
+  const writesOf = (items: readonly ReservationAllocation[]) =>
+    items.length + items.filter((item) => item.commercialCommitmentId).length;
+  const counted = allocations.some((item) => item.commercialCommitmentId);
+  const perPiece = Math.max(1, Math.floor((maxWrites - 2) / (counted ? 2 : 1)));
   const chunks: ReservationAllocation[][] = [];
   let current: ReservationAllocation[] = [];
   let writes = 1;
   for (const group of groups.values()) {
     for (let index = 0; index < group.length; index += perPiece) {
       const piece = group.slice(index, index + perPiece);
-      if (writes + piece.length + 1 > maxWrites && current.length > 0) {
+      if (writes + writesOf(piece) + 1 > maxWrites && current.length > 0) {
         chunks.push(current);
         current = [];
         writes = 1;
       }
       current.push(...piece);
-      writes += piece.length + 1;
+      writes += writesOf(piece) + 1;
     }
   }
   if (current.length > 0) chunks.push(current);
@@ -85,13 +90,14 @@ function byBucket(chunk: readonly ReservationAllocation[]): ReservationAllocatio
 }
 
 const minutesOf = (items: readonly ReservationAllocation[]) => items.reduce((sum, item) => sum + item.crewMinutes, 0);
+const renewalOf = (items: readonly ReservationAllocation[]) => items.filter((item) => item.status === ALLOCATION_STATUS.RENEWAL_RESERVED);
 
 class GuardLostError extends Error {}
 
 /**
  * Converts renewal-reserved capacity of a confirmed reservation: a renewal cycle
- * becomes paid (`confirmCycle`), or unpaid future cycles are given back
- * (`releaseCycles`). Bucket held/sold/renewalReserved keep matching the sum of
+ * becomes paid (`confirmCycle`), unpaid future cycles are given back
+ * (`releaseCycles`), or a cancelled plan gives back everything from a date on (`releasePlan`). Bucket held/sold/renewalReserved keep matching the sum of
  * active ownership after every transaction. One renewal operation runs per
  * reservation at a time; an interrupted one resumes when replayed.
  */
@@ -223,6 +229,52 @@ export class RenewalCapacityService {
     return toReservationView(result);
   }
 
+  /** Cancellation: every paid and reserved visit from `fromDate` on is given back, except the ones being carried out. */
+  async releasePlan(input: { reservationId?: unknown; fromDate?: unknown; keepOrdinals?: unknown; idempotencyKey?: unknown }): Promise<ReservationView> {
+    assertReservationsEnabled(this.config);
+    const reservationId = requiredText(input.reservationId, 'reservationId');
+    const keyHash = sha256(requiredText(input.idempotencyKey, 'idempotencyKey'));
+    const fromDate = input.fromDate;
+    if (typeof fromDate !== 'string' || !isCivilDateString(fromDate)) {
+      throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'fromDate must be YYYY-MM-DD');
+    }
+    const keepOrdinals = input.keepOrdinals ?? [];
+    if (!Array.isArray(keepOrdinals) || keepOrdinals.some((item) => !Number.isInteger(item))) {
+      throw capacityError(CAPACITY_ERROR.VALIDATION_ERROR, 'keepOrdinals must list visit ordinals');
+    }
+    const reservation = await this.require(reservationId);
+    if (reservation.releasedFromDate !== undefined && !reservation.renewalOperation) return toReservationView(reservation);
+    if (reservation.status !== RESERVATION_STATUS.CONFIRMED) {
+      throw capacityError(CAPACITY_ERROR.RESERVATION_STATE_CONFLICT, `Reservation is ${reservation.status}`, { status: reservation.status });
+    }
+    const operation = await this.begin(reservation, {
+      kind: RENEWAL_OPERATION.RELEASE_PLAN,
+      billingCycle: Math.max(...(reservation.paidBillingCycles?.length ? reservation.paidBillingCycles : [1])) + 1,
+      idempotencyKeyHash: keyHash,
+      reason: RENEWAL_RELEASE_REASON.PLAN_CANCELLED,
+      fromDate,
+      keepOrdinals,
+    });
+    // A replay on a later day finishes what was started, on the original date.
+    const from = operation.fromDate ?? fromDate;
+    const kept = new Set(operation.keepOrdinals ?? keepOrdinals);
+    await this.drain(
+      reservationId,
+      operation,
+      (allocation) => allocation.date >= from && !kept.has(allocation.ordinal),
+      (chunk) => this.applyReleaseChunk(reservationId, operation, chunk),
+      [ALLOCATION_STATUS.CONFIRMED, ALLOCATION_STATUS.RENEWAL_RESERVED],
+    );
+    const result = await this.finish(reservationId, operation, (current) => ({
+      releasedFromDate: from,
+      renewalReleasedFromCycle: Math.min(current.renewalReleasedFromCycle ?? operation.billingCycle, operation.billingCycle),
+      renewalReleaseReason: RENEWAL_RELEASE_REASON.PLAN_CANCELLED,
+    }));
+    recordCapacityMetric(CAPACITY_METRIC.PLAN_CAPACITY_RELEASED);
+    logger.info({ event: 'capacity_plan_released', reservationId, fromDate: from, correlationId: result.correlationId });
+    return toReservationView(result);
+  }
+
   /**
    * Claims the reservation for one renewal operation. The same request resumes its
    * own interrupted operation; a different request waits for a live one, and may
@@ -230,7 +282,7 @@ export class RenewalCapacityService {
    */
   private async begin(
     reservation: PlanCapacityReservation,
-    wanted: { kind: RenewalOperationKind; billingCycle: number; idempotencyKeyHash: string; confirmationReference?: string; reason?: RenewalReleaseReason },
+    wanted: Omit<RenewalOperation, 'startedAt'>,
   ): Promise<RenewalOperation> {
     let current = reservation;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
@@ -281,10 +333,11 @@ export class RenewalCapacityService {
     operation: RenewalOperation,
     select: (allocation: ReservationAllocation) => boolean,
     apply: (chunk: ReservationAllocation[]) => Promise<void>,
+    statuses: readonly AllocationStatus[] = [ALLOCATION_STATUS.RENEWAL_RESERVED],
   ): Promise<void> {
     for (let pass = 0; pass < MAX_ATTEMPTS; pass += 1) {
       const pending = (await this.repository.listAllocations(reservationId)).filter(
-        (allocation) => allocation.status === ALLOCATION_STATUS.RENEWAL_RESERVED && select(allocation),
+        (allocation) => statuses.includes(allocation.status) && select(allocation),
       );
       if (pending.length === 0) return;
       let raced = false;
@@ -346,10 +399,13 @@ export class RenewalCapacityService {
         (await this.repository.batchGetBuckets(groups.map((group) => refOf(group[0])))).map((bucket) => [keyOf(bucket), bucket]),
       );
       const minutes = minutesOf(chunk);
+      const renewal = renewalOf(chunk);
+      const renewalMinutes = minutesOf(renewal);
       const bucketActions = groups.map((group) => {
         const bucket = buckets.get(keyOf(refOf(group[0])));
         const release = minutesOf(group);
-        if (!bucket || bucket.soldMinutes < release || (bucket.renewalReservedMinutes ?? 0) < release) {
+        const renewalShare = minutesOf(renewalOf(group));
+        if (!bucket || bucket.soldMinutes < release || (bucket.renewalReservedMinutes ?? 0) < renewalShare) {
           recordCapacityMetric(CAPACITY_METRIC.BALANCE_DRIFT);
           throw capacityError(CAPACITY_ERROR.RECONCILIATION_REQUIRED, 'Bucket renewal minutes are lower than the reservation owns', {
             reservationId,
@@ -357,10 +413,12 @@ export class RenewalCapacityService {
         }
         const next: CapacityBucket = {
           ...rebalanceDemand(bucket, bucket.heldMinutes, bucket.soldMinutes - release),
-          renewalReservedMinutes: (bucket.renewalReservedMinutes ?? 0) - release,
+          renewalReservedMinutes: (bucket.renewalReservedMinutes ?? 0) - renewalShare,
           version: bucket.version + 1,
           updatedAt: now,
         };
+        // A released visit that ran into the next block must free that boundary too.
+        if (group.some((item) => item.spanOut && spanTokenFor(reservationId, item.ordinal) === next.spanOutLineId)) delete next.spanOutLineId;
         return this.repository.bucketReplaceAction(next, bucket.version);
       });
       const actions: TransactAction[] = [
@@ -368,8 +426,10 @@ export class RenewalCapacityService {
           reservationId,
           operation.idempotencyKeyHash,
           {
-            renewalReservedMinutes: -minutes,
-            renewalReservedAllocations: -chunk.length,
+            renewalReservedMinutes: -renewalMinutes,
+            renewalReservedAllocations: -renewal.length,
+            confirmedMinutes: renewalMinutes - minutes,
+            confirmedAllocations: renewal.length - chunk.length,
             releasedMinutes: minutes,
             releasedAllocations: chunk.length,
           },
@@ -382,6 +442,11 @@ export class RenewalCapacityService {
             { ...allocation, status: ALLOCATION_STATUS.RELEASED, version: allocation.version + 1, updatedAt: now },
             allocation.version,
           ),
+        ),
+        ...this.repository.commercialUsageActions(
+          chunk.map((allocation) => ({ ...allocation, commitmentId: allocation.commercialCommitmentId })),
+          -1,
+          now,
         ),
       ];
       try {

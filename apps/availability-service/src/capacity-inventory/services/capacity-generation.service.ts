@@ -4,10 +4,12 @@ import { civilDateInTimezone, zonedTimeToUtcMs } from '@api-hub/event-platform';
 import { createLogger } from '@api-hub/observability';
 import { ConditionalWriteConflictError } from '@api-hub/utils';
 
+import { STAFF_AVAILABILITY_STATUS } from '../../staff-availability/staff-availability';
+import { getStaffAvailabilityRepository, type StaffAvailabilityRepository } from '../../staff-availability/staff-availability.repository';
 import { capacityInventoryConfig, type CapacityInventoryConfig } from '../config';
 import { addDays, eachDate, eachMonth, intersectRanges, monthBounds, type DateRange } from '../domain/calendar';
 import { reconcileDate, type BucketChange, type CapacityBucket } from '../domain/capacity-bucket';
-import { parseBlockBoundaries, planDate, type PoolContribution } from '../domain/capacity-plan';
+import { parseBlockBoundaries, planDate, staffDateKey, type PoolContribution } from '../domain/capacity-plan';
 import {
   BUCKET_WRITE_BATCH,
   CONFLICT_KIND,
@@ -32,6 +34,8 @@ import {
 } from '../repositories/capacity-inventory.repository';
 import { CapacityConflictRecorder } from './capacity-conflicts';
 import { CAPACITY_METRIC, recordCapacityMetric } from './capacity-metrics';
+
+export type StaffAbsenceReader = Pick<StaffAvailabilityRepository, 'listVendorRange'>;
 
 const logger = createLogger({ service: 'availability-capacity-generation', redactPII: true });
 
@@ -77,6 +81,8 @@ interface LoadedInputs {
   contributors: CapacityPoolContributor[];
   bufferPercentByCommitment: Map<string, number>;
   cancelledCommitmentIds: Set<string>;
+  /** `staffDateKey` values of declared absences. */
+  unavailableStaff: ReadonlySet<string>;
 }
 
 function backoffMs(attempt: number): number {
@@ -90,6 +96,7 @@ export class CapacityGenerationService {
     private readonly repository: CapacityInventoryRepository = getCapacityInventoryRepository(),
     private readonly config: CapacityInventoryConfig = capacityInventoryConfig(),
     private readonly clock: Clock = systemClock,
+    private readonly staffAvailability: StaffAbsenceReader = getStaffAvailabilityRepository(),
   ) {
     this.conflicts = new CapacityConflictRecorder(repository);
   }
@@ -188,8 +195,12 @@ export class CapacityGenerationService {
 
     let bucketsWritten = 0;
     try {
-      const inputs = await this.loadInputs(pool);
       const range: DateRange = { from: job.rangeFrom as string, to: job.rangeTo as string };
+      const supply = await this.loadInputs(pool);
+      if (!job.unavailableStaff && supply.contributions.some((item) => item.supply.workforce)) {
+        job = await this.saveJob(job, { unavailableStaff: await this.absences(pool.vendorId, range) });
+      }
+      const inputs: LoadedInputs = { ...supply, unavailableStaff: new Set(job.unavailableStaff ?? []) };
       const boundaries = parseBlockBoundaries(pool.blockBoundaries.join(','));
       const completed = new Set((await this.repository.listChunks(capacityPoolId, revision)).map((chunk) => chunk.month));
 
@@ -380,7 +391,16 @@ export class CapacityGenerationService {
     return civilDateInTimezone(this.clock.now(), pool.timezone);
   }
 
-  private async loadInputs(pool: CapacityPool): Promise<LoadedInputs> {
+  /** Declared absences are owned by staff availability; anything not declared unavailable counts as available. */
+  private async absences(vendorId: string, range: DateRange): Promise<string[]> {
+    const records = await this.staffAvailability.listVendorRange(vendorId, range.from, range.to);
+    return records
+      .filter((record) => record.vendorId === vendorId && record.status === STAFF_AVAILABILITY_STATUS.UNAVAILABLE)
+      .map((record) => staffDateKey(record.date, record.staffId))
+      .sort();
+  }
+
+  private async loadInputs(pool: CapacityPool): Promise<Omit<LoadedInputs, 'unavailableStaff'>> {
     const contributors = (await this.repository.listContributors(pool.capacityPoolId)).filter(
       (contributor) => contributor.desiredVersion > 0,
     );
@@ -442,7 +462,7 @@ export class CapacityGenerationService {
       const now = this.clock.now().toISOString();
       const changes: BucketChange[] = [];
       for (const date of eachDate(window.from, window.to)) {
-        const plan = planDate(inputs.contributions, date, boundaries);
+        const plan = planDate(inputs.contributions, date, boundaries, { unavailableStaff: inputs.unavailableStaff });
         for (const duplicate of plan.duplicates) {
           await this.conflicts.open(
             {
@@ -565,7 +585,7 @@ export class CapacityGenerationService {
       const storedByDate = new Map<string, CapacityBucket[]>();
       for (const bucket of stored) storedByDate.set(bucket.date, [...(storedByDate.get(bucket.date) ?? []), bucket]);
       for (const date of eachDate(window.from, window.to)) {
-        const plan = planDate(inputs.contributions, date, boundaries);
+        const plan = planDate(inputs.contributions, date, boundaries, { unavailableStaff: inputs.unavailableStaff });
         for (const issue of validateStoredDate(date, storedByDate.get(date) ?? [], plan.blocks, inputs.bufferPercentByCommitment)) {
           issues.push(`${issue.date}:${issue.crewId ?? '-'}:${issue.blockId ?? '-'}:${issue.issue}`);
         }

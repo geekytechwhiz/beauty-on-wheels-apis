@@ -128,6 +128,7 @@ export class ManagerPlanningService {
             // Roster eligibility from Vendor (not dated confirmation).
             availabilityStatus: crew.availabilityStatus,
             pointOfContact: pointOfContactView(crew),
+            visitCapacity: crewVisitCapacity(crew.crewId, planning.crewCapacity),
           }))
         : planning.items.map((visit) =>
             visitView(visit, communityLabels, crews),
@@ -224,6 +225,19 @@ export class ManagerPlanningService {
       toDate: query.date,
     });
   }
+}
+
+/** Visits a crew can still take under the vendor's commitments. A crew with no commitment has zero, not unknown. */
+function crewVisitCapacity(crewId: string, capacities: ManagerPlanningPage['crewCapacity']) {
+  if (!capacities) return { status: 'UNAVAILABLE' as const, reason: 'DEPENDENCY_UNAVAILABLE' as const };
+  const row = capacities.find((entry) => entry.crewId === crewId);
+  return {
+    status: 'AVAILABLE' as const,
+    unit: 'visits' as const,
+    committed: row?.committedVisits ?? 0,
+    assigned: row?.assignedVisits ?? 0,
+    available: row?.availableVisits ?? 0,
+  };
 }
 
 type StaffDay = VendorStaffAvailability['days'][number];

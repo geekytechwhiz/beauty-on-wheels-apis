@@ -984,6 +984,9 @@ functions:
               is in crew minutes (Availability V2 supply, Booking workload minutes) or UNAVAILABLE with a reason, never zero
               for unknown. configuredCapacity.capacityPerDay is the deprecated legacy per-crew visit limit (capacityUnit legacyVisitLimit).
               Roster availabilityStatus and pointOfContact are projected on the availability tab when Vendor supplies them.
+              On tab=availability each crew carries visitCapacity for the date (and communityId, when sent), counted in visits
+              from the vendor's commitments: committed, assigned and available. A crew with no commitment that day has committed 0;
+              status UNAVAILABLE means the commitments could not be read.
             tags: [Partner Manager]
             pathParams:
               - name: vendorId

@@ -823,7 +823,7 @@
               "totalMinor": {
                 "type": "integer",
                 "minimum": 0,
-                "description": "Final customer price for the selected vehicle after catalog minor→major conversion (INR rupees integer). Must match the resolved offering price.\n"
+                "description": "Final customer price for the selected vehicle after catalog minor\u2192major conversion (INR rupees integer). Must match the resolved offering price.\n"
               },
               "currency": {
                 "type": "string",
@@ -1100,7 +1100,7 @@
           "visitWindowId": "morning",
           "visitWindow": {
             "visitWindowId": "morning",
-            "label": "Morning (8:00–12:00)",
+            "label": "Morning (8:00\u201312:00)",
             "startTime": "08:00",
             "endTime": "12:00"
           },
@@ -1372,6 +1372,72 @@
           }
         }
       },
+      "VisitEvidencePhotos": {
+        "type": "object",
+        "required": [
+          "visitId",
+          "photos"
+        ],
+        "properties": {
+          "visitId": {
+            "type": "string"
+          },
+          "validationStatus": {
+            "type": "string",
+            "nullable": true
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "photoId",
+                "angle",
+                "phase",
+                "url",
+                "urlExpiresAt",
+                "capturedAt"
+              ],
+              "properties": {
+                "photoId": {
+                  "type": "string"
+                },
+                "angle": {
+                  "type": "string",
+                  "enum": [
+                    "FRONT",
+                    "REAR",
+                    "DASHBOARD",
+                    "WHEELS"
+                  ]
+                },
+                "phase": {
+                  "type": "string",
+                  "enum": [
+                    "BEFORE",
+                    "AFTER",
+                    "MISSED"
+                  ]
+                },
+                "url": {
+                  "type": "string"
+                },
+                "urlExpiresAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "caption": {
+                  "type": "string"
+                },
+                "capturedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          }
+        }
+      },
       "VisitEvidenceUploadUrlRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -1503,7 +1569,7 @@
             "limit": 50,
             "hasMore": false,
             "totalAvailability": "unavailable",
-            "totalReason": "items.length is not the day’s visit population.",
+            "totalReason": "items.length is not the day\u2019s visit population.",
             "nextCursor": null,
             "total": null
           },
@@ -1785,6 +1851,51 @@
             "description": "Opaque Dynamo keyset cursor for the next page"
           }
         }
+      },
+      "CrewAssignmentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scheduleStartDate",
+          "scheduleEndDate",
+          "communityId",
+          "visitWindowId",
+          "crewId",
+          "visitIds"
+        ],
+        "properties": {
+          "scheduleStartDate": {
+            "type": "string",
+            "description": "Inclusive YYYY-MM-DD commitment start"
+          },
+          "scheduleEndDate": {
+            "type": "string",
+            "description": "Inclusive YYYY-MM-DD commitment end (max 7 calendar days from start)"
+          },
+          "communityId": {
+            "type": "string"
+          },
+          "visitWindowId": {
+            "type": "string",
+            "description": "Must match the customer preference stored on each visit"
+          },
+          "crewId": {
+            "type": "string",
+            "description": "Vendor team/crew id (not a staff id)"
+          },
+          "visitIds": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 25,
+            "items": {
+              "type": "string"
+            }
+          },
+          "replaceExisting": {
+            "type": "boolean",
+            "description": "Required to move a SCHEDULED visit from another crew"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -2011,7 +2122,7 @@
     "/bookings/{bookingId}/confirm": {
       "post": {
         "summary": "Confirm booking (channel compatibility)",
-        "description": "WhatsApp/channel adapter: CREATED or PENDING → CONFIRMED without marking payment PAID. Idempotent when already CONFIRMED. PENDING_PAYMENT must use payment confirm routes. Owner or platform admin.",
+        "description": "WhatsApp/channel adapter: CREATED or PENDING \u2192 CONFIRMED without marking payment PAID. Idempotent when already CONFIRMED. PENDING_PAYMENT must use payment confirm routes. Owner or platform admin.",
         "operationId": "postconfirm",
         "parameters": [
           {
@@ -4067,7 +4178,7 @@
     "/customer-plans/{planId}/visits/{visitId}/block": {
       "post": {
         "summary": "Block a package visit",
-        "description": "Vendor manager only. Persists SCHEDULED → BLOCKED with a required reason. Does not infer BLOCKED from issues or missing crew.",
+        "description": "Vendor manager only. Persists SCHEDULED \u2192 BLOCKED with a required reason. Does not infer BLOCKED from issues or missing crew.",
         "operationId": "blockplanvisit",
         "parameters": [
           {
@@ -4198,7 +4309,7 @@
     "/customer-plans/{planId}/visits/{visitId}/unblock": {
       "post": {
         "summary": "Unblock a package visit",
-        "description": "Vendor manager only. Persists BLOCKED → SCHEDULED and clears block fields.",
+        "description": "Vendor manager only. Persists BLOCKED \u2192 SCHEDULED and clears block fields.",
         "operationId": "unblockplanvisit",
         "parameters": [
           {
@@ -4295,7 +4406,7 @@
     "/customer-plans/{planId}/visits/{visitId}/start": {
       "post": {
         "summary": "Start a package visit",
-        "description": "Vendor staff only. Transitions SCHEDULED → IN_PROGRESS and may activate the parent plan.",
+        "description": "Vendor staff only. Transitions SCHEDULED \u2192 IN_PROGRESS and may activate the parent plan.",
         "operationId": "startplanvisit",
         "parameters": [
           {
@@ -4916,6 +5027,233 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/package-visits/assignments": {
+      "get": {
+        "summary": "List crew assignments",
+        "description": "Reads PackageVisit rows on GSI3. Does not create a schedule table. Capacity and travel-buffer results are advisory. Overlap conflicts already stored are reported on each day. vanIdentity is displayLabelOnly because crews have no stable van id.",
+        "operationId": "listvendorpackagevisitassignments",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Vendor id. Must match the caller's owner membership.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "fromDate",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/fromDate"
+            }
+          },
+          {
+            "name": "toDate",
+            "in": "query",
+            "description": "",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/toDate"
+            }
+          }
+        ],
+        "tags": [
+          "Customer Plans"
+        ],
+        "responses": {
+          "200": {
+            "description": "Days, groups, workload, travel warnings, and conflicts",
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Schedule and assign package visits",
+        "description": "Owner-only bulk schedule-and-assign. Persists SCHEDULED status with scheduleStartDate, scheduleEndDate, visitWindowId, and crewAssignment on each PackageVisit. Authorization uses the existing custom authorizer plus vendor membership lookup already used by this route.",
+        "operationId": "assignvendorpackagevisits",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Vendor id. Must match the caller's owner membership.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          }
+        ],
+        "tags": [
+          "Customer Plans"
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "communityId, scheduleStartDate, scheduleEndDate, visitWindowId, crewId, visitIds. Optional replaceExisting.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrewAssignmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "scheduleId, range, window, crew, scheduledVisitCount, and per-visit status",
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Crew or visit not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "description": "The Access-Control-Allow-Origin response header indicates whether the response can be shared with requesting code from the given [origin](https://developer.mozilla.org/en-US/docs/Glossary/Origin). - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Origin)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Origin"
+                }
+              },
+              "Access-Control-Allow-Credentials": {
+                "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
+                "schema": {
+                  "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -6020,6 +6358,78 @@
                 "description": "The Access-Control-Allow-Credentials response header tells browsers whether to expose the response to the frontend JavaScript code when the request's credentials mode ([Request.credentials](https://developer.mozilla.org/en-US/docs/Web/API/Request/credentials)) is include. - [MDN Link](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Access-Control-Allow-Credentials)",
                 "schema": {
                   "$ref": "#/components/schemas/Access-Control-Allow-Credentials"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/package-visits/{visitId}/evidence": {
+      "get": {
+        "summary": "View a visit's evidence photos",
+        "description": "Owner, the assigned crew or an admin. Returns the photos submitted when the visit was completed, in any review state, each with a short-lived signed URL (urlExpiresAt). photos is empty when none were uploaded. Another vendor's visit returns 404. Customers read approved photos from GET /customer-plans/{planId}/visits/{visitId}/proof. 501 when the evidence bucket is not configured.",
+        "operationId": "getvisitevidencephotos",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "description": "Vendor id. Must match the caller's membership.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/vendorId"
+            }
+          },
+          {
+            "name": "visitId",
+            "in": "path",
+            "description": "Package visit id.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/visitId"
+            }
+          }
+        ],
+        "tags": [
+          "Customer Plans"
+        ],
+        "responses": {
+          "200": {
+            "description": "Evidence photos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VisitEvidencePhotos"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not the owner, the assigned crew or an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Visit not found for this vendor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Evidence storage is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

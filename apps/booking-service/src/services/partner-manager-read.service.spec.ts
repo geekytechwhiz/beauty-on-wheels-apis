@@ -38,6 +38,17 @@ describe('PartnerManagerReadService', () => {
     service = new PartnerManagerReadService(plans, issues, vendors, () => new Date('2026-11-13T06:30:00.000Z'));
   });
 
+  it('reports unknown crew capacity as null on the availability tab only', async () => {
+    const listSupply = jest.fn().mockRejectedValue(new Error('down'));
+    service = new PartnerManagerReadService(plans, issues, vendors, () => new Date('2026-11-13T06:30:00.000Z'), undefined, undefined, () => ({ listSupply }));
+    const read = (tab: string) => service.read(event({ action: 'planning', query: { date: '2026-11-13', tab } }));
+    await expect(read('unassigned')).resolves.not.toHaveProperty('crewCapacity');
+    expect(listSupply).not.toHaveBeenCalled();
+    await expect(read('availability')).resolves.toMatchObject({ crewCapacity: null });
+    listSupply.mockResolvedValue([]);
+    await expect(read('availability')).resolves.toMatchObject({ crewCapacity: [] });
+  });
+
   it('revalidates delegated vendor scope and reads without mutation', async () => {
     const result = await service.read(event()) as {
       summary: { blocked: number };

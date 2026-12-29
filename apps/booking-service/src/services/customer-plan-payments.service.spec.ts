@@ -1,3 +1,4 @@
+import type { DefaultCrewInput } from './default-crew.service';
 import { LambdaRequest } from '@api-hub/utils';
 
 import { BookingError } from '../errors';
@@ -9,6 +10,9 @@ import { CustomerPlanPaymentsService } from './customer-plan-payments.service';
 import type { CapacityEngineRoute } from '@api-hub/event-platform';
 import { CAPACITY_ENGINE_SETTING, loadCapacityV2Config, resetCapacityV2ConfigForTests } from '../configs/capacity-v2.config';
 import type { CapacityReservationGateway } from '../integrations/capacity-reservation.client';
+
+/** Leaves visits without a crew, so no test reaches Vendor. */
+const noDefaultCrews = () => ({ assign: async ({ visits }: DefaultCrewInput) => visits });
 
 function request(options: { customerId?: string; key?: string | null; body?: unknown; paymentId?: string } = {}): LambdaRequest {
   const key = options.key === undefined ? 'pay-1' : options.key;
@@ -118,7 +122,7 @@ describe('CustomerPlanPaymentsService', () => {
       reserveVisitCapacity: jest.fn(),
       releaseVisitCapacity: jest.fn(),
     } as unknown as jest.Mocked<VendorGateway>;
-    service = new CustomerPlanPaymentsService(plans, bookings, vendors);
+    service = new CustomerPlanPaymentsService(plans, bookings, vendors, undefined, undefined, undefined, undefined, noDefaultCrews);
   });
 
   it('initiates a payment with the amount taken from the plan snapshot', async () => {
@@ -139,6 +143,14 @@ describe('CustomerPlanPaymentsService', () => {
     }));
   });
 
+  it('creates paid visits on the default crew of the commitment that was sold', async () => {
+    const assign = jest.fn(async ({ visits }) => visits.map((item: object) => ({ ...item, crewAssignment: { crewId: 'crew-1' } })));
+    service = new CustomerPlanPaymentsService(plans, bookings, vendors, undefined, undefined, undefined, undefined, () => ({ assign }));
+    await service.sandboxComplete(request({ paymentId: 'pay-id-1', body: { outcome: 'SUCCESS' } }));
+    expect(assign).toHaveBeenCalledWith(expect.objectContaining({ soldCommitmentId: 'cmt_1', offeringId: 'pkg' }));
+    expect(plans.createVisitsIfAbsent.mock.calls[0][0][0]).toMatchObject({ crewAssignment: { crewId: 'crew-1' } });
+  });
+
   describe('legacy plan under scoped routing', () => {
     afterEach(() => resetCapacityV2ConfigForTests());
 
@@ -146,7 +158,7 @@ describe('CustomerPlanPaymentsService', () => {
       resetCapacityV2ConfigForTests({ ...loadCapacityV2Config({ STAGE: 'dev' }), engine: CAPACITY_ENGINE_SETTING.SCOPED });
       const resolveEngine = jest.fn().mockResolvedValue(route);
       const gateway = { resolveEngine } as unknown as CapacityReservationGateway;
-      return { resolveEngine, svc: new CustomerPlanPaymentsService(plans, bookings, vendors, undefined, undefined, () => gateway) };
+      return { resolveEngine, svc: new CustomerPlanPaymentsService(plans, bookings, vendors, undefined, undefined, () => gateway, undefined, noDefaultCrews) };
     }
 
     it('holds legacy Vendor capacity only while the community and vendor still sell legacy', async () => {

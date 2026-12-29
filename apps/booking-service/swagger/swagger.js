@@ -1777,6 +1777,94 @@
         }
       }
     },
+    "/vendors/{vendorId}/package-visits/assignments": {
+      "get": {
+        "summary": "List crew assignments",
+        "description": "Owner-only crew assignments for scheduled package visits. Grouped by date, community, and visit window. Workload uses stored visit durations. Van labels are display text and are not conflict-checked. Staff cannot call this route.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "listvendorpackagevisitassignments.get./vendors/{vendorId}/package-visits/assignments",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "in": "query",
+            "name": "fromDate",
+            "type": "string",
+            "description": "Inclusive YYYY-MM-DD. Defaults to today in Asia/Kolkata.",
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "toDate",
+            "type": "string",
+            "description": "Inclusive YYYY-MM-DD. Defaults to two days after fromDate. Maximum 14 days.",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Assignment schedule"
+          },
+          "400": {
+            "description": "Invalid range"
+          },
+          "403": {
+            "description": "Staff or another vendor"
+          }
+        }
+      },
+      "put": {
+        "summary": "Schedule and assign package visits",
+        "description": "Canonical manager action for community package visits. Schedules selected UNSCHEDULED (or reschedules SCHEDULED) visits into an inclusive date range of at most seven days and a visit window, and assigns them to a crew in one transaction. Does not call Availability or invent exact arrival times. Requires Idempotency-Key. visitWindowId must match the customer preference on each visit. replaceExisting is required to move a visit off another crew. Unassign uses DELETE /vendors/{vendorId}/package-visits/{visitId}/assignment. V2 visits keep the sold crew and date; use reassign or reschedule to move capacity.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "assignvendorpackagevisits.put./vendors/{vendorId}/package-visits/assignments",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visits scheduled and assigned"
+          },
+          "400": {
+            "description": "Invalid body or missing Idempotency-Key"
+          },
+          "403": {
+            "description": "Staff, another vendor, or a visit from another vendor"
+          },
+          "404": {
+            "description": "Crew or visit not found"
+          },
+          "409": {
+            "description": "Inactive crew, crew size, window mismatch, overlap, idempotency conflict, or concurrent update"
+          }
+        }
+      }
+    },
     "/vendors/{vendorId}/package-visits/{visitId}/assignment": {
       "delete": {
         "summary": "Remove a crew assignment",
@@ -1875,6 +1963,50 @@
           },
           "404": {
             "description": "Visit not found for this vendor"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/package-visits/{visitId}/evidence": {
+      "get": {
+        "summary": "View a visit's evidence photos",
+        "description": "Owner, the assigned crew or an admin. Returns the photos submitted when the visit was completed, in any review state, each with a short-lived signed URL (urlExpiresAt). photos is empty when none were uploaded. Another vendor's visit returns 404. Customers read approved photos from GET /customer-plans/{planId}/visits/{visitId}/proof. 501 when the evidence bucket is not configured.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "packagevisitoperations.get./vendors/{vendorId}/package-visits/{visitId}/evidence",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "visitId, validationStatus and photos"
+          },
+          "403": {
+            "description": "Not the owner, the assigned crew or an admin"
+          },
+          "404": {
+            "description": "Visit not found for this vendor"
+          },
+          "501": {
+            "description": "Evidence storage is not configured"
           }
         }
       }
@@ -2058,6 +2190,132 @@
           },
           "404": {
             "description": "Transfer not found"
+          }
+        }
+      }
+    },
+    "/staff/me/package-visits/{visitId}/start": {
+      "post": {
+        "summary": "Start an assigned package visit",
+        "description": "Authenticated staff only. Resolves the caller from the authorizer user id. Ignores any staffId, vendorId, or timestamp in the body. The visit must be assigned to an active crew that includes this active staff member; an unassigned visit returns 409. SCHEDULED becomes IN_PROGRESS. A body crewId is optional; one that differs from the assigned crew returns 409 CREW_ASSIGNMENT_CHANGED. An in-progress visit returns idempotent true without another write. Server startedAt and startedBy are stored. One-time bookings are not updated.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "startstaffpackagevisit.post./staff/me/package-visits/{visitId}/start",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visit is in progress"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not active staff, or the visit is not on the caller's crew"
+          },
+          "404": {
+            "description": "Visit not found for this staff member's vendor"
+          },
+          "409": {
+            "description": "Status cannot move to IN_PROGRESS"
+          }
+        }
+      }
+    },
+    "/staff/me/package-visits/{visitId}/complete": {
+      "post": {
+        "summary": "Complete an assigned package visit",
+        "description": "Authenticated staff only. Same identity and optional crewId rules as start. Requires Idempotency-Key. IN_PROGRESS becomes COMPLETED and consumes one package entitlement. A visit that is already COMPLETED with entitlementConsumed returns idempotent true and does not consume again. A client timestamp is ignored. One-time booking completion is a different route and is not called. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "completestaffpackagevisit.post./staff/me/package-visits/{visitId}/complete",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visit is completed"
+          },
+          "400": {
+            "description": "Idempotency-Key is missing"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not active staff, or the visit is not on the caller's crew"
+          },
+          "404": {
+            "description": "Visit not found for this staff member's vendor"
+          },
+          "409": {
+            "description": "Status cannot move to COMPLETED, or a concurrent write conflict"
+          }
+        }
+      }
+    },
+    "/staff/me/package-visits/{visitId}/miss": {
+      "post": {
+        "summary": "Mark an assigned package visit missed",
+        "description": "Authenticated staff only. Same identity rules as start. SCHEDULED becomes MISSED only when the server clock is past the stored visit-window end. A missing window clock returns 409 WINDOW_CLOCK_UNKNOWN. An open window returns 409 WINDOW_NOT_ELAPSED. Body timestamps are ignored. entitlementConsumed stays false, so the entitlement is not consumed. The availability reservation is not released. Already missed returns idempotent true. IN_PROGRESS cannot move to MISSED.",
+        "tags": [
+          "Customer Plans"
+        ],
+        "operationId": "missstaffpackagevisit.post./staff/me/package-visits/{visitId}/miss",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Visit is missed"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not active staff, or the visit is not on the caller's crew"
+          },
+          "404": {
+            "description": "Visit not found for this staff member's vendor"
+          },
+          "409": {
+            "description": "Window has not ended, the clock is unknown, or the status cannot move to MISSED"
           }
         }
       }

@@ -32,6 +32,7 @@ import { CAPACITY_ENGINE, CAPACITY_ENGINE_SETTING, engineForNewPlans } from '../
 import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
 import { CHECKOUT_METRIC, recordCheckoutMetric } from './checkout-metrics';
 import { getPlanCheckoutV2Service, PlanCheckoutV2Service } from './plan-checkout-v2.service';
+import { DefaultCrewService } from './default-crew.service';
 import { getPlanRenewalsService, PlanRenewalsService } from './plan-renewals.service';
 import { PAYMENT_CAPTURE_SOURCE } from '../types/plan-checkout.types';
 import { getVendorGateway, VendorGateway } from '../integrations/vendor.client';
@@ -88,6 +89,7 @@ export class CustomerPlanPaymentsService {
     private readonly v2Factory: () => PlanCheckoutV2Service = () => getPlanCheckoutV2Service(this.plans),
     private readonly capacity: () => CapacityReservationGateway = getCapacityReservationGateway,
     private readonly renewals: () => Pick<PlanRenewalsService, 'pay'> = () => getPlanRenewalsService(this.plans),
+    private readonly defaultCrews: () => Pick<DefaultCrewService, 'assign'> = () => new DefaultCrewService(this.plans),
   ) {}
 
   private get v2(): PlanCheckoutV2Service {
@@ -321,19 +323,27 @@ export class CustomerPlanPaymentsService {
     const activatedPlan = await this.ensurePreferredDays(plan);
 
     /** Converts the payment-time hold to sold capacity. Legacy pending payments reacquire. */
+    let soldCommitmentId: string | undefined;
     if (!alreadyPaid) {
-      await this.vendors.confirmPlanCapacity({
+      const sold = await this.vendors.confirmPlanCapacity({
         ...this.capacityMatch(activatedPlan),
         demandQuantity: planVisitSlotDemand(activatedPlan),
         planId: activatedPlan.planId,
         paymentId: payment.paymentId,
       });
+      soldCommitmentId = sold?.commitmentId;
     }
 
     // Always ensure visit entitlement rows exist (idempotent).
-    const visits = await this.plans.createVisitsIfAbsent(
-      materializePackageVisits({ plan: activatedPlan, now }),
-    );
+    const planned = materializePackageVisits({ plan: activatedPlan, now });
+    // Also on a retry: an interrupted first attempt may have stored no visits yet. Stored ones are kept as they are.
+    const visits = await this.plans.createVisitsIfAbsent(await this.defaultCrews().assign({
+      vendorId: activatedPlan.vendorId,
+      offeringId: activatedPlan.offeringId || activatedPlan.packageId,
+      visits: planned,
+      ...(soldCommitmentId ? { soldCommitmentId } : {}),
+      now,
+    }));
     const progress = computeVisitProgress(visits);
     const firstVisitId = visits[0]?.visitId;
     const firstJobId = activatedPlan.firstJobId ?? firstVisitId ?? EntityIdGenerator.BookingId();

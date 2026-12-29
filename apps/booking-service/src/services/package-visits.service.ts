@@ -15,6 +15,7 @@ import {
   assertV2CommitmentUnchanged,
   assertVisitDeliverable,
 } from '../domain/v2-visit-rules';
+import { windowElapsed } from '../domain/visit-window';
 import { isRolling, occurrencesOf, planProgress } from '../domain/visit-generation';
 import { STAFF_VISIT_ACTION, StaffVisitAction, authorizeStaffVisitAction } from '../auth/staff-visit-access';
 import {
@@ -43,6 +44,7 @@ import {
   completionPhotos,
 } from '../domain/visit-completion';
 import { activeStaff, buildAssignmentHistoryEntry } from '../domain/crew-assignment';
+import { DEFAULT_CREW_ACTOR } from '../domain/crew-day-capacity';
 import { VISIT_QUEUE_STATE, assertClaimDue, effectiveClaims, queueState, withClaim } from '../domain/visit-claims';
 import { BookingError } from '../errors';
 import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
@@ -70,6 +72,7 @@ import {
   getEvidenceStorage,
   storageNotConfigured,
 } from '../storage/evidence-storage';
+import { SignedEvidencePhoto, signEvidencePhotos } from '../storage/evidence-photos';
 import { CustomerPlanRecord } from '../types/customer-plan.types';
 import {
   PACKAGE_SCHEDULE_STATE,
@@ -85,6 +88,7 @@ import {
   CustomerPackageVisitResponse,
   PackageVisitSchedule,
 } from '../types/package-visit.types';
+import { DefaultCrewService } from './default-crew.service';
 
 const baseLogger = createLogger({ service: 'package-visits-service', redactPII: true });
 
@@ -104,6 +108,7 @@ export class PackageVisitsService {
     private readonly crews: SchedulingCrewGateway = getSchedulingCrewGateway(),
     private readonly access: () => OperationalAccessGateway = getOperationalAccessGateway,
     private readonly capacity: () => Pick<CapacityReservationGateway, 'listAllocations'> = getCapacityReservationGateway,
+    private readonly defaultCrews: () => Pick<DefaultCrewService, 'assign'> = () => new DefaultCrewService(this.plans),
   ) {}
 
   async list(request: LambdaRequest): Promise<PackageVisitListPage> {
@@ -189,25 +194,20 @@ export class PackageVisitsService {
   }
 
   /** Customer proof is visible only after operations approves the completed evidence. */
-  async proof(request: LambdaRequest): Promise<{ visitId: string; validationStatus: string | null; photos: Array<{ photoId: string; angle: string; phase: string; url: string; urlExpiresAt: string; caption?: string; capturedAt: string }> }> {
+  async proof(request: LambdaRequest): Promise<{ visitId: string; validationStatus: string | null; photos: SignedEvidencePhoto[] }> {
     const actor = resolveVisitActor(request);
     const plan = await this.requirePlanAccess(pathParam(request, 'planId'), actor);
     const visit = await this.requireVisit(plan.planId, pathParam(request, 'visitId'));
-    if (!visit.completionEvidence) throw new NotFoundError('Visit evidence not found');
-    if (visit.validationStatus !== VISIT_VALIDATION_STATUS.APPROVED) {
-      return { visitId: visit.visitId, validationStatus: visit.validationStatus ?? null, photos: [] };
+    // Checked before the review state, so a wash finished without photos never reads as "waiting for review".
+    if (!visit.completionEvidence || completionPhotos(visit.completionEvidence).length === 0) {
+      throw new NotFoundError('Visit evidence not found');
     }
-    const photos = completionPhotos(visit.completionEvidence);
-    if (photos.length === 0) throw new NotFoundError('Visit evidence not found');
-    const storage = this.evidence();
-    if (!storage.isConfigured()) throw storageNotConfigured();
     return {
       visitId: visit.visitId,
-      validationStatus: visit.validationStatus,
-      photos: await Promise.all(photos.map(async (photo) => {
-        const signed = await storage.createReadUrl({ objectKey: photo.objectKey });
-        return { photoId: photo.objectKey.split('/').pop()!, angle: photo.angle, phase: photo.phase, url: signed.url, urlExpiresAt: signed.expiresAt, ...(photo.caption ? { caption: photo.caption } : {}), capturedAt: photo.capturedAt };
-      })),
+      validationStatus: visit.validationStatus ?? null,
+      photos: visit.validationStatus === VISIT_VALIDATION_STATUS.APPROVED
+        ? await signEvidencePhotos(visit.completionEvidence, this.evidence)
+        : [],
     };
   }
 
@@ -280,7 +280,7 @@ export class PackageVisitsService {
       allocationId: visit.visitId,
       durationMinutes: reserved.durationMinutes ?? durationMinutes,
     };
-    const next: PackageVisitRecord = {
+    const scheduled: PackageVisitRecord = {
       ...visit,
       ...operationalSnapshot(plan),
       status: PACKAGE_VISIT_STATUS.SCHEDULED,
@@ -297,8 +297,9 @@ export class PackageVisitsService {
       version: visit.version + 1,
     };
 
+    const next = await this.withDefaultCrew(plan, scheduled, now);
     try {
-      await this.plans.saveVisit(next, visit.version);
+      await this.saveScheduled(visit, next, now);
     } catch (error) {
       await this.releaseQuietly(visit.visitId);
       await this.releaseVisitSoldQuietly(visit.visitId);
@@ -412,7 +413,7 @@ export class PackageVisitsService {
       allocationId: newAllocationId,
       durationMinutes: reserved.durationMinutes ?? durationMinutes,
     };
-    const next: PackageVisitRecord = withoutCrewAssignment({
+    const rescheduled: PackageVisitRecord = withoutCrewAssignment({
       ...visit,
       ...operationalSnapshot(plan),
       status: PACKAGE_VISIT_STATUS.SCHEDULED,
@@ -430,8 +431,10 @@ export class PackageVisitsService {
       version: visit.version + 1,
     });
 
+    // The old crew was planned for the old date; the crew committed to the new one takes over.
+    const next = await this.withDefaultCrew(plan, rescheduled, now);
     try {
-      await this.plans.saveVisit(next, visit.version);
+      await this.saveScheduled(visit, next, now);
     } catch (error) {
       await this.releaseQuietly(newAllocationId);
       await this.releaseVisitSoldQuietly(visit.visitId);
@@ -883,6 +886,56 @@ export class PackageVisitsService {
   }
 
   /**
+   * SCHEDULED → MISSED, only once the stored window has ended on the server clock.
+   * Does not consume an entitlement. Already missed returns the stored visit.
+   */
+  async applyMiss(
+    plan: CustomerPlanRecord,
+    visit: PackageVisitRecord,
+    staffId: string,
+    now: Date,
+  ): Promise<{ response: PackageVisitResponse; idempotent: boolean }> {
+    this.assertSamePlan(plan, visit);
+    if (visit.status === PACKAGE_VISIT_STATUS.MISSED) {
+      return { response: toVisitResponse(visit), idempotent: true };
+    }
+    assertNoPendingTransfer(visit);
+    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.MISSED);
+    const elapsed = windowElapsed({
+      now,
+      // Exact slot date, or the last day of a range commitment.
+      scheduledDate: visit.schedule?.date ?? visit.scheduleEndDate,
+      snapshot: visit.visitWindowSnapshot,
+    });
+    if (elapsed === 'unknown') {
+      throw new BookingError('WINDOW_CLOCK_UNKNOWN', 'The visit window has no stored end time, so it cannot be marked missed.', 409, 'visitWindow', false);
+    }
+    if (elapsed === 'open') {
+      throw new BookingError('WINDOW_NOT_ELAPSED', 'The visit window has not ended.', 409, 'visitWindow', false);
+    }
+
+    const nowIso = now.toISOString();
+    const next: PackageVisitRecord = {
+      ...visit,
+      status: PACKAGE_VISIT_STATUS.MISSED,
+      missedAt: nowIso,
+      missedBy: staffId,
+      updatedAt: nowIso,
+      version: visit.version + 1,
+    };
+    try {
+      await this.plans.saveVisit(next, visit.version);
+    } catch (error) {
+      if (!(error instanceof ConditionalWriteConflictError)) throw error;
+      const latest = await this.requireVisit(plan.planId, visit.visitId);
+      if (latest.status === PACKAGE_VISIT_STATUS.MISSED) return { response: toVisitResponse(latest), idempotent: true };
+      throw new ConflictError('Visit was updated concurrently');
+    }
+    await this.refreshPlanProgress(plan.planId);
+    return { response: toVisitResponse(next), idempotent: false };
+  }
+
+  /**
    * Vendor confirms schedules for multiple unscheduled visits.
    * Not globally atomic across Availability: processes sequentially, records PARTIAL
    * when some reservations fail, and never marks COMPLETE if any remain UNSCHEDULED.
@@ -1139,6 +1192,38 @@ export class PackageVisitsService {
       startTime: schedule.startTime,
       endTime,
       demandQuantity: visitSlotUnits(schedule.durationMinutes),
+    });
+  }
+
+  private async withDefaultCrew(plan: CustomerPlanRecord, visit: PackageVisitRecord, now: string): Promise<PackageVisitRecord> {
+    if (visit.crewAssignment?.crewId) return visit;
+    const [assigned] = await this.defaultCrews().assign({
+      vendorId: plan.vendorId,
+      offeringId: plan.offeringId || plan.packageId,
+      visits: [visit],
+      now,
+    });
+    return assigned ?? visit;
+  }
+
+  /** A crew that changed with the schedule gets its assignment-history row in the same write. */
+  private async saveScheduled(visit: PackageVisitRecord, next: PackageVisitRecord, now: string): Promise<void> {
+    const crewId = next.crewAssignment?.crewId;
+    if (next.crewAssignment?.assignedBy !== DEFAULT_CREW_ACTOR || crewId === visit.crewAssignment?.crewId) {
+      await this.plans.saveVisit(next, visit.version);
+      return;
+    }
+    await this.plans.saveVisitAssignmentWithHistory({
+      next,
+      expectedVersion: visit.version,
+      history: buildAssignmentHistoryEntry({
+        visit,
+        next,
+        eventId: `DEFAULT_CREW#${next.version}`,
+        event: visit.crewAssignment?.crewId ? VISIT_ASSIGNMENT_EVENT.REASSIGNED : VISIT_ASSIGNMENT_EVENT.ASSIGNED,
+        actorId: DEFAULT_CREW_ACTOR,
+        now,
+      }),
     });
   }
 

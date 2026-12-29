@@ -56,6 +56,29 @@ export function assertNoPendingTransfer(visit: Pick<PackageVisitRecord, 'pending
   );
 }
 
+/** Crew assignment must keep the sold crew and the sold date. */
+export function assertV2AssignmentAllowed(
+  visit: PackageVisitRecord,
+  command: { crewId: string; scheduleStartDate: string; scheduleEndDate: string },
+): void {
+  if (!isV2Visit(visit)) return;
+  assertVisitDeliverable(visit);
+  if (visit.allocatedCrewId && command.crewId !== visit.allocatedCrewId) {
+    recordCheckoutMetric(CHECKOUT_METRIC.CREW_CONFLICT);
+    throw new BookingError(
+      'CREW_ASSIGNMENT_CONFLICT',
+      'Capacity for this visit was sold on a different crew; reassignment needs an allocation transfer',
+      409,
+      'crewId',
+      false,
+    );
+  }
+  const serviceDate = visit.serviceDate;
+  if (serviceDate && (command.scheduleStartDate > serviceDate || command.scheduleEndDate < serviceDate)) {
+    throw transferUnsupported('schedule');
+  }
+}
+
 /** Reschedule, cancel and manual schedule would move or drop sold capacity. */
 export function assertV2CommitmentUnchanged(visit: PackageVisitRecord, action: 'schedule' | 'reschedule' | 'cancel'): void {
   if (isV2Visit(visit)) throw transferUnsupported(action);

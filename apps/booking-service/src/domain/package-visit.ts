@@ -457,6 +457,17 @@ export function earliestConfirmedServiceDate(
   return earliest;
 }
 
+export function commitmentSnapshot(visit: PackageVisitRecord): PackageVisitScheduleHistoryEntry['from'] {
+  return {
+    ...(visit.schedule ?? {}),
+    ...(visit.scheduleStartDate ? { scheduleStartDate: visit.scheduleStartDate } : {}),
+    ...(visit.scheduleEndDate ? { scheduleEndDate: visit.scheduleEndDate } : {}),
+    ...(visit.visitWindowId ? { visitWindowId: visit.visitWindowId } : {}),
+    ...(visit.scheduleId ? { scheduleId: visit.scheduleId } : {}),
+    ...(visit.crewAssignment?.crewId ? { crewId: visit.crewAssignment.crewId } : {}),
+  };
+}
+
 export function clearVisitCommitment(visit: PackageVisitRecord): PackageVisitRecord {
   const next = withoutCrewAssignment({ ...visit });
   delete next.schedule;

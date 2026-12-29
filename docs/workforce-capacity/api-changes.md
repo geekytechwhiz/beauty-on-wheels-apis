@@ -59,4 +59,4 @@ Writes answer `meta.conflicts` (warnings, for example a shortfall) and `meta.rep
 | `POST .../reassign`, `GET .../eligible-crews` | One active member is enough. Claims are cleared on a move | No effect |
 | Package routes in Catalog | `includedServices[].requiredWorkers`, 1 to 10 | Optional |
 
-The `/staff/me/package-visits` routes, `GET /vendors/{vendorId}/home-summary`, and `GET` and `PUT /vendors/{vendorId}/package-visits/assignments` have been removed.
+`GET /staff/me/package-visits` and `GET /vendors/{vendorId}/home-summary` have been removed. `POST /staff/me/package-visits/{visitId}/start`, `/complete` and `/miss` remain, and now require active membership of the visit's crew. `GET` and `PUT /vendors/{vendorId}/package-visits/assignments` remain the owner crew-assignment board.

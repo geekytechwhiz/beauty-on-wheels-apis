@@ -118,6 +118,7 @@
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}getCheckoutEligibility
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}getOperationalAccess
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}listSchedulingCrews
+              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}getCapacityCommitmentSupply
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}reserveSoldCapacity
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}holdSoldCapacity
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}confirmSoldCapacity
@@ -1576,6 +1577,44 @@
                     type: string
                     minLength: 1
                     maxLength: 1000
+        - name: CrewAssignmentRequest
+          description: Schedule selected package visits into a date range and visit window, and assign them to a crew
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - scheduleStartDate
+                  - scheduleEndDate
+                  - communityId
+                  - visitWindowId
+                  - crewId
+                  - visitIds
+                properties:
+                  scheduleStartDate:
+                    type: string
+                    description: Inclusive YYYY-MM-DD commitment start
+                  scheduleEndDate:
+                    type: string
+                    description: Inclusive YYYY-MM-DD commitment end (max 7 calendar days from start)
+                  communityId:
+                    type: string
+                  visitWindowId:
+                    type: string
+                    description: Must match the customer preference stored on each visit
+                  crewId:
+                    type: string
+                    description: Vendor team/crew id (not a staff id)
+                  visitIds:
+                    type: array
+                    minItems: 1
+                    maxItems: 12
+                    items:
+                      type: string
+                  replaceExisting:
+                    type: boolean
+                    description: Required to move a SCHEDULED visit from another crew
         - name: VisitTransferOperation
           description: Allocation-transfer operation for one V2 visit. status is fenced, replacementConfirmed, completed, failed or reconciliationRequired.
           content:
@@ -1675,6 +1714,43 @@
                           enum: [crewInactive, crewTooSmall, noCapacity, currentCrew]
                         freeMinutes:
                           type: integer
+        - name: VisitEvidencePhotos
+          description: Wash photos with short-lived signed URLs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [visitId, photos]
+                properties:
+                  visitId:
+                    type: string
+                  validationStatus:
+                    type: string
+                    nullable: true
+                  photos:
+                    type: array
+                    items:
+                      type: object
+                      required: [photoId, angle, phase, url, urlExpiresAt, capturedAt]
+                      properties:
+                        photoId:
+                          type: string
+                        angle:
+                          type: string
+                          enum: [FRONT, REAR, DASHBOARD, WHEELS]
+                        phase:
+                          type: string
+                          enum: [BEFORE, AFTER, MISSED]
+                        url:
+                          type: string
+                        urlExpiresAt:
+                          type: string
+                          format: date-time
+                        caption:
+                          type: string
+                        capturedAt:
+                          type: string
+                          format: date-time
         - name: VisitAssignmentHistoryPage
           content:
             application/json:
@@ -1706,6 +1782,35 @@
                   nextToken:
                     type: string
                     nullable: true
+        - name: StaffVisitAction
+          description: Staff package-visit status change. Does not include customer identity.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - visitId
+                  - status
+                  - entitlementConsumed
+                  - idempotent
+                properties:
+                  visitId:
+                    type: string
+                  status:
+                    type: string
+                    enum: [SCHEDULED, IN_PROGRESS, COMPLETED, CANCELLED, MISSED, BLOCKED, UNSCHEDULED]
+                  startedAt:
+                    type: string
+                  completedAt:
+                    type: string
+                  missedAt:
+                    type: string
+                  blockedAt:
+                    type: string
+                  entitlementConsumed:
+                    type: boolean
+                  idempotent:
+                    type: boolean
         - name: OpsDispatchVisitListResponse
           description: Cross-vendor dispatch page. assignedCrew is visit assignment, not capacity allocation.
           content:
@@ -3041,6 +3146,7 @@
 
     sandboxcompleteplanpayment:
       handler: src/handlers/customer-plans.handleSandboxCompletePlanPayment
+      timeout: 20
       events:
         - http:
             path: /customer-plans/{planId}/payments/{paymentId}/sandbox-complete
@@ -3080,6 +3186,7 @@
 
     confirmcustomerplanpayment:
       handler: src/handlers/customer-plans.handleConfirmPlanPayment
+      timeout: 20
       events:
         - http:
             path: /customer-plans/{planId}/payments/{paymentId}/confirm
@@ -3356,6 +3463,7 @@
 
     scheduleplanvisit:
       handler: src/handlers/customer-plans.handleSchedulePlanVisit
+      timeout: 20
       events:
         - http:
             path: /customer-plans/{planId}/visits/{visitId}/schedule
@@ -3395,6 +3503,7 @@
 
     rescheduleplanvisit:
       handler: src/handlers/customer-plans.handleReschedulePlanVisit
+      timeout: 20
       events:
         - http:
             path: /customer-plans/{planId}/visits/{visitId}/reschedule
@@ -4046,6 +4155,131 @@
                   schema:
                     type: string
 
+    listvendorpackagevisitassignments:
+      handler: src/handlers/crew-assignments.handleListCrewAssignments
+      events:
+        - http:
+            path: /vendors/{vendorId}/package-visits/assignments
+            method: get
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "List crew assignments"
+            description: "Owner-only crew assignments for scheduled package visits. Grouped by date, community, and visit window. Workload uses stored visit durations. Van labels are display text and are not conflict-checked. Staff cannot call this route."
+            swaggerTags:
+              - Customer Plans
+            queryStringParameters:
+              fromDate:
+                required: false
+                type: string
+                description: Inclusive YYYY-MM-DD. Defaults to today in Asia/Kolkata.
+              toDate:
+                required: false
+                type: string
+                description: Inclusive YYYY-MM-DD. Defaults to two days after fromDate. Maximum 14 days.
+            responseData:
+              200:
+                description: "Assignment schedule"
+              400:
+                description: "Invalid range"
+              403:
+                description: "Staff or another vendor"
+            documentation:
+              summary: List crew assignments
+              description: "Reads PackageVisit rows on GSI3. Does not create a schedule table. Capacity and travel-buffer results are advisory. Overlap conflicts already stored are reported on each day. vanIdentity is displayLabelOnly because crews have no stable van id."
+              tags:
+                - Customer Plans
+              queryParams:
+                - name: fromDate
+                  required: false
+                  schema:
+                    type: string
+                - name: toDate
+                  required: false
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Days, groups, workload, travel warnings, and conflicts
+                - statusCode: "403"
+                  responseBody:
+                    description: Forbidden
+                  responseModels:
+                    application/json: ErrorResponse
+              pathParams:
+                - name: vendorId
+                  description: Vendor id. Must match the caller's owner membership.
+                  schema:
+                    type: string
+
+    assignvendorpackagevisits:
+      handler: src/handlers/crew-assignments.handleAssignCrew
+      events:
+        - http:
+            path: /vendors/{vendorId}/package-visits/assignments
+            method: put
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Schedule and assign package visits"
+            description: "Canonical manager action for community package visits. Schedules selected UNSCHEDULED (or reschedules SCHEDULED) visits into an inclusive date range of at most seven days and a visit window, and assigns them to a crew in one transaction. Does not call Availability or invent exact arrival times. Requires Idempotency-Key. visitWindowId must match the customer preference on each visit. replaceExisting is required to move a visit off another crew. Unassign uses DELETE /vendors/{vendorId}/package-visits/{visitId}/assignment. V2 visits keep the sold crew and date; use reassign or reschedule to move capacity."
+            swaggerTags:
+              - Customer Plans
+            responseData:
+              200:
+                description: "Visits scheduled and assigned"
+              400:
+                description: "Invalid body or missing Idempotency-Key"
+              403:
+                description: "Staff, another vendor, or a visit from another vendor"
+              404:
+                description: "Crew or visit not found"
+              409:
+                description: "Inactive crew, crew size, window mismatch, overlap, idempotency conflict, or concurrent update"
+            documentation:
+              summary: Schedule and assign package visits
+              description: "Owner-only bulk schedule-and-assign. Persists SCHEDULED status with scheduleStartDate, scheduleEndDate, visitWindowId, and crewAssignment on each PackageVisit. Authorization uses the existing custom authorizer plus vendor membership lookup already used by this route."
+              tags:
+                - Customer Plans
+              requestHeaders:
+                - name: Idempotency-Key
+                  description: Required. Replay with the same key and body returns the original result.
+                  schema:
+                    type: string
+              requestModels:
+                application/json: CrewAssignmentRequest
+              requestBody:
+                description: "communityId, scheduleStartDate, scheduleEndDate, visitWindowId, crewId, visitIds. Optional replaceExisting."
+                required: true
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: scheduleId, range, window, crew, scheduledVisitCount, and per-visit status
+                - statusCode: "400"
+                  responseBody:
+                    description: Invalid body
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "403"
+                  responseBody:
+                    description: Forbidden
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "404"
+                  responseBody:
+                    description: Crew or visit not found
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "409"
+                  responseBody:
+                    description: Conflict
+                  responseModels:
+                    application/json: ErrorResponse
+              pathParams:
+                - name: vendorId
+                  description: Vendor id. Must match the caller's owner membership.
+                  schema:
+                    type: string
+
     unassignvendorpackagevisit:
       handler: src/handlers/crew-assignments.handleUnassignCrew
       events:
@@ -4161,6 +4395,47 @@
                     description: Assignment history page
                   responseModels:
                     application/json: VisitAssignmentHistoryPage
+                - statusCode: "404"
+                  responseBody:
+                    description: Not found
+                  responseModels:
+                    application/json: ErrorResponse
+        - http:
+            path: /vendors/{vendorId}/package-visits/{visitId}/evidence
+            method: get
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "View a visit's evidence photos"
+            description: "Owner, the assigned crew or an admin. Returns the photos submitted when the visit was completed, in any review state, each with a short-lived signed URL (urlExpiresAt). photos is empty when none were uploaded. Another vendor's visit returns 404. Customers read approved photos from GET /customer-plans/{planId}/visits/{visitId}/proof. 501 when the evidence bucket is not configured."
+            swaggerTags:
+              - Customer Plans
+            responseData:
+              200:
+                description: "visitId, validationStatus and photos"
+              403:
+                description: "Not the owner, the assigned crew or an admin"
+              404:
+                description: "Visit not found for this vendor"
+              501:
+                description: "Evidence storage is not configured"
+            documentation:
+              summary: "View a visit's evidence photos"
+              description: "Read-only. Signed photo URLs expire after a few minutes; read again for fresh ones."
+              tags:
+                - Customer Plans
+              pathParams:
+                - name: vendorId
+                  schema:
+                    type: string
+                - name: visitId
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: Evidence photos
+                  responseModels:
+                    application/json: VisitEvidencePhotos
                 - statusCode: "404"
                   responseBody:
                     description: Not found
@@ -4355,6 +4630,163 @@
                 - statusCode: "404"
                   responseBody:
                     description: Not found
+                  responseModels:
+                    application/json: ErrorResponse
+
+    startstaffpackagevisit:
+      handler: src/handlers/staff-visit-actions.handleStartStaffVisit
+      events:
+        - http:
+            path: /staff/me/package-visits/{visitId}/start
+            method: post
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Start an assigned package visit"
+            description: "Authenticated staff only. Resolves the caller from the authorizer user id. Ignores any staffId, vendorId, or timestamp in the body. The visit must be assigned to an active crew that includes this active staff member; an unassigned visit returns 409. SCHEDULED becomes IN_PROGRESS. A body crewId is optional; one that differs from the assigned crew returns 409 CREW_ASSIGNMENT_CHANGED. An in-progress visit returns idempotent true without another write. Server startedAt and startedBy are stored. One-time bookings are not updated."
+            swaggerTags:
+              - Customer Plans
+            responseData:
+              200:
+                description: "Visit is in progress"
+              401:
+                description: "Unauthenticated"
+              403:
+                description: "Not active staff, or the visit is not on the caller's crew"
+              404:
+                description: "Visit not found for this staff member's vendor"
+              409:
+                description: "Status cannot move to IN_PROGRESS"
+            documentation:
+              summary: Start an assigned package visit
+              description: "SCHEDULED to IN_PROGRESS using the server clock. Already in progress is idempotent. Does not consume entitlement."
+              tags:
+                - Customer Plans
+              pathParams:
+                - name: visitId
+                  description: Package visit id.
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: "visitId, status IN_PROGRESS, startedAt, entitlementConsumed false, and idempotent."
+                  responseModels:
+                    application/json: StaffVisitAction
+                - statusCode: "403"
+                  responseBody:
+                    description: Forbidden
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "404"
+                  responseBody:
+                    description: Visit not found
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "409"
+                  responseBody:
+                    description: Invalid transition
+                  responseModels:
+                    application/json: ErrorResponse
+
+    completestaffpackagevisit:
+      handler: src/handlers/staff-visit-actions.handleCompleteStaffVisit
+      events:
+        - http:
+            path: /staff/me/package-visits/{visitId}/complete
+            method: post
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Complete an assigned package visit"
+            description: "Authenticated staff only. Same identity and optional crewId rules as start. Requires Idempotency-Key. IN_PROGRESS becomes COMPLETED and consumes one package entitlement. A visit that is already COMPLETED with entitlementConsumed returns idempotent true and does not consume again. A client timestamp is ignored. One-time booking completion is a different route and is not called. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it."
+            swaggerTags:
+              - Customer Plans
+            responseData:
+              200:
+                description: "Visit is completed"
+              400:
+                description: "Idempotency-Key is missing"
+              401:
+                description: "Unauthenticated"
+              403:
+                description: "Not active staff, or the visit is not on the caller's crew"
+              404:
+                description: "Visit not found for this staff member's vendor"
+              409:
+                description: "Status cannot move to COMPLETED, or a concurrent write conflict"
+            documentation:
+              summary: Complete an assigned package visit
+              description: "IN_PROGRESS to COMPLETED. Entitlement is consumed once by the existing package-visit completion write. Body is required: checklist (non-empty, every item done true) and optional evidenceObjectKeys uploaded through the evidence upload-url route. A blocking OPEN, TRIAGED or ACTION_REQUIRED issue on the visit returns 409 BLOCKING_ISSUE_OPEN. The visit becomes COMPLETED with validationStatus PENDING_REVIEW and payoutEligible false until ops approve it."
+              tags:
+                - Customer Plans
+              pathParams:
+                - name: visitId
+                  description: Package visit id.
+                  schema:
+                    type: string
+              requestHeaders:
+                - name: Idempotency-Key
+                  description: Required. Retries of an already completed visit return the stored visit.
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: "visitId, status COMPLETED, completedAt, entitlementConsumed true, and idempotent."
+                  responseModels:
+                    application/json: StaffVisitAction
+                - statusCode: "400"
+                  responseBody:
+                    description: Missing idempotency key, or an invalid or incomplete checklist
+                  responseModels:
+                    application/json: ErrorResponse
+                - statusCode: "409"
+                  responseBody:
+                    description: Invalid transition, open blocking issue, evidence not uploaded, or concurrent conflict
+                  responseModels:
+                    application/json: ErrorResponse
+
+    missstaffpackagevisit:
+      handler: src/handlers/staff-visit-actions.handleMissStaffVisit
+      events:
+        - http:
+            path: /staff/me/package-visits/{visitId}/miss
+            method: post
+            cors: ${self:custom.httpCors}
+            authorizer: ${self:custom.securedAuthorizer}
+            summary: "Mark an assigned package visit missed"
+            description: "Authenticated staff only. Same identity rules as start. SCHEDULED becomes MISSED only when the server clock is past the stored visit-window end. A missing window clock returns 409 WINDOW_CLOCK_UNKNOWN. An open window returns 409 WINDOW_NOT_ELAPSED. Body timestamps are ignored. entitlementConsumed stays false, so the entitlement is not consumed. The availability reservation is not released. Already missed returns idempotent true. IN_PROGRESS cannot move to MISSED."
+            swaggerTags:
+              - Customer Plans
+            responseData:
+              200:
+                description: "Visit is missed"
+              401:
+                description: "Unauthenticated"
+              403:
+                description: "Not active staff, or the visit is not on the caller's crew"
+              404:
+                description: "Visit not found for this staff member's vendor"
+              409:
+                description: "Window has not ended, the clock is unknown, or the status cannot move to MISSED"
+            documentation:
+              summary: Mark an assigned package visit missed
+              description: "SCHEDULED to MISSED using the stored window and the server clock. Does not consume entitlement."
+              tags:
+                - Customer Plans
+              pathParams:
+                - name: visitId
+                  description: Package visit id.
+                  schema:
+                    type: string
+              methodResponses:
+                - statusCode: "200"
+                  responseBody:
+                    description: "visitId, status MISSED, missedAt, entitlementConsumed false, and idempotent."
+                  responseModels:
+                    application/json: StaffVisitAction
+                - statusCode: "409"
+                  responseBody:
+                    description: Window or transition conflict
                   responseModels:
                     application/json: ErrorResponse
 

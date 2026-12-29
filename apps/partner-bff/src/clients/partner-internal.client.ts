@@ -125,6 +125,18 @@ export interface ManagerPlanningPage extends Omit<ManagerWorkPage, 'issues' | 'i
     assignedCapacityUnits?: number;
   };
   tab: 'unassigned' | 'assigned' | 'availability';
+  /**
+   * Availability tab only: committed and assigned visits per crew for the day (and community, when
+   * filtered). Null when Booking could not read commitments; omitted by older Booking deployments.
+   */
+  crewCapacity?: ManagerCrewDayCapacity[] | null;
+}
+
+export interface ManagerCrewDayCapacity {
+  crewId: string;
+  committedVisits: number;
+  assignedVisits: number;
+  availableVisits: number;
 }
 
 interface OutlookWorkload {

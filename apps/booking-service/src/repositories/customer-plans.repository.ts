@@ -592,6 +592,65 @@ export class CustomerPlansRepository extends BaseRepository {
     });
   }
 
+  /**
+   * Bulk schedule-and-assign with one history item per visit in the same transaction.
+   * Keeps total items ≤ 25 (max 12 visit updates when history is included).
+   */
+  async saveScheduleAssignmentsWithHistory(input: {
+    updates: Array<{
+      next: PackageVisitRecord;
+      expectedVersion: number;
+      fromStatus: 'UNSCHEDULED' | 'SCHEDULED';
+      history: PackageVisitAssignmentHistoryRecord;
+    }>;
+    idempotency?: VisitScheduleIdempotencyItem;
+  }): Promise<void> {
+    if (input.updates.length === 0 && !input.idempotency) return;
+    const visitAndHistory = input.updates.flatMap((update) => [
+      {
+        Put: {
+          TableName: this.getTableName(),
+          Item: toVisitItem(update.next),
+          ConditionExpression: 'version = :expectedVersion AND #status = :fromStatus',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: {
+            ':expectedVersion': update.expectedVersion,
+            ':fromStatus': update.fromStatus,
+          },
+        },
+      },
+      {
+        Put: {
+          TableName: this.getTableName(),
+          Item: toAssignmentHistoryItem(update.history),
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      },
+    ]);
+    const idempotencyItems = input.idempotency
+      ? [{
+        Put: {
+          TableName: this.getTableName(),
+          Item: input.idempotency,
+          ConditionExpression: 'attribute_not_exists(PK)',
+        },
+      }]
+      : [];
+    await this.transactWrite({
+      TransactItems: [...visitAndHistory, ...idempotencyItems],
+    });
+  }
+
+  async getScheduleIdempotency(
+    vendorId: string,
+    idempotencyKey: string,
+  ): Promise<VisitScheduleIdempotencyItem | null> {
+    return this.get<VisitScheduleIdempotencyItem>(this.getTableName(), {
+      PK: `VISIT_SCHEDULE_IDEMPOTENCY#${vendorId}#${idempotencyKey}`,
+      SK: 'IDEMPOTENCY',
+    });
+  }
+
   async saveVisit(next: PackageVisitRecord, expectedVersion: number): Promise<PackageVisitRecord> {
     await this.transactWrite({
       TransactItems: [
@@ -883,6 +942,36 @@ function toVisitRecord(item: PackageVisitDdbItem): PackageVisitRecord {
 
 function assignmentHistoryKey(visitId: string, eventId: string) {
   return { PK: `VISIT#${visitId}`, SK: `ASSIGNMENT_HISTORY#${eventId}` };
+}
+
+export interface VisitScheduleIdempotencyItem {
+  PK: string;
+  SK: string;
+  vendorId: string;
+  idempotencyKey: string;
+  requestHash: string;
+  result: Record<string, unknown>;
+  entityType: 'VisitScheduleIdempotency';
+  createdAt: string;
+}
+
+export function buildScheduleIdempotencyItem(input: {
+  vendorId: string;
+  idempotencyKey: string;
+  requestHash: string;
+  result: Record<string, unknown>;
+  createdAt: string;
+}): VisitScheduleIdempotencyItem {
+  return {
+    PK: `VISIT_SCHEDULE_IDEMPOTENCY#${input.vendorId}#${input.idempotencyKey}`,
+    SK: 'IDEMPOTENCY',
+    vendorId: input.vendorId,
+    idempotencyKey: input.idempotencyKey,
+    requestHash: input.requestHash,
+    result: input.result,
+    entityType: 'VisitScheduleIdempotency',
+    createdAt: input.createdAt,
+  };
 }
 
 export function buildInitializedAssignmentHistory(

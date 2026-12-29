@@ -31,6 +31,7 @@ const planning: ManagerPlanningPage = {
   nextCursor: null,
   hasMore: false,
   counts: { scheduled: 3, assigned: 2, unassigned: 1 },
+  crewCapacity: [{ crewId: 'crew-1', committedVisits: 10, assignedVisits: 2, availableVisits: 8 }],
   capacityWorkload: {
     unit: 'minutes',
     scheduledWorkloadMinutes: 180,
@@ -158,6 +159,16 @@ function availabilityClient(overrides: Partial<AvailabilityInternalClient> = {})
 }
 
 describe('ManagerPlanningService', () => {
+  it.each([
+    [[], { status: 'AVAILABLE', unit: 'visits', committed: 0, assigned: 0, available: 0 }],
+    [null, { status: 'UNAVAILABLE', reason: 'DEPENDENCY_UNAVAILABLE' }],
+    [undefined, { status: 'UNAVAILABLE', reason: 'DEPENDENCY_UNAVAILABLE' }],
+  ])('separates a crew with no commitment from unknown capacity (%p)', async (crewCapacity, expected) => {
+    const service = new ManagerPlanningService({ ...client, readBooking: jest.fn(async () => ({ ...planning, crewCapacity })) }, () => new Date(sourceAsOf));
+    const result = await service.get(actor, parseManagerPlanningQuery({ date: '2026-11-14', tab: 'availability' }, new Date(sourceAsOf)));
+    expect(result.data.items[0]).toMatchObject({ visitCapacity: expected });
+  });
+
   it('returns only the availability tab, while using whole-scope aggregates for capacity', async () => {
     const query = parseManagerPlanningQuery(
       { date: '2026-11-14', tab: 'availability', pageSize: '10' },
@@ -201,6 +212,7 @@ describe('ManagerPlanningService', () => {
         },
         availabilityStatus: 'AVAILABLE',
         pointOfContact: { status: 'UNAVAILABLE', reason: 'NOT_SUPPORTED' },
+        visitCapacity: { status: 'AVAILABLE', unit: 'visits', committed: 10, assigned: 2, available: 8 },
       }),
     ]);
     expect(result.sections.staffAvailability).toEqual({ available: true });

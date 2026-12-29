@@ -1,6 +1,8 @@
+import { createLogger } from '@api-hub/observability';
 import { BaseError, ForbiddenError, LambdaRequest, ValidationError } from '@api-hub/utils';
 
 import { actorDetails } from '../auth/vendor-operations';
+import { CrewDayCapacity, crewDayCapacities } from '../domain/crew-day-capacity';
 import {
   enrichVisitFromPlan,
   visitHasDatedCommitment,
@@ -33,7 +35,10 @@ import { VendorIssueRecord } from '../types/vendor-issue.types';
 import { CustomerPlansRepository, getCustomerPlansRepository } from '../repositories/customer-plans.repository';
 import { getPlanScheduleRepository, type PlanScheduleRepository } from '../repositories/plan-schedule.repository';
 import { VendorIssuesRepository, getVendorIssuesRepository } from '../repositories/vendor-issues.repository';
+import { CapacityCommitmentGateway, getCapacityCommitmentGateway } from '../integrations/capacity-commitments.client';
 import { OperationalAccessGateway, getOperationalAccessGateway } from '../integrations/vendor.client';
+
+const logger = createLogger({ service: 'partner-manager-read', redactPII: true });
 
 /** How the vendor operations timezone was chosen for this read. */
 type TimezoneSource = 'SCHEDULE' | 'DEFAULT';
@@ -217,6 +222,7 @@ export class PartnerManagerReadService {
     private readonly exceptions: () => Pick<PlanScheduleRepository, 'listVendorExceptions'> =
       () => getPlanScheduleRepository(() => capacityV2Config().visitGeneration.shards),
     private readonly planningHorizonDays: () => number = () => capacityV2Config().visitGeneration.planningHorizonDays,
+    private readonly commitments: () => CapacityCommitmentGateway = getCapacityCommitmentGateway,
   ) {}
 
   async read(event: PartnerManagerReadEvent | null): Promise<unknown> {
@@ -325,7 +331,8 @@ export class PartnerManagerReadService {
     const date = query.date
       ? requireDate(query.date, 'date')
       : calendarDateInTimeZone(this.now(), timezone);
-    const visits = filter(await this.loadDate(actor.vendorId, date), query);
+    const dayVisits = await this.loadDate(actor.vendorId, date);
+    const visits = filter(dayVisits, query);
     const tab = query.tab ?? 'unassigned';
     const scheduled = visits.filter((visit) => isScheduledWork(visit) && entitlementBlocker(visit) === null);
     const page = paginate(
@@ -349,12 +356,39 @@ export class PartnerManagerReadService {
         renewalReserved: visits.filter(isRenewalReserved).length,
       },
       capacityWorkload: planningCapacityWorkload(visits),
+      ...(tab === 'availability'
+        ? { crewCapacity: await this.crewCapacity(actor.vendorId, date, dayVisits, query.communityId) }
+        : {}),
       summary: progress(visits, [], true),
       items: page.items.map((visit) => project(visit, date, this.now())),
       nextCursor: page.nextCursor,
       hasMore: Boolean(page.nextCursor),
       sourceAsOf: this.now().toISOString(),
     };
+  }
+
+  /**
+   * Committed, assigned and available visits per crew for the whole day. A commitment covers a
+   * community for the day, so a visit-window filter does not change it. Null when Vendor could
+   * not answer: unknown capacity is never reported as zero.
+   */
+  private async crewCapacity(
+    vendorId: string,
+    date: string,
+    visits: readonly PackageVisitRecord[],
+    communityId: string | undefined,
+  ): Promise<CrewDayCapacity[] | null> {
+    try {
+      const supplies = await this.commitments().listSupply(vendorId);
+      return crewDayCapacities({ supplies, visits, date, ...(communityId ? { communityId } : {}) });
+    } catch (error) {
+      logger.warn({
+        event: 'crew_capacity_unavailable',
+        vendorId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    }
   }
 
   /**

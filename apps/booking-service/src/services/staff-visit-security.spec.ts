@@ -1,8 +1,6 @@
 import { ConditionalWriteConflictError, LambdaRequest } from '@api-hub/utils';
 
-import { SchedulingCrew, activeStaff } from '../domain/crew-assignment';
-import { STAFF_VISIT_ACTION, authorizeStaffVisitAction } from '../auth/staff-visit-access';
-import { parseCompleteVisitBody } from '../schemas/visit-completion.schema';
+import { SchedulingCrew } from '../domain/crew-assignment';
 import { BookingError } from '../errors';
 import { OperationalAccess, OperationalAccessGateway } from '../integrations/vendor.client';
 import { SchedulingCrewGateway } from '../integrations/scheduling-crews.client';
@@ -11,6 +9,7 @@ import { EvidenceStorage } from '../storage/evidence-storage';
 import { CustomerPlanRecord } from '../types/customer-plan.types';
 import { PackageVisitRecord } from '../types/package-visit.types';
 import { PackageVisitsService } from './package-visits.service';
+import { StaffVisitActionsService } from './staff-visit-actions.service';
 import { VisitCompletionService } from './visit-completion.service';
 
 const NOW = new Date('2026-10-29T10:00:00.000Z');
@@ -108,6 +107,7 @@ describe('staff visit authorization (G-01)', () => {
   let service: {
     start: (request: LambdaRequest) => Promise<unknown>;
     complete: (request: LambdaRequest) => Promise<unknown>;
+    miss: (request: LambdaRequest) => Promise<unknown>;
   };
 
   beforeEach(() => {
@@ -152,24 +152,7 @@ describe('staff visit authorization (G-01)', () => {
       () => vendors,
     );
     const deps = { vendors, crews, plans: plans as unknown as CustomerPlansRepository };
-    service = {
-      async start(request) {
-        const authorized = await authorizeStaffVisitAction(deps, request, STAFF_VISIT_ACTION.START);
-        const result = await visits.applyStart(
-          authorized.plan, authorized.visit, authorized.staffId, NOW.toISOString(),
-          { activeStaffIds: new Set(activeStaff(authorized.crew).map((member) => member.staffId)) },
-        );
-        return { ...result.response, idempotent: result.idempotent };
-      },
-      async complete(request) {
-        const input = parseCompleteVisitBody(request.body);
-        const authorized = await authorizeStaffVisitAction(deps, request, STAFF_VISIT_ACTION.COMPLETE);
-        const result = await visits.applyComplete(
-          authorized.plan, authorized.visit, authorized.staffId, NOW.toISOString(), input, authorized.userId,
-        );
-        return { ...result.response, idempotent: result.idempotent };
-      },
-    };
+    service = new StaffVisitActionsService(deps, visits, () => NOW);
   });
 
   function expectNoWrites(): void {
@@ -195,6 +178,26 @@ describe('staff visit authorization (G-01)', () => {
     stored = visit({ status: 'IN_PROGRESS' });
     await expect(service.complete(staffRequest({ userId, body: { checklist: CHECKLIST }, headers: { 'Idempotency-Key': 'k1' } })))
       .rejects.toMatchObject({ statusCode, code });
+    expectNoWrites();
+  });
+
+  it('marks a visit missed only after its window ends, and only for its crew', async () => {
+    await expect(service.miss(staffRequest({ userId: 'user-other-crew' }))).rejects.toMatchObject({ statusCode: 403, code: 'CREW_MEMBERSHIP_REQUIRED' });
+    stored = visit({ visitWindowSnapshot: { visitWindowId: 'evening', startTime: '17:00', endTime: '20:00', timezone: 'Asia/Kolkata' } });
+    await expect(service.miss(staffRequest())).rejects.toMatchObject({ statusCode: 409, code: 'WINDOW_NOT_ELAPSED' });
+    stored = visit({ visitWindowSnapshot: undefined });
+    await expect(service.miss(staffRequest())).rejects.toMatchObject({ statusCode: 409, code: 'WINDOW_CLOCK_UNKNOWN' });
+    expectNoWrites();
+    stored = visit();
+    await expect(service.miss(staffRequest())).resolves.toMatchObject({ status: 'MISSED', missedAt: NOW.toISOString(), entitlementConsumed: false, idempotent: false });
+    expect(plans.saveVisit).toHaveBeenCalledWith(expect.objectContaining({ status: 'MISSED', missedBy: 'staff-1' }), 3);
+    stored = visit({ status: 'MISSED', missedAt: NOW.toISOString() });
+    await expect(service.miss(staffRequest())).resolves.toMatchObject({ idempotent: true });
+  });
+
+  it('refuses to complete without an Idempotency-Key', async () => {
+    stored = visit({ status: 'IN_PROGRESS' });
+    await expect(service.complete(staffRequest({ body: { checklist: CHECKLIST } }))).rejects.toThrow('Idempotency-Key');
     expectNoWrites();
   });
 
@@ -361,6 +364,63 @@ describe('staff visit authorization (G-01)', () => {
       expect(issued.phase).toBe('MISSED');
       stored = visit({ status: 'IN_PROGRESS' });
       await expect(uploads.evidenceUploadUrl(uploadRequest('user-1', 'vendor-1', 'MISSED'))).rejects.toMatchObject({ statusCode: 409 });
+    });
+
+    describe('reading the photos back', () => {
+      const finished = () => visit({
+        status: 'COMPLETED',
+        validationStatus: 'PENDING_REVIEW',
+        completionEvidence: {
+          checklist: CHECKLIST,
+          evidenceKeys: [
+            'visit-evidence/vendor-1/visit-1/BEFORE-FRONT-a.jpg',
+            'visit-evidence/vendor-1/visit-1/AFTER-REAR-b.jpg',
+            'visit-evidence/vendor-1/visit-1/AFTER-REAR-c.pdf',
+          ],
+          submittedAt: NOW.toISOString(),
+          submittedBy: { staffId: 'staff-1' },
+        },
+      });
+
+      beforeEach(() => {
+        (storage.createReadUrl as jest.Mock).mockImplementation(async ({ objectKey }: { objectKey: string }) => ({
+          url: `https://signed/${objectKey}`, expiresAt: NOW.toISOString(),
+        }));
+      });
+
+      it('shows the owner and the assigned crew every photo before the review is done', async () => {
+        stored = finished();
+        for (const user of ['user-owner', 'user-1']) {
+          const result = await uploads.evidencePhotos(uploadRequest(user));
+          expect(result).toMatchObject({
+            visitId: 'visit-1',
+            validationStatus: 'PENDING_REVIEW',
+            photos: [
+              { photoId: 'BEFORE-FRONT-a.jpg', angle: 'FRONT', phase: 'BEFORE' },
+              { photoId: 'AFTER-REAR-b.jpg', angle: 'REAR', phase: 'AFTER' },
+            ],
+          });
+        }
+      });
+
+      it('refuses other crews, other vendors and customers', async () => {
+        stored = finished();
+        await expect(uploads.evidencePhotos(uploadRequest('user-other-crew'))).rejects.toMatchObject({ statusCode: 403 });
+        await expect(uploads.evidencePhotos(uploadRequest('user-other-vendor'))).rejects.toMatchObject({ statusCode: 403 });
+        await expect(uploads.evidencePhotos(uploadRequest('user-other-vendor', 'vendor-2'))).rejects.toMatchObject({ statusCode: 403 });
+        // Another business's owner cannot tell whether the visit exists.
+        access['user-owner-2'] = { ...access['user-owner'], vendorId: 'vendor-2' };
+        await expect(uploads.evidencePhotos(uploadRequest('user-owner-2', 'vendor-2'))).rejects.toMatchObject({ statusCode: 404 });
+        await expect(uploads.evidencePhotos(uploadRequest('user-customer'))).rejects.toMatchObject({ statusCode: 403 });
+        expect(storage.createReadUrl).not.toHaveBeenCalled();
+      });
+
+      it('returns an empty list, not an error, when nothing was uploaded', async () => {
+        stored = visit({ status: 'IN_PROGRESS' });
+        await expect(uploads.evidencePhotos(uploadRequest('user-owner'))).resolves.toEqual({
+          visitId: 'visit-1', validationStatus: null, photos: [],
+        });
+      });
     });
   });
 });

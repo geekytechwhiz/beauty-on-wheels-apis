@@ -31,6 +31,7 @@ import {
   getVendorIssuesRepository,
 } from '../repositories/vendor-issues.repository';
 import { parseCompletionReviewBody, parseEvidenceUploadUrlBody } from '../schemas/visit-completion.schema';
+import { SignedEvidencePhoto, signEvidencePhotos } from '../storage/evidence-photos';
 import {
   EvidenceStorage,
   extensionForContentType,
@@ -45,6 +46,13 @@ import {
 const baseLogger = createLogger({ service: 'visit-completion', redactPII: true });
 
 export type OpsVisitReview = PackageVisitResponse;
+
+export interface VisitEvidencePhotos {
+  visitId: string;
+  /** Null until the visit is finished, and on visits finished before reviews existed. */
+  validationStatus: string | null;
+  photos: SignedEvidencePhoto[];
+}
 
 /** Evidence upload URLs and the admin completion review. */
 export class VisitCompletionService {
@@ -99,6 +107,29 @@ export class VisitCompletionService {
     const objectKey = `${evidencePrefix(visit.vendorId, visit.visitId)}${evidenceFileName(body, randomUUID(), extensionForContentType(body.contentType))}`;
     const upload = await this.storage().createUploadUrl({ objectKey, contentType: body.contentType });
     return { ...upload, angle: body.angle, phase: body.phase };
+  }
+
+  /**
+   * GET /vendors/{vendorId}/package-visits/{visitId}/evidence
+   * Photos of a finished visit for the vendor owner, the assigned crew or an admin, in any
+   * review state. Customers read the approved ones through the plan-visit proof route.
+   */
+  async evidencePhotos(request: LambdaRequest): Promise<VisitEvidencePhotos> {
+    const actor = await resolveVendorScopedActor(
+      request,
+      requirePathParam(request, 'vendorId'),
+      this.vendors,
+      this.crews,
+    );
+    const visit = await this.plans.getVisitById(requirePathParam(request, 'visitId'));
+    // Another vendor's visit is reported as missing so visit ids cannot be probed.
+    if (!visit || visit.vendorId !== actor.vendorId) throw new NotFoundError('Visit not found');
+    assertVisitScope(actor, visit);
+    return {
+      visitId: visit.visitId,
+      validationStatus: visit.validationStatus ?? null,
+      photos: visit.completionEvidence ? await signEvidencePhotos(visit.completionEvidence, this.storage) : [],
+    };
   }
 
   /** POST /ops/package-visits/{visitId}/completion-review */

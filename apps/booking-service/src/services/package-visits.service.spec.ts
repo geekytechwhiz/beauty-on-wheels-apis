@@ -182,7 +182,7 @@ describe('PackageVisitsService', () => {
       }]),
     };
     const access = { getOperationalAccess: jest.fn().mockResolvedValue({ role: 'staff', vendorId: 'vendor-1', staffId: 'staff-1', active: true }) };
-    service = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, crews, () => access);
+    service = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, crews, () => access, undefined, () => ({ assign: async ({ visits }) => visits }));
   });
 
   it('lets the customer list visits but not complete', async () => {
@@ -387,6 +387,24 @@ describe('PackageVisitsService', () => {
     expect(rescheduled.schedule).toBeDefined();
   });
 
+  it('gives a rescheduled visit to the crew committed to the new date and records it', async () => {
+    plans.getVisit.mockResolvedValue({ ...visit, status: 'SCHEDULED', schedule: { date: '2026-01-10', startTime: '09:00', timezone: 'Asia/Kolkata', branchId: 'branch-1', durationMinutes: 30 } });
+    const saveWithHistory = jest.fn().mockResolvedValue(undefined);
+    Object.assign(plans, { saveVisitAssignmentWithHistory: saveWithHistory });
+    const assign = jest.fn(async ({ visits }) => [{ ...visits[0], assignmentStatus: 'ASSIGNED', crewAssignment: { crewId: 'crew-9', assignedAt: 'now', assignedBy: 'capacityCommitment' } }]);
+    const withDefault = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, undefined, undefined, undefined, () => ({ assign }));
+
+    await withDefault.reschedule(vendorRequest({
+      body: { date: '2026-01-11', startTime: '10:00', timezone: 'Asia/Kolkata', branchId: 'branch-1', durationMinutes: 30 },
+    }));
+
+    expect(saveWithHistory).toHaveBeenCalledWith(expect.objectContaining({
+      next: expect.objectContaining({ crewAssignment: expect.objectContaining({ crewId: 'crew-9' }) }),
+      history: expect.objectContaining({ event: 'ASSIGNED', by: 'capacityCommitment' }),
+    }));
+    expect(plans.saveVisit).not.toHaveBeenCalled();
+  });
+
   it('completes a visit once and updates plan progress idempotently', async () => {
     const inProgress = {
       ...visit,
@@ -523,6 +541,11 @@ describe('PackageVisitsService', () => {
     });
     plans.getVisit.mockResolvedValue({ ...approved, validationStatus: 'PENDING_REVIEW' });
     await expect(service.proof(customerRequest())).resolves.toMatchObject({ photos: [] });
+    // Finished without photos: nothing will appear after the review, so do not read as "waiting".
+    plans.getVisit.mockResolvedValue({
+      ...approved, validationStatus: 'PENDING_REVIEW', completionEvidence: { ...approved.completionEvidence, evidenceKeys: [] },
+    });
+    await expect(service.proof(customerRequest())).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it('records PARTIAL when confirm-schedules has a failure', async () => {

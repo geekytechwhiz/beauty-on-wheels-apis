@@ -16,6 +16,7 @@ const logger = createLogger({ service: 'staff-visit-access', redactPII: true });
 export const STAFF_VISIT_ACTION = {
   START: 'start',
   COMPLETE: 'complete',
+  MISS: 'miss',
 } as const;
 export type StaffVisitAction = (typeof STAFF_VISIT_ACTION)[keyof typeof STAFF_VISIT_ACTION];
 
@@ -67,7 +68,7 @@ function deny(
 }
 
 /**
- * Authorizes a staff member to start or complete a plan visit.
+ * Authorizes a staff member to start, complete or miss a plan visit.
  *
  * Identity, vendor, staff and crew all come from Vendor Service membership and the
  * stored visit. A crewId, vendorId or staffId in the body never widens access; a

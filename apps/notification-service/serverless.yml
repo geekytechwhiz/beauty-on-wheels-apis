@@ -1,6 +1,7 @@
 service: aps1dev-notification-service
 
 frameworkVersion: "3"
+useDotenv: true
 
 plugins:
   - serverless-esbuild
@@ -89,6 +90,10 @@ provider:
           Resource: "*"
 
 custom:
+  # Do not copy .env onto Lambda. The plugin would inject reserved keys such as
+  # AWS_REGION, which Lambda rejects. useDotenv still resolves ${env:...} below.
+  dotenv:
+    include: []
   serverless-offline:
     httpPort: 4020
     lambdaPort: 4022

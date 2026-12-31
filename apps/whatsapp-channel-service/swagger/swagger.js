@@ -80,6 +80,51 @@
           }
         }
       }
+    },
+    "/whatsapp/templates": {
+      "get": {
+        "summary": "List Meta WhatsApp templates",
+        "description": "Returns the configured WABA template inventory, including approval status, language, category and components.",
+        "operationId": "sendMessage.get./whatsapp/templates",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/whatsapp/templates/{templateName}": {
+      "get": {
+        "summary": "Get a Meta WhatsApp template",
+        "description": "Returns one template from the configured WABA inventory.",
+        "operationId": "sendMessage.get./whatsapp/templates/{templateName}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "templateName",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
     }
   },
   "definitions": {},

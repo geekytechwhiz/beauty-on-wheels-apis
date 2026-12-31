@@ -79,9 +79,69 @@ export class ClockRulesService {
     return { created, failed };
   }
 
-  private async runDaily(due: DueRun, reader: DayReader): Promise<{ created: number; failed: number }> {
+  /**
+   * Developer run for one operational date. Production schedules stay unchanged.
+   * Inbox business keys still suppress a second send of the same fact.
+   */
+  async tickForOperationalDate(operationalDate: string): Promise<{ created: number; failed: number }> {
+    const reader = new DayReader(this.agenda, this.availability);
+    const { schedules, rejected } = dailySchedules(env.NOTIFICATIONS_SCHEDULE);
+    if (rejected.length > 0) logger.error({ event: 'notification_schedule_invalid', rejected });
+    const scheduledAt = this.clock().toISOString();
+    let created = 0;
+    let failed = 0;
+    for (const schedule of schedules) {
+      if (!flags.isRuleEnabled(schedule.ruleCode)) continue;
+      const result = await this.runDaily({ ruleCode: schedule.ruleCode, date: operationalDate, scheduledAt }, reader, true);
+      created += result.created;
+      failed += result.failed;
+    }
+    // Window reminders normally wait for the lead time. The DEV date hook sends them now.
+    const windows = await this.fireWindowRemindersForDate(operationalDate, reader, scheduledAt);
+    created += windows.created;
+    failed += windows.failed;
+    const intents = await this.sendDueIntents(reader);
+    created += intents.created;
+    failed += intents.failed;
+    logger.info({ event: 'clock_rules_forced', operationalDate, created, failed });
+    return { created, failed };
+  }
+
+  /** Sends S07 for every known window on the selected date without changing production due times. */
+  private async fireWindowRemindersForDate(
+    operationalDate: string,
+    reader: DayReader,
+    scheduledAt: string,
+  ): Promise<{ created: number; failed: number }> {
+    if (!flags.isRuleEnabled('S07')) return { created: 0, failed: 0 };
+    const visits = await reader.visits(operationalDate);
+    const windows = new Map<string, WindowIntent>();
+    for (const { vendorId, windowStart, timezone } of visits) {
+      if (windowStart) windows.set(`${vendorId}#${windowStart}#${timezone ?? ''}`, { vendorId, date: operationalDate, windowStart, timezone });
+    }
+    let created = 0;
+    let failed = 0;
+    for (const window of windows.values()) {
+      try {
+        const windowVisits = visits.filter(
+          (visit) => visit.vendorId === window.vendorId && visit.windowStart === window.windowStart && visit.timezone === window.timezone,
+        );
+        if (windowVisits.length === 0) continue;
+        const plans = windowReminders(window, windowVisits, await reader.vendorStaff(window.vendorId, operationalDate), scheduledAt);
+        const result = await this.publishAll({ ruleCode: 'S07', scheduledAt, date: operationalDate }, plans);
+        created += result.created;
+        failed += result.failed;
+      } catch (error) {
+        failed += 1;
+        logger.warn({ event: 'clock_rule_vendor_failed', ruleCode: 'S07', date: operationalDate, vendorId: window.vendorId, error: nameOf(error) });
+      }
+    }
+    return { created, failed };
+  }
+
+  private async runDaily(due: DueRun, reader: DayReader, force = false): Promise<{ created: number; failed: number }> {
     const run = await this.schedules.claimRun(due.ruleCode, due.date, this.clock().toISOString());
-    if (!run) return { created: 0, failed: 0 };
+    if (!run && !force) return { created: 0, failed: 0 };
     let result: { created: number; failed: number };
     try {
       const visits = await reader.visits(due.date);
@@ -94,9 +154,11 @@ export class ClockRulesService {
     }
     const now = this.clock().toISOString();
     // One vendor's failure keeps the run open. What was already written is not written again.
-    if (result.failed > 0) await this.schedules.abandonRun(run);
-    else await this.schedules.completeRun(run, result.created, now);
-    logger.info({ event: 'clock_rule_run', ...due, attempt: run.attemptCount, ...result });
+    if (run) {
+      if (result.failed > 0) await this.schedules.abandonRun(run);
+      else await this.schedules.completeRun(run, result.created, now);
+    }
+    logger.info({ event: 'clock_rule_run', ...due, attempt: run?.attemptCount, forced: force, ...result });
     return result;
   }
 

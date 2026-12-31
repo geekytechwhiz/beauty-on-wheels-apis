@@ -48,6 +48,11 @@ export interface SendNotificationCommand {
   correlationId?: unknown;
   idempotencyKey?: unknown;
   sendMode?: unknown;
+  originalNotificationType?: unknown;
+  originalTemplateName?: unknown;
+  integrationTestMode?: unknown;
+  ruleCode?: unknown;
+  businessEntityId?: unknown;
 }
 
 export interface SendNotificationResult {
@@ -203,7 +208,13 @@ export class WhatsAppMessageService {
         status: DELIVERY_STATUS.SUBMITTED,
         purpose: purpose ?? definition.purpose,
         templateKey,
-        notificationType: definition.notificationType ?? templateKey,
+        notificationType: optionalString(command.originalNotificationType) ?? definition.notificationType ?? templateKey,
+        originalNotificationType: optionalString(command.originalNotificationType),
+        originalTemplateName: optionalString(command.originalTemplateName),
+        resolvedTemplateName: definition.metaName,
+        integrationTestMode: command.integrationTestMode === true,
+        ruleCode: optionalString(command.ruleCode),
+        businessEntityId: optionalString(command.businessEntityId),
         correlationId,
         idempotencyKey,
         now,
@@ -272,7 +283,13 @@ export class WhatsAppMessageService {
         status: DELIVERY_STATUS.SUBMITTED,
         purpose: purpose ?? (result.category?.toLowerCase() === 'marketing' ? MESSAGE_PURPOSE.MARKETING : MESSAGE_PURPOSE.UTILITY),
         templateKey: templateName,
-        notificationType: undefined,
+        notificationType: optionalString(command.originalNotificationType),
+        originalNotificationType: optionalString(command.originalNotificationType),
+        originalTemplateName: optionalString(command.originalTemplateName),
+        resolvedTemplateName: templateName,
+        integrationTestMode: command.integrationTestMode === true,
+        ruleCode: optionalString(command.ruleCode),
+        businessEntityId: optionalString(command.businessEntityId),
         correlationId,
         idempotencyKey,
         now,
@@ -362,6 +379,12 @@ export class WhatsAppMessageService {
     purpose?: string;
     templateKey?: string;
     notificationType?: string;
+    originalNotificationType?: string;
+    originalTemplateName?: string;
+    resolvedTemplateName?: string;
+    integrationTestMode?: boolean;
+    ruleCode?: string;
+    businessEntityId?: string;
     correlationId?: string;
     idempotencyKey?: string;
     now: string;
@@ -375,6 +398,12 @@ export class WhatsAppMessageService {
         purpose: input.purpose,
         templateKey: input.templateKey,
         notificationType: input.notificationType,
+        originalNotificationType: input.originalNotificationType,
+        originalTemplateName: input.originalTemplateName,
+        resolvedTemplateName: input.resolvedTemplateName,
+        integrationTestMode: input.integrationTestMode,
+        ruleCode: input.ruleCode,
+        businessEntityId: input.businessEntityId,
         recipientMasked: maskPhone(input.to),
         attemptCount: 1,
         sentAt: input.now,

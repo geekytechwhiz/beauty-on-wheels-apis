@@ -167,6 +167,12 @@ export interface OutboundDeliveryRecord {
   purpose?: string;
   templateKey?: string;
   notificationType?: string;
+  originalNotificationType?: string;
+  originalTemplateName?: string;
+  resolvedTemplateName?: string;
+  integrationTestMode?: boolean;
+  ruleCode?: string;
+  businessEntityId?: string;
   recipientMasked?: string;
   correlationId?: string;
   idempotencyKey?: string;

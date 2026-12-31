@@ -22,6 +22,9 @@ export const env = {
   get WHATSAPP_BASE_URL(): string {
     return process.env.WHATSAPP_BASE_URL ?? '';
   },
+  get STAGE(): string {
+    return process.env.STAGE ?? process.env.SLS_STAGE ?? '';
+  },
   get VENDOR_BASE_URL(): string {
     return process.env.VENDOR_BASE_URL ?? '';
   },
@@ -70,6 +73,10 @@ export const flags = {
   isInWhatsAppAudience(userId: string): boolean {
     const audience = list('NOTIFICATIONS_WHATSAPP_AUDIENCE');
     return audience.includes('all') || audience.includes(userId);
+  },
+  /** Temporary DEV/local override. Production never enables this. */
+  get whatsappIntegrationTestMode(): boolean {
+    return flag('NOTIFICATIONS_WHATSAPP_INTEGRATION_TEST_MODE') || flag('WHATSAPP_INTEGRATION_TEST_MODE');
   },
   /** Send through Expo. Any other value uses the fake provider, which sends nothing. */
   get livePush(): boolean {

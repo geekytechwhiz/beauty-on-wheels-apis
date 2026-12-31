@@ -155,6 +155,7 @@ export class IngestService {
       timestamp: context.timestamp,
       payload: context.payload,
       correlationId: context.correlationId,
+      eventName: context.source,
     });
     if (!result.created) return { decision: 'duplicate', notificationId: result.notificationId };
     if (flags.schedulerEnabled && !rule.inboxOnly) await this.relay.relayNow(result.notificationId);

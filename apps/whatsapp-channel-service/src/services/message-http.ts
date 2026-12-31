@@ -147,6 +147,11 @@ function readCommand(
     context: record.context,
     correlationId: record.correlationId ?? correlationId,
     idempotencyKey: record.idempotencyKey ?? idempotencyHeader,
+    originalNotificationType: record.originalNotificationType,
+    originalTemplateName: record.originalTemplateName,
+    integrationTestMode: record.integrationTestMode,
+    ruleCode: record.ruleCode,
+    businessEntityId: record.businessEntityId,
   };
 }
 

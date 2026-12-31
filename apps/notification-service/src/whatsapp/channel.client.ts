@@ -14,6 +14,8 @@ export interface WhatsAppSendRequest {
   locale?: string;
   correlationId?: string;
   idempotencyKey: string;
+  /** When set, the channel receives this body instead of the registry notification payload. */
+  integrationTestBody?: Record<string, unknown>;
 }
 
 export interface WhatsAppSendResult {
@@ -40,7 +42,7 @@ export class WhatsAppChannelClient {
           'X-Idempotency-Key': request.idempotencyKey,
           ...(request.correlationId ? { 'X-Correlation-Id': request.correlationId } : {}),
         },
-        body: JSON.stringify({
+        body: JSON.stringify(request.integrationTestBody ?? {
           to: request.to,
           notificationType: request.notificationType,
           purpose: 'utility',

@@ -39,6 +39,22 @@ All of these default to off or empty:
 - `INTERNAL_SERVICE_TOKEN` — shared internal bearer
 - User must have **saved** preferences with `whatsapp: true`. Default GET preferences are not treated as consent.
 
+## Integration test mode
+
+Local and DEV only. Disabled by default. Production ignores the flag.
+
+- `NOTIFICATIONS_WHATSAPP_INTEGRATION_TEST_MODE=true`
+- `NOTIFICATIONS_WHATSAPP_TEST_TEMPLATE_NAME=appointment_confirmed`
+- `NOTIFICATIONS_WHATSAPP_TEST_TEMPLATE_LANGUAGE=en_US`
+- `NOTIFICATIONS_WHATSAPP_TEST_RECIPIENT` — authorized test mobile. Missing value skips test delivery.
+
+When this mode is on, Notification Service sends the approved `appointment_confirmed` template with the fixed body values `Arun`, `02 January 2027`, `Exterior Wash`, `CR10245` to the configured test recipient. Original notification type, rule, business entity and correlation id stay on the delivery record. Preferences, quiet hours and business-key idempotency still apply.
+
+Synthetic events: `POST /internal/notifications/events` with the internal bearer.
+Scheduled rules for one date: `POST /internal/notifications/clock-rules` with `{ "operationalDate": "YYYY-MM-DD" }`. That hook also sends S07 window reminders immediately and any already-due M02 or S07 intents. Production clock times stay unchanged.
+
+Turn the mode off and keep the existing registry mappings when the Carish templates are approved.
+
 ## Developer tests
 
 Authenticated `POST /whatsapp/messages` and `GET /whatsapp/templates` (service token). Do not expose these as public APIs.
@@ -103,4 +119,4 @@ Change only the registry entry for a notification type: `metaName`, `language`, 
 
 Import [Carish-WhatsApp.postman_collection.json](./Carish-WhatsApp.postman_collection.json). Set `serviceToken`, `testRecipient`, `templateName` and `languageCode`. Do not put Meta access tokens in that collection.
 
-See [implementation-report.md](./implementation-report.md) and [template-customization.md](./template-customization.md).
+See [implementation-report.md](./implementation-report.md), [template-customization.md](./template-customization.md) and [e2e-integration-report.md](./e2e-integration-report.md).

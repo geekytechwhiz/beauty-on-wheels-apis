@@ -190,7 +190,6 @@ const EVENT_RULES: readonly NotificationRule<never>[] = [
             recipient: customer(payload.customerId),
             facts: [payload.planId],
             target: { routeKey: ROUTE_KEY.CUSTOMER_UPCOMING_WASHES },
-            ...(payload.firstServiceDate ? { variables: { date: { date: payload.firstServiceDate } } } : {}),
           }
         : SUPPRESSION_REASON.NOT_APPLICABLE,
   }),

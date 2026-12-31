@@ -21,6 +21,7 @@ provider:
   environment:
     CORS_ALLOWED_ORIGINS: ${self:custom.corsAllowedOrigins}
     SERVICE_NAME: notification-service
+    STAGE: ${self:provider.stage}
     LOG_LEVEL: INFO
     REGION: ${self:provider.region}
     DEFAULT_REGION: ${self:provider.region}
@@ -48,6 +49,11 @@ provider:
     WHATSAPP_BASE_URL: ${env:WHATSAPP_BASE_URL, ''}
     NOTIFICATIONS_WHATSAPP_ENABLED: ${env:NOTIFICATIONS_WHATSAPP_ENABLED, 'false'}
     NOTIFICATIONS_WHATSAPP_AUDIENCE: ${env:NOTIFICATIONS_WHATSAPP_AUDIENCE, ''}
+    # Temporary DEV/local WhatsApp integration test mode. Production must leave this false.
+    NOTIFICATIONS_WHATSAPP_INTEGRATION_TEST_MODE: ${env:NOTIFICATIONS_WHATSAPP_INTEGRATION_TEST_MODE, 'false'}
+    NOTIFICATIONS_WHATSAPP_TEST_TEMPLATE_NAME: ${env:NOTIFICATIONS_WHATSAPP_TEST_TEMPLATE_NAME, 'appointment_confirmed'}
+    NOTIFICATIONS_WHATSAPP_TEST_TEMPLATE_LANGUAGE: ${env:NOTIFICATIONS_WHATSAPP_TEST_TEMPLATE_LANGUAGE, 'en_US'}
+    NOTIFICATIONS_WHATSAPP_TEST_RECIPIENT: ${env:NOTIFICATIONS_WHATSAPP_TEST_RECIPIENT, ''}
     VENDOR_BASE_URL: ${env:VENDOR_BASE_URL, self:custom.vendorBaseUrl.${self:provider.stage}, ''}
     BOOKING_VISIT_AGENDA_FUNCTION: ${self:custom.bookingVisitAgendaFunction}
     STAFF_AVAILABILITY_FUNCTION: ${self:custom.staffAvailabilityFunction}
@@ -83,6 +89,9 @@ provider:
           Resource: "*"
 
 custom:
+  serverless-offline:
+    httpPort: 4020
+    lambdaPort: 4022
   httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
   corsAllowedOrigins: ${file(../../infra/serverless/config/cors-allowed-origins.yml):value}
   securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
@@ -1026,6 +1035,33 @@ functions:
       - schedule:
           rate: rate(5 minutes)
           enabled: true
+
+  ingestSyntheticEvent:
+    handler: src/handlers/internal.handleInternalNotificationEvent
+    description: DEV/local authenticated synthetic event ingest. Disabled in production.
+    timeout: 30
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+      WHATSAPP_BASE_URL: ${env:WHATSAPP_BASE_URL, ''}
+    events:
+      - http:
+          path: /internal/notifications/events
+          method: post
+          cors: ${self:custom.httpCors}
+
+  runClockRulesForDate:
+    handler: src/handlers/internal.handleInternalClockRules
+    description: DEV/local authenticated clock-rule run for one operational date. Does not change production schedules.
+    timeout: 290
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+      WHATSAPP_BASE_URL: ${env:WHATSAPP_BASE_URL, ''}
+      DISPATCH_QUEUE_URL: !Ref PushDispatchQueue
+    events:
+      - http:
+          path: /internal/notifications/clock-rules
+          method: post
+          cors: ${self:custom.httpCors}
 
   pollPushReceipts:
     handler: src/handlers/workers.pollPushReceipts

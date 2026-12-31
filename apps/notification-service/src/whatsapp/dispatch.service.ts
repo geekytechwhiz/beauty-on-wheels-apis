@@ -7,6 +7,14 @@ import type { NotificationPlan, NotificationRule } from '../domain/rules';
 import type { InboxScope } from '../domain/keys';
 import { WhatsAppChannelClient } from './channel.client';
 import { buildCanonicalContext } from './context';
+import {
+  buildIntegrationTestChannelRequest,
+  integrationTestRecipient,
+  isWhatsAppIntegrationTestMode,
+  maskRecipient,
+  integrationTestTemplateName,
+  originalTemplateName,
+} from './integration-test';
 import { whatsappTypeForRule } from './rule-map';
 
 const logger = createLogger({ service: 'notification-whatsapp-dispatch', redactPII: true });
@@ -19,6 +27,7 @@ export interface WhatsAppDispatchInput {
   timestamp: string;
   payload?: unknown;
   correlationId?: string;
+  eventName?: string;
 }
 
 /** Independent WhatsApp delivery. Failures never block inbox or push. */
@@ -31,7 +40,8 @@ export class WhatsAppDispatchService {
   ) {}
 
   async dispatch(input: WhatsAppDispatchInput): Promise<'sent' | 'skipped' | 'failed'> {
-    const notificationType = whatsappTypeForRule(input.rule.ruleCode);
+    const testMode = isWhatsAppIntegrationTestMode();
+    const notificationType = whatsappTypeForRule(input.rule.ruleCode) ?? (testMode ? input.rule.ruleCode : undefined);
     if (!notificationType) return 'skipped';
     if (!flags.whatsappEnabled) {
       logger.info({ event: 'whatsapp_skipped', reason: 'disabled', ruleCode: input.rule.ruleCode, notificationType });
@@ -39,6 +49,18 @@ export class WhatsAppDispatchService {
     }
     if (!flags.isInWhatsAppAudience(input.scope.userId)) {
       logger.info({ event: 'whatsapp_skipped', reason: 'outsideAudience', ruleCode: input.rule.ruleCode });
+      return 'skipped';
+    }
+
+    const testRecipient = testMode ? integrationTestRecipient() : undefined;
+    if (testMode && !testRecipient) {
+      logger.warn({
+        event: 'whatsapp_skipped',
+        reason: 'missingTestRecipient',
+        ruleCode: input.rule.ruleCode,
+        notificationType,
+        integrationTestMode: true,
+      });
       return 'skipped';
     }
 
@@ -58,7 +80,7 @@ export class WhatsAppDispatchService {
         logger.info({ event: 'whatsapp_skipped', reason: 'inactiveRecipient', userId: input.scope.userId });
         return 'skipped';
       }
-      if (!contact.phone?.trim()) {
+      if (!testMode && !contact.phone?.trim()) {
         logger.info({ event: 'whatsapp_skipped', reason: 'noPhone', userId: input.scope.userId });
         return 'skipped';
       }
@@ -69,18 +91,39 @@ export class WhatsAppDispatchService {
         eventTimestamp: input.timestamp,
         payload: input.payload,
       });
+      const to = testMode ? testRecipient! : contact.phone!;
+      const businessEntityId = String(input.plan.target.resourceId ?? input.plan.facts[0] ?? '');
       const result = await this.sendWithRetry({
-        to: contact.phone,
+        to,
         notificationType,
         context,
         locale: localeOf(preferences.language),
         correlationId: input.correlationId,
         idempotencyKey: `whatsapp:${input.businessKey}`,
+        ...(testMode
+          ? {
+              integrationTestBody: buildIntegrationTestChannelRequest({
+                to,
+                notificationType,
+                ruleCode: input.rule.ruleCode,
+                idempotencyKey: `whatsapp:${input.businessKey}`,
+                correlationId: input.correlationId,
+                businessEntityId,
+              }),
+            }
+          : {}),
       });
       logger.info({
         event: 'whatsapp_dispatch_result',
+        eventName: input.eventName,
         ruleCode: input.rule.ruleCode,
         notificationType,
+        originalTemplateName: originalTemplateName(notificationType),
+        resolvedTemplateName: testMode ? integrationTestTemplateName() : originalTemplateName(notificationType),
+        integrationTestMode: testMode,
+        businessEntityId,
+        recipient: maskRecipient(to),
+        correlationId: input.correlationId,
         messageId: result.messageId,
         status: result.status,
         idempotentReplay: result.idempotentReplay === true,
@@ -89,8 +132,11 @@ export class WhatsAppDispatchService {
     } catch (error) {
       logger.warn({
         event: 'whatsapp_dispatch_failed',
+        eventName: input.eventName,
         ruleCode: input.rule.ruleCode,
         notificationType,
+        integrationTestMode: testMode,
+        correlationId: input.correlationId,
         error: error instanceof Error ? error.name : 'unknown',
       });
       return 'failed';

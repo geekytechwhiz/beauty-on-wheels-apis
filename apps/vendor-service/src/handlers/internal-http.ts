@@ -3,6 +3,7 @@ import { withApiHandler } from '@api-hub/middleware';
 import { BaseError, ForbiddenError, LambdaRequest } from '@api-hub/utils';
 
 import {
+  getNotificationRecipients,
   getOperationalAccess,
   partnerManagerRead,
 } from './internal';
@@ -40,6 +41,15 @@ export const handlePartnerManagerRead = withApiHandler(
       request.body as Parameters<typeof partnerManagerRead>[0],
     );
     return unwrapInternal(result);
+  },
+);
+
+/** Notification Service only. Body: `{ vendorId }`. */
+export const handleGetNotificationRecipients = withApiHandler(
+  { operation: 'internalGetNotificationRecipients' },
+  async (request: LambdaRequest) => {
+    assertInternalService(request);
+    return unwrapInternal(await getNotificationRecipients(request.body as { vendorId?: unknown }));
   },
 );
 

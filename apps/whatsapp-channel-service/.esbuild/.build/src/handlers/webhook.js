@@ -1802,9 +1802,9 @@ var init_command = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger10 } = configuration;
+        const { logger: logger11 } = configuration;
         const handlerExecutionContext = {
-          logger: logger10,
+          logger: logger11,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -3545,26 +3545,26 @@ var import_node_fs, calculateBodyLength;
 var init_calculateBodyLength = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-body-length/calculateBodyLength.js"() {
     import_node_fs = require("node:fs");
-    calculateBodyLength = (body) => {
-      if (!body) {
+    calculateBodyLength = (body2) => {
+      if (!body2) {
         return 0;
       }
-      if (typeof body === "string") {
-        return Buffer.byteLength(body);
-      } else if (typeof body.byteLength === "number") {
-        return body.byteLength;
-      } else if (typeof body.size === "number") {
-        return body.size;
-      } else if (typeof body.start === "number" && typeof body.end === "number") {
-        return body.end + 1 - body.start;
-      } else if (body instanceof import_node_fs.ReadStream) {
-        if (body.path != null) {
-          return (0, import_node_fs.lstatSync)(body.path).size;
-        } else if (typeof body.fd === "number") {
-          return (0, import_node_fs.fstatSync)(body.fd).size;
+      if (typeof body2 === "string") {
+        return Buffer.byteLength(body2);
+      } else if (typeof body2.byteLength === "number") {
+        return body2.byteLength;
+      } else if (typeof body2.size === "number") {
+        return body2.size;
+      } else if (typeof body2.start === "number" && typeof body2.end === "number") {
+        return body2.end + 1 - body2.start;
+      } else if (body2 instanceof import_node_fs.ReadStream) {
+        if (body2.path != null) {
+          return (0, import_node_fs.lstatSync)(body2.path).size;
+        } else if (typeof body2.fd === "number") {
+          return (0, import_node_fs.fstatSync)(body2.fd).size;
         }
       }
-      throw new Error(`Body Length computation failed for ${body}`);
+      throw new Error(`Body Length computation failed for ${body2}`);
     };
   }
 });
@@ -3679,19 +3679,19 @@ var init_ProviderError = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message2, options = true) {
-        let logger10;
+        let logger11;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger10 = void 0;
+          logger11 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger10 = options.logger;
+          logger11 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message2);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger10?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message2}`);
+        logger11?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message2}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -3771,19 +3771,19 @@ var init_memoize = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/config/property-provider/memoize.js"() {
     memoize = (provider, isExpired, requiresRefresh) => {
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async () => {
-        if (!pending) {
-          pending = provider();
+        if (!pending2) {
+          pending2 = provider();
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -4264,8 +4264,8 @@ var init_configLoader = __esm({
     init_fromSharedConfigFiles();
     init_fromStatic();
     loadConfig = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger10 } = configuration;
-      const envOptions = { signingName, logger: logger10 };
+      const { signingName, logger: logger11 } = configuration;
+      const envOptions = { signingName, logger: logger11 };
       return memoize(chain(fromEnv(environmentVariableSelector, envOptions), fromSharedConfigFiles(configFileSelector, configuration), fromStatic(defaultValue)));
     };
   }
@@ -5965,7 +5965,7 @@ var init_resolveEndpoint = __esm({
     init_types2();
     init_utils();
     resolveEndpoint = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger10 } = options;
+      const { endpointParams, logger: logger11 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId} Initial EndpointParams: ${toDebugString(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -5981,7 +5981,7 @@ var init_resolveEndpoint = __esm({
           throw new EndpointError(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules(rules, { endpointParams, logger: logger10, referenceRecord: {} });
+      const endpoint = evaluateRules(rules, { endpointParams, logger: logger11, referenceRecord: {} });
       options.logger?.debug?.(`${debugId} Resolved endpoint: ${toDebugString(endpoint)}`);
       return endpoint;
     };
@@ -6366,7 +6366,7 @@ var init_ByteArrayCollector = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream(upstream, size, logger10) {
+function createBufferedReadableStream(upstream, size, logger11) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -6404,7 +6404,7 @@ function createBufferedReadableStream(upstream, size, logger10) {
         const newSize = merge(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger10?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush(buffers, mode));
@@ -6463,9 +6463,9 @@ var init_createBufferedReadable_browser = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable(upstream, size, logger10) {
+function createBufferedReadable(upstream, size, logger11) {
   if (isReadableStream(upstream)) {
-    return createBufferedReadableStream(upstream, size, logger10);
+    return createBufferedReadableStream(upstream, size, logger11);
   }
   const downstream = new import_node_stream3.Readable({ read() {
   } });
@@ -6498,7 +6498,7 @@ function createBufferedReadable(upstream, size, logger10) {
       const newSize = merge(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger10?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush(buffers, mode));
@@ -7804,9 +7804,9 @@ var init_EventStreamCodec = __esm({
           }
         };
       }
-      encode({ headers: rawHeaders, body }) {
+      encode({ headers: rawHeaders, body: body2 }) {
         const headers = this.headerMarshaller.format(rawHeaders);
-        const length = headers.byteLength + body.byteLength + 16;
+        const length = headers.byteLength + body2.byteLength + 16;
         const out = new Uint8Array(length);
         const view2 = new DataView(out.buffer, out.byteOffset, out.byteLength);
         const checksum = new Crc32Node();
@@ -7815,14 +7815,14 @@ var init_EventStreamCodec = __esm({
         checksum.update(out.subarray(0, 8));
         view2.setUint32(8, checksum.digestSync(), false);
         out.set(headers, 12);
-        out.set(body, headers.byteLength + 12);
+        out.set(body2, headers.byteLength + 12);
         checksum.update(out.subarray(8, length - 4));
         view2.setUint32(length - 4, checksum.digestSync(), false);
         return out;
       }
       decode(message2) {
-        const { headers, body } = splitMessage(message2);
-        return { headers: this.headerMarshaller.parse(headers), body };
+        const { headers, body: body2 } = splitMessage(message2);
+        return { headers: this.headerMarshaller.parse(headers), body: body2 };
       }
       formatHeaders(rawHeaders) {
         return this.headerMarshaller.format(rawHeaders);
@@ -8062,8 +8062,8 @@ var init_EventStreamMarshaller = __esm({
         this.eventStreamCodec = new EventStreamCodec(utf8Encoder, utf8Decoder);
         this.utfEncoder = utf8Encoder;
       }
-      deserialize(body, deserializer) {
-        const inputStream = getChunkedStream(body);
+      deserialize(body2, deserializer) {
+        const inputStream = getChunkedStream(body2);
         return new SmithyMessageDecoderStream({
           messageStream: new MessageDecoderStream({ inputStream, decoder: this.eventStreamCodec }),
           deserializer: getMessageUnmarshaller(deserializer, this.utfEncoder)
@@ -8121,8 +8121,8 @@ var init_EventStreamMarshaller2 = __esm({
           utf8Encoder
         });
       }
-      deserialize(body, deserializer) {
-        const bodyIterable = typeof body[Symbol.asyncIterator] === "function" ? body : readableToIterable(body);
+      deserialize(body2, deserializer) {
+        const bodyIterable = typeof body2[Symbol.asyncIterator] === "function" ? body2 : readableToIterable(body2);
         return this.universalMarshaller.deserialize(bodyIterable, deserializer);
       }
       serialize(input, serializer) {
@@ -8215,11 +8215,11 @@ var init_EventStreamSerde = __esm({
                 ":content-type": { type: "string", value: defaultContentType }
               };
               serializer.write(requestSchema, initialRequest);
-              const body = serializer.flush();
+              const body2 = serializer.flush();
               yield {
                 [initialRequestMarker]: true,
                 headers,
-                body
+                body: body2
               };
             }
             for await (const page of eventStream) {
@@ -8243,7 +8243,7 @@ var init_EventStreamSerde = __esm({
               break;
             }
           }
-          const { additionalHeaders, body, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
+          const { additionalHeaders, body: body2, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
           const headers = {
             ":event-type": { type: "string", value: eventType },
             ":message-type": { type: "string", value: "event" },
@@ -8252,7 +8252,7 @@ var init_EventStreamSerde = __esm({
           };
           return {
             headers,
-            body
+            body: body2
           };
         });
       }
@@ -8272,9 +8272,9 @@ var init_EventStreamSerde = __esm({
               break;
             }
           }
-          const body = event[unionMember].body;
+          const body2 = event[unionMember].body;
           if (unionMember === (initialMessageType ?? "initial-response")) {
-            const dataObject = await this.deserializer.read(responseSchema, body);
+            const dataObject = await this.deserializer.read(responseSchema, body2);
             delete dataObject[eventStreamMember];
             return {
               [initialResponseMarker]: true,
@@ -8290,11 +8290,11 @@ var init_EventStreamSerde = __esm({
                 hasBindings = hasBindings || Boolean(eventHeader || eventPayload);
                 if (eventPayload) {
                   if (member3.isBlobSchema()) {
-                    out[name] = body;
+                    out[name] = body2;
                   } else if (member3.isStringSchema()) {
-                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf8)(body);
+                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf8)(body2);
                   } else if (member3.isStructSchema()) {
-                    out[name] = await this.deserializer.read(member3, body);
+                    out[name] = await this.deserializer.read(member3, body2);
                   }
                 } else if (eventHeader) {
                   const value = event[unionMember].headers[name]?.value;
@@ -8312,11 +8312,11 @@ var init_EventStreamSerde = __esm({
                 }
               }
               return {
-                [unionMember]: await this.readEventMember(eventStreamSchema, body, hasBindings, out)
+                [unionMember]: await this.readEventMember(eventStreamSchema, body2, hasBindings, out)
               };
             }
             return {
-              [unionMember]: await this.deserializer.read(eventStreamSchema, body)
+              [unionMember]: await this.deserializer.read(eventStreamSchema, body2)
             };
           } else {
             return {
@@ -8354,7 +8354,7 @@ var init_EventStreamSerde = __esm({
           }
         };
       }
-      async readEventMember(eventStreamSchema, body, hasBindings, out) {
+      async readEventMember(eventStreamSchema, body2, hasBindings, out) {
         let ErrCtor;
         const staticStructuralSchema = eventStreamSchema.getSchema();
         if (Array.isArray(staticStructuralSchema) && staticStructuralSchema[0] === -3) {
@@ -8363,7 +8363,7 @@ var init_EventStreamSerde = __esm({
           this.compositeErrorRegistry?.copyFrom(nsRegistry);
           ErrCtor = (this.compositeErrorRegistry ?? nsRegistry)?.getErrorCtor(staticStructuralSchema);
         }
-        const dataObject = hasBindings ? out : body.byteLength === 0 ? {} : await this.deserializer.read(eventStreamSchema, body);
+        const dataObject = hasBindings ? out : body2.byteLength === 0 ? {} : await this.deserializer.read(eventStreamSchema, body2);
         if (ErrCtor) {
           const message2 = dataObject.message ?? dataObject.Message ?? "Unknown";
           const metadata = {};
@@ -8441,9 +8441,9 @@ var init_EventStreamSerde = __esm({
           }
         }
         const messageSerialization = serializer.flush() ?? new Uint8Array();
-        const body = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf8)(messageSerialization) : messageSerialization;
+        const body2 = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf8)(messageSerialization) : messageSerialization;
         return {
-          body,
+          body: body2,
           eventType,
           explicitPayloadContentType,
           additionalHeaders
@@ -9121,8 +9121,8 @@ var init_requestBuilder = __esm({
         this.query = query;
         return this;
       }
-      b(body) {
-        this.body = body;
+      b(body2) {
+        this.body = body2;
         return this;
       }
       m(method) {
@@ -9500,10 +9500,10 @@ function contentLengthMiddleware(bodyLengthChecker) {
   return (next) => async (args) => {
     const request = args.request;
     if (HttpRequest.isInstance(request)) {
-      const { body, headers } = request;
-      if (body && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER) === -1) {
+      const { body: body2, headers } = request;
+      if (body2 && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER) === -1) {
         try {
-          const length = bodyLengthChecker(body);
+          const length = bodyLengthChecker(body2);
           if (length != null) {
             request.headers = {
               ...request.headers,
@@ -9725,7 +9725,7 @@ var init_constants5 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader(response, logger10) {
+function parseRetryAfterHeader(response, logger11) {
   if (!HttpResponse.isInstance(response)) {
     return;
   }
@@ -9741,8 +9741,8 @@ function parseRetryAfterHeader(response, logger10) {
           const date7 = parseRfc7231DateTime(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger10?.trace?.("Failed to parse retry-after header");
-          logger10?.trace?.(e5);
+          logger11?.trace?.("Failed to parse retry-after header");
+          logger11?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -9759,7 +9759,7 @@ function parseRetryAfterHeader(response, logger10) {
       const v = response.headers[header2];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger10?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger11?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
@@ -9870,12 +9870,12 @@ var init_retryMiddleware = __esm({
     init_util();
     cooldown = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV2 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo = (error53, logger10) => {
+    getRetryErrorInfo = (error53, logger11) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger10);
+      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger11);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -10411,12 +10411,12 @@ var init_loggerMiddleware = __esm({
     loggerMiddleware = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger10, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger10?.info?.({
+        logger11?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10425,10 +10425,10 @@ var init_loggerMiddleware = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger10, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger10?.error?.({
+        logger11?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10910,19 +10910,19 @@ var init_memoizeIdentityProvider = __esm({
       }
       const normalizedProvider = typeof provider !== "function" ? async () => Promise.resolve(provider) : provider;
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async (options) => {
-        if (!pending) {
-          pending = normalizedProvider(options);
+        if (!pending2) {
+          pending2 = normalizedProvider(options);
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -10989,11 +10989,11 @@ function resolveUserAgentConfig(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId(appId)) {
-        const logger10 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger11 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger10?.warn("userAgentAppId must be a string or undefined.");
+          logger11?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger10?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger11?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -14727,26 +14727,26 @@ var import_node_fs2, calculateBodyLength2;
 var init_calculateBodyLength2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-body-length/calculateBodyLength.js"() {
     import_node_fs2 = require("node:fs");
-    calculateBodyLength2 = (body) => {
-      if (!body) {
+    calculateBodyLength2 = (body2) => {
+      if (!body2) {
         return 0;
       }
-      if (typeof body === "string") {
-        return Buffer.byteLength(body);
-      } else if (typeof body.byteLength === "number") {
-        return body.byteLength;
-      } else if (typeof body.size === "number") {
-        return body.size;
-      } else if (typeof body.start === "number" && typeof body.end === "number") {
-        return body.end + 1 - body.start;
-      } else if (body instanceof import_node_fs2.ReadStream) {
-        if (body.path != null) {
-          return (0, import_node_fs2.lstatSync)(body.path).size;
-        } else if (typeof body.fd === "number") {
-          return (0, import_node_fs2.fstatSync)(body.fd).size;
+      if (typeof body2 === "string") {
+        return Buffer.byteLength(body2);
+      } else if (typeof body2.byteLength === "number") {
+        return body2.byteLength;
+      } else if (typeof body2.size === "number") {
+        return body2.size;
+      } else if (typeof body2.start === "number" && typeof body2.end === "number") {
+        return body2.end + 1 - body2.start;
+      } else if (body2 instanceof import_node_fs2.ReadStream) {
+        if (body2.path != null) {
+          return (0, import_node_fs2.lstatSync)(body2.path).size;
+        } else if (typeof body2.fd === "number") {
+          return (0, import_node_fs2.fstatSync)(body2.fd).size;
         }
       }
-      throw new Error(`Body Length computation failed for ${body}`);
+      throw new Error(`Body Length computation failed for ${body2}`);
     };
   }
 });
@@ -14861,19 +14861,19 @@ var init_ProviderError2 = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message2, options = true) {
-        let logger10;
+        let logger11;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger10 = void 0;
+          logger11 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger10 = options.logger;
+          logger11 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message2);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger10?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message2}`);
+        logger11?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message2}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -14953,19 +14953,19 @@ var init_memoize2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/config/property-provider/memoize.js"() {
     memoize2 = (provider, isExpired, requiresRefresh) => {
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async () => {
-        if (!pending) {
-          pending = provider();
+        if (!pending2) {
+          pending2 = provider();
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -15446,8 +15446,8 @@ var init_configLoader2 = __esm({
     init_fromSharedConfigFiles2();
     init_fromStatic2();
     loadConfig2 = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger10 } = configuration;
-      const envOptions = { signingName, logger: logger10 };
+      const { signingName, logger: logger11 } = configuration;
+      const envOptions = { signingName, logger: logger11 };
       return memoize2(chain2(fromEnv2(environmentVariableSelector, envOptions), fromSharedConfigFiles2(configFileSelector, configuration), fromStatic2(defaultValue)));
     };
   }
@@ -16946,9 +16946,9 @@ var init_command2 = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger10 } = configuration;
+        const { logger: logger11 } = configuration;
         const handlerExecutionContext = {
-          logger: logger10,
+          logger: logger11,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -19256,7 +19256,7 @@ var init_resolveEndpoint3 = __esm({
     init_types4();
     init_utils3();
     resolveEndpoint2 = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger10 } = options;
+      const { endpointParams, logger: logger11 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId2} Initial EndpointParams: ${toDebugString2(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -19270,7 +19270,7 @@ var init_resolveEndpoint3 = __esm({
           throw new EndpointError2(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger10, referenceRecord: {} });
+      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger11, referenceRecord: {} });
       options.logger?.debug?.(`${debugId2} Resolved endpoint: ${toDebugString2(endpoint)}`);
       return endpoint;
     };
@@ -19684,7 +19684,7 @@ var init_ByteArrayCollector2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream2(upstream, size, logger10) {
+function createBufferedReadableStream2(upstream, size, logger11) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -19722,7 +19722,7 @@ function createBufferedReadableStream2(upstream, size, logger10) {
         const newSize = merge2(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger10?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush2(buffers, mode));
@@ -19781,9 +19781,9 @@ var init_createBufferedReadable_browser2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable2(upstream, size, logger10) {
+function createBufferedReadable2(upstream, size, logger11) {
   if (isReadableStream2(upstream)) {
-    return createBufferedReadableStream2(upstream, size, logger10);
+    return createBufferedReadableStream2(upstream, size, logger11);
   }
   const downstream = new import_node_stream11.Readable({ read() {
   } });
@@ -19816,7 +19816,7 @@ function createBufferedReadable2(upstream, size, logger10) {
       const newSize = merge2(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger10?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush2(buffers, mode));
@@ -21461,9 +21461,9 @@ var init_EventStreamCodec2 = __esm({
           }
         };
       }
-      encode({ headers: rawHeaders, body }) {
+      encode({ headers: rawHeaders, body: body2 }) {
         const headers = this.headerMarshaller.format(rawHeaders);
-        const length = headers.byteLength + body.byteLength + 16;
+        const length = headers.byteLength + body2.byteLength + 16;
         const out = new Uint8Array(length);
         const view2 = new DataView(out.buffer, out.byteOffset, out.byteLength);
         const checksum = new Crc32Node2();
@@ -21472,14 +21472,14 @@ var init_EventStreamCodec2 = __esm({
         checksum.update(out.subarray(0, 8));
         view2.setUint32(8, checksum.digestSync(), false);
         out.set(headers, 12);
-        out.set(body, headers.byteLength + 12);
+        out.set(body2, headers.byteLength + 12);
         checksum.update(out.subarray(8, length - 4));
         view2.setUint32(length - 4, checksum.digestSync(), false);
         return out;
       }
       decode(message2) {
-        const { headers, body } = splitMessage2(message2);
-        return { headers: this.headerMarshaller.parse(headers), body };
+        const { headers, body: body2 } = splitMessage2(message2);
+        return { headers: this.headerMarshaller.parse(headers), body: body2 };
       }
       formatHeaders(rawHeaders) {
         return this.headerMarshaller.format(rawHeaders);
@@ -21719,8 +21719,8 @@ var init_EventStreamMarshaller3 = __esm({
         this.eventStreamCodec = new EventStreamCodec2(utf8Encoder, utf8Decoder);
         this.utfEncoder = utf8Encoder;
       }
-      deserialize(body, deserializer) {
-        const inputStream = getChunkedStream2(body);
+      deserialize(body2, deserializer) {
+        const inputStream = getChunkedStream2(body2);
         return new SmithyMessageDecoderStream2({
           messageStream: new MessageDecoderStream2({ inputStream, decoder: this.eventStreamCodec }),
           deserializer: getMessageUnmarshaller2(deserializer, this.utfEncoder)
@@ -21778,8 +21778,8 @@ var init_EventStreamMarshaller4 = __esm({
           utf8Encoder
         });
       }
-      deserialize(body, deserializer) {
-        const bodyIterable = typeof body[Symbol.asyncIterator] === "function" ? body : readableToIterable2(body);
+      deserialize(body2, deserializer) {
+        const bodyIterable = typeof body2[Symbol.asyncIterator] === "function" ? body2 : readableToIterable2(body2);
         return this.universalMarshaller.deserialize(bodyIterable, deserializer);
       }
       serialize(input, serializer) {
@@ -21868,11 +21868,11 @@ var init_EventStreamSerde2 = __esm({
                 ":content-type": { type: "string", value: defaultContentType }
               };
               serializer.write(requestSchema, initialRequest);
-              const body = serializer.flush();
+              const body2 = serializer.flush();
               yield {
                 [initialRequestMarker]: true,
                 headers,
-                body
+                body: body2
               };
             }
             for await (const page of eventStream) {
@@ -21894,7 +21894,7 @@ var init_EventStreamSerde2 = __esm({
               break;
             }
           }
-          const { additionalHeaders, body, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
+          const { additionalHeaders, body: body2, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
           const headers = {
             ":event-type": { type: "string", value: eventType },
             ":message-type": { type: "string", value: "event" },
@@ -21903,7 +21903,7 @@ var init_EventStreamSerde2 = __esm({
           };
           return {
             headers,
-            body
+            body: body2
           };
         });
       }
@@ -21921,9 +21921,9 @@ var init_EventStreamSerde2 = __esm({
               break;
             }
           }
-          const body = event[unionMember].body;
+          const body2 = event[unionMember].body;
           if (unionMember === "initial-response") {
-            const dataObject = await this.deserializer.read(responseSchema, body);
+            const dataObject = await this.deserializer.read(responseSchema, body2);
             delete dataObject[eventStreamMember];
             return {
               [initialResponseMarker]: true,
@@ -21939,11 +21939,11 @@ var init_EventStreamSerde2 = __esm({
                 hasBindings = hasBindings || Boolean(eventHeader || eventPayload);
                 if (eventPayload) {
                   if (member3.isBlobSchema()) {
-                    out[name] = body;
+                    out[name] = body2;
                   } else if (member3.isStringSchema()) {
-                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf83)(body);
+                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf83)(body2);
                   } else if (member3.isStructSchema()) {
-                    out[name] = await this.deserializer.read(member3, body);
+                    out[name] = await this.deserializer.read(member3, body2);
                   }
                 } else if (eventHeader) {
                   const value = event[unionMember].headers[name]?.value;
@@ -21965,14 +21965,14 @@ var init_EventStreamSerde2 = __esm({
                   [unionMember]: out
                 };
               }
-              if (body.byteLength === 0) {
+              if (body2.byteLength === 0) {
                 return {
                   [unionMember]: {}
                 };
               }
             }
             return {
-              [unionMember]: await this.deserializer.read(eventStreamSchema, body)
+              [unionMember]: await this.deserializer.read(eventStreamSchema, body2)
             };
           } else {
             return {
@@ -22072,9 +22072,9 @@ var init_EventStreamSerde2 = __esm({
           }
         }
         const messageSerialization = serializer.flush() ?? new Uint8Array();
-        const body = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf83)(messageSerialization) : messageSerialization;
+        const body2 = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf83)(messageSerialization) : messageSerialization;
         return {
-          body,
+          body: body2,
           eventType,
           explicitPayloadContentType,
           additionalHeaders
@@ -22735,8 +22735,8 @@ var init_requestBuilder2 = __esm({
         this.query = query;
         return this;
       }
-      b(body) {
-        this.body = body;
+      b(body2) {
+        this.body = body2;
         return this;
       }
       m(method) {
@@ -23111,10 +23111,10 @@ function contentLengthMiddleware2(bodyLengthChecker) {
   return (next) => async (args) => {
     const request = args.request;
     if (HttpRequest2.isInstance(request)) {
-      const { body, headers } = request;
-      if (body && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER2) === -1) {
+      const { body: body2, headers } = request;
+      if (body2 && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER2) === -1) {
         try {
-          const length = bodyLengthChecker(body);
+          const length = bodyLengthChecker(body2);
           request.headers = {
             ...request.headers,
             [CONTENT_LENGTH_HEADER2]: String(length)
@@ -23502,19 +23502,19 @@ var init_memoizeIdentityProvider2 = __esm({
       }
       const normalizedProvider = typeof provider !== "function" ? async () => Promise.resolve(provider) : provider;
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async (options) => {
-        if (!pending) {
-          pending = normalizedProvider(options);
+        if (!pending2) {
+          pending2 = normalizedProvider(options);
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -23696,7 +23696,7 @@ var init_constants11 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader2(response, logger10) {
+function parseRetryAfterHeader2(response, logger11) {
   if (!HttpResponse2.isInstance(response)) {
     return;
   }
@@ -23710,8 +23710,8 @@ function parseRetryAfterHeader2(response, logger10) {
           const date7 = parseRfc7231DateTime2(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger10?.trace?.("Failed to parse retry-after header");
-          logger10?.trace?.(e5);
+          logger11?.trace?.("Failed to parse retry-after header");
+          logger11?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -23728,15 +23728,15 @@ function parseRetryAfterHeader2(response, logger10) {
       const v = response.headers[header2];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger10?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger11?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
     }
   }
 }
-function getRetryAfterHint(response, logger10) {
-  return parseRetryAfterHeader2(response, logger10);
+function getRetryAfterHint(response, logger11) {
+  return parseRetryAfterHeader2(response, logger11);
 }
 var init_parseRetryAfterHeader2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js"() {
@@ -23841,12 +23841,12 @@ var init_retryMiddleware2 = __esm({
     init_util2();
     cooldown2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV22 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo2 = (error53, logger10) => {
+    getRetryErrorInfo2 = (error53, logger11) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType2(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger10);
+      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger11);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -25161,17 +25161,17 @@ ${toHex3(hashedRequest)}`;
       }
       return canonical;
     };
-    var getPayloadHash = async ({ headers, body }, hashConstructor) => {
+    var getPayloadHash = async ({ headers, body: body2 }, hashConstructor) => {
       for (const headerName of Object.keys(headers)) {
         if (headerName.toLowerCase() === SHA256_HEADER) {
           return headers[headerName];
         }
       }
-      if (body == void 0) {
+      if (body2 == void 0) {
         return "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-      } else if (typeof body === "string" || ArrayBuffer.isView(body) || isArrayBuffer4(body)) {
+      } else if (typeof body2 === "string" || ArrayBuffer.isView(body2) || isArrayBuffer4(body2)) {
         const hashCtor = new hashConstructor();
-        hashCtor.update(toUint8Array3(body));
+        hashCtor.update(toUint8Array3(body2));
         return toHex3(await hashCtor.digest());
       }
       return UNSIGNED_PAYLOAD;
@@ -25690,12 +25690,12 @@ var init_loggerMiddleware2 = __esm({
     loggerMiddleware2 = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger10, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger10?.info?.({
+        logger11?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25704,10 +25704,10 @@ var init_loggerMiddleware2 = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger10, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger10?.error?.({
+        logger11?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25838,11 +25838,11 @@ function resolveUserAgentConfig2(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId2(appId)) {
-        const logger10 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger11 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger10?.warn("userAgentAppId must be a string or undefined.");
+          logger11?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger10?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger11?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -26906,7 +26906,7 @@ var require_dist_cjs6 = __commonJS({
     var CMDS_IP = "169.254.170.2";
     var GREENGRASS_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1"]);
     var GREENGRASS_PROTOCOLS = /* @__PURE__ */ new Set(["http:", "https:"]);
-    var getCmdsUri = async ({ logger: logger10 }) => {
+    var getCmdsUri = async ({ logger: logger11 }) => {
       if (process.env[ENV_CMDS_RELATIVE_URI]) {
         return {
           hostname: CMDS_IP,
@@ -26918,18 +26918,18 @@ var require_dist_cjs6 = __commonJS({
         try {
           parsed = new URL(process.env[ENV_CMDS_FULL_URI]);
         } catch {
-          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger10 });
+          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger11 });
         }
         if (!parsed.hostname || !GREENGRASS_HOSTS.has(parsed.hostname)) {
           throw new CredentialsProviderError3(`${parsed.hostname} is not a valid container metadata service hostname`, {
             tryNextLink: false,
-            logger: logger10
+            logger: logger11
           });
         }
         if (!parsed.protocol || !GREENGRASS_PROTOCOLS.has(parsed.protocol)) {
           throw new CredentialsProviderError3(`${parsed.protocol} is not a valid container metadata service protocol`, {
             tryNextLink: false,
-            logger: logger10
+            logger: logger11
           });
         }
         return {
@@ -26941,7 +26941,7 @@ var require_dist_cjs6 = __commonJS({
       }
       throw new CredentialsProviderError3(`The container metadata credential provider cannot be used unless the ${ENV_CMDS_RELATIVE_URI} or ${ENV_CMDS_FULL_URI} environment variable is set`, {
         tryNextLink: false,
-        logger: logger10
+        logger: logger11
       });
     };
     var InstanceMetadataV1FallbackError = class _InstanceMetadataV1FallbackError extends CredentialsProviderError3 {
@@ -26993,10 +26993,10 @@ var require_dist_cjs6 = __commonJS({
     var STATIC_STABILITY_REFRESH_INTERVAL_SECONDS = 5 * 60;
     var STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS = 5 * 60;
     var STATIC_STABILITY_DOC_URL = "https://docs.aws.amazon.com/sdkref/latest/guide/feature-static-credentials.html";
-    var getExtendedInstanceMetadataCredentials = (credentials, logger10) => {
+    var getExtendedInstanceMetadataCredentials = (credentials, logger11) => {
       const refreshInterval = STATIC_STABILITY_REFRESH_INTERVAL_SECONDS + Math.floor(Math.random() * STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS);
       const newExpiration = new Date(Date.now() + refreshInterval * 1e3);
-      logger10.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
+      logger11.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
 For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       const originalExpiration = credentials.originalExpiration ?? credentials.expiration;
       return {
@@ -27006,19 +27006,19 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       };
     };
     var staticStabilityProvider = (provider, options = {}) => {
-      const logger10 = options?.logger || console;
+      const logger11 = options?.logger || console;
       let pastCredentials;
       return async () => {
         let credentials;
         try {
           credentials = await provider();
           if (credentials.expiration && credentials.expiration.getTime() < Date.now()) {
-            credentials = getExtendedInstanceMetadataCredentials(credentials, logger10);
+            credentials = getExtendedInstanceMetadataCredentials(credentials, logger11);
           }
         } catch (e5) {
           if (pastCredentials) {
-            logger10.warn("Credential renew failed: ", e5);
-            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger10);
+            logger11.warn("Credential renew failed: ", e5);
+            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger11);
           } else {
             throw e5;
           }
@@ -27035,7 +27035,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
     var fromInstanceMetadata = (init = {}) => staticStabilityProvider(getInstanceMetadataProvider(init), { logger: init.logger });
     var getInstanceMetadataProvider = (init = {}) => {
       let disableFetchToken = false;
-      const { logger: logger10, profile } = init;
+      const { logger: logger11, profile } = init;
       const { timeout, maxRetries } = providerConfigFromInit(init);
       const getCredentials = async (maxRetries2, options) => {
         const isImdsV1Fallback = disableFetchToken || options.headers?.[X_AWS_EC2_METADATA_TOKEN3] == null;
@@ -27099,7 +27099,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       return async () => {
         const endpoint = await getInstanceMetadataEndpoint();
         if (disableFetchToken) {
-          logger10?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
+          logger11?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
           return getCredentials(maxRetries, { ...endpoint, timeout });
         } else {
           let token;
@@ -27113,7 +27113,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
             } else if (error53.message === "TimeoutError" || [403, 404, 405].includes(error53.statusCode)) {
               disableFetchToken = true;
             }
-            logger10?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
+            logger11?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
             return getCredentials(maxRetries, { ...endpoint, timeout });
           }
           return getCredentials(maxRetries, {
@@ -27236,7 +27236,7 @@ var require_dist_cjs7 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger10) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger11) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -27249,7 +27249,7 @@ var require_dist_cjs7 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger10?.warn?.(msg);
+            logger11?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -27327,28 +27327,28 @@ var require_dist_cjs7 = __commonJS({
         writeBody(httpRequest, request.body);
       }
     }
-    function writeBody(httpRequest, body) {
-      if (body instanceof Readable14) {
-        body.pipe(httpRequest);
+    function writeBody(httpRequest, body2) {
+      if (body2 instanceof Readable14) {
+        body2.pipe(httpRequest);
         return;
       }
-      if (body) {
-        const isBuffer3 = Buffer.isBuffer(body);
-        const isString3 = typeof body === "string";
+      if (body2) {
+        const isBuffer3 = Buffer.isBuffer(body2);
+        const isString3 = typeof body2 === "string";
         if (isBuffer3 || isString3) {
-          if (isBuffer3 && body.byteLength === 0) {
+          if (isBuffer3 && body2.byteLength === 0) {
             httpRequest.end();
           } else {
-            httpRequest.end(body);
+            httpRequest.end(body2);
           }
           return;
         }
-        const uint8 = body;
+        const uint8 = body2;
         if (typeof uint8 === "object" && uint8.buffer && typeof uint8.byteOffset === "number" && typeof uint8.byteLength === "number") {
           httpRequest.end(Buffer.from(uint8.buffer, uint8.byteOffset, uint8.byteLength));
           return;
         }
-        httpRequest.end(Buffer.from(body));
+        httpRequest.end(Buffer.from(body2));
         return;
       }
       httpRequest.end();
@@ -27368,7 +27368,7 @@ var require_dist_cjs7 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger10 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger11 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -27384,7 +27384,7 @@ var require_dist_cjs7 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger10?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger11?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -27413,7 +27413,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           this.config = await this.configProvider;
         }
         const config3 = this.config;
-        const logger10 = config3.logger;
+        const logger11 = config3.logger;
         const isSSL = request.protocol === "https:";
         if (!isSSL && !this.config.httpAgent) {
           this.config.httpAgent = await this.config.httpAgentProvider();
@@ -27457,7 +27457,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             });
           }
           socketWarningTimeoutId = timing.setTimeout(() => {
-            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger10);
+            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger11);
           }, config3.socketAcquisitionWarningTimeout ?? (config3.requestTimeout ?? 2e3) + (config3.connectionTimeout ?? 1e3));
           const queryString = request.query ? buildQueryString3(request.query) : "";
           let auth = void 0;
@@ -27521,7 +27521,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           }
           const effectiveRequestTimeout = requestTimeout ?? config3.requestTimeout;
           connectionTimeoutId = setConnectionTimeout(req, reject, config3.connectionTimeout);
-          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger10 ?? console);
+          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger11 ?? console);
           socketTimeoutId = setSocketTimeout(req, reject, config3.socketTimeout);
           const httpAgent = nodeHttpsOptions.agent;
           if (typeof httpAgent === "object" && "keepAlive" in httpAgent) {
@@ -27555,7 +27555,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger10 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger11 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -27582,7 +27582,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger10
+          logger: logger11
         };
       }
     };
@@ -27995,7 +27995,7 @@ var require_dist_cjs8 = __commonJS({
     var ECS_CONTAINER_HOST = "169.254.170.2";
     var EKS_CONTAINER_HOST_IPv4 = "169.254.170.23";
     var EKS_CONTAINER_HOST_IPv6 = "[fd00:ec2::23]";
-    var checkUrl = (url3, logger10) => {
+    var checkUrl = (url3, logger11) => {
       if (url3.protocol === "https:") {
         return;
       }
@@ -28022,7 +28022,7 @@ var require_dist_cjs8 = __commonJS({
       throw new CredentialsProviderError3(`URL not accepted. It must either be HTTPS or match one of the following:
   - loopback CIDR 127.0.0.0/8 or [::1/128]
   - ECS container host 169.254.170.2
-  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger10 });
+  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger11 });
     };
     function createGetRequest(url3) {
       return new HttpRequest3({
@@ -28037,13 +28037,13 @@ var require_dist_cjs8 = __commonJS({
         fragment: url3.hash
       });
     }
-    async function getCredentials(response, logger10) {
+    async function getCredentials(response, logger11) {
       const stream4 = sdkStreamMixin5(response.body);
       const str = await stream4.transformToString();
       if (response.statusCode === 200) {
         const parsed = JSON.parse(str);
         if (typeof parsed.AccessKeyId !== "string" || typeof parsed.SecretAccessKey !== "string" || typeof parsed.Token !== "string" || typeof parsed.Expiration !== "string") {
-          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger10 });
+          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger11 });
         }
         return {
           accessKeyId: parsed.AccessKeyId,
@@ -28058,12 +28058,12 @@ var require_dist_cjs8 = __commonJS({
           parsedBody = JSON.parse(str);
         } catch (e5) {
         }
-        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger10 }), {
+        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger11 }), {
           Code: parsedBody.Code,
           Message: parsedBody.Message
         });
       }
-      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger10 });
+      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger11 });
     }
     var retryWrapper = (toRetry, maxRetries, delayMs) => {
       return async () => {
@@ -28719,7 +28719,7 @@ ${toHex3(hashedRequest)}`;
       }
       return canonical;
     };
-    var getPayloadHash = async ({ headers, body }, hashConstructor) => {
+    var getPayloadHash = async ({ headers, body: body2 }, hashConstructor) => {
       for (const headerName in headers) {
         if (!hasOwn2(headers, headerName))
           continue;
@@ -28727,11 +28727,11 @@ ${toHex3(hashedRequest)}`;
           return headers[headerName];
         }
       }
-      if (body == void 0) {
+      if (body2 == void 0) {
         return "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-      } else if (typeof body === "string" || ArrayBuffer.isView(body) || isArrayBuffer4(body)) {
+      } else if (typeof body2 === "string" || ArrayBuffer.isView(body2) || isArrayBuffer4(body2)) {
         const hashCtor = new hashConstructor();
-        hashCtor.update(toUint8Array3(body));
+        hashCtor.update(toUint8Array3(body2));
         return toHex3(await hashCtor.digest());
       }
       return UNSIGNED_PAYLOAD;
@@ -31213,7 +31213,7 @@ var init_common = __esm({
   "../../node_modules/.pnpm/@aws-sdk+core@3.977.9/node_modules/@aws-sdk/core/dist-es/submodules/protocols/common.js"() {
     init_protocols();
     init_serde();
-    collectBodyString = (streamBody, context) => collectBody(streamBody, context).then((body) => (context?.utf8Encoder ?? toUtf8)(body));
+    collectBodyString = (streamBody, context) => collectBody(streamBody, context).then((body2) => (context?.utf8Encoder ?? toUtf8)(body2));
   }
 });
 
@@ -35148,14 +35148,14 @@ var require_dist_cjs11 = __commonJS({
     var { getBearerTokenEnvKey: getBearerTokenEnvKey3 } = (init_httpAuthSchemes4(), __toCommonJS(httpAuthSchemes_exports2));
     var { TokenProviderError: TokenProviderError3, getSSOTokenFilepath: getSSOTokenFilepath3, parseKnownFiles: parseKnownFiles3, getProfileName: getProfileName3, loadSsoSessionData: loadSsoSessionData3, getSSOTokenFromFile: getSSOTokenFromFile3, memoize: memoize3, chain: chain3 } = (init_config2(), __toCommonJS(config_exports));
     var { promises } = require("node:fs");
-    var fromEnvSigningName = ({ logger: logger10, signingName } = {}) => async () => {
-      logger10?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
+    var fromEnvSigningName = ({ logger: logger11, signingName } = {}) => async () => {
+      logger11?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
       if (!signingName) {
-        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger10 });
+        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger11 });
       }
       const bearerTokenKey = getBearerTokenEnvKey3(signingName);
       if (!(bearerTokenKey in process.env)) {
-        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger10 });
+        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger11 });
       }
       const token = { token: process.env[bearerTokenKey] };
       setTokenFeature3(token, "BEARER_SERVICE_ENV_VARS", "3");
@@ -35269,8 +35269,8 @@ var require_dist_cjs11 = __commonJS({
         return existingToken;
       }
     };
-    var fromStatic3 = ({ token, logger: logger10 }) => async () => {
-      logger10?.debug("@aws-sdk/token-providers - fromStatic");
+    var fromStatic3 = ({ token, logger: logger11 }) => async () => {
+      logger11?.debug("@aws-sdk/token-providers - fromStatic");
       if (!token || !token.token) {
         throw new TokenProviderError3(`Please pass a valid token to fromStatic`, false);
       }
@@ -35987,7 +35987,7 @@ var require_dist_cjs12 = __commonJS({
     var { fromSso } = require_dist_cjs11();
     var isSsoProfile = (arg) => arg && (typeof arg.sso_start_url === "string" || typeof arg.sso_account_id === "string" || typeof arg.sso_session === "string" || typeof arg.sso_region === "string" || typeof arg.sso_role_name === "string");
     var SHOULD_FAIL_CREDENTIAL_CHAIN = false;
-    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger10 }) => {
+    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger11 }) => {
       let token;
       const refreshMessage = `To refresh this SSO session run aws sso login with the corresponding profile.`;
       if (ssoSession) {
@@ -35999,7 +35999,7 @@ var require_dist_cjs12 = __commonJS({
             ignoreCache,
             clientConfig,
             parentClientConfig,
-            logger: logger10
+            logger: logger11
           })({ callerClientConfig });
           token = {
             accessToken: _token.token,
@@ -36008,7 +36008,7 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(e5.message, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger10
+            logger: logger11
           });
         }
       } else {
@@ -36017,14 +36017,14 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(`The SSO session associated with this profile is invalid. ${refreshMessage}`, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger10
+            logger: logger11
           });
         }
       }
       if (new Date(token.expiresAt).getTime() - Date.now() <= 0) {
         throw new CredentialsProviderError3(`The SSO session associated with this profile has expired. ${refreshMessage}`, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger10
+          logger: logger11
         });
       }
       const { accessToken } = token;
@@ -36044,14 +36044,14 @@ var require_dist_cjs12 = __commonJS({
       } catch (e5) {
         throw new CredentialsProviderError3(e5, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger10
+          logger: logger11
         });
       }
       const { roleCredentials: { accessKeyId, secretAccessKey, sessionToken, expiration, credentialScope, accountId } = {} } = ssoResp;
       if (!accessKeyId || !secretAccessKey || !sessionToken || !expiration) {
         throw new CredentialsProviderError3("SSO returns an invalid temporary credential.", {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger10
+          logger: logger11
         });
       }
       const credentials = {
@@ -36069,11 +36069,11 @@ var require_dist_cjs12 = __commonJS({
       }
       return credentials;
     };
-    var validateSsoProfile = (profile, logger10) => {
+    var validateSsoProfile = (profile, logger11) => {
       const { sso_start_url, sso_account_id, sso_region, sso_role_name } = profile;
       if (!sso_start_url || !sso_account_id || !sso_region || !sso_role_name) {
         throw new CredentialsProviderError3(`Profile is configured with invalid SSO credentials. Required parameters "sso_account_id", "sso_region", "sso_role_name", "sso_start_url". Got ${Object.keys(profile).join(", ")}
-Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger10 });
+Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger11 });
       }
       return profile;
     };
@@ -37341,9 +37341,9 @@ var init_defaultStsRoleAssumers = __esm({
       return async (sourceCreds, params) => {
         closureSourceCreds = sourceCreds;
         if (!stsClient) {
-          const { logger: logger10 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger11 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger10,
+            logger: logger11,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37354,7 +37354,7 @@ var init_defaultStsRoleAssumers = __esm({
             credentialDefaultProvider: () => async () => closureSourceCreds,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger10
+            logger: logger11
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleCommand(params));
@@ -37378,9 +37378,9 @@ var init_defaultStsRoleAssumers = __esm({
       let stsClient;
       return async (params) => {
         if (!stsClient) {
-          const { logger: logger10 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger11 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger10,
+            logger: logger11,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37390,7 +37390,7 @@ var init_defaultStsRoleAssumers = __esm({
             profile,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger10
+            logger: logger11
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleWithWebIdentityCommand(params));
@@ -38377,7 +38377,7 @@ var require_dist_cjs14 = __commonJS({
       }
       async refresh(token) {
         const { SigninClient: SigninClient2, CreateOAuth2TokenCommand: CreateOAuth2TokenCommand2 } = (init_signin(), __toCommonJS(signin_exports));
-        const { logger: logger10, userAgentAppId } = this.callerClientConfig ?? {};
+        const { logger: logger11, userAgentAppId } = this.callerClientConfig ?? {};
         const isH22 = (requestHandler2) => {
           return requestHandler2?.metadata?.handlerProtocol === "h2";
         };
@@ -38390,7 +38390,7 @@ var require_dist_cjs14 = __commonJS({
           },
           region: region2,
           requestHandler,
-          logger: logger10,
+          logger: logger11,
           userAgentAppId,
           ...this.init?.clientConfig
         });
@@ -38642,7 +38642,7 @@ var require_dist_cjs15 = __commonJS({
       setCredentialFeature3(credentials, "CREDENTIALS_PROCESS", "w");
       return credentials;
     };
-    var resolveProcessCredentials = async (profileName, profiles, logger10) => {
+    var resolveProcessCredentials = async (profileName, profiles, logger11) => {
       const profile = profiles[profileName];
       if (profiles[profileName]) {
         const credentialProcess = profile["credential_process"];
@@ -38658,14 +38658,14 @@ var require_dist_cjs15 = __commonJS({
             }
             return getValidatedProcessCredentials(profileName, data, profiles);
           } catch (error53) {
-            throw new CredentialsProviderError3(error53.message, { logger: logger10 });
+            throw new CredentialsProviderError3(error53.message, { logger: logger11 });
           }
         } else {
-          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger10 });
+          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger11 });
         }
       } else {
         throw new CredentialsProviderError3(`Profile ${profileName} could not be found in shared credentials file.`, {
-          logger: logger10
+          logger: logger11
         });
       }
     };
@@ -38745,21 +38745,21 @@ var require_dist_cjs17 = __commonJS({
   "../../node_modules/.pnpm/@aws-sdk+credential-provider-ini@3.973.1/node_modules/@aws-sdk/credential-provider-ini/dist-cjs/index.js"(exports2) {
     var { CredentialsProviderError: CredentialsProviderError3, chain: chain3, getProfileName: getProfileName3, parseKnownFiles: parseKnownFiles3 } = (init_config2(), __toCommonJS(config_exports));
     var { setCredentialFeature: setCredentialFeature3 } = (init_client6(), __toCommonJS(client_exports4));
-    var resolveCredentialSource = (credentialSource, profileName, logger10) => {
+    var resolveCredentialSource = (credentialSource, profileName, logger11) => {
       const sourceProvidersMap = {
         EcsContainer: async (options) => {
           const { fromHttp } = require_dist_cjs8();
           const { fromContainerMetadata } = require_dist_cjs6();
-          logger10?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
+          logger11?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
           return async () => chain3(fromHttp(options ?? {}), fromContainerMetadata(options))().then(setNamedProvider);
         },
         Ec2InstanceMetadata: async (options) => {
-          logger10?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
+          logger11?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
           const { fromInstanceMetadata } = require_dist_cjs6();
           return async () => fromInstanceMetadata(options)().then(setNamedProvider);
         },
         Environment: async (options) => {
-          logger10?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
+          logger11?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
           const { fromEnv: fromEnv3 } = require_dist_cjs5();
           return async () => fromEnv3(options)().then(setNamedProvider);
         }
@@ -38767,24 +38767,24 @@ var require_dist_cjs17 = __commonJS({
       if (credentialSource in sourceProvidersMap) {
         return sourceProvidersMap[credentialSource];
       } else {
-        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger10 });
+        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger11 });
       }
     };
     var setNamedProvider = (creds) => setCredentialFeature3(creds, "CREDENTIALS_PROFILE_NAMED_PROVIDER", "p");
-    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger10 } = {}) => {
-      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger10 }) || isCredentialSourceProfile(arg, { profile, logger: logger10 }));
+    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger11 } = {}) => {
+      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger11 }) || isCredentialSourceProfile(arg, { profile, logger: logger11 }));
     };
-    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger10 }) => {
+    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger11 }) => {
       const withSourceProfile = typeof arg.source_profile === "string" && typeof arg.credential_source === "undefined";
       if (withSourceProfile) {
-        logger10?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
+        logger11?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
       }
       return withSourceProfile;
     };
-    var isCredentialSourceProfile = (arg, { profile, logger: logger10 }) => {
+    var isCredentialSourceProfile = (arg, { profile, logger: logger11 }) => {
       const withProviderProfile = typeof arg.credential_source === "string" && typeof arg.source_profile === "undefined";
       if (withProviderProfile) {
-        logger10?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
+        logger11?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
       }
       return withProviderProfile;
     };
@@ -39164,7 +39164,7 @@ var require_dist_cjs19 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger10) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger11) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -39177,7 +39177,7 @@ var require_dist_cjs19 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger10?.warn?.(msg);
+            logger11?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -39255,28 +39255,28 @@ var require_dist_cjs19 = __commonJS({
         writeBody(httpRequest, request.body);
       }
     }
-    function writeBody(httpRequest, body) {
-      if (body instanceof Readable14) {
-        body.pipe(httpRequest);
+    function writeBody(httpRequest, body2) {
+      if (body2 instanceof Readable14) {
+        body2.pipe(httpRequest);
         return;
       }
-      if (body) {
-        const isBuffer3 = Buffer.isBuffer(body);
-        const isString3 = typeof body === "string";
+      if (body2) {
+        const isBuffer3 = Buffer.isBuffer(body2);
+        const isString3 = typeof body2 === "string";
         if (isBuffer3 || isString3) {
-          if (isBuffer3 && body.byteLength === 0) {
+          if (isBuffer3 && body2.byteLength === 0) {
             httpRequest.end();
           } else {
-            httpRequest.end(body);
+            httpRequest.end(body2);
           }
           return;
         }
-        const uint8 = body;
+        const uint8 = body2;
         if (typeof uint8 === "object" && uint8.buffer && typeof uint8.byteOffset === "number" && typeof uint8.byteLength === "number") {
           httpRequest.end(Buffer.from(uint8.buffer, uint8.byteOffset, uint8.byteLength));
           return;
         }
-        httpRequest.end(Buffer.from(body));
+        httpRequest.end(Buffer.from(body2));
         return;
       }
       httpRequest.end();
@@ -39296,7 +39296,7 @@ var require_dist_cjs19 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger10 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger11 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -39310,7 +39310,7 @@ var require_dist_cjs19 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger10?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger11?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -39474,7 +39474,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger10 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger11 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -39501,7 +39501,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger10
+          logger: logger11
         };
       }
     };
@@ -40229,7 +40229,7 @@ var init_common2 = __esm({
   "../../node_modules/.pnpm/@aws-sdk+core@3.975.1/node_modules/@aws-sdk/core/dist-es/submodules/protocols/common.js"() {
     init_protocols();
     init_serde();
-    collectBodyString2 = (streamBody, context) => collectBody(streamBody, context).then((body) => (context?.utf8Encoder ?? toUtf8)(body));
+    collectBodyString2 = (streamBody, context) => collectBody(streamBody, context).then((body2) => (context?.utf8Encoder ?? toUtf8)(body2));
   }
 });
 
@@ -61549,12 +61549,12 @@ var require_dist_cjs25 = __commonJS({
           const { input } = args;
           const resolvedEndpoint = context.endpointV2;
           if (!endpoint && input.QueueUrl && resolvedEndpoint && useQueueUrlAsEndpoint) {
-            const logger10 = context.logger instanceof NoOpLogger3 || !context.logger?.warn ? console : context.logger;
+            const logger11 = context.logger instanceof NoOpLogger3 || !context.logger?.warn ? console : context.logger;
             try {
               const queueUrl = new URL(input.QueueUrl);
               const queueUrlOrigin = new URL(queueUrl.origin);
               if (resolvedEndpoint.url.origin !== queueUrlOrigin.origin) {
-                logger10.warn(`QueueUrl=${input.QueueUrl} differs from SQSClient resolved endpoint=${resolvedEndpoint.url.toString()}, using QueueUrl host as endpoint.
+                logger11.warn(`QueueUrl=${input.QueueUrl} differs from SQSClient resolved endpoint=${resolvedEndpoint.url.toString()}, using QueueUrl host as endpoint.
 Set [endpoint=string] or [useQueueUrlAsEndpoint=false] on the SQSClient.`);
                 context.endpointV2 = {
                   ...resolvedEndpoint,
@@ -61562,7 +61562,7 @@ Set [endpoint=string] or [useQueueUrlAsEndpoint=false] on the SQSClient.`);
                 };
               }
             } catch (e5) {
-              logger10.warn(e5);
+              logger11.warn(e5);
             }
           }
           return next(args);
@@ -65645,6 +65645,7121 @@ var require_dist_cjs27 = __commonJS({
   }
 });
 
+// ../../node_modules/.pnpm/@aws-sdk+client-lambda@3.1084.0/node_modules/@aws-sdk/client-lambda/dist-cjs/index.js
+var require_dist_cjs28 = __commonJS({
+  "../../node_modules/.pnpm/@aws-sdk+client-lambda@3.1084.0/node_modules/@aws-sdk/client-lambda/dist-cjs/index.js"(exports2) {
+    var { awsEndpointFunctions: awsEndpointFunctions3, emitWarningIfUnsupportedVersion: emitWarningIfUnsupportedVersion$1, createDefaultUserAgentProvider: createDefaultUserAgentProvider3, NODE_APP_ID_CONFIG_OPTIONS: NODE_APP_ID_CONFIG_OPTIONS3, getAwsRegionExtensionConfiguration: getAwsRegionExtensionConfiguration3, resolveAwsRegionExtensionConfiguration: resolveAwsRegionExtensionConfiguration3, resolveUserAgentConfig: resolveUserAgentConfig3, resolveHostHeaderConfig: resolveHostHeaderConfig3, getUserAgentPlugin: getUserAgentPlugin3, getHostHeaderPlugin: getHostHeaderPlugin3, getLoggerPlugin: getLoggerPlugin3, getRecursionDetectionPlugin: getRecursionDetectionPlugin3 } = (init_client3(), __toCommonJS(client_exports2));
+    var { getHttpAuthSchemeEndpointRuleSetPlugin: getHttpAuthSchemeEndpointRuleSetPlugin3, DefaultIdentityProviderConfig: DefaultIdentityProviderConfig3, getHttpSigningPlugin: getHttpSigningPlugin3, createPaginator: createPaginator2 } = (init_dist_es2(), __toCommonJS(dist_es_exports));
+    var { normalizeProvider: normalizeProvider5, getSmithyContext: getSmithyContext3, ServiceException: ServiceException$1, NoOpLogger: NoOpLogger3, emitWarningIfUnsupportedVersion: emitWarningIfUnsupportedVersion5, loadConfigsForDefaultMode: loadConfigsForDefaultMode3, getDefaultExtensionConfiguration: getDefaultExtensionConfiguration3, resolveDefaultRuntimeConfig: resolveDefaultRuntimeConfig3, Client: Client3, makeBuilder: makeBuilder3, createWaiter: createWaiter3, checkExceptions: checkExceptions3, WaiterState: WaiterState3, createAggregatedClient: createAggregatedClient3 } = (init_client5(), __toCommonJS(client_exports3));
+    var { Command: $Command } = (init_client5(), __toCommonJS(client_exports3));
+    exports2.$Command = $Command;
+    exports2.__Client = Client3;
+    var { resolveDefaultsModeConfig: resolveDefaultsModeConfig3, loadConfig: loadConfig4, NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS: NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS3, NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS: NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS3, NODE_REGION_CONFIG_OPTIONS: NODE_REGION_CONFIG_OPTIONS3, NODE_REGION_CONFIG_FILE_OPTIONS: NODE_REGION_CONFIG_FILE_OPTIONS3, resolveRegionConfig: resolveRegionConfig3 } = (init_config5(), __toCommonJS(config_exports2));
+    var { BinaryDecisionDiagram: BinaryDecisionDiagram3, EndpointCache: EndpointCache3, decideEndpoint: decideEndpoint3, customEndpointFunctions: customEndpointFunctions3, resolveEndpointConfig: resolveEndpointConfig3, getEndpointPlugin: getEndpointPlugin3 } = (init_endpoints2(), __toCommonJS(endpoints_exports));
+    var { eventStreamSerdeProvider: eventStreamSerdeProvider5, resolveEventStreamSerdeConfig: resolveEventStreamSerdeConfig3 } = (init_event_streams2(), __toCommonJS(event_streams_exports2));
+    var { parseUrl: parseUrl4, getHttpHandlerExtensionConfiguration: getHttpHandlerExtensionConfiguration3, resolveHttpHandlerRuntimeConfig: resolveHttpHandlerRuntimeConfig3, getContentLengthPlugin: getContentLengthPlugin3 } = (init_protocols2(), __toCommonJS(protocols_exports2));
+    var { DEFAULT_RETRY_MODE: DEFAULT_RETRY_MODE3, NODE_RETRY_MODE_CONFIG_OPTIONS: NODE_RETRY_MODE_CONFIG_OPTIONS3, NODE_MAX_ATTEMPT_CONFIG_OPTIONS: NODE_MAX_ATTEMPT_CONFIG_OPTIONS3, resolveRetryConfig: resolveRetryConfig3, getRetryPlugin: getRetryPlugin3 } = (init_retry4(), __toCommonJS(retry_exports));
+    var { TypeRegistry: TypeRegistry3, getSchemaSerdePlugin: getSchemaSerdePlugin3 } = (init_schema2(), __toCommonJS(schema_exports2));
+    var { resolveAwsSdkSigV4Config: resolveAwsSdkSigV4Config3, AwsSdkSigV4Signer: AwsSdkSigV4Signer3, NODE_AUTH_SCHEME_PREFERENCE_OPTIONS: NODE_AUTH_SCHEME_PREFERENCE_OPTIONS3 } = (init_httpAuthSchemes3(), __toCommonJS(httpAuthSchemes_exports));
+    var { defaultProvider } = require_dist_cjs18();
+    var { toUtf8: toUtf85, fromUtf8: fromUtf85, toBase64: toBase645, fromBase64: fromBase643, calculateBodyLength: calculateBodyLength3 } = (init_serde2(), __toCommonJS(serde_exports2));
+    var { streamCollector: streamCollector9, NodeHttpHandler } = require_dist_cjs19();
+    var { AwsRestJsonProtocol: AwsRestJsonProtocol3 } = (init_protocols4(), __toCommonJS(protocols_exports4));
+    var { Sha256 } = (init_checksum4(), __toCommonJS(checksum_exports));
+    var defaultLambdaHttpAuthSchemeParametersProvider = async (config3, context, input) => {
+      return {
+        operation: getSmithyContext3(context).operation,
+        region: await normalizeProvider5(config3.region)() || (() => {
+          throw new Error("expected `region` to be configured for `aws.auth#sigv4`");
+        })()
+      };
+    };
+    function createAwsAuthSigv4HttpAuthOption5(authParameters) {
+      return {
+        schemeId: "aws.auth#sigv4",
+        signingProperties: {
+          name: "lambda",
+          region: authParameters.region
+        },
+        propertiesExtractor: (config3, context) => ({
+          signingProperties: {
+            config: config3,
+            context
+          }
+        })
+      };
+    }
+    var defaultLambdaHttpAuthSchemeProvider = (authParameters) => {
+      const options = [];
+      switch (authParameters.operation) {
+        default: {
+          options.push(createAwsAuthSigv4HttpAuthOption5(authParameters));
+        }
+      }
+      return options;
+    };
+    var resolveHttpAuthSchemeConfig5 = (config3) => {
+      const config_0 = resolveAwsSdkSigV4Config3(config3);
+      return Object.assign(config_0, {
+        authSchemePreference: normalizeProvider5(config3.authSchemePreference ?? [])
+      });
+    };
+    var resolveClientEndpointParameters5 = (options) => {
+      return Object.assign(options, {
+        useDualstackEndpoint: options.useDualstackEndpoint ?? false,
+        useFipsEndpoint: options.useFipsEndpoint ?? false,
+        defaultSigningName: "lambda"
+      });
+    };
+    var commonParams5 = {
+      UseFIPS: { type: "builtInParams", name: "useFipsEndpoint" },
+      Endpoint: { type: "builtInParams", name: "endpoint" },
+      Region: { type: "builtInParams", name: "region" },
+      UseDualStack: { type: "builtInParams", name: "useDualstackEndpoint" }
+    };
+    var version2 = "3.1083.0";
+    var packageInfo = {
+      version: version2
+    };
+    var k5 = "ref";
+    var a5 = -1;
+    var b5 = true;
+    var c5 = "isSet";
+    var d5 = "PartitionResult";
+    var e5 = "booleanEquals";
+    var f5 = "getAttr";
+    var g5 = { [k5]: "Endpoint" };
+    var h5 = { [k5]: d5 };
+    var i5 = {};
+    var j5 = [{ [k5]: "Region" }];
+    var _data5 = {
+      conditions: [
+        [c5, [g5]],
+        [c5, j5],
+        ["aws.partition", j5, d5],
+        [e5, [{ [k5]: "UseFIPS" }, b5]],
+        [e5, [{ [k5]: "UseDualStack" }, b5]],
+        [e5, [{ fn: f5, argv: [h5, "supportsDualStack"] }, b5]],
+        [e5, [{ fn: f5, argv: [h5, "supportsFIPS"] }, b5]]
+      ],
+      results: [
+        [a5],
+        [a5, "Invalid Configuration: FIPS and custom endpoint are not supported"],
+        [a5, "Invalid Configuration: Dualstack and custom endpoint are not supported"],
+        [g5, i5],
+        ["https://lambda-fips.{Region}.{PartitionResult#dualStackDnsSuffix}", i5],
+        [a5, "FIPS and DualStack are enabled, but this partition does not support one or both"],
+        ["https://lambda-fips.{Region}.{PartitionResult#dnsSuffix}", i5],
+        [a5, "FIPS is enabled but this partition does not support FIPS"],
+        ["https://lambda.{Region}.{PartitionResult#dualStackDnsSuffix}", i5],
+        [a5, "DualStack is enabled but this partition does not support DualStack"],
+        ["https://lambda.{Region}.{PartitionResult#dnsSuffix}", i5],
+        [a5, "Invalid Configuration: Missing Region"]
+      ]
+    };
+    var root5 = 2;
+    var r5 = 1e8;
+    var nodes5 = new Int32Array([
+      -1,
+      1,
+      -1,
+      0,
+      12,
+      3,
+      1,
+      4,
+      r5 + 11,
+      2,
+      5,
+      r5 + 11,
+      3,
+      8,
+      6,
+      4,
+      7,
+      r5 + 10,
+      5,
+      r5 + 8,
+      r5 + 9,
+      4,
+      10,
+      9,
+      6,
+      r5 + 6,
+      r5 + 7,
+      5,
+      11,
+      r5 + 5,
+      6,
+      r5 + 4,
+      r5 + 5,
+      3,
+      r5 + 1,
+      13,
+      4,
+      r5 + 2,
+      r5 + 3
+    ]);
+    var bdd5 = BinaryDecisionDiagram3.from(nodes5, root5, _data5.conditions, _data5.results);
+    var cache5 = new EndpointCache3({
+      size: 50,
+      params: ["Endpoint", "Region", "UseDualStack", "UseFIPS"]
+    });
+    var defaultEndpointResolver5 = (endpointParams, context = {}) => {
+      return cache5.get(endpointParams, () => decideEndpoint3(bdd5, {
+        endpointParams,
+        logger: context.logger
+      }));
+    };
+    customEndpointFunctions3.aws = awsEndpointFunctions3;
+    var LambdaServiceException = class _LambdaServiceException extends ServiceException$1 {
+      constructor(options) {
+        super(options);
+        Object.setPrototypeOf(this, _LambdaServiceException.prototype);
+      }
+    };
+    var InvalidParameterValueException = class _InvalidParameterValueException extends LambdaServiceException {
+      name = "InvalidParameterValueException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "InvalidParameterValueException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InvalidParameterValueException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var PolicyLengthExceededException = class _PolicyLengthExceededException extends LambdaServiceException {
+      name = "PolicyLengthExceededException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "PolicyLengthExceededException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _PolicyLengthExceededException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var PreconditionFailedException = class _PreconditionFailedException extends LambdaServiceException {
+      name = "PreconditionFailedException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "PreconditionFailedException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _PreconditionFailedException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var ResourceConflictException = class _ResourceConflictException extends LambdaServiceException {
+      name = "ResourceConflictException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "ResourceConflictException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ResourceConflictException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var ResourceNotFoundException2 = class _ResourceNotFoundException extends LambdaServiceException {
+      name = "ResourceNotFoundException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "ResourceNotFoundException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ResourceNotFoundException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var ServiceException3 = class _ServiceException extends LambdaServiceException {
+      name = "ServiceException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "ServiceException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ServiceException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var TooManyRequestsException2 = class _TooManyRequestsException extends LambdaServiceException {
+      name = "TooManyRequestsException";
+      $fault = "client";
+      retryAfterSeconds;
+      Type;
+      Reason;
+      constructor(opts) {
+        super({
+          name: "TooManyRequestsException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _TooManyRequestsException.prototype);
+        this.retryAfterSeconds = opts.retryAfterSeconds;
+        this.Type = opts.Type;
+        this.Reason = opts.Reason;
+      }
+    };
+    var PublicPolicyException = class _PublicPolicyException extends LambdaServiceException {
+      name = "PublicPolicyException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "PublicPolicyException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _PublicPolicyException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var AliasLimitExceededException = class _AliasLimitExceededException extends LambdaServiceException {
+      name = "AliasLimitExceededException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "AliasLimitExceededException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _AliasLimitExceededException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var CapacityProviderLimitExceededException = class _CapacityProviderLimitExceededException extends LambdaServiceException {
+      name = "CapacityProviderLimitExceededException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "CapacityProviderLimitExceededException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CapacityProviderLimitExceededException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var KMSAccessDeniedException = class _KMSAccessDeniedException extends LambdaServiceException {
+      name = "KMSAccessDeniedException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "KMSAccessDeniedException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _KMSAccessDeniedException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var KMSDisabledException = class _KMSDisabledException extends LambdaServiceException {
+      name = "KMSDisabledException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "KMSDisabledException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _KMSDisabledException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var KMSInvalidStateException = class _KMSInvalidStateException extends LambdaServiceException {
+      name = "KMSInvalidStateException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "KMSInvalidStateException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _KMSInvalidStateException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var KMSNotFoundException = class _KMSNotFoundException extends LambdaServiceException {
+      name = "KMSNotFoundException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "KMSNotFoundException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _KMSNotFoundException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var ResourceInUseException = class _ResourceInUseException extends LambdaServiceException {
+      name = "ResourceInUseException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "ResourceInUseException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ResourceInUseException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var CodeSigningConfigNotFoundException = class _CodeSigningConfigNotFoundException extends LambdaServiceException {
+      name = "CodeSigningConfigNotFoundException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "CodeSigningConfigNotFoundException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CodeSigningConfigNotFoundException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var CodeStorageExceededException = class _CodeStorageExceededException extends LambdaServiceException {
+      name = "CodeStorageExceededException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "CodeStorageExceededException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CodeStorageExceededException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var CodeVerificationFailedException = class _CodeVerificationFailedException extends LambdaServiceException {
+      name = "CodeVerificationFailedException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "CodeVerificationFailedException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CodeVerificationFailedException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var FunctionVersionsPerCapacityProviderLimitExceededException = class _FunctionVersionsPerCapacityProviderLimitExceededException extends LambdaServiceException {
+      name = "FunctionVersionsPerCapacityProviderLimitExceededException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "FunctionVersionsPerCapacityProviderLimitExceededException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _FunctionVersionsPerCapacityProviderLimitExceededException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var InvalidCodeSignatureException = class _InvalidCodeSignatureException extends LambdaServiceException {
+      name = "InvalidCodeSignatureException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "InvalidCodeSignatureException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InvalidCodeSignatureException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var CodeArtifactUserDeletedException = class _CodeArtifactUserDeletedException extends LambdaServiceException {
+      name = "CodeArtifactUserDeletedException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "CodeArtifactUserDeletedException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CodeArtifactUserDeletedException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var CodeArtifactUserFailedException = class _CodeArtifactUserFailedException extends LambdaServiceException {
+      name = "CodeArtifactUserFailedException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "CodeArtifactUserFailedException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CodeArtifactUserFailedException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var CodeArtifactUserPendingException = class _CodeArtifactUserPendingException extends LambdaServiceException {
+      name = "CodeArtifactUserPendingException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "CodeArtifactUserPendingException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CodeArtifactUserPendingException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var DurableExecutionAlreadyStartedException = class _DurableExecutionAlreadyStartedException extends LambdaServiceException {
+      name = "DurableExecutionAlreadyStartedException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "DurableExecutionAlreadyStartedException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _DurableExecutionAlreadyStartedException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var EC2AccessDeniedException = class _EC2AccessDeniedException extends LambdaServiceException {
+      name = "EC2AccessDeniedException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "EC2AccessDeniedException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _EC2AccessDeniedException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var EC2ThrottledException = class _EC2ThrottledException extends LambdaServiceException {
+      name = "EC2ThrottledException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "EC2ThrottledException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _EC2ThrottledException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var EC2UnexpectedException = class _EC2UnexpectedException extends LambdaServiceException {
+      name = "EC2UnexpectedException";
+      $fault = "server";
+      Type;
+      Message;
+      EC2ErrorCode;
+      constructor(opts) {
+        super({
+          name: "EC2UnexpectedException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _EC2UnexpectedException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+        this.EC2ErrorCode = opts.EC2ErrorCode;
+      }
+    };
+    var EFSIOException = class _EFSIOException extends LambdaServiceException {
+      name = "EFSIOException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "EFSIOException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _EFSIOException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var EFSMountConnectivityException = class _EFSMountConnectivityException extends LambdaServiceException {
+      name = "EFSMountConnectivityException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "EFSMountConnectivityException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _EFSMountConnectivityException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var EFSMountFailureException = class _EFSMountFailureException extends LambdaServiceException {
+      name = "EFSMountFailureException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "EFSMountFailureException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _EFSMountFailureException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var EFSMountTimeoutException = class _EFSMountTimeoutException extends LambdaServiceException {
+      name = "EFSMountTimeoutException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "EFSMountTimeoutException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _EFSMountTimeoutException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var ENILimitReachedException = class _ENILimitReachedException extends LambdaServiceException {
+      name = "ENILimitReachedException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "ENILimitReachedException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ENILimitReachedException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var ENINotReadyException = class _ENINotReadyException extends LambdaServiceException {
+      name = "ENINotReadyException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "ENINotReadyException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ENINotReadyException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var InvalidRequestContentException = class _InvalidRequestContentException extends LambdaServiceException {
+      name = "InvalidRequestContentException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "InvalidRequestContentException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InvalidRequestContentException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var InvalidRuntimeException = class _InvalidRuntimeException extends LambdaServiceException {
+      name = "InvalidRuntimeException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "InvalidRuntimeException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InvalidRuntimeException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var InvalidSecurityGroupIDException = class _InvalidSecurityGroupIDException extends LambdaServiceException {
+      name = "InvalidSecurityGroupIDException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "InvalidSecurityGroupIDException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InvalidSecurityGroupIDException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var InvalidSubnetIDException = class _InvalidSubnetIDException extends LambdaServiceException {
+      name = "InvalidSubnetIDException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "InvalidSubnetIDException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InvalidSubnetIDException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var InvalidZipFileException = class _InvalidZipFileException extends LambdaServiceException {
+      name = "InvalidZipFileException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "InvalidZipFileException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _InvalidZipFileException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var ModeNotSupportedException = class _ModeNotSupportedException extends LambdaServiceException {
+      name = "ModeNotSupportedException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "ModeNotSupportedException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ModeNotSupportedException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var NoPublishedVersionException = class _NoPublishedVersionException extends LambdaServiceException {
+      name = "NoPublishedVersionException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "NoPublishedVersionException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _NoPublishedVersionException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var RecursiveInvocationException = class _RecursiveInvocationException extends LambdaServiceException {
+      name = "RecursiveInvocationException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "RecursiveInvocationException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _RecursiveInvocationException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var RequestTooLargeException = class _RequestTooLargeException extends LambdaServiceException {
+      name = "RequestTooLargeException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "RequestTooLargeException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _RequestTooLargeException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var ResourceNotReadyException = class _ResourceNotReadyException extends LambdaServiceException {
+      name = "ResourceNotReadyException";
+      $fault = "server";
+      Type;
+      constructor(opts) {
+        super({
+          name: "ResourceNotReadyException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ResourceNotReadyException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var S3FilesMountConnectivityException = class _S3FilesMountConnectivityException extends LambdaServiceException {
+      name = "S3FilesMountConnectivityException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "S3FilesMountConnectivityException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _S3FilesMountConnectivityException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var S3FilesMountFailureException = class _S3FilesMountFailureException extends LambdaServiceException {
+      name = "S3FilesMountFailureException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "S3FilesMountFailureException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _S3FilesMountFailureException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var S3FilesMountTimeoutException = class _S3FilesMountTimeoutException extends LambdaServiceException {
+      name = "S3FilesMountTimeoutException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "S3FilesMountTimeoutException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _S3FilesMountTimeoutException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var SerializedRequestEntityTooLargeException = class _SerializedRequestEntityTooLargeException extends LambdaServiceException {
+      name = "SerializedRequestEntityTooLargeException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "SerializedRequestEntityTooLargeException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _SerializedRequestEntityTooLargeException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var ServiceQuotaExceededException = class _ServiceQuotaExceededException extends LambdaServiceException {
+      name = "ServiceQuotaExceededException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "ServiceQuotaExceededException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ServiceQuotaExceededException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var SnapStartException = class _SnapStartException extends LambdaServiceException {
+      name = "SnapStartException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "SnapStartException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _SnapStartException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var SnapStartNotReadyException = class _SnapStartNotReadyException extends LambdaServiceException {
+      name = "SnapStartNotReadyException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "SnapStartNotReadyException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _SnapStartNotReadyException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var SnapStartRegenerationFailureException = class _SnapStartRegenerationFailureException extends LambdaServiceException {
+      name = "SnapStartRegenerationFailureException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "SnapStartRegenerationFailureException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _SnapStartRegenerationFailureException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var SnapStartTimeoutException = class _SnapStartTimeoutException extends LambdaServiceException {
+      name = "SnapStartTimeoutException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "SnapStartTimeoutException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _SnapStartTimeoutException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var SubnetIPAddressLimitReachedException = class _SubnetIPAddressLimitReachedException extends LambdaServiceException {
+      name = "SubnetIPAddressLimitReachedException";
+      $fault = "server";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "SubnetIPAddressLimitReachedException",
+          $fault: "server",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _SubnetIPAddressLimitReachedException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var UnsupportedMediaTypeException = class _UnsupportedMediaTypeException extends LambdaServiceException {
+      name = "UnsupportedMediaTypeException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "UnsupportedMediaTypeException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _UnsupportedMediaTypeException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var ProvisionedConcurrencyConfigNotFoundException = class _ProvisionedConcurrencyConfigNotFoundException extends LambdaServiceException {
+      name = "ProvisionedConcurrencyConfigNotFoundException";
+      $fault = "client";
+      Type;
+      constructor(opts) {
+        super({
+          name: "ProvisionedConcurrencyConfigNotFoundException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _ProvisionedConcurrencyConfigNotFoundException.prototype);
+        this.Type = opts.Type;
+      }
+    };
+    var CallbackTimeoutException = class _CallbackTimeoutException extends LambdaServiceException {
+      name = "CallbackTimeoutException";
+      $fault = "client";
+      Type;
+      Message;
+      constructor(opts) {
+        super({
+          name: "CallbackTimeoutException",
+          $fault: "client",
+          ...opts
+        });
+        Object.setPrototypeOf(this, _CallbackTimeoutException.prototype);
+        this.Type = opts.Type;
+        this.Message = opts.Message;
+      }
+    };
+    var _A2 = "Action";
+    var _AA = "AliasArn";
+    var _AC = "AliasConfiguration";
+    var _ACc = "AccessConfigs";
+    var _ACl = "AllowCredentials";
+    var _AFSC = "AppliedFunctionScalingConfig";
+    var _AH = "AllowHeaders";
+    var _AIT = "AllowedInstanceTypes";
+    var _AL = "AccountLimit";
+    var _ALEE = "AliasLimitExceededException";
+    var _ALL = "ApplicationLogLevel";
+    var _ALVP = "AddLayerVersionPermission";
+    var _ALVPR = "AddLayerVersionPermissionRequest";
+    var _ALVPRd = "AddLayerVersionPermissionResponse";
+    var _ALl = "AliasList";
+    var _AM = "AllowMethods";
+    var _AMKESC = "AmazonManagedKafkaEventSourceConfig";
+    var _AO = "AllowOrigins";
+    var _AOp = "ApplyOn";
+    var _AP = "AllowedPublishers";
+    var _APCE = "AvailableProvisionedConcurrentExecutions";
+    var _APCEl = "AllocatedProvisionedConcurrentExecutions";
+    var _APR = "AddPermissionRequest";
+    var _APRd = "AddPermissionResponse";
+    var _APd = "AddPermission";
+    var _ARC = "AliasRoutingConfiguration";
+    var _AT3 = "AuthType";
+    var _AU = "AccountUsage";
+    var _AVW = "AdditionalVersionWeights";
+    var _Al = "Aliases";
+    var _Ar = "Architectures";
+    var _Arn = "Arn";
+    var _At = "Attribute";
+    var _Att = "Attempt";
+    var _B = "Blob";
+    var _BBOFE = "BisectBatchOnFunctionError";
+    var _BOP = "BinaryOperationPayload";
+    var _BS = "BlobStream";
+    var _BSa = "BatchSize";
+    var _C2 = "Concurrency";
+    var _CA2 = "CompatibleArchitectures";
+    var _CAR = "CreateAliasRequest";
+    var _CAUDE = "CodeArtifactUserDeletedException";
+    var _CAUFE = "CodeArtifactUserFailedException";
+    var _CAUPE = "CodeArtifactUserPendingException";
+    var _CAo = "CompatibleArchitecture";
+    var _CAr = "CreateAlias";
+    var _CAu = "CurrentAttempt";
+    var _CC = "ClientContext";
+    var _CCP = "CreateCapacityProvider";
+    var _CCPR = "CreateCapacityProviderRequest";
+    var _CCPRr = "CreateCapacityProviderResponse";
+    var _CCSC = "CreateCodeSigningConfig";
+    var _CCSCR = "CreateCodeSigningConfigRequest";
+    var _CCSCRr = "CreateCodeSigningConfigResponse";
+    var _CD = "CallbackDetails";
+    var _CDE = "CheckpointDurableExecution";
+    var _CDER = "CheckpointDurableExecutionRequest";
+    var _CDERh = "CheckpointDurableExecutionResponse";
+    var _CDo = "ContextDetails";
+    var _CDr = "CreatedDate";
+    var _CE = "ConcurrentExecutions";
+    var _CESM = "CreateEventSourceMapping";
+    var _CESMR = "CreateEventSourceMappingRequest";
+    var _CF = "CreateFunction";
+    var _CFD = "CallbackFailedDetails";
+    var _CFDo = "ContextFailedDetails";
+    var _CFR = "CreateFunctionRequest";
+    var _CFUC = "CreateFunctionUrlConfig";
+    var _CFUCR = "CreateFunctionUrlConfigRequest";
+    var _CFUCRr = "CreateFunctionUrlConfigResponse";
+    var _CGI = "ConsumerGroupId";
+    var _CI = "CallbackId";
+    var _CID = "ChainedInvokeDetails";
+    var _CIFD = "ChainedInvokeFailedDetails";
+    var _CIO = "ChainedInvokeOptions";
+    var _CISD = "ChainedInvokeStartedDetails";
+    var _CISDh = "ChainedInvokeStoppedDetails";
+    var _CISDha = "ChainedInvokeSucceededDetails";
+    var _CITOD = "ChainedInvokeTimedOutDetails";
+    var _CN = "CollectionName";
+    var _CO = "CallbackOptions";
+    var _COo = "ContextOptions";
+    var _CP = "CapacityProvider";
+    var _CPA = "CapacityProviderArn";
+    var _CPC = "CapacityProviderConfig";
+    var _CPL = "CapacityProvidersList";
+    var _CPLEE = "CapacityProviderLimitExceededException";
+    var _CPN = "CapacityProviderName";
+    var _CPORA = "CapacityProviderOperatorRoleArn";
+    var _CPPC = "CapacityProviderPermissionsConfig";
+    var _CPSC = "CapacityProviderScalingConfig";
+    var _CPSPL = "CapacityProviderScalingPoliciesList";
+    var _CPVC = "CapacityProviderVpcConfig";
+    var _CPa = "CapacityProviders";
+    var _CR = "CompatibleRuntimes";
+    var _CRo = "CompatibleRuntime";
+    var _CS2 = "CodeSize";
+    var _CSC = "CodeSigningConfig";
+    var _CSCA = "CodeSigningConfigArn";
+    var _CSCI = "CodeSigningConfigId";
+    var _CSCL = "CodeSigningConfigList";
+    var _CSCNFE = "CodeSigningConfigNotFoundException";
+    var _CSCo = "CodeSigningConfigs";
+    var _CSD = "CallbackStartedDetails";
+    var _CSDa = "CallbackSucceededDetails";
+    var _CSDo = "ContextStartedDetails";
+    var _CSDon = "ContextSucceededDetails";
+    var _CSEE = "CodeStorageExceededException";
+    var _CSP = "CodeSigningPolicies";
+    var _CSU = "CodeSizeUnzipped";
+    var _CSZ = "CodeSizeZipped";
+    var _CSo = "CodeSha256";
+    var _CSon = "ConfigSha256";
+    var _CT2 = "CheckpointToken";
+    var _CTE = "CallbackTimeoutException";
+    var _CTOD = "CallbackTimedOutDetails";
+    var _CT_ = "Content-Type";
+    var _CTl = "ClientToken";
+    var _CTr = "CreationTime";
+    var _CUES = "CheckpointUpdatedExecutionState";
+    var _CVFE = "CodeVerificationFailedException";
+    var _Co = "Cors";
+    var _Cod = "Code";
+    var _Com = "Command";
+    var _Con = "Configuration";
+    var _Cont = "Content";
+    var _D = "Description";
+    var _DA = "DeleteAlias";
+    var _DAR = "DeleteAliasRequest";
+    var _DC = "DestinationConfig";
+    var _DCP = "DeleteCapacityProvider";
+    var _DCPR = "DeleteCapacityProviderRequest";
+    var _DCPRe = "DeleteCapacityProviderResponse";
+    var _DCSC = "DeleteCodeSigningConfig";
+    var _DCSCR = "DeleteCodeSigningConfigRequest";
+    var _DCSCRe = "DeleteCodeSigningConfigResponse";
+    var _DCu = "DurableConfig";
+    var _DDBESC = "DocumentDBEventSourceConfig";
+    var _DE = "DurableExecutions";
+    var _DEA = "DurableExecutionArn";
+    var _DEASE = "DurableExecutionAlreadyStartedException";
+    var _DEN = "DurableExecutionName";
+    var _DESM = "DeleteEventSourceMapping";
+    var _DESMR = "DeleteEventSourceMappingRequest";
+    var _DF = "DeleteFunction";
+    var _DFC = "DeleteFunctionConcurrency";
+    var _DFCR = "DeleteFunctionConcurrencyRequest";
+    var _DFCSC = "DeleteFunctionCodeSigningConfig";
+    var _DFCSCR = "DeleteFunctionCodeSigningConfigRequest";
+    var _DFEIC = "DeleteFunctionEventInvokeConfig";
+    var _DFEICR = "DeleteFunctionEventInvokeConfigRequest";
+    var _DFR = "DeleteFunctionRequest";
+    var _DFRe = "DeleteFunctionResponse";
+    var _DFUC = "DeleteFunctionUrlConfig";
+    var _DFUCR = "DeleteFunctionUrlConfigRequest";
+    var _DLC = "DeadLetterConfig";
+    var _DLV = "DeleteLayerVersion";
+    var _DLVR = "DeleteLayerVersionRequest";
+    var _DN = "DatabaseName";
+    var _DPCC = "DeleteProvisionedConcurrencyConfig";
+    var _DPCCR = "DeleteProvisionedConcurrencyConfigRequest";
+    var _DR = "DryRun";
+    var _De = "Destination";
+    var _Du = "Duration";
+    var _E2 = "Error";
+    var _EC = "ErrorCode";
+    var _ECADE = "EC2AccessDeniedException";
+    var _ECEC = "EC2ErrorCode";
+    var _ECTE = "EC2ThrottledException";
+    var _ECUE = "EC2UnexpectedException";
+    var _ED = "ErrorData";
+    var _EDI = "ExecutionDataIncluded";
+    var _EDr = "ErrorDetails";
+    var _EDx = "ExecutionDetails";
+    var _EE = "EnvironmentError";
+    var _EEMGBPVC = "ExecutionEnvironmentMemoryGiBPerVCpu";
+    var _EEv = "EventError";
+    var _EFD = "ExecutionFailedDetails";
+    var _EFSIOE = "EFSIOException";
+    var _EFSMCE = "EFSMountConnectivityException";
+    var _EFSMFE = "EFSMountFailureException";
+    var _EFSMTE = "EFSMountTimeoutException";
+    var _EH = "ExposeHeaders";
+    var _EI2 = "EventId";
+    var _EIT = "ExcludedInstanceTypes";
+    var _EIv = "EventInput";
+    var _EM = "ErrorMessage";
+    var _ENILRE = "ENILimitReachedException";
+    var _ENINRE = "ENINotReadyException";
+    var _EO = "ErrorObject";
+    var _EP = "EntryPoint";
+    var _ER = "EnvironmentResponse";
+    var _ERF = "EventRecordFormat";
+    var _ERv = "EventResult";
+    var _ES = "EphemeralStorage";
+    var _ESA = "EventSourceArn";
+    var _ESD = "ExecutionStartedDetails";
+    var _ESDx = "ExecutionSucceededDetails";
+    var _ESDxe = "ExecutionStoppedDetails";
+    var _ESM = "EventSourceMappings";
+    var _ESMA = "EventSourceMappingArn";
+    var _ESMC = "EventSourceMappingConfiguration";
+    var _ESML = "EventSourceMappingsList";
+    var _ESMLC = "EventSourceMappingLoggingConfig";
+    var _ESMMC = "EventSourceMappingMetricsConfig";
+    var _EST = "EventSourceToken";
+    var _ESv = "EventStream";
+    var _ET = "ErrorType";
+    var _ETOD = "ExecutionTimedOutDetails";
+    var _ETn = "EndTimestamp";
+    var _ETv = "EventType";
+    var _ETve = "EventTimestamp";
+    var _ETx = "ExecutionTimeout";
+    var _ETxp = "ExplicitTags";
+    var _EV = "ExecutedVersion";
+    var _EVN = "EnvironmentVariableName";
+    var _EVV = "EnvironmentVariableValue";
+    var _EVn = "EnvironmentVariables";
+    var _En = "Enabled";
+    var _End = "Endpoints";
+    var _Env = "Environment";
+    var _Ev = "Event";
+    var _Eve = "Events";
+    var _Ex = "Execution";
+    var _F = "Filter";
+    var _FA = "FunctionArn";
+    var _FAu = "FunctionArns";
+    var _FC = "FunctionCount";
+    var _FCE = "FilterCriteriaError";
+    var _FCL = "FunctionCodeLocation";
+    var _FCLE = "FunctionCodeLocationError";
+    var _FCi = "FilterCriteria";
+    var _FCu = "FunctionCode";
+    var _FCun = "FunctionConfiguration";
+    var _FD = "FullDocument";
+    var _FE = "FunctionError";
+    var _FEIC = "FunctionEventInvokeConfig";
+    var _FEICL = "FunctionEventInvokeConfigList";
+    var _FEICu = "FunctionEventInvokeConfigs";
+    var _FL = "FilterList";
+    var _FLu = "FunctionList";
+    var _FN = "FunctionName";
+    var _FRT = "FunctionResponseTypes";
+    var _FS = "FunctionState";
+    var _FSC = "FileSystemConfigs";
+    var _FSCL = "FileSystemConfigList";
+    var _FSCi = "FileSystemConfig";
+    var _FSCu = "FunctionScalingConfig";
+    var _FU = "FunctionUrl";
+    var _FUAT = "FunctionUrlAuthType";
+    var _FUC = "FunctionUrlConfig";
+    var _FUCL = "FunctionUrlConfigList";
+    var _FUCu = "FunctionUrlConfigs";
+    var _FV = "FunctionVersion";
+    var _FVBCPL = "FunctionVersionsByCapacityProviderList";
+    var _FVBCPLI = "FunctionVersionsByCapacityProviderListItem";
+    var _FVPCPLEE = "FunctionVersionsPerCapacityProviderLimitExceededException";
+    var _FVu = "FunctionVersions";
+    var _Fi = "Filters";
+    var _Fu = "Functions";
+    var _GA = "GetAlias";
+    var _GAR = "GetAliasRequest";
+    var _GAS = "GetAccountSettings";
+    var _GASR = "GetAccountSettingsRequest";
+    var _GASRe = "GetAccountSettingsResponse";
+    var _GCP = "GetCapacityProvider";
+    var _GCPR = "GetCapacityProviderRequest";
+    var _GCPRe = "GetCapacityProviderResponse";
+    var _GCSC = "GetCodeSigningConfig";
+    var _GCSCR = "GetCodeSigningConfigRequest";
+    var _GCSCRe = "GetCodeSigningConfigResponse";
+    var _GDE = "GetDurableExecution";
+    var _GDEH = "GetDurableExecutionHistory";
+    var _GDEHR = "GetDurableExecutionHistoryRequest";
+    var _GDEHRe = "GetDurableExecutionHistoryResponse";
+    var _GDER = "GetDurableExecutionRequest";
+    var _GDERe = "GetDurableExecutionResponse";
+    var _GDES = "GetDurableExecutionState";
+    var _GDESR = "GetDurableExecutionStateRequest";
+    var _GDESRe = "GetDurableExecutionStateResponse";
+    var _GESM = "GetEventSourceMapping";
+    var _GESMR = "GetEventSourceMappingRequest";
+    var _GF = "GetFunction";
+    var _GFC = "GetFunctionConcurrency";
+    var _GFCR = "GetFunctionConcurrencyRequest";
+    var _GFCRe = "GetFunctionConcurrencyResponse";
+    var _GFCRet = "GetFunctionConfigurationRequest";
+    var _GFCSC = "GetFunctionCodeSigningConfig";
+    var _GFCSCR = "GetFunctionCodeSigningConfigRequest";
+    var _GFCSCRe = "GetFunctionCodeSigningConfigResponse";
+    var _GFCe = "GetFunctionConfiguration";
+    var _GFEIC = "GetFunctionEventInvokeConfig";
+    var _GFEICR = "GetFunctionEventInvokeConfigRequest";
+    var _GFR = "GetFunctionRequest";
+    var _GFRC = "GetFunctionRecursionConfig";
+    var _GFRCR = "GetFunctionRecursionConfigRequest";
+    var _GFRCRe = "GetFunctionRecursionConfigResponse";
+    var _GFRe = "GetFunctionResponse";
+    var _GFSC = "GetFunctionScalingConfig";
+    var _GFSCR = "GetFunctionScalingConfigRequest";
+    var _GFSCRe = "GetFunctionScalingConfigResponse";
+    var _GFUC = "GetFunctionUrlConfig";
+    var _GFUCR = "GetFunctionUrlConfigRequest";
+    var _GFUCRe = "GetFunctionUrlConfigResponse";
+    var _GLV = "GetLayerVersion";
+    var _GLVBA = "GetLayerVersionByArn";
+    var _GLVBAR = "GetLayerVersionByArnRequest";
+    var _GLVP = "GetLayerVersionPolicy";
+    var _GLVPR = "GetLayerVersionPolicyRequest";
+    var _GLVPRe = "GetLayerVersionPolicyResponse";
+    var _GLVR = "GetLayerVersionRequest";
+    var _GLVRe = "GetLayerVersionResponse";
+    var _GP = "GetPolicy";
+    var _GPCC = "GetProvisionedConcurrencyConfig";
+    var _GPCCR = "GetProvisionedConcurrencyConfigRequest";
+    var _GPCCRe = "GetProvisionedConcurrencyConfigResponse";
+    var _GPR = "GetPolicyRequest";
+    var _GPRe = "GetPolicyResponse";
+    var _GRMC = "GetRuntimeManagementConfig";
+    var _GRMCR = "GetRuntimeManagementConfigRequest";
+    var _GRMCRe = "GetRuntimeManagementConfigResponse";
+    var _H = "Handler";
+    var _HT = "HeartbeatTimeout";
+    var _HTS = "HeartbeatTimeoutSeconds";
+    var _I = "Input";
+    var _IA = "InvokeArgs";
+    var _IAFDS = "Ipv6AllowedForDualStack";
+    var _IAR = "InvokeAsyncRequest";
+    var _IARn = "InvokeAsyncResponse";
+    var _IAn = "InvokeAsync";
+    var _IC = "ImageConfig";
+    var _ICD = "InvocationCompletedDetails";
+    var _ICE2 = "ImageConfigError";
+    var _ICR = "ImageConfigResponse";
+    var _ICSE = "InvalidCodeSignatureException";
+    var _ICn = "InvokeComplete";
+    var _IED = "IncludeExecutionData";
+    var _IM = "InvokeMode";
+    var _IP = "InputPayload";
+    var _IPVE = "InvalidParameterValueException";
+    var _IR = "InstanceRequirements";
+    var _IRCE = "InvalidRequestContentException";
+    var _IRE3 = "InvalidRuntimeException";
+    var _IRSU = "InvokeResponseStreamUpdate";
+    var _IRn = "InvocationRequest";
+    var _IRnv = "InvocationResponse";
+    var _ISGIDE = "InvalidSecurityGroupIDException";
+    var _ISIDE = "InvalidSubnetIDException";
+    var _IT2 = "InvocationType";
+    var _IU = "ImageUri";
+    var _IVFU = "InvokedViaFunctionUrl";
+    var _IWRS = "InvokeWithResponseStream";
+    var _IWRSCE = "InvokeWithResponseStreamCompleteEvent";
+    var _IWRSR = "InvokeWithResponseStreamRequest";
+    var _IWRSRE = "InvokeWithResponseStreamResponseEvent";
+    var _IWRSRn = "InvokeWithResponseStreamResponse";
+    var _IZFE = "InvalidZipFileException";
+    var _Id = "Id";
+    var _In = "Invoke";
+    var _K2 = "Key";
+    var _KKA = "KmsKeyArn";
+    var _KMSADE = "KMSAccessDeniedException";
+    var _KMSDE = "KMSDisabledException";
+    var _KMSISE = "KMSInvalidStateException";
+    var _KMSKA = "KMSKeyArn";
+    var _KMSNFE = "KMSNotFoundException";
+    var _KSRAC = "KafkaSchemaRegistryAccessConfig";
+    var _KSRACL = "KafkaSchemaRegistryAccessConfigList";
+    var _KSRC = "KafkaSchemaRegistryConfig";
+    var _KSVC = "KafkaSchemaValidationConfig";
+    var _KSVCL = "KafkaSchemaValidationConfigList";
+    var _L = "Layers";
+    var _LA = "LayerArn";
+    var _LAR = "ListAliasesRequest";
+    var _LARi = "ListAliasesResponse";
+    var _LAi = "ListAliases";
+    var _LC = "LoggingConfig";
+    var _LCP = "ListCapacityProviders";
+    var _LCPR = "ListCapacityProvidersRequest";
+    var _LCPRi = "ListCapacityProvidersResponse";
+    var _LCSC = "ListCodeSigningConfigs";
+    var _LCSCR = "ListCodeSigningConfigsRequest";
+    var _LCSCRi = "ListCodeSigningConfigsResponse";
+    var _LDEBF = "ListDurableExecutionsByFunction";
+    var _LDEBFR = "ListDurableExecutionsByFunctionRequest";
+    var _LDEBFRi = "ListDurableExecutionsByFunctionResponse";
+    var _LESM = "ListEventSourceMappings";
+    var _LESMR = "ListEventSourceMappingsRequest";
+    var _LESMRi = "ListEventSourceMappingsResponse";
+    var _LF = "LogFormat";
+    var _LFBCSC = "ListFunctionsByCodeSigningConfig";
+    var _LFBCSCR = "ListFunctionsByCodeSigningConfigRequest";
+    var _LFBCSCRi = "ListFunctionsByCodeSigningConfigResponse";
+    var _LFEIC = "ListFunctionEventInvokeConfigs";
+    var _LFEICR = "ListFunctionEventInvokeConfigsRequest";
+    var _LFEICRi = "ListFunctionEventInvokeConfigsResponse";
+    var _LFR = "ListFunctionsRequest";
+    var _LFRi = "ListFunctionsResponse";
+    var _LFUC = "ListFunctionUrlConfigs";
+    var _LFUCR = "ListFunctionUrlConfigsRequest";
+    var _LFUCRi = "ListFunctionUrlConfigsResponse";
+    var _LFVBCP = "ListFunctionVersionsByCapacityProvider";
+    var _LFVBCPR = "ListFunctionVersionsByCapacityProviderRequest";
+    var _LFVBCPRi = "ListFunctionVersionsByCapacityProviderResponse";
+    var _LFi = "ListFunctions";
+    var _LG = "LogGroup";
+    var _LI = "LicenseInfo";
+    var _LL = "LayersList";
+    var _LLI = "LayersListItem";
+    var _LLR = "ListLayersRequest";
+    var _LLRi = "ListLayersResponse";
+    var _LLV = "ListLayerVersions";
+    var _LLVR = "ListLayerVersionsRequest";
+    var _LLVRi = "ListLayerVersionsResponse";
+    var _LLi = "ListLayers";
+    var _LM = "LastModified";
+    var _LMICPC = "LambdaManagedInstancesCapacityProviderConfig";
+    var _LMP = "LocalMountPath";
+    var _LMT = "LastModifiedTime";
+    var _LMV = "LatestMatchingVersion";
+    var _LN = "LayerName";
+    var _LPCC = "ListProvisionedConcurrencyConfigs";
+    var _LPCCR = "ListProvisionedConcurrencyConfigsRequest";
+    var _LPCCRi = "ListProvisionedConcurrencyConfigsResponse";
+    var _LPR = "LastProcessingResult";
+    var _LR = "LogResult";
+    var _LRL = "LayersReferenceList";
+    var _LT = "LogType";
+    var _LTR = "ListTagsRequest";
+    var _LTRi = "ListTagsResponse";
+    var _LTi = "ListTags";
+    var _LUS = "LastUpdateStatus";
+    var _LUSR = "LastUpdateStatusReason";
+    var _LUSRC = "LastUpdateStatusReasonCode";
+    var _LV = "LayerVersions";
+    var _LVA = "LayerVersionArn";
+    var _LVBF = "ListVersionsByFunction";
+    var _LVBFR = "ListVersionsByFunctionRequest";
+    var _LVBFRi = "ListVersionsByFunctionResponse";
+    var _LVCI = "LayerVersionContentInput";
+    var _LVCO = "LayerVersionContentOutput";
+    var _LVL = "LayerVersionsList";
+    var _LVLI = "LayerVersionsListItem";
+    var _La = "Layer";
+    var _Lo = "Location";
+    var _M = "Message";
+    var _MA = "MaxAge";
+    var _MAa = "MasterArn";
+    var _MBWIS = "MaximumBatchingWindowInSeconds";
+    var _MC = "MetricsConfig";
+    var _MCa = "MaximumConcurrency";
+    var _MEAIS = "MaximumEventAgeInSeconds";
+    var _MEE = "MinExecutionEnvironments";
+    var _MEEa = "MaxExecutionEnvironments";
+    var _MI = "MaxItems";
+    var _MNSE = "ModeNotSupportedException";
+    var _MP = "MinimumPollers";
+    var _MPa = "MaximumPollers";
+    var _MR = "MasterRegion";
+    var _MRA = "MaximumRetryAttempts";
+    var _MRAIS = "MaximumRecordAgeInSeconds";
+    var _MS = "MemorySize";
+    var _MVCC = "MaxVCpuCount";
+    var _Ma = "Marker";
+    var _Me = "Metrics";
+    var _Mo = "Mode";
+    var _N = "Name";
+    var _NADS = "NextAttemptDelaySeconds";
+    var _NAT = "NextAttemptTimestamp";
+    var _NES = "NewExecutionState";
+    var _NM = "NextMarker";
+    var _NPVE = "NoPublishedVersionException";
+    var _O = "Operations";
+    var _OF = "OnFailure";
+    var _OI = "OrganizationId";
+    var _OP = "OperationPayload";
+    var _OPu = "OutputPayload";
+    var _OS = "OnSuccess";
+    var _OSp = "OptimizationStatus";
+    var _OU = "OperationUpdate";
+    var _OUp = "OperationUpdates";
+    var _Op = "Operation";
+    var _P2 = "Principal";
+    var _PC2 = "PermissionsConfig";
+    var _PCC = "ProvisionedConcurrencyConfigs";
+    var _PCCL = "ProvisionedConcurrencyConfigList";
+    var _PCCLI = "ProvisionedConcurrencyConfigListItem";
+    var _PCCNFE = "ProvisionedConcurrencyConfigNotFoundException";
+    var _PCE = "ProvisionedConcurrentExecutions";
+    var _PCa = "PayloadChunk";
+    var _PEEMC = "PerExecutionEnvironmentMaxConcurrency";
+    var _PF = "ParallelizationFactor";
+    var _PFC = "PutFunctionConcurrency";
+    var _PFCR = "PutFunctionConcurrencyRequest";
+    var _PFCSC = "PutFunctionCodeSigningConfig";
+    var _PFCSCR = "PutFunctionCodeSigningConfigRequest";
+    var _PFCSCRu = "PutFunctionCodeSigningConfigResponse";
+    var _PFE = "PreconditionFailedException";
+    var _PFEIC = "PutFunctionEventInvokeConfig";
+    var _PFEICR = "PutFunctionEventInvokeConfigRequest";
+    var _PFRC = "PutFunctionRecursionConfig";
+    var _PFRCR = "PutFunctionRecursionConfigRequest";
+    var _PFRCRu = "PutFunctionRecursionConfigResponse";
+    var _PFSC = "PutFunctionScalingConfig";
+    var _PFSCR = "PutFunctionScalingConfigRequest";
+    var _PFSCRu = "PutFunctionScalingConfigResponse";
+    var _PGN = "PollerGroupName";
+    var _PI2 = "ParentId";
+    var _PLEE = "PolicyLengthExceededException";
+    var _PLV = "PublishLayerVersion";
+    var _PLVR = "PublishLayerVersionRequest";
+    var _PLVRu = "PublishLayerVersionResponse";
+    var _PMT = "PredefinedMetricType";
+    var _POID = "PrincipalOrgID";
+    var _PPC = "ProvisionedPollerConfig";
+    var _PPCC = "PutProvisionedConcurrencyConfig";
+    var _PPCCR = "PutProvisionedConcurrencyConfigRequest";
+    var _PPCCRu = "PutProvisionedConcurrencyConfigResponse";
+    var _PPE = "PublicPolicyException";
+    var _PRMC = "PutRuntimeManagementConfig";
+    var _PRMCR = "PutRuntimeManagementConfigRequest";
+    var _PRMCRu = "PutRuntimeManagementConfigResponse";
+    var _PT = "PropagateTags";
+    var _PTa = "PackageType";
+    var _PTu = "PublishTo";
+    var _PV = "PublishVersion";
+    var _PVR = "PublishVersionRequest";
+    var _Pa = "Payload";
+    var _Pat = "Pattern";
+    var _Po = "Policy";
+    var _Pu = "Publish";
+    var _Q = "Qualifier";
+    var _Qu = "Queues";
+    var _R = "Reason";
+    var _RA2 = "Retry-After";
+    var _RC2 = "RoutingConfig";
+    var _RCE = "ResourceConflictException";
+    var _RCEe = "ReservedConcurrentExecutions";
+    var _RCe = "ReplayChildren";
+    var _RD = "RetryDetails";
+    var _RFSC = "RequestedFunctionScalingConfig";
+    var _RI = "RevisionId";
+    var _RIE = "RecursiveInvocationException";
+    var _RIU = "ResolvedImageUri";
+    var _RIUE = "ResourceInUseException";
+    var _RIe = "RequestId";
+    var _RL = "RecursiveLoop";
+    var _RLVP = "RemoveLayerVersionPermission";
+    var _RLVPR = "RemoveLayerVersionPermissionRequest";
+    var _RNFE2 = "ResourceNotFoundException";
+    var _RNRE = "ResourceNotReadyException";
+    var _RO = "ReverseOrder";
+    var _RP = "RemovePermission";
+    var _RPCE = "RequestedProvisionedConcurrentExecutions";
+    var _RPID = "RetentionPeriodInDays";
+    var _RPR = "RemovePermissionRequest";
+    var _RSCT = "ResponseStreamContentType";
+    var _RSO = "ResolvedS3Object";
+    var _RT3 = "RepositoryType";
+    var _RTLE = "RequestTooLargeException";
+    var _RVA = "RuntimeVersionArn";
+    var _RVC = "RuntimeVersionConfig";
+    var _RVE = "RuntimeVersionError";
+    var _Re = "Result";
+    var _Res = "Resource";
+    var _Ro = "Role";
+    var _Ru = "Runtime";
+    var _S = "Statement";
+    var _SA = "SourceArn";
+    var _SAC = "SourceAccessConfigurations";
+    var _SACo = "SourceAccessConfiguration";
+    var _SAo = "SourceAccount";
+    var _SAt = "StartedAfter";
+    var _SB = "S3Bucket";
+    var _SBt = "StartedBefore";
+    var _SC = "ScalingConfig";
+    var _SCt = "StatusCode";
+    var _SD = "StepDetails";
+    var _SDE2 = "StopDurableExecution";
+    var _SDECF = "SendDurableExecutionCallbackFailure";
+    var _SDECFR = "SendDurableExecutionCallbackFailureRequest";
+    var _SDECFRe = "SendDurableExecutionCallbackFailureResponse";
+    var _SDECH = "SendDurableExecutionCallbackHeartbeat";
+    var _SDECHR = "SendDurableExecutionCallbackHeartbeatRequest";
+    var _SDECHRe = "SendDurableExecutionCallbackHeartbeatResponse";
+    var _SDECS = "SendDurableExecutionCallbackSuccess";
+    var _SDECSR = "SendDurableExecutionCallbackSuccessRequest";
+    var _SDECSRe = "SendDurableExecutionCallbackSuccessResponse";
+    var _SDER = "StopDurableExecutionRequest";
+    var _SDERt = "StopDurableExecutionResponse";
+    var _SE = "ServiceException";
+    var _SET = "ScheduledEndTimestamp";
+    var _SFD = "StepFailedDetails";
+    var _SFMCE = "S3FilesMountConnectivityException";
+    var _SFMFE = "S3FilesMountFailureException";
+    var _SFMTE = "S3FilesMountTimeoutException";
+    var _SGI = "SecurityGroupIds";
+    var _SI2 = "StatementId";
+    var _SIPALRE = "SubnetIPAddressLimitReachedException";
+    var _SIu = "SubnetIds";
+    var _SJA = "SigningJobArn";
+    var _SK = "S3Key";
+    var _SKMSKA = "SourceKMSKeyArn";
+    var _SLL = "SystemLogLevel";
+    var _SM = "ScalingMode";
+    var _SMES = "SelfManagedEventSource";
+    var _SMKESC = "SelfManagedKafkaEventSourceConfig";
+    var _SO = "StepOptions";
+    var _SOSM = "S3ObjectStorageMode";
+    var _SOV = "S3ObjectVersion";
+    var _SP = "ScalingPolicies";
+    var _SPT = "StartingPositionTimestamp";
+    var _SPVA = "SigningProfileVersionArns";
+    var _SPVAi = "SigningProfileVersionArn";
+    var _SPt = "StartingPosition";
+    var _SQEE = "ServiceQuotaExceededException";
+    var _SR = "StateReason";
+    var _SRC = "SchemaRegistryConfig";
+    var _SRCt = "StateReasonCode";
+    var _SRETLE = "SerializedRequestEntityTooLargeException";
+    var _SRURI = "SchemaRegistryURI";
+    var _SRt = "StatusReason";
+    var _SS = "SensitiveString";
+    var _SSD = "StepStartedDetails";
+    var _SSDt = "StepSucceededDetails";
+    var _SSE = "SnapStartException";
+    var _SSNRE = "SnapStartNotReadyException";
+    var _SSR = "SnapStartResponse";
+    var _SSRFE = "SnapStartRegenerationFailureException";
+    var _SSTE = "SnapStartTimeoutException";
+    var _SSn = "SnapStart";
+    var _ST2 = "StackTrace";
+    var _STE = "StackTraceEntry";
+    var _STEt = "StackTraceEntries";
+    var _STR = "StateTransitionReason";
+    var _STt = "StartTimestamp";
+    var _STto = "StopTimestamp";
+    var _STu = "SubType";
+    var _SVC = "SchemaValidationConfigs";
+    var _Si = "Size";
+    var _St = "State";
+    var _Sta = "Status";
+    var _Stat = "Statuses";
+    var _T2 = "Type";
+    var _TA = "TargetArn";
+    var _TC2 = "TracingConfig";
+    var _TCR = "TracingConfigResponse";
+    var _TCS = "TotalCodeSize";
+    var _TCe = "TenancyConfig";
+    var _TE = "TagsError";
+    var _TH = "TraceHeader";
+    var _TI = "TenantId";
+    var _TIM = "TenantIsolationMode";
+    var _TK = "TagKeys";
+    var _TKL = "TagKeyList";
+    var _TMRE3 = "TooManyRequestsException";
+    var _TR = "TagResource";
+    var _TRR = "TagResourceRequest";
+    var _TS = "TimeoutSeconds";
+    var _TTSP = "TargetTrackingScalingPolicy";
+    var _TV = "TargetValue";
+    var _TWIS = "TumblingWindowInSeconds";
+    var _Ta2 = "Tags";
+    var _Ti = "Timeout";
+    var _To = "Topics";
+    var _Tr = "Truncated";
+    var _U = "Updates";
+    var _UA = "UpdateAlias";
+    var _UAOD = "UntrustedArtifactOnDeployment";
+    var _UAR = "UpdateAliasRequest";
+    var _UCE2 = "UnreservedConcurrentExecutions";
+    var _UCP = "UpdateCapacityProvider";
+    var _UCPR = "UpdateCapacityProviderRequest";
+    var _UCPRp = "UpdateCapacityProviderResponse";
+    var _UCSC = "UpdateCodeSigningConfig";
+    var _UCSCR = "UpdateCodeSigningConfigRequest";
+    var _UCSCRp = "UpdateCodeSigningConfigResponse";
+    var _UESM = "UpdateEventSourceMapping";
+    var _UESMR = "UpdateEventSourceMappingRequest";
+    var _UFC = "UpdateFunctionCode";
+    var _UFCR = "UpdateFunctionCodeRequest";
+    var _UFCRp = "UpdateFunctionConfigurationRequest";
+    var _UFCp = "UpdateFunctionConfiguration";
+    var _UFEIC = "UpdateFunctionEventInvokeConfig";
+    var _UFEICR = "UpdateFunctionEventInvokeConfigRequest";
+    var _UFUC = "UpdateFunctionUrlConfig";
+    var _UFUCR = "UpdateFunctionUrlConfigRequest";
+    var _UFUCRp = "UpdateFunctionUrlConfigResponse";
+    var _UMTE = "UnsupportedMediaTypeException";
+    var _UR = "UntagResource";
+    var _URI = "URI";
+    var _URO = "UpdateRuntimeOn";
+    var _URR = "UntagResourceRequest";
+    var _UUID = "UUID";
+    var _V2 = "Variables";
+    var _VC = "VpcConfig";
+    var _VCR = "VpcConfigResponse";
+    var _VI = "VpcId";
+    var _VN = "VersionNumber";
+    var _Ve = "Version";
+    var _Ver = "Versions";
+    var _WCD = "WaitCancelledDetails";
+    var _WD = "WorkingDirectory";
+    var _WDa = "WaitDetails";
+    var _WO = "WaitOptions";
+    var _WS = "WaitSeconds";
+    var _WSD = "WaitStartedDetails";
+    var _WSDa = "WaitSucceededDetails";
+    var _XACC = "X-Amz-Client-Context";
+    var _XADEA = "X-Amz-Durable-Execution-Arn";
+    var _XADEN = "X-Amz-Durable-Execution-Name";
+    var _XAEV = "X-Amz-Executed-Version";
+    var _XAFE = "X-Amz-Function-Error";
+    var _XAIT = "X-Amz-Invocation-Type";
+    var _XALR = "X-Amz-Log-Result";
+    var _XALT = "X-Amz-Log-Type";
+    var _XATI = "X-Amz-Tenant-Id";
+    var _XATIm = "XAmznTraceId";
+    var _ZF = "ZipFile";
+    var _c5 = "client";
+    var _e5 = "error";
+    var _eP = "eventPayload";
+    var _h4 = "http";
+    var _hE5 = "httpError";
+    var _hH2 = "httpHeader";
+    var _hQ2 = "httpQuery";
+    var _m4 = "message";
+    var _rAS = "retryAfterSeconds";
+    var _s5 = "smithy.ts.sdk.synthetic.com.amazonaws.lambda";
+    var _se3 = "server";
+    var _st = "streaming";
+    var _tK = "tagKeys";
+    var _xN = "xmlName";
+    var n05 = "com.amazonaws.lambda";
+    var _s_registry5 = TypeRegistry3.for(_s5);
+    var LambdaServiceException$ = [-3, _s5, "LambdaServiceException", 0, [], []];
+    _s_registry5.registerError(LambdaServiceException$, LambdaServiceException);
+    var n0_registry5 = TypeRegistry3.for(n05);
+    var AliasLimitExceededException$ = [
+      -3,
+      n05,
+      _ALEE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(AliasLimitExceededException$, AliasLimitExceededException);
+    var CallbackTimeoutException$ = [
+      -3,
+      n05,
+      _CTE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CallbackTimeoutException$, CallbackTimeoutException);
+    var CapacityProviderLimitExceededException$ = [
+      -3,
+      n05,
+      _CPLEE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CapacityProviderLimitExceededException$, CapacityProviderLimitExceededException);
+    var CodeArtifactUserDeletedException$ = [
+      -3,
+      n05,
+      _CAUDE,
+      { [_e5]: _c5, [_hE5]: 409 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CodeArtifactUserDeletedException$, CodeArtifactUserDeletedException);
+    var CodeArtifactUserFailedException$ = [
+      -3,
+      n05,
+      _CAUFE,
+      { [_e5]: _c5, [_hE5]: 409 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CodeArtifactUserFailedException$, CodeArtifactUserFailedException);
+    var CodeArtifactUserPendingException$ = [
+      -3,
+      n05,
+      _CAUPE,
+      { [_e5]: _c5, [_hE5]: 409 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CodeArtifactUserPendingException$, CodeArtifactUserPendingException);
+    var CodeSigningConfigNotFoundException$ = [
+      -3,
+      n05,
+      _CSCNFE,
+      { [_e5]: _c5, [_hE5]: 404 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CodeSigningConfigNotFoundException$, CodeSigningConfigNotFoundException);
+    var CodeStorageExceededException$ = [
+      -3,
+      n05,
+      _CSEE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CodeStorageExceededException$, CodeStorageExceededException);
+    var CodeVerificationFailedException$ = [
+      -3,
+      n05,
+      _CVFE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(CodeVerificationFailedException$, CodeVerificationFailedException);
+    var DurableExecutionAlreadyStartedException$ = [
+      -3,
+      n05,
+      _DEASE,
+      { [_e5]: _c5, [_hE5]: 409 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(DurableExecutionAlreadyStartedException$, DurableExecutionAlreadyStartedException);
+    var EC2AccessDeniedException$ = [
+      -3,
+      n05,
+      _ECADE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(EC2AccessDeniedException$, EC2AccessDeniedException);
+    var EC2ThrottledException$ = [
+      -3,
+      n05,
+      _ECTE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(EC2ThrottledException$, EC2ThrottledException);
+    var EC2UnexpectedException$ = [
+      -3,
+      n05,
+      _ECUE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M, _ECEC],
+      [0, 0, 0]
+    ];
+    n0_registry5.registerError(EC2UnexpectedException$, EC2UnexpectedException);
+    var EFSIOException$ = [
+      -3,
+      n05,
+      _EFSIOE,
+      { [_e5]: _c5, [_hE5]: 410 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(EFSIOException$, EFSIOException);
+    var EFSMountConnectivityException$ = [
+      -3,
+      n05,
+      _EFSMCE,
+      { [_e5]: _c5, [_hE5]: 408 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(EFSMountConnectivityException$, EFSMountConnectivityException);
+    var EFSMountFailureException$ = [
+      -3,
+      n05,
+      _EFSMFE,
+      { [_e5]: _c5, [_hE5]: 403 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(EFSMountFailureException$, EFSMountFailureException);
+    var EFSMountTimeoutException$ = [
+      -3,
+      n05,
+      _EFSMTE,
+      { [_e5]: _c5, [_hE5]: 408 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(EFSMountTimeoutException$, EFSMountTimeoutException);
+    var ENILimitReachedException$ = [
+      -3,
+      n05,
+      _ENILRE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ENILimitReachedException$, ENILimitReachedException);
+    var ENINotReadyException$ = [
+      -3,
+      n05,
+      _ENINRE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ENINotReadyException$, ENINotReadyException);
+    var FunctionVersionsPerCapacityProviderLimitExceededException$ = [
+      -3,
+      n05,
+      _FVPCPLEE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(FunctionVersionsPerCapacityProviderLimitExceededException$, FunctionVersionsPerCapacityProviderLimitExceededException);
+    var InvalidCodeSignatureException$ = [
+      -3,
+      n05,
+      _ICSE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InvalidCodeSignatureException$, InvalidCodeSignatureException);
+    var InvalidParameterValueException$ = [
+      -3,
+      n05,
+      _IPVE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InvalidParameterValueException$, InvalidParameterValueException);
+    var InvalidRequestContentException$ = [
+      -3,
+      n05,
+      _IRCE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InvalidRequestContentException$, InvalidRequestContentException);
+    var InvalidRuntimeException$ = [
+      -3,
+      n05,
+      _IRE3,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InvalidRuntimeException$, InvalidRuntimeException);
+    var InvalidSecurityGroupIDException$ = [
+      -3,
+      n05,
+      _ISGIDE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InvalidSecurityGroupIDException$, InvalidSecurityGroupIDException);
+    var InvalidSubnetIDException$ = [
+      -3,
+      n05,
+      _ISIDE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InvalidSubnetIDException$, InvalidSubnetIDException);
+    var InvalidZipFileException$ = [
+      -3,
+      n05,
+      _IZFE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(InvalidZipFileException$, InvalidZipFileException);
+    var KMSAccessDeniedException$ = [
+      -3,
+      n05,
+      _KMSADE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(KMSAccessDeniedException$, KMSAccessDeniedException);
+    var KMSDisabledException$ = [
+      -3,
+      n05,
+      _KMSDE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(KMSDisabledException$, KMSDisabledException);
+    var KMSInvalidStateException$ = [
+      -3,
+      n05,
+      _KMSISE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(KMSInvalidStateException$, KMSInvalidStateException);
+    var KMSNotFoundException$ = [
+      -3,
+      n05,
+      _KMSNFE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(KMSNotFoundException$, KMSNotFoundException);
+    var ModeNotSupportedException$ = [
+      -3,
+      n05,
+      _MNSE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ModeNotSupportedException$, ModeNotSupportedException);
+    var NoPublishedVersionException$ = [
+      -3,
+      n05,
+      _NPVE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(NoPublishedVersionException$, NoPublishedVersionException);
+    var PolicyLengthExceededException$ = [
+      -3,
+      n05,
+      _PLEE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(PolicyLengthExceededException$, PolicyLengthExceededException);
+    var PreconditionFailedException$ = [
+      -3,
+      n05,
+      _PFE,
+      { [_e5]: _c5, [_hE5]: 412 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(PreconditionFailedException$, PreconditionFailedException);
+    var ProvisionedConcurrencyConfigNotFoundException$ = [
+      -3,
+      n05,
+      _PCCNFE,
+      { [_e5]: _c5, [_hE5]: 404 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ProvisionedConcurrencyConfigNotFoundException$, ProvisionedConcurrencyConfigNotFoundException);
+    var PublicPolicyException$ = [
+      -3,
+      n05,
+      _PPE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(PublicPolicyException$, PublicPolicyException);
+    var RecursiveInvocationException$ = [
+      -3,
+      n05,
+      _RIE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(RecursiveInvocationException$, RecursiveInvocationException);
+    var RequestTooLargeException$ = [
+      -3,
+      n05,
+      _RTLE,
+      { [_e5]: _c5, [_hE5]: 413 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(RequestTooLargeException$, RequestTooLargeException);
+    var ResourceConflictException$ = [
+      -3,
+      n05,
+      _RCE,
+      { [_e5]: _c5, [_hE5]: 409 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ResourceConflictException$, ResourceConflictException);
+    var ResourceInUseException$ = [
+      -3,
+      n05,
+      _RIUE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ResourceInUseException$, ResourceInUseException);
+    var ResourceNotFoundException$2 = [
+      -3,
+      n05,
+      _RNFE2,
+      { [_e5]: _c5, [_hE5]: 404 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ResourceNotFoundException$2, ResourceNotFoundException2);
+    var ResourceNotReadyException$ = [
+      -3,
+      n05,
+      _RNRE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ResourceNotReadyException$, ResourceNotReadyException);
+    var S3FilesMountConnectivityException$ = [
+      -3,
+      n05,
+      _SFMCE,
+      { [_e5]: _c5, [_hE5]: 408 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(S3FilesMountConnectivityException$, S3FilesMountConnectivityException);
+    var S3FilesMountFailureException$ = [
+      -3,
+      n05,
+      _SFMFE,
+      { [_e5]: _c5, [_hE5]: 403 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(S3FilesMountFailureException$, S3FilesMountFailureException);
+    var S3FilesMountTimeoutException$ = [
+      -3,
+      n05,
+      _SFMTE,
+      { [_e5]: _c5, [_hE5]: 408 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(S3FilesMountTimeoutException$, S3FilesMountTimeoutException);
+    var SerializedRequestEntityTooLargeException$ = [
+      -3,
+      n05,
+      _SRETLE,
+      { [_e5]: _c5, [_hE5]: 413 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(SerializedRequestEntityTooLargeException$, SerializedRequestEntityTooLargeException);
+    var ServiceException$ = [
+      -3,
+      n05,
+      _SE,
+      { [_e5]: _se3, [_hE5]: 500 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ServiceException$, ServiceException3);
+    var ServiceQuotaExceededException$ = [
+      -3,
+      n05,
+      _SQEE,
+      { [_e5]: _c5, [_hE5]: 402 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(ServiceQuotaExceededException$, ServiceQuotaExceededException);
+    var SnapStartException$ = [
+      -3,
+      n05,
+      _SSE,
+      { [_e5]: _c5, [_hE5]: 400 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(SnapStartException$, SnapStartException);
+    var SnapStartNotReadyException$ = [
+      -3,
+      n05,
+      _SSNRE,
+      { [_e5]: _c5, [_hE5]: 409 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(SnapStartNotReadyException$, SnapStartNotReadyException);
+    var SnapStartRegenerationFailureException$ = [
+      -3,
+      n05,
+      _SSRFE,
+      { [_e5]: _c5, [_hE5]: 409 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(SnapStartRegenerationFailureException$, SnapStartRegenerationFailureException);
+    var SnapStartTimeoutException$ = [
+      -3,
+      n05,
+      _SSTE,
+      { [_e5]: _c5, [_hE5]: 408 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(SnapStartTimeoutException$, SnapStartTimeoutException);
+    var SubnetIPAddressLimitReachedException$ = [
+      -3,
+      n05,
+      _SIPALRE,
+      { [_e5]: _se3, [_hE5]: 502 },
+      [_T2, _M],
+      [0, 0]
+    ];
+    n0_registry5.registerError(SubnetIPAddressLimitReachedException$, SubnetIPAddressLimitReachedException);
+    var TooManyRequestsException$2 = [
+      -3,
+      n05,
+      _TMRE3,
+      { [_e5]: _c5, [_hE5]: 429 },
+      [_rAS, _T2, _m4, _R],
+      [[0, { [_hH2]: _RA2 }], 0, 0, 0]
+    ];
+    n0_registry5.registerError(TooManyRequestsException$2, TooManyRequestsException2);
+    var UnsupportedMediaTypeException$ = [
+      -3,
+      n05,
+      _UMTE,
+      { [_e5]: _c5, [_hE5]: 415 },
+      [_T2, _m4],
+      [0, 0]
+    ];
+    n0_registry5.registerError(UnsupportedMediaTypeException$, UnsupportedMediaTypeException);
+    var errorTypeRegistries5 = [
+      _s_registry5,
+      n0_registry5
+    ];
+    var BinaryOperationPayload = [0, n05, _BOP, 8, 21];
+    var _Blob = [0, n05, _B, 8, 21];
+    var BlobStream = [0, n05, _BS, { [_st]: 1 }, 42];
+    var EnvironmentVariableName = [0, n05, _EVN, 8, 0];
+    var EnvironmentVariableValue = [0, n05, _EVV, 8, 0];
+    var ErrorData = [0, n05, _ED, 8, 0];
+    var ErrorMessage = [0, n05, _EM, 8, 0];
+    var ErrorType = [0, n05, _ET, 8, 0];
+    var InputPayload = [0, n05, _IP, 8, 0];
+    var OperationPayload = [0, n05, _OP, 8, 0];
+    var OutputPayload = [0, n05, _OPu, 8, 0];
+    var SensitiveString = [0, n05, _SS, 8, 0];
+    var StackTraceEntry = [0, n05, _STE, 8, 0];
+    var AccountLimit$ = [
+      3,
+      n05,
+      _AL,
+      0,
+      [_TCS, _CSU, _CSZ, _CE, _UCE2],
+      [1, 1, 1, 1, 1]
+    ];
+    var AccountUsage$ = [
+      3,
+      n05,
+      _AU,
+      0,
+      [_TCS, _FC],
+      [1, 1]
+    ];
+    var AddLayerVersionPermissionRequest$ = [
+      3,
+      n05,
+      _ALVPR,
+      0,
+      [_LN, _VN, _SI2, _A2, _P2, _OI, _RI],
+      [[0, 1], [1, 1], 0, 0, 0, 0, [0, { [_hQ2]: _RI }]],
+      5
+    ];
+    var AddLayerVersionPermissionResponse$ = [
+      3,
+      n05,
+      _ALVPRd,
+      0,
+      [_S, _RI],
+      [0, 0]
+    ];
+    var AddPermissionRequest$ = [
+      3,
+      n05,
+      _APR,
+      0,
+      [_FN, _SI2, _A2, _P2, _SA, _FUAT, _IVFU, _SAo, _EST, _Q, _RI, _POID],
+      [[0, 1], 0, 0, 0, 0, 0, 2, 0, 0, [0, { [_hQ2]: _Q }], 0, 0],
+      4
+    ];
+    var AddPermissionResponse$ = [
+      3,
+      n05,
+      _APRd,
+      0,
+      [_S],
+      [0]
+    ];
+    var AliasConfiguration$ = [
+      3,
+      n05,
+      _AC,
+      0,
+      [_AA, _N, _FV, _D, _RC2, _RI],
+      [0, 0, 0, 0, () => AliasRoutingConfiguration$, 0]
+    ];
+    var AliasRoutingConfiguration$ = [
+      3,
+      n05,
+      _ARC,
+      0,
+      [_AVW],
+      [128 | 1]
+    ];
+    var AllowedPublishers$ = [
+      3,
+      n05,
+      _AP,
+      0,
+      [_SPVA],
+      [64 | 0],
+      1
+    ];
+    var AmazonManagedKafkaEventSourceConfig$ = [
+      3,
+      n05,
+      _AMKESC,
+      0,
+      [_CGI, _SRC],
+      [0, () => KafkaSchemaRegistryConfig$]
+    ];
+    var CallbackDetails$ = [
+      3,
+      n05,
+      _CD,
+      0,
+      [_CI, _Re, _E2],
+      [0, [() => OperationPayload, 0], [() => ErrorObject$, 0]]
+    ];
+    var CallbackFailedDetails$ = [
+      3,
+      n05,
+      _CFD,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var CallbackOptions$ = [
+      3,
+      n05,
+      _CO,
+      0,
+      [_TS, _HTS],
+      [1, 1]
+    ];
+    var CallbackStartedDetails$ = [
+      3,
+      n05,
+      _CSD,
+      0,
+      [_CI, _HT, _Ti],
+      [0, 1, 1],
+      1
+    ];
+    var CallbackSucceededDetails$ = [
+      3,
+      n05,
+      _CSDa,
+      0,
+      [_Re],
+      [[() => EventResult$, 0]],
+      1
+    ];
+    var CallbackTimedOutDetails$ = [
+      3,
+      n05,
+      _CTOD,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var CapacityProvider$ = [
+      3,
+      n05,
+      _CP,
+      0,
+      [_CPA, _St, _VC, _PC2, _IR, _CPSC, _KKA, _LM, _PT],
+      [0, 0, () => CapacityProviderVpcConfig$, () => CapacityProviderPermissionsConfig$, () => InstanceRequirements$, () => CapacityProviderScalingConfig$, 0, 0, () => PropagateTags$],
+      4
+    ];
+    var CapacityProviderConfig$ = [
+      3,
+      n05,
+      _CPC,
+      0,
+      [_LMICPC],
+      [() => LambdaManagedInstancesCapacityProviderConfig$],
+      1
+    ];
+    var CapacityProviderPermissionsConfig$ = [
+      3,
+      n05,
+      _CPPC,
+      0,
+      [_CPORA],
+      [0],
+      1
+    ];
+    var CapacityProviderScalingConfig$ = [
+      3,
+      n05,
+      _CPSC,
+      0,
+      [_MVCC, _SM, _SP],
+      [1, 0, () => CapacityProviderScalingPoliciesList]
+    ];
+    var CapacityProviderVpcConfig$ = [
+      3,
+      n05,
+      _CPVC,
+      0,
+      [_SIu, _SGI],
+      [64 | 0, 64 | 0],
+      2
+    ];
+    var ChainedInvokeDetails$ = [
+      3,
+      n05,
+      _CID,
+      0,
+      [_Re, _E2],
+      [[() => OperationPayload, 0], [() => ErrorObject$, 0]]
+    ];
+    var ChainedInvokeFailedDetails$ = [
+      3,
+      n05,
+      _CIFD,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var ChainedInvokeOptions$ = [
+      3,
+      n05,
+      _CIO,
+      0,
+      [_FN, _TI],
+      [0, 0],
+      1
+    ];
+    var ChainedInvokeStartedDetails$ = [
+      3,
+      n05,
+      _CISD,
+      0,
+      [_FN, _TI, _I, _EV, _DEA],
+      [0, 0, [() => EventInput$, 0], 0, 0],
+      1
+    ];
+    var ChainedInvokeStoppedDetails$ = [
+      3,
+      n05,
+      _CISDh,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var ChainedInvokeSucceededDetails$ = [
+      3,
+      n05,
+      _CISDha,
+      0,
+      [_Re],
+      [[() => EventResult$, 0]],
+      1
+    ];
+    var ChainedInvokeTimedOutDetails$ = [
+      3,
+      n05,
+      _CITOD,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var CheckpointDurableExecutionRequest$ = [
+      3,
+      n05,
+      _CDER,
+      0,
+      [_DEA, _CT2, _U, _CTl],
+      [[0, 1], 0, [() => OperationUpdates, 0], [0, 4]],
+      2
+    ];
+    var CheckpointDurableExecutionResponse$ = [
+      3,
+      n05,
+      _CDERh,
+      0,
+      [_NES, _CT2],
+      [[() => CheckpointUpdatedExecutionState$, 0], 0],
+      1
+    ];
+    var CheckpointUpdatedExecutionState$ = [
+      3,
+      n05,
+      _CUES,
+      0,
+      [_O, _NM],
+      [[() => Operations, 0], 0]
+    ];
+    var CodeSigningConfig$ = [
+      3,
+      n05,
+      _CSC,
+      0,
+      [_CSCI, _CSCA, _AP, _CSP, _LM, _D],
+      [0, 0, () => AllowedPublishers$, () => CodeSigningPolicies$, 0, 0],
+      5
+    ];
+    var CodeSigningPolicies$ = [
+      3,
+      n05,
+      _CSP,
+      0,
+      [_UAOD],
+      [0]
+    ];
+    var Concurrency$ = [
+      3,
+      n05,
+      _C2,
+      0,
+      [_RCEe],
+      [1]
+    ];
+    var ContextDetails$ = [
+      3,
+      n05,
+      _CDo,
+      0,
+      [_RCe, _Re, _E2],
+      [2, [() => OperationPayload, 0], [() => ErrorObject$, 0]]
+    ];
+    var ContextFailedDetails$ = [
+      3,
+      n05,
+      _CFDo,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var ContextOptions$ = [
+      3,
+      n05,
+      _COo,
+      0,
+      [_RCe],
+      [2]
+    ];
+    var ContextStartedDetails$ = [
+      3,
+      n05,
+      _CSDo,
+      0,
+      [],
+      []
+    ];
+    var ContextSucceededDetails$ = [
+      3,
+      n05,
+      _CSDon,
+      0,
+      [_Re],
+      [[() => EventResult$, 0]],
+      1
+    ];
+    var Cors$ = [
+      3,
+      n05,
+      _Co,
+      0,
+      [_ACl, _AH, _AM, _AO, _EH, _MA],
+      [2, 64 | 0, 64 | 0, 64 | 0, 64 | 0, 1]
+    ];
+    var CreateAliasRequest$ = [
+      3,
+      n05,
+      _CAR,
+      0,
+      [_FN, _N, _FV, _D, _RC2],
+      [[0, 1], 0, 0, 0, () => AliasRoutingConfiguration$],
+      3
+    ];
+    var CreateCapacityProviderRequest$ = [
+      3,
+      n05,
+      _CCPR,
+      0,
+      [_CPN, _VC, _PC2, _IR, _CPSC, _KKA, _Ta2, _PT],
+      [0, () => CapacityProviderVpcConfig$, () => CapacityProviderPermissionsConfig$, () => InstanceRequirements$, () => CapacityProviderScalingConfig$, 0, 128 | 0, () => PropagateTags$],
+      3
+    ];
+    var CreateCapacityProviderResponse$ = [
+      3,
+      n05,
+      _CCPRr,
+      0,
+      [_CP],
+      [() => CapacityProvider$],
+      1
+    ];
+    var CreateCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _CCSCR,
+      0,
+      [_AP, _D, _CSP, _Ta2],
+      [() => AllowedPublishers$, 0, () => CodeSigningPolicies$, 128 | 0],
+      1
+    ];
+    var CreateCodeSigningConfigResponse$ = [
+      3,
+      n05,
+      _CCSCRr,
+      0,
+      [_CSC],
+      [() => CodeSigningConfig$],
+      1
+    ];
+    var CreateEventSourceMappingRequest$ = [
+      3,
+      n05,
+      _CESMR,
+      0,
+      [_FN, _ESA, _En, _BSa, _FCi, _KMSKA, _MC, _LC, _SC, _MBWIS, _PF, _SPt, _SPT, _DC, _MRAIS, _BBOFE, _MRA, _Ta2, _TWIS, _To, _Qu, _SAC, _SMES, _FRT, _AMKESC, _SMKESC, _DDBESC, _PPC],
+      [0, 0, 2, 1, () => FilterCriteria$, 0, () => EventSourceMappingMetricsConfig$, () => EventSourceMappingLoggingConfig$, () => ScalingConfig$, 1, 1, 0, 4, () => DestinationConfig$, 1, 2, 1, 128 | 0, 1, 64 | 0, 64 | 0, () => SourceAccessConfigurations, () => SelfManagedEventSource$, 64 | 0, () => AmazonManagedKafkaEventSourceConfig$, () => SelfManagedKafkaEventSourceConfig$, () => DocumentDBEventSourceConfig$, () => ProvisionedPollerConfig$],
+      1
+    ];
+    var CreateFunctionRequest$ = [
+      3,
+      n05,
+      _CFR,
+      0,
+      [_FN, _Ro, _Cod, _Ru, _H, _D, _Ti, _MS, _Pu, _PTu, _VC, _PTa, _DLC, _Env, _KMSKA, _TC2, _Ta2, _L, _FSC, _CSCA, _IC, _Ar, _ES, _SSn, _LC, _TCe, _CPC, _DCu],
+      [0, 0, [() => FunctionCode$, 0], 0, 0, 0, 1, 1, 2, 0, () => VpcConfig$, 0, () => DeadLetterConfig$, [() => Environment$, 0], 0, () => TracingConfig$, 128 | 0, 64 | 0, () => FileSystemConfigList, 0, () => ImageConfig$, 64 | 0, () => EphemeralStorage$, () => SnapStart$, () => LoggingConfig$, () => TenancyConfig$, () => CapacityProviderConfig$, () => DurableConfig$],
+      3
+    ];
+    var CreateFunctionUrlConfigRequest$ = [
+      3,
+      n05,
+      _CFUCR,
+      0,
+      [_FN, _AT3, _Q, _Co, _IM],
+      [[0, 1], 0, [0, { [_hQ2]: _Q }], () => Cors$, 0],
+      2
+    ];
+    var CreateFunctionUrlConfigResponse$ = [
+      3,
+      n05,
+      _CFUCRr,
+      0,
+      [_FU, _FA, _AT3, _CTr, _Co, _IM],
+      [0, 0, 0, 0, () => Cors$, 0],
+      4
+    ];
+    var DeadLetterConfig$ = [
+      3,
+      n05,
+      _DLC,
+      0,
+      [_TA],
+      [0]
+    ];
+    var DeleteAliasRequest$ = [
+      3,
+      n05,
+      _DAR,
+      0,
+      [_FN, _N],
+      [[0, 1], [0, 1]],
+      2
+    ];
+    var DeleteCapacityProviderRequest$ = [
+      3,
+      n05,
+      _DCPR,
+      0,
+      [_CPN],
+      [[0, 1]],
+      1
+    ];
+    var DeleteCapacityProviderResponse$ = [
+      3,
+      n05,
+      _DCPRe,
+      0,
+      [_CP],
+      [() => CapacityProvider$],
+      1
+    ];
+    var DeleteCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _DCSCR,
+      0,
+      [_CSCA],
+      [[0, 1]],
+      1
+    ];
+    var DeleteCodeSigningConfigResponse$ = [
+      3,
+      n05,
+      _DCSCRe,
+      0,
+      [],
+      []
+    ];
+    var DeleteEventSourceMappingRequest$ = [
+      3,
+      n05,
+      _DESMR,
+      0,
+      [_UUID],
+      [[0, 1]],
+      1
+    ];
+    var DeleteFunctionCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _DFCSCR,
+      0,
+      [_FN],
+      [[0, 1]],
+      1
+    ];
+    var DeleteFunctionConcurrencyRequest$ = [
+      3,
+      n05,
+      _DFCR,
+      0,
+      [_FN],
+      [[0, 1]],
+      1
+    ];
+    var DeleteFunctionEventInvokeConfigRequest$ = [
+      3,
+      n05,
+      _DFEICR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var DeleteFunctionRequest$ = [
+      3,
+      n05,
+      _DFR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var DeleteFunctionResponse$ = [
+      3,
+      n05,
+      _DFRe,
+      0,
+      [_SCt],
+      [[1, 32]]
+    ];
+    var DeleteFunctionUrlConfigRequest$ = [
+      3,
+      n05,
+      _DFUCR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var DeleteLayerVersionRequest$ = [
+      3,
+      n05,
+      _DLVR,
+      0,
+      [_LN, _VN],
+      [[0, 1], [1, 1]],
+      2
+    ];
+    var DeleteProvisionedConcurrencyConfigRequest$ = [
+      3,
+      n05,
+      _DPCCR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      2
+    ];
+    var DestinationConfig$ = [
+      3,
+      n05,
+      _DC,
+      0,
+      [_OS, _OF],
+      [() => OnSuccess$, () => OnFailure$]
+    ];
+    var DocumentDBEventSourceConfig$ = [
+      3,
+      n05,
+      _DDBESC,
+      0,
+      [_DN, _CN, _FD],
+      [0, 0, 0]
+    ];
+    var DurableConfig$ = [
+      3,
+      n05,
+      _DCu,
+      0,
+      [_KMSKA, _RPID, _ETx],
+      [0, 1, 1]
+    ];
+    var Environment$ = [
+      3,
+      n05,
+      _Env,
+      0,
+      [_V2],
+      [[() => EnvironmentVariables, 0]]
+    ];
+    var EnvironmentError$ = [
+      3,
+      n05,
+      _EE,
+      0,
+      [_EC, _M],
+      [0, [() => SensitiveString, 0]]
+    ];
+    var EnvironmentResponse$ = [
+      3,
+      n05,
+      _ER,
+      0,
+      [_V2, _E2],
+      [[() => EnvironmentVariables, 0], [() => EnvironmentError$, 0]]
+    ];
+    var EphemeralStorage$ = [
+      3,
+      n05,
+      _ES,
+      0,
+      [_Si],
+      [1],
+      1
+    ];
+    var ErrorObject$ = [
+      3,
+      n05,
+      _EO,
+      0,
+      [_EM, _ET, _ED, _ST2],
+      [[() => ErrorMessage, 0], [() => ErrorType, 0], [() => ErrorData, 0], [() => StackTraceEntries, 0]]
+    ];
+    var Event$ = [
+      3,
+      n05,
+      _Ev,
+      0,
+      [_ETv, _STu, _EI2, _Id, _N, _ETve, _PI2, _ESD, _ESDx, _EFD, _ETOD, _ESDxe, _CSDo, _CSDon, _CFDo, _WSD, _WSDa, _WCD, _SSD, _SSDt, _SFD, _CISD, _CISDha, _CIFD, _CITOD, _CISDh, _CSD, _CSDa, _CFD, _CTOD, _ICD],
+      [0, 0, 1, 0, 0, 4, 0, [() => ExecutionStartedDetails$, 0], [() => ExecutionSucceededDetails$, 0], [() => ExecutionFailedDetails$, 0], [() => ExecutionTimedOutDetails$, 0], [() => ExecutionStoppedDetails$, 0], () => ContextStartedDetails$, [() => ContextSucceededDetails$, 0], [() => ContextFailedDetails$, 0], () => WaitStartedDetails$, () => WaitSucceededDetails$, [() => WaitCancelledDetails$, 0], () => StepStartedDetails$, [() => StepSucceededDetails$, 0], [() => StepFailedDetails$, 0], [() => ChainedInvokeStartedDetails$, 0], [() => ChainedInvokeSucceededDetails$, 0], [() => ChainedInvokeFailedDetails$, 0], [() => ChainedInvokeTimedOutDetails$, 0], [() => ChainedInvokeStoppedDetails$, 0], () => CallbackStartedDetails$, [() => CallbackSucceededDetails$, 0], [() => CallbackFailedDetails$, 0], [() => CallbackTimedOutDetails$, 0], [() => InvocationCompletedDetails$, 0]]
+    ];
+    var EventError$ = [
+      3,
+      n05,
+      _EEv,
+      0,
+      [_Pa, _Tr],
+      [[() => ErrorObject$, 0], 2]
+    ];
+    var EventInput$ = [
+      3,
+      n05,
+      _EIv,
+      0,
+      [_Pa, _Tr],
+      [[() => InputPayload, 0], 2]
+    ];
+    var EventResult$ = [
+      3,
+      n05,
+      _ERv,
+      0,
+      [_Pa, _Tr],
+      [[() => OperationPayload, 0], 2]
+    ];
+    var EventSourceMappingConfiguration$ = [
+      3,
+      n05,
+      _ESMC,
+      0,
+      [_UUID, _SPt, _SPT, _BSa, _MBWIS, _PF, _ESA, _FCi, _FCE, _KMSKA, _MC, _LC, _SC, _FA, _LM, _LPR, _St, _STR, _DC, _To, _Qu, _SAC, _SMES, _MRAIS, _BBOFE, _MRA, _TWIS, _FRT, _AMKESC, _SMKESC, _DDBESC, _ESMA, _PPC],
+      [0, 0, 4, 1, 1, 1, 0, () => FilterCriteria$, () => FilterCriteriaError$, 0, () => EventSourceMappingMetricsConfig$, () => EventSourceMappingLoggingConfig$, () => ScalingConfig$, 0, 4, 0, 0, 0, () => DestinationConfig$, 64 | 0, 64 | 0, () => SourceAccessConfigurations, () => SelfManagedEventSource$, 1, 2, 1, 1, 64 | 0, () => AmazonManagedKafkaEventSourceConfig$, () => SelfManagedKafkaEventSourceConfig$, () => DocumentDBEventSourceConfig$, 0, () => ProvisionedPollerConfig$]
+    ];
+    var EventSourceMappingLoggingConfig$ = [
+      3,
+      n05,
+      _ESMLC,
+      0,
+      [_SLL],
+      [0]
+    ];
+    var EventSourceMappingMetricsConfig$ = [
+      3,
+      n05,
+      _ESMMC,
+      0,
+      [_Me],
+      [64 | 0]
+    ];
+    var Execution$ = [
+      3,
+      n05,
+      _Ex,
+      0,
+      [_DEA, _DEN, _FA, _Sta, _STt, _ETn, _KMSKA],
+      [0, 0, 0, 0, 4, 4, 0],
+      5
+    ];
+    var ExecutionDetails$ = [
+      3,
+      n05,
+      _EDx,
+      0,
+      [_IP],
+      [[() => InputPayload, 0]]
+    ];
+    var ExecutionFailedDetails$ = [
+      3,
+      n05,
+      _EFD,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var ExecutionStartedDetails$ = [
+      3,
+      n05,
+      _ESD,
+      0,
+      [_I, _ETx],
+      [[() => EventInput$, 0], 1],
+      2
+    ];
+    var ExecutionStoppedDetails$ = [
+      3,
+      n05,
+      _ESDxe,
+      0,
+      [_E2],
+      [[() => EventError$, 0]],
+      1
+    ];
+    var ExecutionSucceededDetails$ = [
+      3,
+      n05,
+      _ESDx,
+      0,
+      [_Re],
+      [[() => EventResult$, 0]],
+      1
+    ];
+    var ExecutionTimedOutDetails$ = [
+      3,
+      n05,
+      _ETOD,
+      0,
+      [_E2],
+      [[() => EventError$, 0]]
+    ];
+    var FileSystemConfig$ = [
+      3,
+      n05,
+      _FSCi,
+      0,
+      [_Arn, _LMP],
+      [0, 0],
+      2
+    ];
+    var Filter$ = [
+      3,
+      n05,
+      _F,
+      0,
+      [_Pat],
+      [0]
+    ];
+    var FilterCriteria$ = [
+      3,
+      n05,
+      _FCi,
+      0,
+      [_Fi],
+      [() => FilterList]
+    ];
+    var FilterCriteriaError$ = [
+      3,
+      n05,
+      _FCE,
+      0,
+      [_EC, _M],
+      [0, 0]
+    ];
+    var FunctionCode$ = [
+      3,
+      n05,
+      _FCu,
+      0,
+      [_ZF, _SB, _SK, _SOV, _SOSM, _IU, _SKMSKA],
+      [[() => _Blob, 0], 0, 0, 0, 0, 0, 0]
+    ];
+    var FunctionCodeLocation$ = [
+      3,
+      n05,
+      _FCL,
+      0,
+      [_RT3, _Lo, _IU, _RIU, _RSO, _SKMSKA, _E2],
+      [0, 0, 0, 0, () => ResolvedS3Object$, 0, [() => FunctionCodeLocationError$, 0]]
+    ];
+    var FunctionCodeLocationError$ = [
+      3,
+      n05,
+      _FCLE,
+      0,
+      [_EC, _M],
+      [0, [() => SensitiveString, 0]]
+    ];
+    var FunctionConfiguration$ = [
+      3,
+      n05,
+      _FCun,
+      0,
+      [_FN, _FA, _Ru, _Ro, _H, _CS2, _D, _Ti, _MS, _LM, _CSo, _Ve, _VC, _DLC, _Env, _KMSKA, _TC2, _MAa, _RI, _L, _St, _SR, _SRCt, _LUS, _LUSR, _LUSRC, _FSC, _SPVAi, _SJA, _PTa, _ICR, _Ar, _ES, _SSn, _RVC, _LC, _TCe, _CPC, _CSon, _DCu],
+      [0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, () => VpcConfigResponse$, () => DeadLetterConfig$, [() => EnvironmentResponse$, 0], 0, () => TracingConfigResponse$, 0, 0, () => LayersReferenceList, 0, 0, 0, 0, 0, 0, () => FileSystemConfigList, 0, 0, 0, [() => ImageConfigResponse$, 0], 64 | 0, () => EphemeralStorage$, () => SnapStartResponse$, [() => RuntimeVersionConfig$, 0], () => LoggingConfig$, () => TenancyConfig$, () => CapacityProviderConfig$, 0, () => DurableConfig$]
+    ];
+    var FunctionEventInvokeConfig$ = [
+      3,
+      n05,
+      _FEIC,
+      0,
+      [_LM, _FA, _MRA, _MEAIS, _DC],
+      [4, 0, 1, 1, () => DestinationConfig$]
+    ];
+    var FunctionScalingConfig$ = [
+      3,
+      n05,
+      _FSCu,
+      0,
+      [_MEE, _MEEa],
+      [1, 1]
+    ];
+    var FunctionUrlConfig$ = [
+      3,
+      n05,
+      _FUC,
+      0,
+      [_FU, _FA, _CTr, _LMT, _AT3, _Co, _IM],
+      [0, 0, 0, 0, 0, () => Cors$, 0],
+      5
+    ];
+    var FunctionVersionsByCapacityProviderListItem$ = [
+      3,
+      n05,
+      _FVBCPLI,
+      0,
+      [_FA, _St],
+      [0, 0],
+      2
+    ];
+    var GetAccountSettingsRequest$ = [
+      3,
+      n05,
+      _GASR,
+      0,
+      [],
+      []
+    ];
+    var GetAccountSettingsResponse$ = [
+      3,
+      n05,
+      _GASRe,
+      0,
+      [_AL, _AU],
+      [() => AccountLimit$, () => AccountUsage$]
+    ];
+    var GetAliasRequest$ = [
+      3,
+      n05,
+      _GAR,
+      0,
+      [_FN, _N],
+      [[0, 1], [0, 1]],
+      2
+    ];
+    var GetCapacityProviderRequest$ = [
+      3,
+      n05,
+      _GCPR,
+      0,
+      [_CPN],
+      [[0, 1]],
+      1
+    ];
+    var GetCapacityProviderResponse$ = [
+      3,
+      n05,
+      _GCPRe,
+      0,
+      [_CP],
+      [() => CapacityProvider$],
+      1
+    ];
+    var GetCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _GCSCR,
+      0,
+      [_CSCA],
+      [[0, 1]],
+      1
+    ];
+    var GetCodeSigningConfigResponse$ = [
+      3,
+      n05,
+      _GCSCRe,
+      0,
+      [_CSC],
+      [() => CodeSigningConfig$],
+      1
+    ];
+    var GetDurableExecutionHistoryRequest$ = [
+      3,
+      n05,
+      _GDEHR,
+      0,
+      [_DEA, _IED, _MI, _Ma, _RO],
+      [[0, 1], [2, { [_hQ2]: _IED }], [1, { [_hQ2]: _MI }], [0, { [_hQ2]: _Ma }], [2, { [_hQ2]: _RO }]],
+      1
+    ];
+    var GetDurableExecutionHistoryResponse$ = [
+      3,
+      n05,
+      _GDEHRe,
+      0,
+      [_Eve, _NM],
+      [[() => Events, 0], 0],
+      1
+    ];
+    var GetDurableExecutionRequest$ = [
+      3,
+      n05,
+      _GDER,
+      0,
+      [_DEA, _IED],
+      [[0, 1], [2, { [_hQ2]: _IED }]],
+      1
+    ];
+    var GetDurableExecutionResponse$ = [
+      3,
+      n05,
+      _GDERe,
+      0,
+      [_DEA, _DEN, _FA, _STt, _Sta, _IP, _Re, _E2, _ETn, _Ve, _TH, _EDI, _DCu],
+      [0, 0, 0, 4, 0, [() => InputPayload, 0], [() => OutputPayload, 0], [() => ErrorObject$, 0], 4, 0, () => TraceHeader$, 2, () => DurableConfig$],
+      5
+    ];
+    var GetDurableExecutionStateRequest$ = [
+      3,
+      n05,
+      _GDESR,
+      0,
+      [_DEA, _CT2, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _CT2 }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      2
+    ];
+    var GetDurableExecutionStateResponse$ = [
+      3,
+      n05,
+      _GDESRe,
+      0,
+      [_O, _NM],
+      [[() => Operations, 0], 0],
+      1
+    ];
+    var GetEventSourceMappingRequest$ = [
+      3,
+      n05,
+      _GESMR,
+      0,
+      [_UUID],
+      [[0, 1]],
+      1
+    ];
+    var GetFunctionCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _GFCSCR,
+      0,
+      [_FN],
+      [[0, 1]],
+      1
+    ];
+    var GetFunctionCodeSigningConfigResponse$ = [
+      3,
+      n05,
+      _GFCSCRe,
+      0,
+      [_CSCA, _FN],
+      [0, 0],
+      2
+    ];
+    var GetFunctionConcurrencyRequest$ = [
+      3,
+      n05,
+      _GFCR,
+      0,
+      [_FN],
+      [[0, 1]],
+      1
+    ];
+    var GetFunctionConcurrencyResponse$ = [
+      3,
+      n05,
+      _GFCRe,
+      0,
+      [_RCEe],
+      [1]
+    ];
+    var GetFunctionConfigurationRequest$ = [
+      3,
+      n05,
+      _GFCRet,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var GetFunctionEventInvokeConfigRequest$ = [
+      3,
+      n05,
+      _GFEICR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var GetFunctionRecursionConfigRequest$ = [
+      3,
+      n05,
+      _GFRCR,
+      0,
+      [_FN],
+      [[0, 1]],
+      1
+    ];
+    var GetFunctionRecursionConfigResponse$ = [
+      3,
+      n05,
+      _GFRCRe,
+      0,
+      [_RL],
+      [0]
+    ];
+    var GetFunctionRequest$ = [
+      3,
+      n05,
+      _GFR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var GetFunctionResponse$ = [
+      3,
+      n05,
+      _GFRe,
+      0,
+      [_Con, _Cod, _Ta2, _TE, _C2],
+      [[() => FunctionConfiguration$, 0], [() => FunctionCodeLocation$, 0], 128 | 0, () => TagsError$, () => Concurrency$]
+    ];
+    var GetFunctionScalingConfigRequest$ = [
+      3,
+      n05,
+      _GFSCR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      2
+    ];
+    var GetFunctionScalingConfigResponse$ = [
+      3,
+      n05,
+      _GFSCRe,
+      0,
+      [_FA, _AFSC, _RFSC],
+      [0, () => FunctionScalingConfig$, () => FunctionScalingConfig$]
+    ];
+    var GetFunctionUrlConfigRequest$ = [
+      3,
+      n05,
+      _GFUCR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var GetFunctionUrlConfigResponse$ = [
+      3,
+      n05,
+      _GFUCRe,
+      0,
+      [_FU, _FA, _AT3, _CTr, _LMT, _Co, _IM],
+      [0, 0, 0, 0, 0, () => Cors$, 0],
+      5
+    ];
+    var GetLayerVersionByArnRequest$ = [
+      3,
+      n05,
+      _GLVBAR,
+      0,
+      [_Arn],
+      [[0, { [_hQ2]: _Arn }]],
+      1
+    ];
+    var GetLayerVersionPolicyRequest$ = [
+      3,
+      n05,
+      _GLVPR,
+      0,
+      [_LN, _VN],
+      [[0, 1], [1, 1]],
+      2
+    ];
+    var GetLayerVersionPolicyResponse$ = [
+      3,
+      n05,
+      _GLVPRe,
+      0,
+      [_Po, _RI],
+      [0, 0]
+    ];
+    var GetLayerVersionRequest$ = [
+      3,
+      n05,
+      _GLVR,
+      0,
+      [_LN, _VN],
+      [[0, 1], [1, 1]],
+      2
+    ];
+    var GetLayerVersionResponse$ = [
+      3,
+      n05,
+      _GLVRe,
+      0,
+      [_Cont, _LA, _LVA, _D, _CDr, _Ve, _CA2, _CR, _LI],
+      [() => LayerVersionContentOutput$, 0, 0, 0, 0, 1, 64 | 0, 64 | 0, 0]
+    ];
+    var GetPolicyRequest$ = [
+      3,
+      n05,
+      _GPR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var GetPolicyResponse$ = [
+      3,
+      n05,
+      _GPRe,
+      0,
+      [_Po, _RI],
+      [0, 0]
+    ];
+    var GetProvisionedConcurrencyConfigRequest$ = [
+      3,
+      n05,
+      _GPCCR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      2
+    ];
+    var GetProvisionedConcurrencyConfigResponse$ = [
+      3,
+      n05,
+      _GPCCRe,
+      0,
+      [_RPCE, _APCE, _APCEl, _Sta, _SRt, _LM],
+      [1, 1, 1, 0, 0, 0]
+    ];
+    var GetRuntimeManagementConfigRequest$ = [
+      3,
+      n05,
+      _GRMCR,
+      0,
+      [_FN, _Q],
+      [[0, 1], [0, { [_hQ2]: _Q }]],
+      1
+    ];
+    var GetRuntimeManagementConfigResponse$ = [
+      3,
+      n05,
+      _GRMCRe,
+      0,
+      [_URO, _FA, _RVA],
+      [0, 0, 0]
+    ];
+    var ImageConfig$ = [
+      3,
+      n05,
+      _IC,
+      0,
+      [_EP, _Com, _WD],
+      [64 | 0, 64 | 0, 0]
+    ];
+    var ImageConfigError$ = [
+      3,
+      n05,
+      _ICE2,
+      0,
+      [_EC, _M],
+      [0, [() => SensitiveString, 0]]
+    ];
+    var ImageConfigResponse$ = [
+      3,
+      n05,
+      _ICR,
+      0,
+      [_IC, _E2],
+      [() => ImageConfig$, [() => ImageConfigError$, 0]]
+    ];
+    var InstanceRequirements$ = [
+      3,
+      n05,
+      _IR,
+      0,
+      [_Ar, _AIT, _EIT],
+      [64 | 0, 64 | 0, 64 | 0]
+    ];
+    var InvocationCompletedDetails$ = [
+      3,
+      n05,
+      _ICD,
+      0,
+      [_STt, _ETn, _RIe, _E2],
+      [4, 4, 0, [() => EventError$, 0]],
+      3
+    ];
+    var InvocationRequest$ = [
+      3,
+      n05,
+      _IRn,
+      0,
+      [_FN, _IT2, _LT, _CC, _DEN, _Pa, _Q, _TI],
+      [[0, 1], [0, { [_hH2]: _XAIT }], [0, { [_hH2]: _XALT }], [0, { [_hH2]: _XACC }], [0, { [_hH2]: _XADEN }], [() => _Blob, 16], [0, { [_hQ2]: _Q }], [0, { [_hH2]: _XATI }]],
+      1
+    ];
+    var InvocationResponse$ = [
+      3,
+      n05,
+      _IRnv,
+      0,
+      [_SCt, _FE, _LR, _Pa, _EV, _DEA],
+      [[1, 32], [0, { [_hH2]: _XAFE }], [0, { [_hH2]: _XALR }], [() => _Blob, 16], [0, { [_hH2]: _XAEV }], [0, { [_hH2]: _XADEA }]]
+    ];
+    var InvokeAsyncRequest$ = [
+      3,
+      n05,
+      _IAR,
+      0,
+      [_FN, _IA],
+      [[0, 1], [() => BlobStream, 16]],
+      2
+    ];
+    var InvokeAsyncResponse$ = [
+      3,
+      n05,
+      _IARn,
+      0,
+      [_Sta],
+      [[1, 32]]
+    ];
+    var InvokeResponseStreamUpdate$ = [
+      3,
+      n05,
+      _IRSU,
+      0,
+      [_Pa],
+      [[() => _Blob, { [_eP]: 1 }]]
+    ];
+    var InvokeWithResponseStreamCompleteEvent$ = [
+      3,
+      n05,
+      _IWRSCE,
+      0,
+      [_EC, _EDr, _LR],
+      [0, 0, 0]
+    ];
+    var InvokeWithResponseStreamRequest$ = [
+      3,
+      n05,
+      _IWRSR,
+      0,
+      [_FN, _IT2, _LT, _CC, _Q, _Pa, _TI],
+      [[0, 1], [0, { [_hH2]: _XAIT }], [0, { [_hH2]: _XALT }], [0, { [_hH2]: _XACC }], [0, { [_hQ2]: _Q }], [() => _Blob, 16], [0, { [_hH2]: _XATI }]],
+      1
+    ];
+    var InvokeWithResponseStreamResponse$ = [
+      3,
+      n05,
+      _IWRSRn,
+      0,
+      [_SCt, _EV, _ESv, _RSCT],
+      [[1, 32], [0, { [_hH2]: _XAEV }], [() => InvokeWithResponseStreamResponseEvent$, 16], [0, { [_hH2]: _CT_ }]]
+    ];
+    var KafkaSchemaRegistryAccessConfig$ = [
+      3,
+      n05,
+      _KSRAC,
+      0,
+      [_T2, _URI],
+      [0, 0]
+    ];
+    var KafkaSchemaRegistryConfig$ = [
+      3,
+      n05,
+      _KSRC,
+      0,
+      [_SRURI, _ERF, _ACc, _SVC],
+      [0, 0, () => KafkaSchemaRegistryAccessConfigList, () => KafkaSchemaValidationConfigList]
+    ];
+    var KafkaSchemaValidationConfig$ = [
+      3,
+      n05,
+      _KSVC,
+      0,
+      [_At],
+      [0]
+    ];
+    var LambdaManagedInstancesCapacityProviderConfig$ = [
+      3,
+      n05,
+      _LMICPC,
+      0,
+      [_CPA, _PEEMC, _EEMGBPVC],
+      [0, 1, 1],
+      1
+    ];
+    var Layer$ = [
+      3,
+      n05,
+      _La,
+      0,
+      [_Arn, _CS2, _SPVAi, _SJA],
+      [0, 1, 0, 0]
+    ];
+    var LayersListItem$ = [
+      3,
+      n05,
+      _LLI,
+      0,
+      [_LN, _LA, _LMV],
+      [0, 0, () => LayerVersionsListItem$]
+    ];
+    var LayerVersionContentInput$ = [
+      3,
+      n05,
+      _LVCI,
+      0,
+      [_SB, _SK, _SOV, _SOSM, _ZF],
+      [0, 0, 0, 0, [() => _Blob, 0]]
+    ];
+    var LayerVersionContentOutput$ = [
+      3,
+      n05,
+      _LVCO,
+      0,
+      [_Lo, _CSo, _CS2, _SPVAi, _SJA, _RSO],
+      [0, 0, 1, 0, 0, () => ResolvedS3Object$]
+    ];
+    var LayerVersionsListItem$ = [
+      3,
+      n05,
+      _LVLI,
+      0,
+      [_LVA, _Ve, _D, _CDr, _CA2, _CR, _LI],
+      [0, 1, 0, 0, 64 | 0, 64 | 0, 0]
+    ];
+    var ListAliasesRequest$ = [
+      3,
+      n05,
+      _LAR,
+      0,
+      [_FN, _FV, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _FV }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListAliasesResponse$ = [
+      3,
+      n05,
+      _LARi,
+      0,
+      [_NM, _Al],
+      [0, () => AliasList]
+    ];
+    var ListCapacityProvidersRequest$ = [
+      3,
+      n05,
+      _LCPR,
+      0,
+      [_St, _Ma, _MI],
+      [[0, { [_hQ2]: _St }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]]
+    ];
+    var ListCapacityProvidersResponse$ = [
+      3,
+      n05,
+      _LCPRi,
+      0,
+      [_CPa, _NM],
+      [() => CapacityProvidersList, 0],
+      1
+    ];
+    var ListCodeSigningConfigsRequest$ = [
+      3,
+      n05,
+      _LCSCR,
+      0,
+      [_Ma, _MI],
+      [[0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]]
+    ];
+    var ListCodeSigningConfigsResponse$ = [
+      3,
+      n05,
+      _LCSCRi,
+      0,
+      [_NM, _CSCo],
+      [0, () => CodeSigningConfigList]
+    ];
+    var ListDurableExecutionsByFunctionRequest$ = [
+      3,
+      n05,
+      _LDEBFR,
+      0,
+      [_FN, _Q, _DEN, _Stat, _SAt, _SBt, _RO, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _Q }], [0, { [_hQ2]: _DEN }], [64 | 0, { [_hQ2]: _Stat }], [4, { [_hQ2]: _SAt }], [4, { [_hQ2]: _SBt }], [2, { [_hQ2]: _RO }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListDurableExecutionsByFunctionResponse$ = [
+      3,
+      n05,
+      _LDEBFRi,
+      0,
+      [_DE, _NM],
+      [() => DurableExecutions, 0]
+    ];
+    var ListEventSourceMappingsRequest$ = [
+      3,
+      n05,
+      _LESMR,
+      0,
+      [_ESA, _FN, _Ma, _MI],
+      [[0, { [_hQ2]: _ESA }], [0, { [_hQ2]: _FN }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]]
+    ];
+    var ListEventSourceMappingsResponse$ = [
+      3,
+      n05,
+      _LESMRi,
+      0,
+      [_NM, _ESM],
+      [0, () => EventSourceMappingsList]
+    ];
+    var ListFunctionEventInvokeConfigsRequest$ = [
+      3,
+      n05,
+      _LFEICR,
+      0,
+      [_FN, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListFunctionEventInvokeConfigsResponse$ = [
+      3,
+      n05,
+      _LFEICRi,
+      0,
+      [_FEICu, _NM],
+      [() => FunctionEventInvokeConfigList, 0]
+    ];
+    var ListFunctionsByCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _LFBCSCR,
+      0,
+      [_CSCA, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListFunctionsByCodeSigningConfigResponse$ = [
+      3,
+      n05,
+      _LFBCSCRi,
+      0,
+      [_NM, _FAu],
+      [0, 64 | 0]
+    ];
+    var ListFunctionsRequest$ = [
+      3,
+      n05,
+      _LFR,
+      0,
+      [_MR, _FV, _Ma, _MI],
+      [[0, { [_hQ2]: _MR }], [0, { [_hQ2]: _FV }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]]
+    ];
+    var ListFunctionsResponse$ = [
+      3,
+      n05,
+      _LFRi,
+      0,
+      [_NM, _Fu],
+      [0, [() => FunctionList, 0]]
+    ];
+    var ListFunctionUrlConfigsRequest$ = [
+      3,
+      n05,
+      _LFUCR,
+      0,
+      [_FN, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListFunctionUrlConfigsResponse$ = [
+      3,
+      n05,
+      _LFUCRi,
+      0,
+      [_FUCu, _NM],
+      [() => FunctionUrlConfigList, 0],
+      1
+    ];
+    var ListFunctionVersionsByCapacityProviderRequest$ = [
+      3,
+      n05,
+      _LFVBCPR,
+      0,
+      [_CPN, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListFunctionVersionsByCapacityProviderResponse$ = [
+      3,
+      n05,
+      _LFVBCPRi,
+      0,
+      [_CPA, _FVu, _NM],
+      [0, () => FunctionVersionsByCapacityProviderList, 0],
+      2
+    ];
+    var ListLayersRequest$ = [
+      3,
+      n05,
+      _LLR,
+      0,
+      [_CAo, _CRo, _Ma, _MI],
+      [[0, { [_hQ2]: _CAo }], [0, { [_hQ2]: _CRo }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]]
+    ];
+    var ListLayersResponse$ = [
+      3,
+      n05,
+      _LLRi,
+      0,
+      [_NM, _L],
+      [0, () => LayersList]
+    ];
+    var ListLayerVersionsRequest$ = [
+      3,
+      n05,
+      _LLVR,
+      0,
+      [_LN, _CAo, _CRo, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _CAo }], [0, { [_hQ2]: _CRo }], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListLayerVersionsResponse$ = [
+      3,
+      n05,
+      _LLVRi,
+      0,
+      [_NM, _LV],
+      [0, () => LayerVersionsList]
+    ];
+    var ListProvisionedConcurrencyConfigsRequest$ = [
+      3,
+      n05,
+      _LPCCR,
+      0,
+      [_FN, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListProvisionedConcurrencyConfigsResponse$ = [
+      3,
+      n05,
+      _LPCCRi,
+      0,
+      [_PCC, _NM],
+      [() => ProvisionedConcurrencyConfigList, 0]
+    ];
+    var ListTagsRequest$ = [
+      3,
+      n05,
+      _LTR,
+      0,
+      [_Res],
+      [[0, 1]],
+      1
+    ];
+    var ListTagsResponse$ = [
+      3,
+      n05,
+      _LTRi,
+      0,
+      [_Ta2],
+      [128 | 0]
+    ];
+    var ListVersionsByFunctionRequest$ = [
+      3,
+      n05,
+      _LVBFR,
+      0,
+      [_FN, _Ma, _MI],
+      [[0, 1], [0, { [_hQ2]: _Ma }], [1, { [_hQ2]: _MI }]],
+      1
+    ];
+    var ListVersionsByFunctionResponse$ = [
+      3,
+      n05,
+      _LVBFRi,
+      0,
+      [_NM, _Ver],
+      [0, [() => FunctionList, 0]]
+    ];
+    var LoggingConfig$ = [
+      3,
+      n05,
+      _LC,
+      0,
+      [_LF, _ALL, _SLL, _LG],
+      [0, 0, 0, 0]
+    ];
+    var OnFailure$ = [
+      3,
+      n05,
+      _OF,
+      0,
+      [_De],
+      [0]
+    ];
+    var OnSuccess$ = [
+      3,
+      n05,
+      _OS,
+      0,
+      [_De],
+      [0]
+    ];
+    var Operation$ = [
+      3,
+      n05,
+      _Op,
+      0,
+      [_Id, _T2, _STt, _Sta, _PI2, _N, _STu, _ETn, _EDx, _CDo, _SD, _WDa, _CD, _CID],
+      [0, 0, 4, 0, 0, 0, 0, 4, [() => ExecutionDetails$, 0], [() => ContextDetails$, 0], [() => StepDetails$, 0], () => WaitDetails$, [() => CallbackDetails$, 0], [() => ChainedInvokeDetails$, 0]],
+      4
+    ];
+    var OperationUpdate$ = [
+      3,
+      n05,
+      _OU,
+      0,
+      [_Id, _T2, _A2, _PI2, _N, _STu, _Pa, _E2, _COo, _SO, _WO, _CO, _CIO],
+      [0, 0, 0, 0, 0, 0, [() => OperationPayload, 0], [() => ErrorObject$, 0], () => ContextOptions$, () => StepOptions$, () => WaitOptions$, () => CallbackOptions$, () => ChainedInvokeOptions$],
+      3
+    ];
+    var PropagateTags$ = [
+      3,
+      n05,
+      _PT,
+      0,
+      [_Mo, _ETxp],
+      [0, 128 | 0]
+    ];
+    var ProvisionedConcurrencyConfigListItem$ = [
+      3,
+      n05,
+      _PCCLI,
+      0,
+      [_FA, _RPCE, _APCE, _APCEl, _Sta, _SRt, _LM],
+      [0, 1, 1, 1, 0, 0, 0]
+    ];
+    var ProvisionedPollerConfig$ = [
+      3,
+      n05,
+      _PPC,
+      0,
+      [_MP, _MPa, _PGN],
+      [1, 1, 0]
+    ];
+    var PublishLayerVersionRequest$ = [
+      3,
+      n05,
+      _PLVR,
+      0,
+      [_LN, _Cont, _D, _CA2, _CR, _LI],
+      [[0, 1], [() => LayerVersionContentInput$, 0], 0, 64 | 0, 64 | 0, 0],
+      2
+    ];
+    var PublishLayerVersionResponse$ = [
+      3,
+      n05,
+      _PLVRu,
+      0,
+      [_Cont, _LA, _LVA, _D, _CDr, _Ve, _CA2, _CR, _LI],
+      [() => LayerVersionContentOutput$, 0, 0, 0, 0, 1, 64 | 0, 64 | 0, 0]
+    ];
+    var PublishVersionRequest$ = [
+      3,
+      n05,
+      _PVR,
+      0,
+      [_FN, _CSo, _D, _RI, _PTu],
+      [[0, 1], 0, 0, 0, 0],
+      1
+    ];
+    var PutFunctionCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _PFCSCR,
+      0,
+      [_CSCA, _FN],
+      [0, [0, 1]],
+      2
+    ];
+    var PutFunctionCodeSigningConfigResponse$ = [
+      3,
+      n05,
+      _PFCSCRu,
+      0,
+      [_CSCA, _FN],
+      [0, 0],
+      2
+    ];
+    var PutFunctionConcurrencyRequest$ = [
+      3,
+      n05,
+      _PFCR,
+      0,
+      [_FN, _RCEe],
+      [[0, 1], 1],
+      2
+    ];
+    var PutFunctionEventInvokeConfigRequest$ = [
+      3,
+      n05,
+      _PFEICR,
+      0,
+      [_FN, _Q, _MRA, _MEAIS, _DC],
+      [[0, 1], [0, { [_hQ2]: _Q }], 1, 1, () => DestinationConfig$],
+      1
+    ];
+    var PutFunctionRecursionConfigRequest$ = [
+      3,
+      n05,
+      _PFRCR,
+      0,
+      [_FN, _RL],
+      [[0, 1], 0],
+      2
+    ];
+    var PutFunctionRecursionConfigResponse$ = [
+      3,
+      n05,
+      _PFRCRu,
+      0,
+      [_RL],
+      [0]
+    ];
+    var PutFunctionScalingConfigRequest$ = [
+      3,
+      n05,
+      _PFSCR,
+      0,
+      [_FN, _Q, _FSCu],
+      [[0, 1], [0, { [_hQ2]: _Q }], () => FunctionScalingConfig$],
+      2
+    ];
+    var PutFunctionScalingConfigResponse$ = [
+      3,
+      n05,
+      _PFSCRu,
+      0,
+      [_FS],
+      [0]
+    ];
+    var PutProvisionedConcurrencyConfigRequest$ = [
+      3,
+      n05,
+      _PPCCR,
+      0,
+      [_FN, _Q, _PCE],
+      [[0, 1], [0, { [_hQ2]: _Q }], 1],
+      3
+    ];
+    var PutProvisionedConcurrencyConfigResponse$ = [
+      3,
+      n05,
+      _PPCCRu,
+      0,
+      [_RPCE, _APCEl, _APCE, _Sta, _SRt, _LM],
+      [1, 1, 1, 0, 0, 0]
+    ];
+    var PutRuntimeManagementConfigRequest$ = [
+      3,
+      n05,
+      _PRMCR,
+      0,
+      [_FN, _URO, _Q, _RVA],
+      [[0, 1], 0, [0, { [_hQ2]: _Q }], 0],
+      2
+    ];
+    var PutRuntimeManagementConfigResponse$ = [
+      3,
+      n05,
+      _PRMCRu,
+      0,
+      [_URO, _FA, _RVA],
+      [0, 0, 0],
+      2
+    ];
+    var RemoveLayerVersionPermissionRequest$ = [
+      3,
+      n05,
+      _RLVPR,
+      0,
+      [_LN, _VN, _SI2, _RI],
+      [[0, 1], [1, 1], [0, 1], [0, { [_hQ2]: _RI }]],
+      3
+    ];
+    var RemovePermissionRequest$ = [
+      3,
+      n05,
+      _RPR,
+      0,
+      [_FN, _SI2, _Q, _RI],
+      [[0, 1], [0, 1], [0, { [_hQ2]: _Q }], [0, { [_hQ2]: _RI }]],
+      2
+    ];
+    var ResolvedS3Object$ = [
+      3,
+      n05,
+      _RSO,
+      0,
+      [_SB, _SK, _SOV],
+      [0, 0, 0]
+    ];
+    var RetryDetails$ = [
+      3,
+      n05,
+      _RD,
+      0,
+      [_CAu, _NADS],
+      [1, 1]
+    ];
+    var RuntimeVersionConfig$ = [
+      3,
+      n05,
+      _RVC,
+      0,
+      [_RVA, _E2],
+      [0, [() => RuntimeVersionError$, 0]]
+    ];
+    var RuntimeVersionError$ = [
+      3,
+      n05,
+      _RVE,
+      0,
+      [_EC, _M],
+      [0, [() => SensitiveString, 0]]
+    ];
+    var ScalingConfig$ = [
+      3,
+      n05,
+      _SC,
+      0,
+      [_MCa],
+      [1]
+    ];
+    var SelfManagedEventSource$ = [
+      3,
+      n05,
+      _SMES,
+      0,
+      [_End],
+      [[2, n05, _End, 0, 0, 64 | 0]]
+    ];
+    var SelfManagedKafkaEventSourceConfig$ = [
+      3,
+      n05,
+      _SMKESC,
+      0,
+      [_CGI, _SRC],
+      [0, () => KafkaSchemaRegistryConfig$]
+    ];
+    var SendDurableExecutionCallbackFailureRequest$ = [
+      3,
+      n05,
+      _SDECFR,
+      0,
+      [_CI, _E2],
+      [[0, 1], [() => ErrorObject$, 16]],
+      1
+    ];
+    var SendDurableExecutionCallbackFailureResponse$ = [
+      3,
+      n05,
+      _SDECFRe,
+      0,
+      [],
+      []
+    ];
+    var SendDurableExecutionCallbackHeartbeatRequest$ = [
+      3,
+      n05,
+      _SDECHR,
+      0,
+      [_CI],
+      [[0, 1]],
+      1
+    ];
+    var SendDurableExecutionCallbackHeartbeatResponse$ = [
+      3,
+      n05,
+      _SDECHRe,
+      0,
+      [],
+      []
+    ];
+    var SendDurableExecutionCallbackSuccessRequest$ = [
+      3,
+      n05,
+      _SDECSR,
+      0,
+      [_CI, _Re],
+      [[0, 1], [() => BinaryOperationPayload, 16]],
+      1
+    ];
+    var SendDurableExecutionCallbackSuccessResponse$ = [
+      3,
+      n05,
+      _SDECSRe,
+      0,
+      [],
+      []
+    ];
+    var SnapStart$ = [
+      3,
+      n05,
+      _SSn,
+      0,
+      [_AOp],
+      [0]
+    ];
+    var SnapStartResponse$ = [
+      3,
+      n05,
+      _SSR,
+      0,
+      [_AOp, _OSp],
+      [0, 0]
+    ];
+    var SourceAccessConfiguration$ = [
+      3,
+      n05,
+      _SACo,
+      0,
+      [_T2, _URI],
+      [0, 0]
+    ];
+    var StepDetails$ = [
+      3,
+      n05,
+      _SD,
+      0,
+      [_Att, _NAT, _Re, _E2],
+      [1, 4, [() => OperationPayload, 0], [() => ErrorObject$, 0]]
+    ];
+    var StepFailedDetails$ = [
+      3,
+      n05,
+      _SFD,
+      0,
+      [_E2, _RD],
+      [[() => EventError$, 0], () => RetryDetails$],
+      2
+    ];
+    var StepOptions$ = [
+      3,
+      n05,
+      _SO,
+      0,
+      [_NADS],
+      [1]
+    ];
+    var StepStartedDetails$ = [
+      3,
+      n05,
+      _SSD,
+      0,
+      [],
+      []
+    ];
+    var StepSucceededDetails$ = [
+      3,
+      n05,
+      _SSDt,
+      0,
+      [_Re, _RD],
+      [[() => EventResult$, 0], () => RetryDetails$],
+      2
+    ];
+    var StopDurableExecutionRequest$ = [
+      3,
+      n05,
+      _SDER,
+      0,
+      [_DEA, _E2],
+      [[0, 1], [() => ErrorObject$, 16]],
+      1
+    ];
+    var StopDurableExecutionResponse$ = [
+      3,
+      n05,
+      _SDERt,
+      0,
+      [_STto],
+      [4],
+      1
+    ];
+    var TagResourceRequest$ = [
+      3,
+      n05,
+      _TRR,
+      0,
+      [_Res, _Ta2],
+      [[0, 1], 128 | 0],
+      2
+    ];
+    var TagsError$ = [
+      3,
+      n05,
+      _TE,
+      0,
+      [_EC, _M],
+      [0, 0],
+      2
+    ];
+    var TargetTrackingScalingPolicy$ = [
+      3,
+      n05,
+      _TTSP,
+      0,
+      [_PMT, _TV],
+      [0, 1],
+      2
+    ];
+    var TenancyConfig$ = [
+      3,
+      n05,
+      _TCe,
+      0,
+      [_TIM],
+      [0],
+      1
+    ];
+    var TraceHeader$ = [
+      3,
+      n05,
+      _TH,
+      0,
+      [_XATIm],
+      [0]
+    ];
+    var TracingConfig$ = [
+      3,
+      n05,
+      _TC2,
+      0,
+      [_Mo],
+      [0]
+    ];
+    var TracingConfigResponse$ = [
+      3,
+      n05,
+      _TCR,
+      0,
+      [_Mo],
+      [0]
+    ];
+    var UntagResourceRequest$ = [
+      3,
+      n05,
+      _URR,
+      0,
+      [_Res, _TK],
+      [[0, 1], [() => TagKeyList, { [_hQ2]: _tK }]],
+      2
+    ];
+    var UpdateAliasRequest$ = [
+      3,
+      n05,
+      _UAR,
+      0,
+      [_FN, _N, _FV, _D, _RC2, _RI],
+      [[0, 1], [0, 1], 0, 0, () => AliasRoutingConfiguration$, 0],
+      2
+    ];
+    var UpdateCapacityProviderRequest$ = [
+      3,
+      n05,
+      _UCPR,
+      0,
+      [_CPN, _CPSC, _PT],
+      [[0, 1], () => CapacityProviderScalingConfig$, () => PropagateTags$],
+      1
+    ];
+    var UpdateCapacityProviderResponse$ = [
+      3,
+      n05,
+      _UCPRp,
+      0,
+      [_CP],
+      [() => CapacityProvider$],
+      1
+    ];
+    var UpdateCodeSigningConfigRequest$ = [
+      3,
+      n05,
+      _UCSCR,
+      0,
+      [_CSCA, _D, _AP, _CSP],
+      [[0, 1], 0, () => AllowedPublishers$, () => CodeSigningPolicies$],
+      1
+    ];
+    var UpdateCodeSigningConfigResponse$ = [
+      3,
+      n05,
+      _UCSCRp,
+      0,
+      [_CSC],
+      [() => CodeSigningConfig$],
+      1
+    ];
+    var UpdateEventSourceMappingRequest$ = [
+      3,
+      n05,
+      _UESMR,
+      0,
+      [_UUID, _FN, _En, _BSa, _FCi, _KMSKA, _MC, _LC, _SC, _MBWIS, _PF, _DC, _MRAIS, _BBOFE, _MRA, _TWIS, _SAC, _FRT, _AMKESC, _SMKESC, _DDBESC, _PPC],
+      [[0, 1], 0, 2, 1, () => FilterCriteria$, 0, () => EventSourceMappingMetricsConfig$, () => EventSourceMappingLoggingConfig$, () => ScalingConfig$, 1, 1, () => DestinationConfig$, 1, 2, 1, 1, () => SourceAccessConfigurations, 64 | 0, () => AmazonManagedKafkaEventSourceConfig$, () => SelfManagedKafkaEventSourceConfig$, () => DocumentDBEventSourceConfig$, () => ProvisionedPollerConfig$],
+      1
+    ];
+    var UpdateFunctionCodeRequest$ = [
+      3,
+      n05,
+      _UFCR,
+      0,
+      [_FN, _ZF, _SB, _SK, _SOV, _SOSM, _IU, _Ar, _Pu, _PTu, _DR, _RI, _SKMSKA],
+      [[0, 1], [() => _Blob, 0], 0, 0, 0, 0, 0, 64 | 0, 2, 0, 2, 0, 0],
+      1
+    ];
+    var UpdateFunctionConfigurationRequest$ = [
+      3,
+      n05,
+      _UFCRp,
+      0,
+      [_FN, _Ro, _H, _D, _Ti, _MS, _VC, _Env, _Ru, _DLC, _KMSKA, _TC2, _RI, _L, _FSC, _IC, _ES, _SSn, _LC, _CPC, _DCu],
+      [[0, 1], 0, 0, 0, 1, 1, () => VpcConfig$, [() => Environment$, 0], 0, () => DeadLetterConfig$, 0, () => TracingConfig$, 0, 64 | 0, () => FileSystemConfigList, () => ImageConfig$, () => EphemeralStorage$, () => SnapStart$, () => LoggingConfig$, () => CapacityProviderConfig$, () => DurableConfig$],
+      1
+    ];
+    var UpdateFunctionEventInvokeConfigRequest$ = [
+      3,
+      n05,
+      _UFEICR,
+      0,
+      [_FN, _Q, _MRA, _MEAIS, _DC],
+      [[0, 1], [0, { [_hQ2]: _Q }], 1, 1, () => DestinationConfig$],
+      1
+    ];
+    var UpdateFunctionUrlConfigRequest$ = [
+      3,
+      n05,
+      _UFUCR,
+      0,
+      [_FN, _Q, _AT3, _Co, _IM],
+      [[0, 1], [0, { [_hQ2]: _Q }], 0, () => Cors$, 0],
+      1
+    ];
+    var UpdateFunctionUrlConfigResponse$ = [
+      3,
+      n05,
+      _UFUCRp,
+      0,
+      [_FU, _FA, _AT3, _CTr, _LMT, _Co, _IM],
+      [0, 0, 0, 0, 0, () => Cors$, 0],
+      5
+    ];
+    var VpcConfig$ = [
+      3,
+      n05,
+      _VC,
+      0,
+      [_SIu, _SGI, _IAFDS],
+      [64 | 0, 64 | 0, 2]
+    ];
+    var VpcConfigResponse$ = [
+      3,
+      n05,
+      _VCR,
+      0,
+      [_SIu, _SGI, _VI, _IAFDS],
+      [64 | 0, 64 | 0, 0, 2]
+    ];
+    var WaitCancelledDetails$ = [
+      3,
+      n05,
+      _WCD,
+      0,
+      [_E2],
+      [[() => EventError$, 0]]
+    ];
+    var WaitDetails$ = [
+      3,
+      n05,
+      _WDa,
+      0,
+      [_SET],
+      [4]
+    ];
+    var WaitOptions$ = [
+      3,
+      n05,
+      _WO,
+      0,
+      [_WS],
+      [1]
+    ];
+    var WaitStartedDetails$ = [
+      3,
+      n05,
+      _WSD,
+      0,
+      [_Du, _SET],
+      [1, 4],
+      2
+    ];
+    var WaitSucceededDetails$ = [
+      3,
+      n05,
+      _WSDa,
+      0,
+      [_Du],
+      [1]
+    ];
+    var __Unit = "unit";
+    var AliasList = [
+      1,
+      n05,
+      _ALl,
+      0,
+      () => AliasConfiguration$
+    ];
+    var CapacityProviderScalingPoliciesList = [
+      1,
+      n05,
+      _CPSPL,
+      0,
+      () => TargetTrackingScalingPolicy$
+    ];
+    var CapacityProvidersList = [
+      1,
+      n05,
+      _CPL,
+      0,
+      () => CapacityProvider$
+    ];
+    var CodeSigningConfigList = [
+      1,
+      n05,
+      _CSCL,
+      0,
+      () => CodeSigningConfig$
+    ];
+    var DurableExecutions = [
+      1,
+      n05,
+      _DE,
+      0,
+      () => Execution$
+    ];
+    var Events = [
+      1,
+      n05,
+      _Eve,
+      0,
+      [
+        () => Event$,
+        0
+      ]
+    ];
+    var EventSourceMappingsList = [
+      1,
+      n05,
+      _ESML,
+      0,
+      () => EventSourceMappingConfiguration$
+    ];
+    var FileSystemConfigList = [
+      1,
+      n05,
+      _FSCL,
+      0,
+      () => FileSystemConfig$
+    ];
+    var FilterList = [
+      1,
+      n05,
+      _FL,
+      0,
+      () => Filter$
+    ];
+    var FunctionEventInvokeConfigList = [
+      1,
+      n05,
+      _FEICL,
+      0,
+      () => FunctionEventInvokeConfig$
+    ];
+    var FunctionList = [
+      1,
+      n05,
+      _FLu,
+      0,
+      [
+        () => FunctionConfiguration$,
+        0
+      ]
+    ];
+    var FunctionUrlConfigList = [
+      1,
+      n05,
+      _FUCL,
+      0,
+      () => FunctionUrlConfig$
+    ];
+    var FunctionVersionsByCapacityProviderList = [
+      1,
+      n05,
+      _FVBCPL,
+      0,
+      () => FunctionVersionsByCapacityProviderListItem$
+    ];
+    var KafkaSchemaRegistryAccessConfigList = [
+      1,
+      n05,
+      _KSRACL,
+      0,
+      () => KafkaSchemaRegistryAccessConfig$
+    ];
+    var KafkaSchemaValidationConfigList = [
+      1,
+      n05,
+      _KSVCL,
+      0,
+      () => KafkaSchemaValidationConfig$
+    ];
+    var LayersList = [
+      1,
+      n05,
+      _LL,
+      0,
+      () => LayersListItem$
+    ];
+    var LayersReferenceList = [
+      1,
+      n05,
+      _LRL,
+      0,
+      () => Layer$
+    ];
+    var LayerVersionsList = [
+      1,
+      n05,
+      _LVL,
+      0,
+      () => LayerVersionsListItem$
+    ];
+    var Operations = [
+      1,
+      n05,
+      _O,
+      0,
+      [
+        () => Operation$,
+        0
+      ]
+    ];
+    var OperationUpdates = [
+      1,
+      n05,
+      _OUp,
+      0,
+      [
+        () => OperationUpdate$,
+        0
+      ]
+    ];
+    var ProvisionedConcurrencyConfigList = [
+      1,
+      n05,
+      _PCCL,
+      0,
+      () => ProvisionedConcurrencyConfigListItem$
+    ];
+    var SourceAccessConfigurations = [
+      1,
+      n05,
+      _SAC,
+      0,
+      () => SourceAccessConfiguration$
+    ];
+    var StackTraceEntries = [
+      1,
+      n05,
+      _STEt,
+      0,
+      [
+        () => StackTraceEntry,
+        0
+      ]
+    ];
+    var TagKeyList = [
+      1,
+      n05,
+      _TKL,
+      0,
+      [
+        0,
+        { [_xN]: _K2 }
+      ]
+    ];
+    var EnvironmentVariables = [
+      2,
+      n05,
+      _EVn,
+      8,
+      [
+        () => EnvironmentVariableName,
+        0
+      ],
+      [
+        () => EnvironmentVariableValue,
+        0
+      ]
+    ];
+    var InvokeWithResponseStreamResponseEvent$ = [
+      4,
+      n05,
+      _IWRSRE,
+      { [_st]: 1 },
+      [_PCa, _ICn],
+      [[() => InvokeResponseStreamUpdate$, 0], () => InvokeWithResponseStreamCompleteEvent$]
+    ];
+    var AddLayerVersionPermission$ = [
+      9,
+      n05,
+      _ALVP,
+      { [_h4]: ["POST", "/2018-10-31/layers/{LayerName}/versions/{VersionNumber}/policy", 201] },
+      () => AddLayerVersionPermissionRequest$,
+      () => AddLayerVersionPermissionResponse$
+    ];
+    var AddPermission$ = [
+      9,
+      n05,
+      _APd,
+      { [_h4]: ["POST", "/2015-03-31/functions/{FunctionName}/policy", 201] },
+      () => AddPermissionRequest$,
+      () => AddPermissionResponse$
+    ];
+    var CheckpointDurableExecution$ = [
+      9,
+      n05,
+      _CDE,
+      { [_h4]: ["POST", "/2025-12-01/durable-executions/{DurableExecutionArn}/checkpoint", 200] },
+      () => CheckpointDurableExecutionRequest$,
+      () => CheckpointDurableExecutionResponse$
+    ];
+    var CreateAlias$ = [
+      9,
+      n05,
+      _CAr,
+      { [_h4]: ["POST", "/2015-03-31/functions/{FunctionName}/aliases", 201] },
+      () => CreateAliasRequest$,
+      () => AliasConfiguration$
+    ];
+    var CreateCapacityProvider$ = [
+      9,
+      n05,
+      _CCP,
+      { [_h4]: ["POST", "/2025-11-30/capacity-providers", 202] },
+      () => CreateCapacityProviderRequest$,
+      () => CreateCapacityProviderResponse$
+    ];
+    var CreateCodeSigningConfig$ = [
+      9,
+      n05,
+      _CCSC,
+      { [_h4]: ["POST", "/2020-04-22/code-signing-configs", 201] },
+      () => CreateCodeSigningConfigRequest$,
+      () => CreateCodeSigningConfigResponse$
+    ];
+    var CreateEventSourceMapping$ = [
+      9,
+      n05,
+      _CESM,
+      { [_h4]: ["POST", "/2015-03-31/event-source-mappings", 202] },
+      () => CreateEventSourceMappingRequest$,
+      () => EventSourceMappingConfiguration$
+    ];
+    var CreateFunction$ = [
+      9,
+      n05,
+      _CF,
+      { [_h4]: ["POST", "/2015-03-31/functions", 201] },
+      () => CreateFunctionRequest$,
+      () => FunctionConfiguration$
+    ];
+    var CreateFunctionUrlConfig$ = [
+      9,
+      n05,
+      _CFUC,
+      { [_h4]: ["POST", "/2021-10-31/functions/{FunctionName}/url", 201] },
+      () => CreateFunctionUrlConfigRequest$,
+      () => CreateFunctionUrlConfigResponse$
+    ];
+    var DeleteAlias$ = [
+      9,
+      n05,
+      _DA,
+      { [_h4]: ["DELETE", "/2015-03-31/functions/{FunctionName}/aliases/{Name}", 204] },
+      () => DeleteAliasRequest$,
+      () => __Unit
+    ];
+    var DeleteCapacityProvider$ = [
+      9,
+      n05,
+      _DCP,
+      { [_h4]: ["DELETE", "/2025-11-30/capacity-providers/{CapacityProviderName}", 202] },
+      () => DeleteCapacityProviderRequest$,
+      () => DeleteCapacityProviderResponse$
+    ];
+    var DeleteCodeSigningConfig$ = [
+      9,
+      n05,
+      _DCSC,
+      { [_h4]: ["DELETE", "/2020-04-22/code-signing-configs/{CodeSigningConfigArn}", 204] },
+      () => DeleteCodeSigningConfigRequest$,
+      () => DeleteCodeSigningConfigResponse$
+    ];
+    var DeleteEventSourceMapping$ = [
+      9,
+      n05,
+      _DESM,
+      { [_h4]: ["DELETE", "/2015-03-31/event-source-mappings/{UUID}", 202] },
+      () => DeleteEventSourceMappingRequest$,
+      () => EventSourceMappingConfiguration$
+    ];
+    var DeleteFunction$ = [
+      9,
+      n05,
+      _DF,
+      { [_h4]: ["DELETE", "/2015-03-31/functions/{FunctionName}", 200] },
+      () => DeleteFunctionRequest$,
+      () => DeleteFunctionResponse$
+    ];
+    var DeleteFunctionCodeSigningConfig$ = [
+      9,
+      n05,
+      _DFCSC,
+      { [_h4]: ["DELETE", "/2020-06-30/functions/{FunctionName}/code-signing-config", 204] },
+      () => DeleteFunctionCodeSigningConfigRequest$,
+      () => __Unit
+    ];
+    var DeleteFunctionConcurrency$ = [
+      9,
+      n05,
+      _DFC,
+      { [_h4]: ["DELETE", "/2017-10-31/functions/{FunctionName}/concurrency", 204] },
+      () => DeleteFunctionConcurrencyRequest$,
+      () => __Unit
+    ];
+    var DeleteFunctionEventInvokeConfig$ = [
+      9,
+      n05,
+      _DFEIC,
+      { [_h4]: ["DELETE", "/2019-09-25/functions/{FunctionName}/event-invoke-config", 204] },
+      () => DeleteFunctionEventInvokeConfigRequest$,
+      () => __Unit
+    ];
+    var DeleteFunctionUrlConfig$ = [
+      9,
+      n05,
+      _DFUC,
+      { [_h4]: ["DELETE", "/2021-10-31/functions/{FunctionName}/url", 204] },
+      () => DeleteFunctionUrlConfigRequest$,
+      () => __Unit
+    ];
+    var DeleteLayerVersion$ = [
+      9,
+      n05,
+      _DLV,
+      { [_h4]: ["DELETE", "/2018-10-31/layers/{LayerName}/versions/{VersionNumber}", 204] },
+      () => DeleteLayerVersionRequest$,
+      () => __Unit
+    ];
+    var DeleteProvisionedConcurrencyConfig$ = [
+      9,
+      n05,
+      _DPCC,
+      { [_h4]: ["DELETE", "/2019-09-30/functions/{FunctionName}/provisioned-concurrency", 204] },
+      () => DeleteProvisionedConcurrencyConfigRequest$,
+      () => __Unit
+    ];
+    var GetAccountSettings$ = [
+      9,
+      n05,
+      _GAS,
+      { [_h4]: ["GET", "/2016-08-19/account-settings", 200] },
+      () => GetAccountSettingsRequest$,
+      () => GetAccountSettingsResponse$
+    ];
+    var GetAlias$ = [
+      9,
+      n05,
+      _GA,
+      { [_h4]: ["GET", "/2015-03-31/functions/{FunctionName}/aliases/{Name}", 200] },
+      () => GetAliasRequest$,
+      () => AliasConfiguration$
+    ];
+    var GetCapacityProvider$ = [
+      9,
+      n05,
+      _GCP,
+      { [_h4]: ["GET", "/2025-11-30/capacity-providers/{CapacityProviderName}", 200] },
+      () => GetCapacityProviderRequest$,
+      () => GetCapacityProviderResponse$
+    ];
+    var GetCodeSigningConfig$ = [
+      9,
+      n05,
+      _GCSC,
+      { [_h4]: ["GET", "/2020-04-22/code-signing-configs/{CodeSigningConfigArn}", 200] },
+      () => GetCodeSigningConfigRequest$,
+      () => GetCodeSigningConfigResponse$
+    ];
+    var GetDurableExecution$ = [
+      9,
+      n05,
+      _GDE,
+      { [_h4]: ["GET", "/2025-12-01/durable-executions/{DurableExecutionArn}", 200] },
+      () => GetDurableExecutionRequest$,
+      () => GetDurableExecutionResponse$
+    ];
+    var GetDurableExecutionHistory$ = [
+      9,
+      n05,
+      _GDEH,
+      { [_h4]: ["GET", "/2025-12-01/durable-executions/{DurableExecutionArn}/history", 200] },
+      () => GetDurableExecutionHistoryRequest$,
+      () => GetDurableExecutionHistoryResponse$
+    ];
+    var GetDurableExecutionState$ = [
+      9,
+      n05,
+      _GDES,
+      { [_h4]: ["GET", "/2025-12-01/durable-executions/{DurableExecutionArn}/state", 200] },
+      () => GetDurableExecutionStateRequest$,
+      () => GetDurableExecutionStateResponse$
+    ];
+    var GetEventSourceMapping$ = [
+      9,
+      n05,
+      _GESM,
+      { [_h4]: ["GET", "/2015-03-31/event-source-mappings/{UUID}", 200] },
+      () => GetEventSourceMappingRequest$,
+      () => EventSourceMappingConfiguration$
+    ];
+    var GetFunction$ = [
+      9,
+      n05,
+      _GF,
+      { [_h4]: ["GET", "/2015-03-31/functions/{FunctionName}", 200] },
+      () => GetFunctionRequest$,
+      () => GetFunctionResponse$
+    ];
+    var GetFunctionCodeSigningConfig$ = [
+      9,
+      n05,
+      _GFCSC,
+      { [_h4]: ["GET", "/2020-06-30/functions/{FunctionName}/code-signing-config", 200] },
+      () => GetFunctionCodeSigningConfigRequest$,
+      () => GetFunctionCodeSigningConfigResponse$
+    ];
+    var GetFunctionConcurrency$ = [
+      9,
+      n05,
+      _GFC,
+      { [_h4]: ["GET", "/2019-09-30/functions/{FunctionName}/concurrency", 200] },
+      () => GetFunctionConcurrencyRequest$,
+      () => GetFunctionConcurrencyResponse$
+    ];
+    var GetFunctionConfiguration$ = [
+      9,
+      n05,
+      _GFCe,
+      { [_h4]: ["GET", "/2015-03-31/functions/{FunctionName}/configuration", 200] },
+      () => GetFunctionConfigurationRequest$,
+      () => FunctionConfiguration$
+    ];
+    var GetFunctionEventInvokeConfig$ = [
+      9,
+      n05,
+      _GFEIC,
+      { [_h4]: ["GET", "/2019-09-25/functions/{FunctionName}/event-invoke-config", 200] },
+      () => GetFunctionEventInvokeConfigRequest$,
+      () => FunctionEventInvokeConfig$
+    ];
+    var GetFunctionRecursionConfig$ = [
+      9,
+      n05,
+      _GFRC,
+      { [_h4]: ["GET", "/2024-08-31/functions/{FunctionName}/recursion-config", 200] },
+      () => GetFunctionRecursionConfigRequest$,
+      () => GetFunctionRecursionConfigResponse$
+    ];
+    var GetFunctionScalingConfig$ = [
+      9,
+      n05,
+      _GFSC,
+      { [_h4]: ["GET", "/2025-11-30/functions/{FunctionName}/function-scaling-config", 200] },
+      () => GetFunctionScalingConfigRequest$,
+      () => GetFunctionScalingConfigResponse$
+    ];
+    var GetFunctionUrlConfig$ = [
+      9,
+      n05,
+      _GFUC,
+      { [_h4]: ["GET", "/2021-10-31/functions/{FunctionName}/url", 200] },
+      () => GetFunctionUrlConfigRequest$,
+      () => GetFunctionUrlConfigResponse$
+    ];
+    var GetLayerVersion$ = [
+      9,
+      n05,
+      _GLV,
+      { [_h4]: ["GET", "/2018-10-31/layers/{LayerName}/versions/{VersionNumber}", 200] },
+      () => GetLayerVersionRequest$,
+      () => GetLayerVersionResponse$
+    ];
+    var GetLayerVersionByArn$ = [
+      9,
+      n05,
+      _GLVBA,
+      { [_h4]: ["GET", "/2018-10-31/layers?find=LayerVersion", 200] },
+      () => GetLayerVersionByArnRequest$,
+      () => GetLayerVersionResponse$
+    ];
+    var GetLayerVersionPolicy$ = [
+      9,
+      n05,
+      _GLVP,
+      { [_h4]: ["GET", "/2018-10-31/layers/{LayerName}/versions/{VersionNumber}/policy", 200] },
+      () => GetLayerVersionPolicyRequest$,
+      () => GetLayerVersionPolicyResponse$
+    ];
+    var GetPolicy$ = [
+      9,
+      n05,
+      _GP,
+      { [_h4]: ["GET", "/2015-03-31/functions/{FunctionName}/policy", 200] },
+      () => GetPolicyRequest$,
+      () => GetPolicyResponse$
+    ];
+    var GetProvisionedConcurrencyConfig$ = [
+      9,
+      n05,
+      _GPCC,
+      { [_h4]: ["GET", "/2019-09-30/functions/{FunctionName}/provisioned-concurrency", 200] },
+      () => GetProvisionedConcurrencyConfigRequest$,
+      () => GetProvisionedConcurrencyConfigResponse$
+    ];
+    var GetRuntimeManagementConfig$ = [
+      9,
+      n05,
+      _GRMC,
+      { [_h4]: ["GET", "/2021-07-20/functions/{FunctionName}/runtime-management-config", 200] },
+      () => GetRuntimeManagementConfigRequest$,
+      () => GetRuntimeManagementConfigResponse$
+    ];
+    var Invoke$ = [
+      9,
+      n05,
+      _In,
+      { [_h4]: ["POST", "/2015-03-31/functions/{FunctionName}/invocations", 200] },
+      () => InvocationRequest$,
+      () => InvocationResponse$
+    ];
+    var InvokeAsync$ = [
+      9,
+      n05,
+      _IAn,
+      { [_h4]: ["POST", "/2014-11-13/functions/{FunctionName}/invoke-async", 202] },
+      () => InvokeAsyncRequest$,
+      () => InvokeAsyncResponse$
+    ];
+    var InvokeWithResponseStream$ = [
+      9,
+      n05,
+      _IWRS,
+      { [_h4]: ["POST", "/2021-11-15/functions/{FunctionName}/response-streaming-invocations", 200] },
+      () => InvokeWithResponseStreamRequest$,
+      () => InvokeWithResponseStreamResponse$
+    ];
+    var ListAliases$ = [
+      9,
+      n05,
+      _LAi,
+      { [_h4]: ["GET", "/2015-03-31/functions/{FunctionName}/aliases", 200] },
+      () => ListAliasesRequest$,
+      () => ListAliasesResponse$
+    ];
+    var ListCapacityProviders$ = [
+      9,
+      n05,
+      _LCP,
+      { [_h4]: ["GET", "/2025-11-30/capacity-providers", 200] },
+      () => ListCapacityProvidersRequest$,
+      () => ListCapacityProvidersResponse$
+    ];
+    var ListCodeSigningConfigs$ = [
+      9,
+      n05,
+      _LCSC,
+      { [_h4]: ["GET", "/2020-04-22/code-signing-configs", 200] },
+      () => ListCodeSigningConfigsRequest$,
+      () => ListCodeSigningConfigsResponse$
+    ];
+    var ListDurableExecutionsByFunction$ = [
+      9,
+      n05,
+      _LDEBF,
+      { [_h4]: ["GET", "/2025-12-01/functions/{FunctionName}/durable-executions", 200] },
+      () => ListDurableExecutionsByFunctionRequest$,
+      () => ListDurableExecutionsByFunctionResponse$
+    ];
+    var ListEventSourceMappings$ = [
+      9,
+      n05,
+      _LESM,
+      { [_h4]: ["GET", "/2015-03-31/event-source-mappings", 200] },
+      () => ListEventSourceMappingsRequest$,
+      () => ListEventSourceMappingsResponse$
+    ];
+    var ListFunctionEventInvokeConfigs$ = [
+      9,
+      n05,
+      _LFEIC,
+      { [_h4]: ["GET", "/2019-09-25/functions/{FunctionName}/event-invoke-config/list", 200] },
+      () => ListFunctionEventInvokeConfigsRequest$,
+      () => ListFunctionEventInvokeConfigsResponse$
+    ];
+    var ListFunctions$ = [
+      9,
+      n05,
+      _LFi,
+      { [_h4]: ["GET", "/2015-03-31/functions", 200] },
+      () => ListFunctionsRequest$,
+      () => ListFunctionsResponse$
+    ];
+    var ListFunctionsByCodeSigningConfig$ = [
+      9,
+      n05,
+      _LFBCSC,
+      { [_h4]: ["GET", "/2020-04-22/code-signing-configs/{CodeSigningConfigArn}/functions", 200] },
+      () => ListFunctionsByCodeSigningConfigRequest$,
+      () => ListFunctionsByCodeSigningConfigResponse$
+    ];
+    var ListFunctionUrlConfigs$ = [
+      9,
+      n05,
+      _LFUC,
+      { [_h4]: ["GET", "/2021-10-31/functions/{FunctionName}/urls", 200] },
+      () => ListFunctionUrlConfigsRequest$,
+      () => ListFunctionUrlConfigsResponse$
+    ];
+    var ListFunctionVersionsByCapacityProvider$ = [
+      9,
+      n05,
+      _LFVBCP,
+      { [_h4]: ["GET", "/2025-11-30/capacity-providers/{CapacityProviderName}/function-versions", 200] },
+      () => ListFunctionVersionsByCapacityProviderRequest$,
+      () => ListFunctionVersionsByCapacityProviderResponse$
+    ];
+    var ListLayers$ = [
+      9,
+      n05,
+      _LLi,
+      { [_h4]: ["GET", "/2018-10-31/layers", 200] },
+      () => ListLayersRequest$,
+      () => ListLayersResponse$
+    ];
+    var ListLayerVersions$ = [
+      9,
+      n05,
+      _LLV,
+      { [_h4]: ["GET", "/2018-10-31/layers/{LayerName}/versions", 200] },
+      () => ListLayerVersionsRequest$,
+      () => ListLayerVersionsResponse$
+    ];
+    var ListProvisionedConcurrencyConfigs$ = [
+      9,
+      n05,
+      _LPCC,
+      { [_h4]: ["GET", "/2019-09-30/functions/{FunctionName}/provisioned-concurrency?List=ALL", 200] },
+      () => ListProvisionedConcurrencyConfigsRequest$,
+      () => ListProvisionedConcurrencyConfigsResponse$
+    ];
+    var ListTags$ = [
+      9,
+      n05,
+      _LTi,
+      { [_h4]: ["GET", "/2017-03-31/tags/{Resource}", 200] },
+      () => ListTagsRequest$,
+      () => ListTagsResponse$
+    ];
+    var ListVersionsByFunction$ = [
+      9,
+      n05,
+      _LVBF,
+      { [_h4]: ["GET", "/2015-03-31/functions/{FunctionName}/versions", 200] },
+      () => ListVersionsByFunctionRequest$,
+      () => ListVersionsByFunctionResponse$
+    ];
+    var PublishLayerVersion$ = [
+      9,
+      n05,
+      _PLV,
+      { [_h4]: ["POST", "/2018-10-31/layers/{LayerName}/versions", 201] },
+      () => PublishLayerVersionRequest$,
+      () => PublishLayerVersionResponse$
+    ];
+    var PublishVersion$ = [
+      9,
+      n05,
+      _PV,
+      { [_h4]: ["POST", "/2015-03-31/functions/{FunctionName}/versions", 201] },
+      () => PublishVersionRequest$,
+      () => FunctionConfiguration$
+    ];
+    var PutFunctionCodeSigningConfig$ = [
+      9,
+      n05,
+      _PFCSC,
+      { [_h4]: ["PUT", "/2020-06-30/functions/{FunctionName}/code-signing-config", 200] },
+      () => PutFunctionCodeSigningConfigRequest$,
+      () => PutFunctionCodeSigningConfigResponse$
+    ];
+    var PutFunctionConcurrency$ = [
+      9,
+      n05,
+      _PFC,
+      { [_h4]: ["PUT", "/2017-10-31/functions/{FunctionName}/concurrency", 200] },
+      () => PutFunctionConcurrencyRequest$,
+      () => Concurrency$
+    ];
+    var PutFunctionEventInvokeConfig$ = [
+      9,
+      n05,
+      _PFEIC,
+      { [_h4]: ["PUT", "/2019-09-25/functions/{FunctionName}/event-invoke-config", 200] },
+      () => PutFunctionEventInvokeConfigRequest$,
+      () => FunctionEventInvokeConfig$
+    ];
+    var PutFunctionRecursionConfig$ = [
+      9,
+      n05,
+      _PFRC,
+      { [_h4]: ["PUT", "/2024-08-31/functions/{FunctionName}/recursion-config", 200] },
+      () => PutFunctionRecursionConfigRequest$,
+      () => PutFunctionRecursionConfigResponse$
+    ];
+    var PutFunctionScalingConfig$ = [
+      9,
+      n05,
+      _PFSC,
+      { [_h4]: ["PUT", "/2025-11-30/functions/{FunctionName}/function-scaling-config", 202] },
+      () => PutFunctionScalingConfigRequest$,
+      () => PutFunctionScalingConfigResponse$
+    ];
+    var PutProvisionedConcurrencyConfig$ = [
+      9,
+      n05,
+      _PPCC,
+      { [_h4]: ["PUT", "/2019-09-30/functions/{FunctionName}/provisioned-concurrency", 202] },
+      () => PutProvisionedConcurrencyConfigRequest$,
+      () => PutProvisionedConcurrencyConfigResponse$
+    ];
+    var PutRuntimeManagementConfig$ = [
+      9,
+      n05,
+      _PRMC,
+      { [_h4]: ["PUT", "/2021-07-20/functions/{FunctionName}/runtime-management-config", 200] },
+      () => PutRuntimeManagementConfigRequest$,
+      () => PutRuntimeManagementConfigResponse$
+    ];
+    var RemoveLayerVersionPermission$ = [
+      9,
+      n05,
+      _RLVP,
+      { [_h4]: ["DELETE", "/2018-10-31/layers/{LayerName}/versions/{VersionNumber}/policy/{StatementId}", 204] },
+      () => RemoveLayerVersionPermissionRequest$,
+      () => __Unit
+    ];
+    var RemovePermission$ = [
+      9,
+      n05,
+      _RP,
+      { [_h4]: ["DELETE", "/2015-03-31/functions/{FunctionName}/policy/{StatementId}", 204] },
+      () => RemovePermissionRequest$,
+      () => __Unit
+    ];
+    var SendDurableExecutionCallbackFailure$ = [
+      9,
+      n05,
+      _SDECF,
+      { [_h4]: ["POST", "/2025-12-01/durable-execution-callbacks/{CallbackId}/fail", 200] },
+      () => SendDurableExecutionCallbackFailureRequest$,
+      () => SendDurableExecutionCallbackFailureResponse$
+    ];
+    var SendDurableExecutionCallbackHeartbeat$ = [
+      9,
+      n05,
+      _SDECH,
+      { [_h4]: ["POST", "/2025-12-01/durable-execution-callbacks/{CallbackId}/heartbeat", 200] },
+      () => SendDurableExecutionCallbackHeartbeatRequest$,
+      () => SendDurableExecutionCallbackHeartbeatResponse$
+    ];
+    var SendDurableExecutionCallbackSuccess$ = [
+      9,
+      n05,
+      _SDECS,
+      { [_h4]: ["POST", "/2025-12-01/durable-execution-callbacks/{CallbackId}/succeed", 200] },
+      () => SendDurableExecutionCallbackSuccessRequest$,
+      () => SendDurableExecutionCallbackSuccessResponse$
+    ];
+    var StopDurableExecution$ = [
+      9,
+      n05,
+      _SDE2,
+      { [_h4]: ["POST", "/2025-12-01/durable-executions/{DurableExecutionArn}/stop", 200] },
+      () => StopDurableExecutionRequest$,
+      () => StopDurableExecutionResponse$
+    ];
+    var TagResource$ = [
+      9,
+      n05,
+      _TR,
+      { [_h4]: ["POST", "/2017-03-31/tags/{Resource}", 204] },
+      () => TagResourceRequest$,
+      () => __Unit
+    ];
+    var UntagResource$ = [
+      9,
+      n05,
+      _UR,
+      { [_h4]: ["DELETE", "/2017-03-31/tags/{Resource}", 204] },
+      () => UntagResourceRequest$,
+      () => __Unit
+    ];
+    var UpdateAlias$ = [
+      9,
+      n05,
+      _UA,
+      { [_h4]: ["PUT", "/2015-03-31/functions/{FunctionName}/aliases/{Name}", 200] },
+      () => UpdateAliasRequest$,
+      () => AliasConfiguration$
+    ];
+    var UpdateCapacityProvider$ = [
+      9,
+      n05,
+      _UCP,
+      { [_h4]: ["PUT", "/2025-11-30/capacity-providers/{CapacityProviderName}", 202] },
+      () => UpdateCapacityProviderRequest$,
+      () => UpdateCapacityProviderResponse$
+    ];
+    var UpdateCodeSigningConfig$ = [
+      9,
+      n05,
+      _UCSC,
+      { [_h4]: ["PUT", "/2020-04-22/code-signing-configs/{CodeSigningConfigArn}", 200] },
+      () => UpdateCodeSigningConfigRequest$,
+      () => UpdateCodeSigningConfigResponse$
+    ];
+    var UpdateEventSourceMapping$ = [
+      9,
+      n05,
+      _UESM,
+      { [_h4]: ["PUT", "/2015-03-31/event-source-mappings/{UUID}", 202] },
+      () => UpdateEventSourceMappingRequest$,
+      () => EventSourceMappingConfiguration$
+    ];
+    var UpdateFunctionCode$ = [
+      9,
+      n05,
+      _UFC,
+      { [_h4]: ["PUT", "/2015-03-31/functions/{FunctionName}/code", 200] },
+      () => UpdateFunctionCodeRequest$,
+      () => FunctionConfiguration$
+    ];
+    var UpdateFunctionConfiguration$ = [
+      9,
+      n05,
+      _UFCp,
+      { [_h4]: ["PUT", "/2015-03-31/functions/{FunctionName}/configuration", 200] },
+      () => UpdateFunctionConfigurationRequest$,
+      () => FunctionConfiguration$
+    ];
+    var UpdateFunctionEventInvokeConfig$ = [
+      9,
+      n05,
+      _UFEIC,
+      { [_h4]: ["POST", "/2019-09-25/functions/{FunctionName}/event-invoke-config", 200] },
+      () => UpdateFunctionEventInvokeConfigRequest$,
+      () => FunctionEventInvokeConfig$
+    ];
+    var UpdateFunctionUrlConfig$ = [
+      9,
+      n05,
+      _UFUC,
+      { [_h4]: ["PUT", "/2021-10-31/functions/{FunctionName}/url", 200] },
+      () => UpdateFunctionUrlConfigRequest$,
+      () => UpdateFunctionUrlConfigResponse$
+    ];
+    var getRuntimeConfig$1 = (config3) => {
+      return {
+        apiVersion: "2015-03-31",
+        base64Decoder: config3?.base64Decoder ?? fromBase643,
+        base64Encoder: config3?.base64Encoder ?? toBase645,
+        disableHostPrefix: config3?.disableHostPrefix ?? false,
+        endpointProvider: config3?.endpointProvider ?? defaultEndpointResolver5,
+        extensions: config3?.extensions ?? [],
+        httpAuthSchemeProvider: config3?.httpAuthSchemeProvider ?? defaultLambdaHttpAuthSchemeProvider,
+        httpAuthSchemes: config3?.httpAuthSchemes ?? [
+          {
+            schemeId: "aws.auth#sigv4",
+            identityProvider: (ipc) => ipc.getIdentityProvider("aws.auth#sigv4"),
+            signer: new AwsSdkSigV4Signer3()
+          }
+        ],
+        logger: config3?.logger ?? new NoOpLogger3(),
+        protocol: config3?.protocol ?? AwsRestJsonProtocol3,
+        protocolSettings: config3?.protocolSettings ?? {
+          defaultNamespace: "com.amazonaws.lambda",
+          errorTypeRegistries: errorTypeRegistries5,
+          version: "2015-03-31",
+          serviceTarget: "AWSGirApiService"
+        },
+        serviceId: config3?.serviceId ?? "Lambda",
+        sha256: config3?.sha256 ?? Sha256,
+        urlParser: config3?.urlParser ?? parseUrl4,
+        utf8Decoder: config3?.utf8Decoder ?? fromUtf85,
+        utf8Encoder: config3?.utf8Encoder ?? toUtf85
+      };
+    };
+    var getRuntimeConfig9 = (config3) => {
+      emitWarningIfUnsupportedVersion5(process.version);
+      const defaultsMode = resolveDefaultsModeConfig3(config3);
+      const defaultConfigProvider = () => defaultsMode().then(loadConfigsForDefaultMode3);
+      const clientSharedValues = getRuntimeConfig$1(config3);
+      emitWarningIfUnsupportedVersion$1(process.version);
+      const loaderConfig = {
+        profile: config3?.profile,
+        logger: clientSharedValues.logger
+      };
+      return {
+        ...clientSharedValues,
+        ...config3,
+        runtime: "node",
+        defaultsMode,
+        authSchemePreference: config3?.authSchemePreference ?? loadConfig4(NODE_AUTH_SCHEME_PREFERENCE_OPTIONS3, loaderConfig),
+        bodyLengthChecker: config3?.bodyLengthChecker ?? calculateBodyLength3,
+        credentialDefaultProvider: config3?.credentialDefaultProvider ?? defaultProvider,
+        defaultUserAgentProvider: config3?.defaultUserAgentProvider ?? createDefaultUserAgentProvider3({ serviceId: clientSharedValues.serviceId, clientVersion: packageInfo.version }),
+        eventStreamSerdeProvider: config3?.eventStreamSerdeProvider ?? eventStreamSerdeProvider5,
+        maxAttempts: config3?.maxAttempts ?? loadConfig4(NODE_MAX_ATTEMPT_CONFIG_OPTIONS3, config3),
+        region: config3?.region ?? loadConfig4(NODE_REGION_CONFIG_OPTIONS3, { ...NODE_REGION_CONFIG_FILE_OPTIONS3, ...loaderConfig }),
+        requestHandler: NodeHttpHandler.create(config3?.requestHandler ?? defaultConfigProvider),
+        retryMode: config3?.retryMode ?? loadConfig4({
+          ...NODE_RETRY_MODE_CONFIG_OPTIONS3,
+          default: async () => (await defaultConfigProvider()).retryMode || DEFAULT_RETRY_MODE3
+        }, config3),
+        streamCollector: config3?.streamCollector ?? streamCollector9,
+        useDualstackEndpoint: config3?.useDualstackEndpoint ?? loadConfig4(NODE_USE_DUALSTACK_ENDPOINT_CONFIG_OPTIONS3, loaderConfig),
+        useFipsEndpoint: config3?.useFipsEndpoint ?? loadConfig4(NODE_USE_FIPS_ENDPOINT_CONFIG_OPTIONS3, loaderConfig),
+        userAgentAppId: config3?.userAgentAppId ?? loadConfig4(NODE_APP_ID_CONFIG_OPTIONS3, loaderConfig)
+      };
+    };
+    var getHttpAuthExtensionConfiguration5 = (runtimeConfig) => {
+      const _httpAuthSchemes = runtimeConfig.httpAuthSchemes;
+      let _httpAuthSchemeProvider = runtimeConfig.httpAuthSchemeProvider;
+      let _credentials = runtimeConfig.credentials;
+      return {
+        setHttpAuthScheme(httpAuthScheme) {
+          const index = _httpAuthSchemes.findIndex((scheme) => scheme.schemeId === httpAuthScheme.schemeId);
+          if (index === -1) {
+            _httpAuthSchemes.push(httpAuthScheme);
+          } else {
+            _httpAuthSchemes.splice(index, 1, httpAuthScheme);
+          }
+        },
+        httpAuthSchemes() {
+          return _httpAuthSchemes;
+        },
+        setHttpAuthSchemeProvider(httpAuthSchemeProvider) {
+          _httpAuthSchemeProvider = httpAuthSchemeProvider;
+        },
+        httpAuthSchemeProvider() {
+          return _httpAuthSchemeProvider;
+        },
+        setCredentials(credentials) {
+          _credentials = credentials;
+        },
+        credentials() {
+          return _credentials;
+        }
+      };
+    };
+    var resolveHttpAuthRuntimeConfig5 = (config3) => {
+      return {
+        httpAuthSchemes: config3.httpAuthSchemes(),
+        httpAuthSchemeProvider: config3.httpAuthSchemeProvider(),
+        credentials: config3.credentials()
+      };
+    };
+    var resolveRuntimeExtensions5 = (runtimeConfig, extensions) => {
+      const extensionConfiguration = Object.assign(getAwsRegionExtensionConfiguration3(runtimeConfig), getDefaultExtensionConfiguration3(runtimeConfig), getHttpHandlerExtensionConfiguration3(runtimeConfig), getHttpAuthExtensionConfiguration5(runtimeConfig));
+      extensions.forEach((extension) => extension.configure(extensionConfiguration));
+      return Object.assign(runtimeConfig, resolveAwsRegionExtensionConfiguration3(extensionConfiguration), resolveDefaultRuntimeConfig3(extensionConfiguration), resolveHttpHandlerRuntimeConfig3(extensionConfiguration), resolveHttpAuthRuntimeConfig5(extensionConfiguration));
+    };
+    var LambdaClient2 = class extends Client3 {
+      config;
+      constructor(...[configuration]) {
+        const _config_0 = getRuntimeConfig9(configuration || {});
+        super(_config_0);
+        this.initConfig = _config_0;
+        const _config_1 = resolveClientEndpointParameters5(_config_0);
+        const _config_2 = resolveUserAgentConfig3(_config_1);
+        const _config_3 = resolveRetryConfig3(_config_2);
+        const _config_4 = resolveRegionConfig3(_config_3);
+        const _config_5 = resolveHostHeaderConfig3(_config_4);
+        const _config_6 = resolveEndpointConfig3(_config_5);
+        const _config_7 = resolveEventStreamSerdeConfig3(_config_6);
+        const _config_8 = resolveHttpAuthSchemeConfig5(_config_7);
+        const _config_9 = resolveRuntimeExtensions5(_config_8, configuration?.extensions || []);
+        this.config = _config_9;
+        this.middlewareStack.use(getSchemaSerdePlugin3(this.config));
+        this.middlewareStack.use(getUserAgentPlugin3(this.config));
+        this.middlewareStack.use(getRetryPlugin3(this.config));
+        this.middlewareStack.use(getContentLengthPlugin3(this.config));
+        this.middlewareStack.use(getHostHeaderPlugin3(this.config));
+        this.middlewareStack.use(getLoggerPlugin3(this.config));
+        this.middlewareStack.use(getRecursionDetectionPlugin3(this.config));
+        this.middlewareStack.use(getHttpAuthSchemeEndpointRuleSetPlugin3(this.config, {
+          httpAuthSchemeParametersProvider: defaultLambdaHttpAuthSchemeParametersProvider,
+          identityProviderConfigProvider: async (config3) => new DefaultIdentityProviderConfig3({
+            "aws.auth#sigv4": config3.credentials
+          })
+        }));
+        this.middlewareStack.use(getHttpSigningPlugin3(this.config));
+      }
+      destroy() {
+        super.destroy();
+      }
+    };
+    var command5 = makeBuilder3(commonParams5, "AWSGirApiService", "LambdaClient", getEndpointPlugin3);
+    var _ep05 = {};
+    var _mw05 = (Command3, cs, config3, o3) => [];
+    var AddLayerVersionPermissionCommand = class extends command5(_ep05, _mw05, "AddLayerVersionPermission", AddLayerVersionPermission$) {
+    };
+    var AddPermissionCommand = class extends command5(_ep05, _mw05, "AddPermission", AddPermission$) {
+    };
+    var CheckpointDurableExecutionCommand = class extends command5(_ep05, _mw05, "CheckpointDurableExecution", CheckpointDurableExecution$) {
+    };
+    var CreateAliasCommand = class extends command5(_ep05, _mw05, "CreateAlias", CreateAlias$) {
+    };
+    var CreateCapacityProviderCommand = class extends command5(_ep05, _mw05, "CreateCapacityProvider", CreateCapacityProvider$) {
+    };
+    var CreateCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "CreateCodeSigningConfig", CreateCodeSigningConfig$) {
+    };
+    var CreateEventSourceMappingCommand = class extends command5(_ep05, _mw05, "CreateEventSourceMapping", CreateEventSourceMapping$) {
+    };
+    var CreateFunctionCommand = class extends command5(_ep05, _mw05, "CreateFunction", CreateFunction$) {
+    };
+    var CreateFunctionUrlConfigCommand = class extends command5(_ep05, _mw05, "CreateFunctionUrlConfig", CreateFunctionUrlConfig$) {
+    };
+    var DeleteAliasCommand = class extends command5(_ep05, _mw05, "DeleteAlias", DeleteAlias$) {
+    };
+    var DeleteCapacityProviderCommand = class extends command5(_ep05, _mw05, "DeleteCapacityProvider", DeleteCapacityProvider$) {
+    };
+    var DeleteCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "DeleteCodeSigningConfig", DeleteCodeSigningConfig$) {
+    };
+    var DeleteEventSourceMappingCommand = class extends command5(_ep05, _mw05, "DeleteEventSourceMapping", DeleteEventSourceMapping$) {
+    };
+    var DeleteFunctionCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "DeleteFunctionCodeSigningConfig", DeleteFunctionCodeSigningConfig$) {
+    };
+    var DeleteFunctionCommand = class extends command5(_ep05, _mw05, "DeleteFunction", DeleteFunction$) {
+    };
+    var DeleteFunctionConcurrencyCommand = class extends command5(_ep05, _mw05, "DeleteFunctionConcurrency", DeleteFunctionConcurrency$) {
+    };
+    var DeleteFunctionEventInvokeConfigCommand = class extends command5(_ep05, _mw05, "DeleteFunctionEventInvokeConfig", DeleteFunctionEventInvokeConfig$) {
+    };
+    var DeleteFunctionUrlConfigCommand = class extends command5(_ep05, _mw05, "DeleteFunctionUrlConfig", DeleteFunctionUrlConfig$) {
+    };
+    var DeleteLayerVersionCommand = class extends command5(_ep05, _mw05, "DeleteLayerVersion", DeleteLayerVersion$) {
+    };
+    var DeleteProvisionedConcurrencyConfigCommand = class extends command5(_ep05, _mw05, "DeleteProvisionedConcurrencyConfig", DeleteProvisionedConcurrencyConfig$) {
+    };
+    var GetAccountSettingsCommand = class extends command5(_ep05, _mw05, "GetAccountSettings", GetAccountSettings$) {
+    };
+    var GetAliasCommand = class extends command5(_ep05, _mw05, "GetAlias", GetAlias$) {
+    };
+    var GetCapacityProviderCommand = class extends command5(_ep05, _mw05, "GetCapacityProvider", GetCapacityProvider$) {
+    };
+    var GetCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "GetCodeSigningConfig", GetCodeSigningConfig$) {
+    };
+    var GetDurableExecutionCommand = class extends command5(_ep05, _mw05, "GetDurableExecution", GetDurableExecution$) {
+    };
+    var GetDurableExecutionHistoryCommand = class extends command5(_ep05, _mw05, "GetDurableExecutionHistory", GetDurableExecutionHistory$) {
+    };
+    var GetDurableExecutionStateCommand = class extends command5(_ep05, _mw05, "GetDurableExecutionState", GetDurableExecutionState$) {
+    };
+    var GetEventSourceMappingCommand = class extends command5(_ep05, _mw05, "GetEventSourceMapping", GetEventSourceMapping$) {
+    };
+    var GetFunctionCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "GetFunctionCodeSigningConfig", GetFunctionCodeSigningConfig$) {
+    };
+    var GetFunctionCommand = class extends command5(_ep05, _mw05, "GetFunction", GetFunction$) {
+    };
+    var GetFunctionConcurrencyCommand = class extends command5(_ep05, _mw05, "GetFunctionConcurrency", GetFunctionConcurrency$) {
+    };
+    var GetFunctionConfigurationCommand = class extends command5(_ep05, _mw05, "GetFunctionConfiguration", GetFunctionConfiguration$) {
+    };
+    var GetFunctionEventInvokeConfigCommand = class extends command5(_ep05, _mw05, "GetFunctionEventInvokeConfig", GetFunctionEventInvokeConfig$) {
+    };
+    var GetFunctionRecursionConfigCommand = class extends command5(_ep05, _mw05, "GetFunctionRecursionConfig", GetFunctionRecursionConfig$) {
+    };
+    var GetFunctionScalingConfigCommand = class extends command5(_ep05, _mw05, "GetFunctionScalingConfig", GetFunctionScalingConfig$) {
+    };
+    var GetFunctionUrlConfigCommand = class extends command5(_ep05, _mw05, "GetFunctionUrlConfig", GetFunctionUrlConfig$) {
+    };
+    var GetLayerVersionByArnCommand = class extends command5(_ep05, _mw05, "GetLayerVersionByArn", GetLayerVersionByArn$) {
+    };
+    var GetLayerVersionCommand = class extends command5(_ep05, _mw05, "GetLayerVersion", GetLayerVersion$) {
+    };
+    var GetLayerVersionPolicyCommand = class extends command5(_ep05, _mw05, "GetLayerVersionPolicy", GetLayerVersionPolicy$) {
+    };
+    var GetPolicyCommand = class extends command5(_ep05, _mw05, "GetPolicy", GetPolicy$) {
+    };
+    var GetProvisionedConcurrencyConfigCommand = class extends command5(_ep05, _mw05, "GetProvisionedConcurrencyConfig", GetProvisionedConcurrencyConfig$) {
+    };
+    var GetRuntimeManagementConfigCommand = class extends command5(_ep05, _mw05, "GetRuntimeManagementConfig", GetRuntimeManagementConfig$) {
+    };
+    var InvokeAsyncCommand = class extends command5(_ep05, _mw05, "InvokeAsync", InvokeAsync$) {
+    };
+    var InvokeCommand2 = class extends command5(_ep05, _mw05, "Invoke", Invoke$) {
+    };
+    var InvokeWithResponseStreamCommand = class extends command5(_ep05, _mw05, "InvokeWithResponseStream", InvokeWithResponseStream$) {
+    };
+    var ListAliasesCommand = class extends command5(_ep05, _mw05, "ListAliases", ListAliases$) {
+    };
+    var ListCapacityProvidersCommand = class extends command5(_ep05, _mw05, "ListCapacityProviders", ListCapacityProviders$) {
+    };
+    var ListCodeSigningConfigsCommand = class extends command5(_ep05, _mw05, "ListCodeSigningConfigs", ListCodeSigningConfigs$) {
+    };
+    var ListDurableExecutionsByFunctionCommand = class extends command5(_ep05, _mw05, "ListDurableExecutionsByFunction", ListDurableExecutionsByFunction$) {
+    };
+    var ListEventSourceMappingsCommand = class extends command5(_ep05, _mw05, "ListEventSourceMappings", ListEventSourceMappings$) {
+    };
+    var ListFunctionEventInvokeConfigsCommand = class extends command5(_ep05, _mw05, "ListFunctionEventInvokeConfigs", ListFunctionEventInvokeConfigs$) {
+    };
+    var ListFunctionsByCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "ListFunctionsByCodeSigningConfig", ListFunctionsByCodeSigningConfig$) {
+    };
+    var ListFunctionsCommand = class extends command5(_ep05, _mw05, "ListFunctions", ListFunctions$) {
+    };
+    var ListFunctionUrlConfigsCommand = class extends command5(_ep05, _mw05, "ListFunctionUrlConfigs", ListFunctionUrlConfigs$) {
+    };
+    var ListFunctionVersionsByCapacityProviderCommand = class extends command5(_ep05, _mw05, "ListFunctionVersionsByCapacityProvider", ListFunctionVersionsByCapacityProvider$) {
+    };
+    var ListLayersCommand = class extends command5(_ep05, _mw05, "ListLayers", ListLayers$) {
+    };
+    var ListLayerVersionsCommand = class extends command5(_ep05, _mw05, "ListLayerVersions", ListLayerVersions$) {
+    };
+    var ListProvisionedConcurrencyConfigsCommand = class extends command5(_ep05, _mw05, "ListProvisionedConcurrencyConfigs", ListProvisionedConcurrencyConfigs$) {
+    };
+    var ListTagsCommand = class extends command5(_ep05, _mw05, "ListTags", ListTags$) {
+    };
+    var ListVersionsByFunctionCommand = class extends command5(_ep05, _mw05, "ListVersionsByFunction", ListVersionsByFunction$) {
+    };
+    var PublishLayerVersionCommand = class extends command5(_ep05, _mw05, "PublishLayerVersion", PublishLayerVersion$) {
+    };
+    var PublishVersionCommand = class extends command5(_ep05, _mw05, "PublishVersion", PublishVersion$) {
+    };
+    var PutFunctionCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "PutFunctionCodeSigningConfig", PutFunctionCodeSigningConfig$) {
+    };
+    var PutFunctionConcurrencyCommand = class extends command5(_ep05, _mw05, "PutFunctionConcurrency", PutFunctionConcurrency$) {
+    };
+    var PutFunctionEventInvokeConfigCommand = class extends command5(_ep05, _mw05, "PutFunctionEventInvokeConfig", PutFunctionEventInvokeConfig$) {
+    };
+    var PutFunctionRecursionConfigCommand = class extends command5(_ep05, _mw05, "PutFunctionRecursionConfig", PutFunctionRecursionConfig$) {
+    };
+    var PutFunctionScalingConfigCommand = class extends command5(_ep05, _mw05, "PutFunctionScalingConfig", PutFunctionScalingConfig$) {
+    };
+    var PutProvisionedConcurrencyConfigCommand = class extends command5(_ep05, _mw05, "PutProvisionedConcurrencyConfig", PutProvisionedConcurrencyConfig$) {
+    };
+    var PutRuntimeManagementConfigCommand = class extends command5(_ep05, _mw05, "PutRuntimeManagementConfig", PutRuntimeManagementConfig$) {
+    };
+    var RemoveLayerVersionPermissionCommand = class extends command5(_ep05, _mw05, "RemoveLayerVersionPermission", RemoveLayerVersionPermission$) {
+    };
+    var RemovePermissionCommand = class extends command5(_ep05, _mw05, "RemovePermission", RemovePermission$) {
+    };
+    var SendDurableExecutionCallbackFailureCommand = class extends command5(_ep05, _mw05, "SendDurableExecutionCallbackFailure", SendDurableExecutionCallbackFailure$) {
+    };
+    var SendDurableExecutionCallbackHeartbeatCommand = class extends command5(_ep05, _mw05, "SendDurableExecutionCallbackHeartbeat", SendDurableExecutionCallbackHeartbeat$) {
+    };
+    var SendDurableExecutionCallbackSuccessCommand = class extends command5(_ep05, _mw05, "SendDurableExecutionCallbackSuccess", SendDurableExecutionCallbackSuccess$) {
+    };
+    var StopDurableExecutionCommand = class extends command5(_ep05, _mw05, "StopDurableExecution", StopDurableExecution$) {
+    };
+    var TagResourceCommand = class extends command5(_ep05, _mw05, "TagResource", TagResource$) {
+    };
+    var UntagResourceCommand = class extends command5(_ep05, _mw05, "UntagResource", UntagResource$) {
+    };
+    var UpdateAliasCommand = class extends command5(_ep05, _mw05, "UpdateAlias", UpdateAlias$) {
+    };
+    var UpdateCapacityProviderCommand = class extends command5(_ep05, _mw05, "UpdateCapacityProvider", UpdateCapacityProvider$) {
+    };
+    var UpdateCodeSigningConfigCommand = class extends command5(_ep05, _mw05, "UpdateCodeSigningConfig", UpdateCodeSigningConfig$) {
+    };
+    var UpdateEventSourceMappingCommand = class extends command5(_ep05, _mw05, "UpdateEventSourceMapping", UpdateEventSourceMapping$) {
+    };
+    var UpdateFunctionCodeCommand = class extends command5(_ep05, _mw05, "UpdateFunctionCode", UpdateFunctionCode$) {
+    };
+    var UpdateFunctionConfigurationCommand = class extends command5(_ep05, _mw05, "UpdateFunctionConfiguration", UpdateFunctionConfiguration$) {
+    };
+    var UpdateFunctionEventInvokeConfigCommand = class extends command5(_ep05, _mw05, "UpdateFunctionEventInvokeConfig", UpdateFunctionEventInvokeConfig$) {
+    };
+    var UpdateFunctionUrlConfigCommand = class extends command5(_ep05, _mw05, "UpdateFunctionUrlConfig", UpdateFunctionUrlConfig$) {
+    };
+    var paginateGetDurableExecutionHistory = createPaginator2(LambdaClient2, GetDurableExecutionHistoryCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateGetDurableExecutionState = createPaginator2(LambdaClient2, GetDurableExecutionStateCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListAliases = createPaginator2(LambdaClient2, ListAliasesCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListCapacityProviders = createPaginator2(LambdaClient2, ListCapacityProvidersCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListCodeSigningConfigs = createPaginator2(LambdaClient2, ListCodeSigningConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListDurableExecutionsByFunction = createPaginator2(LambdaClient2, ListDurableExecutionsByFunctionCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListEventSourceMappings = createPaginator2(LambdaClient2, ListEventSourceMappingsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionEventInvokeConfigs = createPaginator2(LambdaClient2, ListFunctionEventInvokeConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionsByCodeSigningConfig = createPaginator2(LambdaClient2, ListFunctionsByCodeSigningConfigCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctions = createPaginator2(LambdaClient2, ListFunctionsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionUrlConfigs = createPaginator2(LambdaClient2, ListFunctionUrlConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListFunctionVersionsByCapacityProvider = createPaginator2(LambdaClient2, ListFunctionVersionsByCapacityProviderCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListLayers = createPaginator2(LambdaClient2, ListLayersCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListLayerVersions = createPaginator2(LambdaClient2, ListLayerVersionsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListProvisionedConcurrencyConfigs = createPaginator2(LambdaClient2, ListProvisionedConcurrencyConfigsCommand, "Marker", "NextMarker", "MaxItems");
+    var paginateListVersionsByFunction = createPaginator2(LambdaClient2, ListVersionsByFunctionCommand, "Marker", "NextMarker", "MaxItems");
+    var checkState$5 = async (client2, input) => {
+      let reason;
+      try {
+        let result = await client2.send(new GetFunctionConfigurationCommand(input));
+        reason = result;
+        try {
+          const returnComparator = () => {
+            return result.State;
+          };
+          if (returnComparator() === "Active") {
+            return { state: WaiterState3.SUCCESS, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.State;
+          };
+          if (returnComparator() === "Failed") {
+            return { state: WaiterState3.FAILURE, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.State;
+          };
+          if (returnComparator() === "Pending") {
+            return { state: WaiterState3.RETRY, reason };
+          }
+        } catch (e6) {
+        }
+      } catch (exception) {
+        reason = exception;
+      }
+      return { state: WaiterState3.RETRY, reason };
+    };
+    var waitForFunctionActive = async (params, input) => {
+      const serviceDefaults = { minDelay: 5, maxDelay: 300 };
+      return createWaiter3({ ...serviceDefaults, ...params }, input, checkState$5);
+    };
+    var waitUntilFunctionActive = async (params, input) => {
+      const serviceDefaults = { minDelay: 5, maxDelay: 300 };
+      const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$5);
+      return checkExceptions3(result);
+    };
+    var checkState$4 = async (client2, input) => {
+      let reason;
+      try {
+        let result = await client2.send(new GetFunctionCommand(input));
+        reason = result;
+        try {
+          const returnComparator = () => {
+            return result.Configuration.State;
+          };
+          if (returnComparator() === "Active") {
+            return { state: WaiterState3.SUCCESS, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.Configuration.State;
+          };
+          if (returnComparator() === "Failed") {
+            return { state: WaiterState3.FAILURE, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.Configuration.State;
+          };
+          if (returnComparator() === "Pending") {
+            return { state: WaiterState3.RETRY, reason };
+          }
+        } catch (e6) {
+        }
+      } catch (exception) {
+        reason = exception;
+      }
+      return { state: WaiterState3.RETRY, reason };
+    };
+    var waitForFunctionActiveV2 = async (params, input) => {
+      const serviceDefaults = { minDelay: 1, maxDelay: 300 };
+      return createWaiter3({ ...serviceDefaults, ...params }, input, checkState$4);
+    };
+    var waitUntilFunctionActiveV2 = async (params, input) => {
+      const serviceDefaults = { minDelay: 1, maxDelay: 300 };
+      const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$4);
+      return checkExceptions3(result);
+    };
+    var checkState$3 = async (client2, input) => {
+      let reason;
+      try {
+        let result = await client2.send(new GetFunctionCommand(input));
+        reason = result;
+        return { state: WaiterState3.SUCCESS, reason };
+      } catch (exception) {
+        reason = exception;
+        if (exception.name === "ResourceNotFoundException") {
+          return { state: WaiterState3.RETRY, reason };
+        }
+      }
+      return { state: WaiterState3.RETRY, reason };
+    };
+    var waitForFunctionExists = async (params, input) => {
+      const serviceDefaults = { minDelay: 1, maxDelay: 20 };
+      return createWaiter3({ ...serviceDefaults, ...params }, input, checkState$3);
+    };
+    var waitUntilFunctionExists = async (params, input) => {
+      const serviceDefaults = { minDelay: 1, maxDelay: 20 };
+      const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$3);
+      return checkExceptions3(result);
+    };
+    var checkState$2 = async (client2, input) => {
+      let reason;
+      try {
+        let result = await client2.send(new GetFunctionConfigurationCommand(input));
+        reason = result;
+        try {
+          const returnComparator = () => {
+            return result.LastUpdateStatus;
+          };
+          if (returnComparator() === "Successful") {
+            return { state: WaiterState3.SUCCESS, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.LastUpdateStatus;
+          };
+          if (returnComparator() === "Failed") {
+            return { state: WaiterState3.FAILURE, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.LastUpdateStatus;
+          };
+          if (returnComparator() === "InProgress") {
+            return { state: WaiterState3.RETRY, reason };
+          }
+        } catch (e6) {
+        }
+      } catch (exception) {
+        reason = exception;
+      }
+      return { state: WaiterState3.RETRY, reason };
+    };
+    var waitForFunctionUpdated = async (params, input) => {
+      const serviceDefaults = { minDelay: 5, maxDelay: 300 };
+      return createWaiter3({ ...serviceDefaults, ...params }, input, checkState$2);
+    };
+    var waitUntilFunctionUpdated = async (params, input) => {
+      const serviceDefaults = { minDelay: 5, maxDelay: 300 };
+      const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$2);
+      return checkExceptions3(result);
+    };
+    var checkState$1 = async (client2, input) => {
+      let reason;
+      try {
+        let result = await client2.send(new GetFunctionCommand(input));
+        reason = result;
+        try {
+          const returnComparator = () => {
+            return result.Configuration.LastUpdateStatus;
+          };
+          if (returnComparator() === "Successful") {
+            return { state: WaiterState3.SUCCESS, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.Configuration.LastUpdateStatus;
+          };
+          if (returnComparator() === "Failed") {
+            return { state: WaiterState3.FAILURE, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.Configuration.LastUpdateStatus;
+          };
+          if (returnComparator() === "InProgress") {
+            return { state: WaiterState3.RETRY, reason };
+          }
+        } catch (e6) {
+        }
+      } catch (exception) {
+        reason = exception;
+      }
+      return { state: WaiterState3.RETRY, reason };
+    };
+    var waitForFunctionUpdatedV2 = async (params, input) => {
+      const serviceDefaults = { minDelay: 1, maxDelay: 300 };
+      return createWaiter3({ ...serviceDefaults, ...params }, input, checkState$1);
+    };
+    var waitUntilFunctionUpdatedV2 = async (params, input) => {
+      const serviceDefaults = { minDelay: 1, maxDelay: 300 };
+      const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState$1);
+      return checkExceptions3(result);
+    };
+    var checkState = async (client2, input) => {
+      let reason;
+      try {
+        let result = await client2.send(new GetFunctionConfigurationCommand(input));
+        reason = result;
+        try {
+          const returnComparator = () => {
+            return result.State;
+          };
+          if (returnComparator() === "Active") {
+            return { state: WaiterState3.SUCCESS, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.State;
+          };
+          if (returnComparator() === "Failed") {
+            return { state: WaiterState3.FAILURE, reason };
+          }
+        } catch (e6) {
+        }
+        try {
+          const returnComparator = () => {
+            return result.State;
+          };
+          if (returnComparator() === "Pending") {
+            return { state: WaiterState3.RETRY, reason };
+          }
+        } catch (e6) {
+        }
+      } catch (exception) {
+        reason = exception;
+      }
+      return { state: WaiterState3.RETRY, reason };
+    };
+    var waitForPublishedVersionActive = async (params, input) => {
+      const serviceDefaults = { minDelay: 5, maxDelay: 1560 };
+      return createWaiter3({ ...serviceDefaults, ...params }, input, checkState);
+    };
+    var waitUntilPublishedVersionActive = async (params, input) => {
+      const serviceDefaults = { minDelay: 5, maxDelay: 1560 };
+      const result = await createWaiter3({ ...serviceDefaults, ...params }, input, checkState);
+      return checkExceptions3(result);
+    };
+    var commands5 = {
+      AddLayerVersionPermissionCommand,
+      AddPermissionCommand,
+      CheckpointDurableExecutionCommand,
+      CreateAliasCommand,
+      CreateCapacityProviderCommand,
+      CreateCodeSigningConfigCommand,
+      CreateEventSourceMappingCommand,
+      CreateFunctionCommand,
+      CreateFunctionUrlConfigCommand,
+      DeleteAliasCommand,
+      DeleteCapacityProviderCommand,
+      DeleteCodeSigningConfigCommand,
+      DeleteEventSourceMappingCommand,
+      DeleteFunctionCommand,
+      DeleteFunctionCodeSigningConfigCommand,
+      DeleteFunctionConcurrencyCommand,
+      DeleteFunctionEventInvokeConfigCommand,
+      DeleteFunctionUrlConfigCommand,
+      DeleteLayerVersionCommand,
+      DeleteProvisionedConcurrencyConfigCommand,
+      GetAccountSettingsCommand,
+      GetAliasCommand,
+      GetCapacityProviderCommand,
+      GetCodeSigningConfigCommand,
+      GetDurableExecutionCommand,
+      GetDurableExecutionHistoryCommand,
+      GetDurableExecutionStateCommand,
+      GetEventSourceMappingCommand,
+      GetFunctionCommand,
+      GetFunctionCodeSigningConfigCommand,
+      GetFunctionConcurrencyCommand,
+      GetFunctionConfigurationCommand,
+      GetFunctionEventInvokeConfigCommand,
+      GetFunctionRecursionConfigCommand,
+      GetFunctionScalingConfigCommand,
+      GetFunctionUrlConfigCommand,
+      GetLayerVersionCommand,
+      GetLayerVersionByArnCommand,
+      GetLayerVersionPolicyCommand,
+      GetPolicyCommand,
+      GetProvisionedConcurrencyConfigCommand,
+      GetRuntimeManagementConfigCommand,
+      InvokeCommand: InvokeCommand2,
+      InvokeAsyncCommand,
+      InvokeWithResponseStreamCommand,
+      ListAliasesCommand,
+      ListCapacityProvidersCommand,
+      ListCodeSigningConfigsCommand,
+      ListDurableExecutionsByFunctionCommand,
+      ListEventSourceMappingsCommand,
+      ListFunctionEventInvokeConfigsCommand,
+      ListFunctionsCommand,
+      ListFunctionsByCodeSigningConfigCommand,
+      ListFunctionUrlConfigsCommand,
+      ListFunctionVersionsByCapacityProviderCommand,
+      ListLayersCommand,
+      ListLayerVersionsCommand,
+      ListProvisionedConcurrencyConfigsCommand,
+      ListTagsCommand,
+      ListVersionsByFunctionCommand,
+      PublishLayerVersionCommand,
+      PublishVersionCommand,
+      PutFunctionCodeSigningConfigCommand,
+      PutFunctionConcurrencyCommand,
+      PutFunctionEventInvokeConfigCommand,
+      PutFunctionRecursionConfigCommand,
+      PutFunctionScalingConfigCommand,
+      PutProvisionedConcurrencyConfigCommand,
+      PutRuntimeManagementConfigCommand,
+      RemoveLayerVersionPermissionCommand,
+      RemovePermissionCommand,
+      SendDurableExecutionCallbackFailureCommand,
+      SendDurableExecutionCallbackHeartbeatCommand,
+      SendDurableExecutionCallbackSuccessCommand,
+      StopDurableExecutionCommand,
+      TagResourceCommand,
+      UntagResourceCommand,
+      UpdateAliasCommand,
+      UpdateCapacityProviderCommand,
+      UpdateCodeSigningConfigCommand,
+      UpdateEventSourceMappingCommand,
+      UpdateFunctionCodeCommand,
+      UpdateFunctionConfigurationCommand,
+      UpdateFunctionEventInvokeConfigCommand,
+      UpdateFunctionUrlConfigCommand
+    };
+    var paginators = {
+      paginateGetDurableExecutionHistory,
+      paginateGetDurableExecutionState,
+      paginateListAliases,
+      paginateListCapacityProviders,
+      paginateListCodeSigningConfigs,
+      paginateListDurableExecutionsByFunction,
+      paginateListEventSourceMappings,
+      paginateListFunctionEventInvokeConfigs,
+      paginateListFunctions,
+      paginateListFunctionsByCodeSigningConfig,
+      paginateListFunctionUrlConfigs,
+      paginateListFunctionVersionsByCapacityProvider,
+      paginateListLayers,
+      paginateListLayerVersions,
+      paginateListProvisionedConcurrencyConfigs,
+      paginateListVersionsByFunction
+    };
+    var waiters = {
+      waitUntilFunctionActiveV2,
+      waitUntilFunctionExists,
+      waitUntilFunctionUpdatedV2,
+      waitUntilFunctionActive,
+      waitUntilFunctionUpdated,
+      waitUntilPublishedVersionActive
+    };
+    var Lambda = class extends LambdaClient2 {
+    };
+    createAggregatedClient3(commands5, Lambda, { paginators, waiters });
+    var ThrottleReason = {
+      CallerRateLimitExceeded: "CallerRateLimitExceeded",
+      ConcurrentInvocationLimitExceeded: "ConcurrentInvocationLimitExceeded",
+      ConcurrentSnapshotCreateLimitExceeded: "ConcurrentSnapshotCreateLimitExceeded",
+      FunctionInvocationRateLimitExceeded: "FunctionInvocationRateLimitExceeded",
+      ReservedFunctionConcurrentInvocationLimitExceeded: "ReservedFunctionConcurrentInvocationLimitExceeded",
+      ReservedFunctionInvocationRateLimitExceeded: "ReservedFunctionInvocationRateLimitExceeded"
+    };
+    var FunctionUrlAuthType = {
+      AWS_IAM: "AWS_IAM",
+      NONE: "NONE"
+    };
+    var KafkaSchemaRegistryAuthType = {
+      BASIC_AUTH: "BASIC_AUTH",
+      CLIENT_CERTIFICATE_TLS_AUTH: "CLIENT_CERTIFICATE_TLS_AUTH",
+      SERVER_ROOT_CA_CERTIFICATE: "SERVER_ROOT_CA_CERTIFICATE"
+    };
+    var SchemaRegistryEventRecordFormat = {
+      JSON: "JSON",
+      SOURCE: "SOURCE"
+    };
+    var KafkaSchemaValidationAttribute = {
+      KEY: "KEY",
+      VALUE: "VALUE"
+    };
+    var ApplicationLogLevel = {
+      Debug: "DEBUG",
+      Error: "ERROR",
+      Fatal: "FATAL",
+      Info: "INFO",
+      Trace: "TRACE",
+      Warn: "WARN"
+    };
+    var Architecture = {
+      arm64: "arm64",
+      x86_64: "x86_64"
+    };
+    var CapacityProviderScalingMode = {
+      Auto: "Auto",
+      Manual: "Manual"
+    };
+    var CapacityProviderPredefinedMetricType = {
+      LambdaCapacityProviderAverageCPUUtilization: "LambdaCapacityProviderAverageCPUUtilization"
+    };
+    var PropagateTagsMode = {
+      Explicit: "Explicit",
+      None: "None"
+    };
+    var CapacityProviderState = {
+      Active: "Active",
+      Deleting: "Deleting",
+      Failed: "Failed",
+      Pending: "Pending"
+    };
+    var State = {
+      Active: "Active",
+      ActiveNonInvocable: "ActiveNonInvocable",
+      Deactivated: "Deactivated",
+      Deactivating: "Deactivating",
+      Deleting: "Deleting",
+      Failed: "Failed",
+      Inactive: "Inactive",
+      Pending: "Pending"
+    };
+    var OperationAction = {
+      CANCEL: "CANCEL",
+      FAIL: "FAIL",
+      RETRY: "RETRY",
+      START: "START",
+      SUCCEED: "SUCCEED"
+    };
+    var OperationType = {
+      CALLBACK: "CALLBACK",
+      CHAINED_INVOKE: "CHAINED_INVOKE",
+      CONTEXT: "CONTEXT",
+      EXECUTION: "EXECUTION",
+      STEP: "STEP",
+      WAIT: "WAIT"
+    };
+    var OperationStatus = {
+      CANCELLED: "CANCELLED",
+      FAILED: "FAILED",
+      PENDING: "PENDING",
+      READY: "READY",
+      STARTED: "STARTED",
+      STOPPED: "STOPPED",
+      SUCCEEDED: "SUCCEEDED",
+      TIMED_OUT: "TIMED_OUT"
+    };
+    var CodeSigningPolicy = {
+      Enforce: "Enforce",
+      Warn: "Warn"
+    };
+    var FullDocument = {
+      Default: "Default",
+      UpdateLookup: "UpdateLookup"
+    };
+    var FunctionResponseType = {
+      ReportBatchItemFailures: "ReportBatchItemFailures"
+    };
+    var EventSourceMappingSystemLogLevel = {
+      Debug: "DEBUG",
+      Info: "INFO",
+      Warn: "WARN"
+    };
+    var EventSourceMappingMetric = {
+      ErrorCount: "ErrorCount",
+      EventCount: "EventCount",
+      KafkaMetrics: "KafkaMetrics"
+    };
+    var EndPointType = {
+      KAFKA_BOOTSTRAP_SERVERS: "KAFKA_BOOTSTRAP_SERVERS"
+    };
+    var SourceAccessType = {
+      BASIC_AUTH: "BASIC_AUTH",
+      CLIENT_CERTIFICATE_TLS_AUTH: "CLIENT_CERTIFICATE_TLS_AUTH",
+      SASL_SCRAM_256_AUTH: "SASL_SCRAM_256_AUTH",
+      SASL_SCRAM_512_AUTH: "SASL_SCRAM_512_AUTH",
+      SERVER_ROOT_CA_CERTIFICATE: "SERVER_ROOT_CA_CERTIFICATE",
+      VIRTUAL_HOST: "VIRTUAL_HOST",
+      VPC_SECURITY_GROUP: "VPC_SECURITY_GROUP",
+      VPC_SUBNET: "VPC_SUBNET"
+    };
+    var EventSourcePosition = {
+      AT_TIMESTAMP: "AT_TIMESTAMP",
+      LATEST: "LATEST",
+      TRIM_HORIZON: "TRIM_HORIZON"
+    };
+    var S3ObjectStorageMode = {
+      Copy: "COPY",
+      Reference: "REFERENCE"
+    };
+    var LogFormat = {
+      Json: "JSON",
+      Text: "Text"
+    };
+    var SystemLogLevel = {
+      Debug: "DEBUG",
+      Info: "INFO",
+      Warn: "WARN"
+    };
+    var PackageType = {
+      Image: "Image",
+      Zip: "Zip"
+    };
+    var FunctionVersionLatestPublished = {
+      LATEST_PUBLISHED: "LATEST_PUBLISHED"
+    };
+    var Runtime = {
+      dotnet10: "dotnet10",
+      dotnet6: "dotnet6",
+      dotnet8: "dotnet8",
+      dotnetcore10: "dotnetcore1.0",
+      dotnetcore20: "dotnetcore2.0",
+      dotnetcore21: "dotnetcore2.1",
+      dotnetcore31: "dotnetcore3.1",
+      go1x: "go1.x",
+      java11: "java11",
+      java17: "java17",
+      java21: "java21",
+      java25: "java25",
+      java8: "java8",
+      java8al2: "java8.al2",
+      nodejs: "nodejs",
+      nodejs10x: "nodejs10.x",
+      nodejs12x: "nodejs12.x",
+      nodejs14x: "nodejs14.x",
+      nodejs16x: "nodejs16.x",
+      nodejs18x: "nodejs18.x",
+      nodejs20x: "nodejs20.x",
+      nodejs22x: "nodejs22.x",
+      nodejs24x: "nodejs24.x",
+      nodejs43: "nodejs4.3",
+      nodejs43edge: "nodejs4.3-edge",
+      nodejs610: "nodejs6.10",
+      nodejs810: "nodejs8.10",
+      provided: "provided",
+      providedal2: "provided.al2",
+      providedal2023: "provided.al2023",
+      python27: "python2.7",
+      python310: "python3.10",
+      python311: "python3.11",
+      python312: "python3.12",
+      python313: "python3.13",
+      python314: "python3.14",
+      python36: "python3.6",
+      python37: "python3.7",
+      python38: "python3.8",
+      python39: "python3.9",
+      ruby25: "ruby2.5",
+      ruby27: "ruby2.7",
+      ruby32: "ruby3.2",
+      ruby33: "ruby3.3",
+      ruby34: "ruby3.4",
+      ruby40: "ruby4.0"
+    };
+    var SnapStartApplyOn = {
+      None: "None",
+      PublishedVersions: "PublishedVersions"
+    };
+    var TenantIsolationMode = {
+      PER_TENANT: "PER_TENANT"
+    };
+    var TracingMode = {
+      Active: "Active",
+      PassThrough: "PassThrough"
+    };
+    var LastUpdateStatus = {
+      Failed: "Failed",
+      InProgress: "InProgress",
+      Successful: "Successful"
+    };
+    var LastUpdateStatusReasonCode = {
+      CapacityProviderScalingLimitExceeded: "CapacityProviderScalingLimitExceeded",
+      DisabledKMSKey: "DisabledKMSKey",
+      DisallowedByVpcEncryptionControl: "DisallowedByVpcEncryptionControl",
+      EC2RequestLimitExceeded: "EC2RequestLimitExceeded",
+      EFSIOError: "EFSIOError",
+      EFSMountConnectivityError: "EFSMountConnectivityError",
+      EFSMountFailure: "EFSMountFailure",
+      EFSMountTimeout: "EFSMountTimeout",
+      EniLimitExceeded: "EniLimitExceeded",
+      FunctionError: "FunctionError",
+      FunctionErrorExtensionInitError: "FunctionError.ExtensionInitError",
+      FunctionErrorInitResourceExhausted: "FunctionError.InitResourceExhausted",
+      FunctionErrorInitTimeout: "FunctionError.InitTimeout",
+      FunctionErrorInvalidEntryPoint: "FunctionError.InvalidEntryPoint",
+      FunctionErrorInvalidWorkingDirectory: "FunctionError.InvalidWorkingDirectory",
+      FunctionErrorPermissionDenied: "FunctionError.PermissionDenied",
+      FunctionErrorRuntimeInitError: "FunctionError.RuntimeInitError",
+      FunctionErrorTooManyExtensions: "FunctionError.TooManyExtensions",
+      ImageAccessDenied: "ImageAccessDenied",
+      ImageDeleted: "ImageDeleted",
+      InsufficientCapacity: "InsufficientCapacity",
+      InsufficientRolePermissions: "InsufficientRolePermissions",
+      InternalError: "InternalError",
+      InvalidConfiguration: "InvalidConfiguration",
+      InvalidImage: "InvalidImage",
+      InvalidRuntime: "InvalidRuntime",
+      InvalidSecurityGroup: "InvalidSecurityGroup",
+      InvalidStateKMSKey: "InvalidStateKMSKey",
+      InvalidSubnet: "InvalidSubnet",
+      InvalidZipFileException: "InvalidZipFileException",
+      KMSKeyAccessDenied: "KMSKeyAccessDenied",
+      KMSKeyNotFound: "KMSKeyNotFound",
+      ServiceQuotaExceededException: "ServiceQuotaExceededException",
+      SubnetOutOfIPAddresses: "SubnetOutOfIPAddresses",
+      VcpuLimitExceeded: "VcpuLimitExceeded"
+    };
+    var SnapStartOptimizationStatus = {
+      Off: "Off",
+      On: "On"
+    };
+    var StateReasonCode = {
+      CapacityProviderScalingLimitExceeded: "CapacityProviderScalingLimitExceeded",
+      Creating: "Creating",
+      DisabledKMSKey: "DisabledKMSKey",
+      DisallowedByVpcEncryptionControl: "DisallowedByVpcEncryptionControl",
+      DrainingDurableExecutions: "DrainingDurableExecutions",
+      EC2RequestLimitExceeded: "EC2RequestLimitExceeded",
+      EFSIOError: "EFSIOError",
+      EFSMountConnectivityError: "EFSMountConnectivityError",
+      EFSMountFailure: "EFSMountFailure",
+      EFSMountTimeout: "EFSMountTimeout",
+      EniLimitExceeded: "EniLimitExceeded",
+      FunctionError: "FunctionError",
+      FunctionErrorExtensionInitError: "FunctionError.ExtensionInitError",
+      FunctionErrorInitResourceExhausted: "FunctionError.InitResourceExhausted",
+      FunctionErrorInitTimeout: "FunctionError.InitTimeout",
+      FunctionErrorInvalidEntryPoint: "FunctionError.InvalidEntryPoint",
+      FunctionErrorInvalidWorkingDirectory: "FunctionError.InvalidWorkingDirectory",
+      FunctionErrorPermissionDenied: "FunctionError.PermissionDenied",
+      FunctionErrorRuntimeInitError: "FunctionError.RuntimeInitError",
+      FunctionErrorTooManyExtensions: "FunctionError.TooManyExtensions",
+      Idle: "Idle",
+      ImageAccessDenied: "ImageAccessDenied",
+      ImageDeleted: "ImageDeleted",
+      InsufficientCapacity: "InsufficientCapacity",
+      InsufficientRolePermissions: "InsufficientRolePermissions",
+      InternalError: "InternalError",
+      InvalidConfiguration: "InvalidConfiguration",
+      InvalidImage: "InvalidImage",
+      InvalidRuntime: "InvalidRuntime",
+      InvalidSecurityGroup: "InvalidSecurityGroup",
+      InvalidStateKMSKey: "InvalidStateKMSKey",
+      InvalidSubnet: "InvalidSubnet",
+      InvalidZipFileException: "InvalidZipFileException",
+      KMSKeyAccessDenied: "KMSKeyAccessDenied",
+      KMSKeyNotFound: "KMSKeyNotFound",
+      Restoring: "Restoring",
+      ServiceQuotaExceededException: "ServiceQuotaExceededException",
+      SubnetOutOfIPAddresses: "SubnetOutOfIPAddresses",
+      VcpuLimitExceeded: "VcpuLimitExceeded"
+    };
+    var InvokeMode = {
+      BUFFERED: "BUFFERED",
+      RESPONSE_STREAM: "RESPONSE_STREAM"
+    };
+    var RecursiveLoop = {
+      Allow: "Allow",
+      Terminate: "Terminate"
+    };
+    var UpdateRuntimeOn = {
+      Auto: "Auto",
+      FunctionUpdate: "FunctionUpdate",
+      Manual: "Manual"
+    };
+    var InvocationType = {
+      DryRun: "DryRun",
+      Event: "Event",
+      RequestResponse: "RequestResponse"
+    };
+    var LogType = {
+      None: "None",
+      Tail: "Tail"
+    };
+    var ResponseStreamingInvocationType = {
+      DryRun: "DryRun",
+      RequestResponse: "RequestResponse"
+    };
+    var FunctionVersion = {
+      ALL: "ALL"
+    };
+    var ProvisionedConcurrencyStatusEnum = {
+      FAILED: "FAILED",
+      IN_PROGRESS: "IN_PROGRESS",
+      READY: "READY"
+    };
+    var ExecutionStatus = {
+      FAILED: "FAILED",
+      RUNNING: "RUNNING",
+      STOPPED: "STOPPED",
+      SUCCEEDED: "SUCCEEDED",
+      TIMED_OUT: "TIMED_OUT"
+    };
+    var EventType = {
+      CallbackFailed: "CallbackFailed",
+      CallbackStarted: "CallbackStarted",
+      CallbackSucceeded: "CallbackSucceeded",
+      CallbackTimedOut: "CallbackTimedOut",
+      ChainedInvokeFailed: "ChainedInvokeFailed",
+      ChainedInvokeStarted: "ChainedInvokeStarted",
+      ChainedInvokeStopped: "ChainedInvokeStopped",
+      ChainedInvokeSucceeded: "ChainedInvokeSucceeded",
+      ChainedInvokeTimedOut: "ChainedInvokeTimedOut",
+      ContextFailed: "ContextFailed",
+      ContextStarted: "ContextStarted",
+      ContextSucceeded: "ContextSucceeded",
+      ExecutionFailed: "ExecutionFailed",
+      ExecutionStarted: "ExecutionStarted",
+      ExecutionStopped: "ExecutionStopped",
+      ExecutionSucceeded: "ExecutionSucceeded",
+      ExecutionTimedOut: "ExecutionTimedOut",
+      InvocationCompleted: "InvocationCompleted",
+      StepFailed: "StepFailed",
+      StepStarted: "StepStarted",
+      StepSucceeded: "StepSucceeded",
+      WaitCancelled: "WaitCancelled",
+      WaitStarted: "WaitStarted",
+      WaitSucceeded: "WaitSucceeded"
+    };
+    exports2.AccountLimit$ = AccountLimit$;
+    exports2.AccountUsage$ = AccountUsage$;
+    exports2.AddLayerVersionPermission$ = AddLayerVersionPermission$;
+    exports2.AddLayerVersionPermissionCommand = AddLayerVersionPermissionCommand;
+    exports2.AddLayerVersionPermissionRequest$ = AddLayerVersionPermissionRequest$;
+    exports2.AddLayerVersionPermissionResponse$ = AddLayerVersionPermissionResponse$;
+    exports2.AddPermission$ = AddPermission$;
+    exports2.AddPermissionCommand = AddPermissionCommand;
+    exports2.AddPermissionRequest$ = AddPermissionRequest$;
+    exports2.AddPermissionResponse$ = AddPermissionResponse$;
+    exports2.AliasConfiguration$ = AliasConfiguration$;
+    exports2.AliasLimitExceededException = AliasLimitExceededException;
+    exports2.AliasLimitExceededException$ = AliasLimitExceededException$;
+    exports2.AliasRoutingConfiguration$ = AliasRoutingConfiguration$;
+    exports2.AllowedPublishers$ = AllowedPublishers$;
+    exports2.AmazonManagedKafkaEventSourceConfig$ = AmazonManagedKafkaEventSourceConfig$;
+    exports2.ApplicationLogLevel = ApplicationLogLevel;
+    exports2.Architecture = Architecture;
+    exports2.CallbackDetails$ = CallbackDetails$;
+    exports2.CallbackFailedDetails$ = CallbackFailedDetails$;
+    exports2.CallbackOptions$ = CallbackOptions$;
+    exports2.CallbackStartedDetails$ = CallbackStartedDetails$;
+    exports2.CallbackSucceededDetails$ = CallbackSucceededDetails$;
+    exports2.CallbackTimedOutDetails$ = CallbackTimedOutDetails$;
+    exports2.CallbackTimeoutException = CallbackTimeoutException;
+    exports2.CallbackTimeoutException$ = CallbackTimeoutException$;
+    exports2.CapacityProvider$ = CapacityProvider$;
+    exports2.CapacityProviderConfig$ = CapacityProviderConfig$;
+    exports2.CapacityProviderLimitExceededException = CapacityProviderLimitExceededException;
+    exports2.CapacityProviderLimitExceededException$ = CapacityProviderLimitExceededException$;
+    exports2.CapacityProviderPermissionsConfig$ = CapacityProviderPermissionsConfig$;
+    exports2.CapacityProviderPredefinedMetricType = CapacityProviderPredefinedMetricType;
+    exports2.CapacityProviderScalingConfig$ = CapacityProviderScalingConfig$;
+    exports2.CapacityProviderScalingMode = CapacityProviderScalingMode;
+    exports2.CapacityProviderState = CapacityProviderState;
+    exports2.CapacityProviderVpcConfig$ = CapacityProviderVpcConfig$;
+    exports2.ChainedInvokeDetails$ = ChainedInvokeDetails$;
+    exports2.ChainedInvokeFailedDetails$ = ChainedInvokeFailedDetails$;
+    exports2.ChainedInvokeOptions$ = ChainedInvokeOptions$;
+    exports2.ChainedInvokeStartedDetails$ = ChainedInvokeStartedDetails$;
+    exports2.ChainedInvokeStoppedDetails$ = ChainedInvokeStoppedDetails$;
+    exports2.ChainedInvokeSucceededDetails$ = ChainedInvokeSucceededDetails$;
+    exports2.ChainedInvokeTimedOutDetails$ = ChainedInvokeTimedOutDetails$;
+    exports2.CheckpointDurableExecution$ = CheckpointDurableExecution$;
+    exports2.CheckpointDurableExecutionCommand = CheckpointDurableExecutionCommand;
+    exports2.CheckpointDurableExecutionRequest$ = CheckpointDurableExecutionRequest$;
+    exports2.CheckpointDurableExecutionResponse$ = CheckpointDurableExecutionResponse$;
+    exports2.CheckpointUpdatedExecutionState$ = CheckpointUpdatedExecutionState$;
+    exports2.CodeArtifactUserDeletedException = CodeArtifactUserDeletedException;
+    exports2.CodeArtifactUserDeletedException$ = CodeArtifactUserDeletedException$;
+    exports2.CodeArtifactUserFailedException = CodeArtifactUserFailedException;
+    exports2.CodeArtifactUserFailedException$ = CodeArtifactUserFailedException$;
+    exports2.CodeArtifactUserPendingException = CodeArtifactUserPendingException;
+    exports2.CodeArtifactUserPendingException$ = CodeArtifactUserPendingException$;
+    exports2.CodeSigningConfig$ = CodeSigningConfig$;
+    exports2.CodeSigningConfigNotFoundException = CodeSigningConfigNotFoundException;
+    exports2.CodeSigningConfigNotFoundException$ = CodeSigningConfigNotFoundException$;
+    exports2.CodeSigningPolicies$ = CodeSigningPolicies$;
+    exports2.CodeSigningPolicy = CodeSigningPolicy;
+    exports2.CodeStorageExceededException = CodeStorageExceededException;
+    exports2.CodeStorageExceededException$ = CodeStorageExceededException$;
+    exports2.CodeVerificationFailedException = CodeVerificationFailedException;
+    exports2.CodeVerificationFailedException$ = CodeVerificationFailedException$;
+    exports2.Concurrency$ = Concurrency$;
+    exports2.ContextDetails$ = ContextDetails$;
+    exports2.ContextFailedDetails$ = ContextFailedDetails$;
+    exports2.ContextOptions$ = ContextOptions$;
+    exports2.ContextStartedDetails$ = ContextStartedDetails$;
+    exports2.ContextSucceededDetails$ = ContextSucceededDetails$;
+    exports2.Cors$ = Cors$;
+    exports2.CreateAlias$ = CreateAlias$;
+    exports2.CreateAliasCommand = CreateAliasCommand;
+    exports2.CreateAliasRequest$ = CreateAliasRequest$;
+    exports2.CreateCapacityProvider$ = CreateCapacityProvider$;
+    exports2.CreateCapacityProviderCommand = CreateCapacityProviderCommand;
+    exports2.CreateCapacityProviderRequest$ = CreateCapacityProviderRequest$;
+    exports2.CreateCapacityProviderResponse$ = CreateCapacityProviderResponse$;
+    exports2.CreateCodeSigningConfig$ = CreateCodeSigningConfig$;
+    exports2.CreateCodeSigningConfigCommand = CreateCodeSigningConfigCommand;
+    exports2.CreateCodeSigningConfigRequest$ = CreateCodeSigningConfigRequest$;
+    exports2.CreateCodeSigningConfigResponse$ = CreateCodeSigningConfigResponse$;
+    exports2.CreateEventSourceMapping$ = CreateEventSourceMapping$;
+    exports2.CreateEventSourceMappingCommand = CreateEventSourceMappingCommand;
+    exports2.CreateEventSourceMappingRequest$ = CreateEventSourceMappingRequest$;
+    exports2.CreateFunction$ = CreateFunction$;
+    exports2.CreateFunctionCommand = CreateFunctionCommand;
+    exports2.CreateFunctionRequest$ = CreateFunctionRequest$;
+    exports2.CreateFunctionUrlConfig$ = CreateFunctionUrlConfig$;
+    exports2.CreateFunctionUrlConfigCommand = CreateFunctionUrlConfigCommand;
+    exports2.CreateFunctionUrlConfigRequest$ = CreateFunctionUrlConfigRequest$;
+    exports2.CreateFunctionUrlConfigResponse$ = CreateFunctionUrlConfigResponse$;
+    exports2.DeadLetterConfig$ = DeadLetterConfig$;
+    exports2.DeleteAlias$ = DeleteAlias$;
+    exports2.DeleteAliasCommand = DeleteAliasCommand;
+    exports2.DeleteAliasRequest$ = DeleteAliasRequest$;
+    exports2.DeleteCapacityProvider$ = DeleteCapacityProvider$;
+    exports2.DeleteCapacityProviderCommand = DeleteCapacityProviderCommand;
+    exports2.DeleteCapacityProviderRequest$ = DeleteCapacityProviderRequest$;
+    exports2.DeleteCapacityProviderResponse$ = DeleteCapacityProviderResponse$;
+    exports2.DeleteCodeSigningConfig$ = DeleteCodeSigningConfig$;
+    exports2.DeleteCodeSigningConfigCommand = DeleteCodeSigningConfigCommand;
+    exports2.DeleteCodeSigningConfigRequest$ = DeleteCodeSigningConfigRequest$;
+    exports2.DeleteCodeSigningConfigResponse$ = DeleteCodeSigningConfigResponse$;
+    exports2.DeleteEventSourceMapping$ = DeleteEventSourceMapping$;
+    exports2.DeleteEventSourceMappingCommand = DeleteEventSourceMappingCommand;
+    exports2.DeleteEventSourceMappingRequest$ = DeleteEventSourceMappingRequest$;
+    exports2.DeleteFunction$ = DeleteFunction$;
+    exports2.DeleteFunctionCodeSigningConfig$ = DeleteFunctionCodeSigningConfig$;
+    exports2.DeleteFunctionCodeSigningConfigCommand = DeleteFunctionCodeSigningConfigCommand;
+    exports2.DeleteFunctionCodeSigningConfigRequest$ = DeleteFunctionCodeSigningConfigRequest$;
+    exports2.DeleteFunctionCommand = DeleteFunctionCommand;
+    exports2.DeleteFunctionConcurrency$ = DeleteFunctionConcurrency$;
+    exports2.DeleteFunctionConcurrencyCommand = DeleteFunctionConcurrencyCommand;
+    exports2.DeleteFunctionConcurrencyRequest$ = DeleteFunctionConcurrencyRequest$;
+    exports2.DeleteFunctionEventInvokeConfig$ = DeleteFunctionEventInvokeConfig$;
+    exports2.DeleteFunctionEventInvokeConfigCommand = DeleteFunctionEventInvokeConfigCommand;
+    exports2.DeleteFunctionEventInvokeConfigRequest$ = DeleteFunctionEventInvokeConfigRequest$;
+    exports2.DeleteFunctionRequest$ = DeleteFunctionRequest$;
+    exports2.DeleteFunctionResponse$ = DeleteFunctionResponse$;
+    exports2.DeleteFunctionUrlConfig$ = DeleteFunctionUrlConfig$;
+    exports2.DeleteFunctionUrlConfigCommand = DeleteFunctionUrlConfigCommand;
+    exports2.DeleteFunctionUrlConfigRequest$ = DeleteFunctionUrlConfigRequest$;
+    exports2.DeleteLayerVersion$ = DeleteLayerVersion$;
+    exports2.DeleteLayerVersionCommand = DeleteLayerVersionCommand;
+    exports2.DeleteLayerVersionRequest$ = DeleteLayerVersionRequest$;
+    exports2.DeleteProvisionedConcurrencyConfig$ = DeleteProvisionedConcurrencyConfig$;
+    exports2.DeleteProvisionedConcurrencyConfigCommand = DeleteProvisionedConcurrencyConfigCommand;
+    exports2.DeleteProvisionedConcurrencyConfigRequest$ = DeleteProvisionedConcurrencyConfigRequest$;
+    exports2.DestinationConfig$ = DestinationConfig$;
+    exports2.DocumentDBEventSourceConfig$ = DocumentDBEventSourceConfig$;
+    exports2.DurableConfig$ = DurableConfig$;
+    exports2.DurableExecutionAlreadyStartedException = DurableExecutionAlreadyStartedException;
+    exports2.DurableExecutionAlreadyStartedException$ = DurableExecutionAlreadyStartedException$;
+    exports2.EC2AccessDeniedException = EC2AccessDeniedException;
+    exports2.EC2AccessDeniedException$ = EC2AccessDeniedException$;
+    exports2.EC2ThrottledException = EC2ThrottledException;
+    exports2.EC2ThrottledException$ = EC2ThrottledException$;
+    exports2.EC2UnexpectedException = EC2UnexpectedException;
+    exports2.EC2UnexpectedException$ = EC2UnexpectedException$;
+    exports2.EFSIOException = EFSIOException;
+    exports2.EFSIOException$ = EFSIOException$;
+    exports2.EFSMountConnectivityException = EFSMountConnectivityException;
+    exports2.EFSMountConnectivityException$ = EFSMountConnectivityException$;
+    exports2.EFSMountFailureException = EFSMountFailureException;
+    exports2.EFSMountFailureException$ = EFSMountFailureException$;
+    exports2.EFSMountTimeoutException = EFSMountTimeoutException;
+    exports2.EFSMountTimeoutException$ = EFSMountTimeoutException$;
+    exports2.ENILimitReachedException = ENILimitReachedException;
+    exports2.ENILimitReachedException$ = ENILimitReachedException$;
+    exports2.ENINotReadyException = ENINotReadyException;
+    exports2.ENINotReadyException$ = ENINotReadyException$;
+    exports2.EndPointType = EndPointType;
+    exports2.Environment$ = Environment$;
+    exports2.EnvironmentError$ = EnvironmentError$;
+    exports2.EnvironmentResponse$ = EnvironmentResponse$;
+    exports2.EphemeralStorage$ = EphemeralStorage$;
+    exports2.ErrorObject$ = ErrorObject$;
+    exports2.Event$ = Event$;
+    exports2.EventError$ = EventError$;
+    exports2.EventInput$ = EventInput$;
+    exports2.EventResult$ = EventResult$;
+    exports2.EventSourceMappingConfiguration$ = EventSourceMappingConfiguration$;
+    exports2.EventSourceMappingLoggingConfig$ = EventSourceMappingLoggingConfig$;
+    exports2.EventSourceMappingMetric = EventSourceMappingMetric;
+    exports2.EventSourceMappingMetricsConfig$ = EventSourceMappingMetricsConfig$;
+    exports2.EventSourceMappingSystemLogLevel = EventSourceMappingSystemLogLevel;
+    exports2.EventSourcePosition = EventSourcePosition;
+    exports2.EventType = EventType;
+    exports2.Execution$ = Execution$;
+    exports2.ExecutionDetails$ = ExecutionDetails$;
+    exports2.ExecutionFailedDetails$ = ExecutionFailedDetails$;
+    exports2.ExecutionStartedDetails$ = ExecutionStartedDetails$;
+    exports2.ExecutionStatus = ExecutionStatus;
+    exports2.ExecutionStoppedDetails$ = ExecutionStoppedDetails$;
+    exports2.ExecutionSucceededDetails$ = ExecutionSucceededDetails$;
+    exports2.ExecutionTimedOutDetails$ = ExecutionTimedOutDetails$;
+    exports2.FileSystemConfig$ = FileSystemConfig$;
+    exports2.Filter$ = Filter$;
+    exports2.FilterCriteria$ = FilterCriteria$;
+    exports2.FilterCriteriaError$ = FilterCriteriaError$;
+    exports2.FullDocument = FullDocument;
+    exports2.FunctionCode$ = FunctionCode$;
+    exports2.FunctionCodeLocation$ = FunctionCodeLocation$;
+    exports2.FunctionCodeLocationError$ = FunctionCodeLocationError$;
+    exports2.FunctionConfiguration$ = FunctionConfiguration$;
+    exports2.FunctionEventInvokeConfig$ = FunctionEventInvokeConfig$;
+    exports2.FunctionResponseType = FunctionResponseType;
+    exports2.FunctionScalingConfig$ = FunctionScalingConfig$;
+    exports2.FunctionUrlAuthType = FunctionUrlAuthType;
+    exports2.FunctionUrlConfig$ = FunctionUrlConfig$;
+    exports2.FunctionVersion = FunctionVersion;
+    exports2.FunctionVersionLatestPublished = FunctionVersionLatestPublished;
+    exports2.FunctionVersionsByCapacityProviderListItem$ = FunctionVersionsByCapacityProviderListItem$;
+    exports2.FunctionVersionsPerCapacityProviderLimitExceededException = FunctionVersionsPerCapacityProviderLimitExceededException;
+    exports2.FunctionVersionsPerCapacityProviderLimitExceededException$ = FunctionVersionsPerCapacityProviderLimitExceededException$;
+    exports2.GetAccountSettings$ = GetAccountSettings$;
+    exports2.GetAccountSettingsCommand = GetAccountSettingsCommand;
+    exports2.GetAccountSettingsRequest$ = GetAccountSettingsRequest$;
+    exports2.GetAccountSettingsResponse$ = GetAccountSettingsResponse$;
+    exports2.GetAlias$ = GetAlias$;
+    exports2.GetAliasCommand = GetAliasCommand;
+    exports2.GetAliasRequest$ = GetAliasRequest$;
+    exports2.GetCapacityProvider$ = GetCapacityProvider$;
+    exports2.GetCapacityProviderCommand = GetCapacityProviderCommand;
+    exports2.GetCapacityProviderRequest$ = GetCapacityProviderRequest$;
+    exports2.GetCapacityProviderResponse$ = GetCapacityProviderResponse$;
+    exports2.GetCodeSigningConfig$ = GetCodeSigningConfig$;
+    exports2.GetCodeSigningConfigCommand = GetCodeSigningConfigCommand;
+    exports2.GetCodeSigningConfigRequest$ = GetCodeSigningConfigRequest$;
+    exports2.GetCodeSigningConfigResponse$ = GetCodeSigningConfigResponse$;
+    exports2.GetDurableExecution$ = GetDurableExecution$;
+    exports2.GetDurableExecutionCommand = GetDurableExecutionCommand;
+    exports2.GetDurableExecutionHistory$ = GetDurableExecutionHistory$;
+    exports2.GetDurableExecutionHistoryCommand = GetDurableExecutionHistoryCommand;
+    exports2.GetDurableExecutionHistoryRequest$ = GetDurableExecutionHistoryRequest$;
+    exports2.GetDurableExecutionHistoryResponse$ = GetDurableExecutionHistoryResponse$;
+    exports2.GetDurableExecutionRequest$ = GetDurableExecutionRequest$;
+    exports2.GetDurableExecutionResponse$ = GetDurableExecutionResponse$;
+    exports2.GetDurableExecutionState$ = GetDurableExecutionState$;
+    exports2.GetDurableExecutionStateCommand = GetDurableExecutionStateCommand;
+    exports2.GetDurableExecutionStateRequest$ = GetDurableExecutionStateRequest$;
+    exports2.GetDurableExecutionStateResponse$ = GetDurableExecutionStateResponse$;
+    exports2.GetEventSourceMapping$ = GetEventSourceMapping$;
+    exports2.GetEventSourceMappingCommand = GetEventSourceMappingCommand;
+    exports2.GetEventSourceMappingRequest$ = GetEventSourceMappingRequest$;
+    exports2.GetFunction$ = GetFunction$;
+    exports2.GetFunctionCodeSigningConfig$ = GetFunctionCodeSigningConfig$;
+    exports2.GetFunctionCodeSigningConfigCommand = GetFunctionCodeSigningConfigCommand;
+    exports2.GetFunctionCodeSigningConfigRequest$ = GetFunctionCodeSigningConfigRequest$;
+    exports2.GetFunctionCodeSigningConfigResponse$ = GetFunctionCodeSigningConfigResponse$;
+    exports2.GetFunctionCommand = GetFunctionCommand;
+    exports2.GetFunctionConcurrency$ = GetFunctionConcurrency$;
+    exports2.GetFunctionConcurrencyCommand = GetFunctionConcurrencyCommand;
+    exports2.GetFunctionConcurrencyRequest$ = GetFunctionConcurrencyRequest$;
+    exports2.GetFunctionConcurrencyResponse$ = GetFunctionConcurrencyResponse$;
+    exports2.GetFunctionConfiguration$ = GetFunctionConfiguration$;
+    exports2.GetFunctionConfigurationCommand = GetFunctionConfigurationCommand;
+    exports2.GetFunctionConfigurationRequest$ = GetFunctionConfigurationRequest$;
+    exports2.GetFunctionEventInvokeConfig$ = GetFunctionEventInvokeConfig$;
+    exports2.GetFunctionEventInvokeConfigCommand = GetFunctionEventInvokeConfigCommand;
+    exports2.GetFunctionEventInvokeConfigRequest$ = GetFunctionEventInvokeConfigRequest$;
+    exports2.GetFunctionRecursionConfig$ = GetFunctionRecursionConfig$;
+    exports2.GetFunctionRecursionConfigCommand = GetFunctionRecursionConfigCommand;
+    exports2.GetFunctionRecursionConfigRequest$ = GetFunctionRecursionConfigRequest$;
+    exports2.GetFunctionRecursionConfigResponse$ = GetFunctionRecursionConfigResponse$;
+    exports2.GetFunctionRequest$ = GetFunctionRequest$;
+    exports2.GetFunctionResponse$ = GetFunctionResponse$;
+    exports2.GetFunctionScalingConfig$ = GetFunctionScalingConfig$;
+    exports2.GetFunctionScalingConfigCommand = GetFunctionScalingConfigCommand;
+    exports2.GetFunctionScalingConfigRequest$ = GetFunctionScalingConfigRequest$;
+    exports2.GetFunctionScalingConfigResponse$ = GetFunctionScalingConfigResponse$;
+    exports2.GetFunctionUrlConfig$ = GetFunctionUrlConfig$;
+    exports2.GetFunctionUrlConfigCommand = GetFunctionUrlConfigCommand;
+    exports2.GetFunctionUrlConfigRequest$ = GetFunctionUrlConfigRequest$;
+    exports2.GetFunctionUrlConfigResponse$ = GetFunctionUrlConfigResponse$;
+    exports2.GetLayerVersion$ = GetLayerVersion$;
+    exports2.GetLayerVersionByArn$ = GetLayerVersionByArn$;
+    exports2.GetLayerVersionByArnCommand = GetLayerVersionByArnCommand;
+    exports2.GetLayerVersionByArnRequest$ = GetLayerVersionByArnRequest$;
+    exports2.GetLayerVersionCommand = GetLayerVersionCommand;
+    exports2.GetLayerVersionPolicy$ = GetLayerVersionPolicy$;
+    exports2.GetLayerVersionPolicyCommand = GetLayerVersionPolicyCommand;
+    exports2.GetLayerVersionPolicyRequest$ = GetLayerVersionPolicyRequest$;
+    exports2.GetLayerVersionPolicyResponse$ = GetLayerVersionPolicyResponse$;
+    exports2.GetLayerVersionRequest$ = GetLayerVersionRequest$;
+    exports2.GetLayerVersionResponse$ = GetLayerVersionResponse$;
+    exports2.GetPolicy$ = GetPolicy$;
+    exports2.GetPolicyCommand = GetPolicyCommand;
+    exports2.GetPolicyRequest$ = GetPolicyRequest$;
+    exports2.GetPolicyResponse$ = GetPolicyResponse$;
+    exports2.GetProvisionedConcurrencyConfig$ = GetProvisionedConcurrencyConfig$;
+    exports2.GetProvisionedConcurrencyConfigCommand = GetProvisionedConcurrencyConfigCommand;
+    exports2.GetProvisionedConcurrencyConfigRequest$ = GetProvisionedConcurrencyConfigRequest$;
+    exports2.GetProvisionedConcurrencyConfigResponse$ = GetProvisionedConcurrencyConfigResponse$;
+    exports2.GetRuntimeManagementConfig$ = GetRuntimeManagementConfig$;
+    exports2.GetRuntimeManagementConfigCommand = GetRuntimeManagementConfigCommand;
+    exports2.GetRuntimeManagementConfigRequest$ = GetRuntimeManagementConfigRequest$;
+    exports2.GetRuntimeManagementConfigResponse$ = GetRuntimeManagementConfigResponse$;
+    exports2.ImageConfig$ = ImageConfig$;
+    exports2.ImageConfigError$ = ImageConfigError$;
+    exports2.ImageConfigResponse$ = ImageConfigResponse$;
+    exports2.InstanceRequirements$ = InstanceRequirements$;
+    exports2.InvalidCodeSignatureException = InvalidCodeSignatureException;
+    exports2.InvalidCodeSignatureException$ = InvalidCodeSignatureException$;
+    exports2.InvalidParameterValueException = InvalidParameterValueException;
+    exports2.InvalidParameterValueException$ = InvalidParameterValueException$;
+    exports2.InvalidRequestContentException = InvalidRequestContentException;
+    exports2.InvalidRequestContentException$ = InvalidRequestContentException$;
+    exports2.InvalidRuntimeException = InvalidRuntimeException;
+    exports2.InvalidRuntimeException$ = InvalidRuntimeException$;
+    exports2.InvalidSecurityGroupIDException = InvalidSecurityGroupIDException;
+    exports2.InvalidSecurityGroupIDException$ = InvalidSecurityGroupIDException$;
+    exports2.InvalidSubnetIDException = InvalidSubnetIDException;
+    exports2.InvalidSubnetIDException$ = InvalidSubnetIDException$;
+    exports2.InvalidZipFileException = InvalidZipFileException;
+    exports2.InvalidZipFileException$ = InvalidZipFileException$;
+    exports2.InvocationCompletedDetails$ = InvocationCompletedDetails$;
+    exports2.InvocationRequest$ = InvocationRequest$;
+    exports2.InvocationResponse$ = InvocationResponse$;
+    exports2.InvocationType = InvocationType;
+    exports2.Invoke$ = Invoke$;
+    exports2.InvokeAsync$ = InvokeAsync$;
+    exports2.InvokeAsyncCommand = InvokeAsyncCommand;
+    exports2.InvokeAsyncRequest$ = InvokeAsyncRequest$;
+    exports2.InvokeAsyncResponse$ = InvokeAsyncResponse$;
+    exports2.InvokeCommand = InvokeCommand2;
+    exports2.InvokeMode = InvokeMode;
+    exports2.InvokeResponseStreamUpdate$ = InvokeResponseStreamUpdate$;
+    exports2.InvokeWithResponseStream$ = InvokeWithResponseStream$;
+    exports2.InvokeWithResponseStreamCommand = InvokeWithResponseStreamCommand;
+    exports2.InvokeWithResponseStreamCompleteEvent$ = InvokeWithResponseStreamCompleteEvent$;
+    exports2.InvokeWithResponseStreamRequest$ = InvokeWithResponseStreamRequest$;
+    exports2.InvokeWithResponseStreamResponse$ = InvokeWithResponseStreamResponse$;
+    exports2.InvokeWithResponseStreamResponseEvent$ = InvokeWithResponseStreamResponseEvent$;
+    exports2.KMSAccessDeniedException = KMSAccessDeniedException;
+    exports2.KMSAccessDeniedException$ = KMSAccessDeniedException$;
+    exports2.KMSDisabledException = KMSDisabledException;
+    exports2.KMSDisabledException$ = KMSDisabledException$;
+    exports2.KMSInvalidStateException = KMSInvalidStateException;
+    exports2.KMSInvalidStateException$ = KMSInvalidStateException$;
+    exports2.KMSNotFoundException = KMSNotFoundException;
+    exports2.KMSNotFoundException$ = KMSNotFoundException$;
+    exports2.KafkaSchemaRegistryAccessConfig$ = KafkaSchemaRegistryAccessConfig$;
+    exports2.KafkaSchemaRegistryAuthType = KafkaSchemaRegistryAuthType;
+    exports2.KafkaSchemaRegistryConfig$ = KafkaSchemaRegistryConfig$;
+    exports2.KafkaSchemaValidationAttribute = KafkaSchemaValidationAttribute;
+    exports2.KafkaSchemaValidationConfig$ = KafkaSchemaValidationConfig$;
+    exports2.Lambda = Lambda;
+    exports2.LambdaClient = LambdaClient2;
+    exports2.LambdaManagedInstancesCapacityProviderConfig$ = LambdaManagedInstancesCapacityProviderConfig$;
+    exports2.LambdaServiceException = LambdaServiceException;
+    exports2.LambdaServiceException$ = LambdaServiceException$;
+    exports2.LastUpdateStatus = LastUpdateStatus;
+    exports2.LastUpdateStatusReasonCode = LastUpdateStatusReasonCode;
+    exports2.Layer$ = Layer$;
+    exports2.LayerVersionContentInput$ = LayerVersionContentInput$;
+    exports2.LayerVersionContentOutput$ = LayerVersionContentOutput$;
+    exports2.LayerVersionsListItem$ = LayerVersionsListItem$;
+    exports2.LayersListItem$ = LayersListItem$;
+    exports2.ListAliases$ = ListAliases$;
+    exports2.ListAliasesCommand = ListAliasesCommand;
+    exports2.ListAliasesRequest$ = ListAliasesRequest$;
+    exports2.ListAliasesResponse$ = ListAliasesResponse$;
+    exports2.ListCapacityProviders$ = ListCapacityProviders$;
+    exports2.ListCapacityProvidersCommand = ListCapacityProvidersCommand;
+    exports2.ListCapacityProvidersRequest$ = ListCapacityProvidersRequest$;
+    exports2.ListCapacityProvidersResponse$ = ListCapacityProvidersResponse$;
+    exports2.ListCodeSigningConfigs$ = ListCodeSigningConfigs$;
+    exports2.ListCodeSigningConfigsCommand = ListCodeSigningConfigsCommand;
+    exports2.ListCodeSigningConfigsRequest$ = ListCodeSigningConfigsRequest$;
+    exports2.ListCodeSigningConfigsResponse$ = ListCodeSigningConfigsResponse$;
+    exports2.ListDurableExecutionsByFunction$ = ListDurableExecutionsByFunction$;
+    exports2.ListDurableExecutionsByFunctionCommand = ListDurableExecutionsByFunctionCommand;
+    exports2.ListDurableExecutionsByFunctionRequest$ = ListDurableExecutionsByFunctionRequest$;
+    exports2.ListDurableExecutionsByFunctionResponse$ = ListDurableExecutionsByFunctionResponse$;
+    exports2.ListEventSourceMappings$ = ListEventSourceMappings$;
+    exports2.ListEventSourceMappingsCommand = ListEventSourceMappingsCommand;
+    exports2.ListEventSourceMappingsRequest$ = ListEventSourceMappingsRequest$;
+    exports2.ListEventSourceMappingsResponse$ = ListEventSourceMappingsResponse$;
+    exports2.ListFunctionEventInvokeConfigs$ = ListFunctionEventInvokeConfigs$;
+    exports2.ListFunctionEventInvokeConfigsCommand = ListFunctionEventInvokeConfigsCommand;
+    exports2.ListFunctionEventInvokeConfigsRequest$ = ListFunctionEventInvokeConfigsRequest$;
+    exports2.ListFunctionEventInvokeConfigsResponse$ = ListFunctionEventInvokeConfigsResponse$;
+    exports2.ListFunctionUrlConfigs$ = ListFunctionUrlConfigs$;
+    exports2.ListFunctionUrlConfigsCommand = ListFunctionUrlConfigsCommand;
+    exports2.ListFunctionUrlConfigsRequest$ = ListFunctionUrlConfigsRequest$;
+    exports2.ListFunctionUrlConfigsResponse$ = ListFunctionUrlConfigsResponse$;
+    exports2.ListFunctionVersionsByCapacityProvider$ = ListFunctionVersionsByCapacityProvider$;
+    exports2.ListFunctionVersionsByCapacityProviderCommand = ListFunctionVersionsByCapacityProviderCommand;
+    exports2.ListFunctionVersionsByCapacityProviderRequest$ = ListFunctionVersionsByCapacityProviderRequest$;
+    exports2.ListFunctionVersionsByCapacityProviderResponse$ = ListFunctionVersionsByCapacityProviderResponse$;
+    exports2.ListFunctions$ = ListFunctions$;
+    exports2.ListFunctionsByCodeSigningConfig$ = ListFunctionsByCodeSigningConfig$;
+    exports2.ListFunctionsByCodeSigningConfigCommand = ListFunctionsByCodeSigningConfigCommand;
+    exports2.ListFunctionsByCodeSigningConfigRequest$ = ListFunctionsByCodeSigningConfigRequest$;
+    exports2.ListFunctionsByCodeSigningConfigResponse$ = ListFunctionsByCodeSigningConfigResponse$;
+    exports2.ListFunctionsCommand = ListFunctionsCommand;
+    exports2.ListFunctionsRequest$ = ListFunctionsRequest$;
+    exports2.ListFunctionsResponse$ = ListFunctionsResponse$;
+    exports2.ListLayerVersions$ = ListLayerVersions$;
+    exports2.ListLayerVersionsCommand = ListLayerVersionsCommand;
+    exports2.ListLayerVersionsRequest$ = ListLayerVersionsRequest$;
+    exports2.ListLayerVersionsResponse$ = ListLayerVersionsResponse$;
+    exports2.ListLayers$ = ListLayers$;
+    exports2.ListLayersCommand = ListLayersCommand;
+    exports2.ListLayersRequest$ = ListLayersRequest$;
+    exports2.ListLayersResponse$ = ListLayersResponse$;
+    exports2.ListProvisionedConcurrencyConfigs$ = ListProvisionedConcurrencyConfigs$;
+    exports2.ListProvisionedConcurrencyConfigsCommand = ListProvisionedConcurrencyConfigsCommand;
+    exports2.ListProvisionedConcurrencyConfigsRequest$ = ListProvisionedConcurrencyConfigsRequest$;
+    exports2.ListProvisionedConcurrencyConfigsResponse$ = ListProvisionedConcurrencyConfigsResponse$;
+    exports2.ListTags$ = ListTags$;
+    exports2.ListTagsCommand = ListTagsCommand;
+    exports2.ListTagsRequest$ = ListTagsRequest$;
+    exports2.ListTagsResponse$ = ListTagsResponse$;
+    exports2.ListVersionsByFunction$ = ListVersionsByFunction$;
+    exports2.ListVersionsByFunctionCommand = ListVersionsByFunctionCommand;
+    exports2.ListVersionsByFunctionRequest$ = ListVersionsByFunctionRequest$;
+    exports2.ListVersionsByFunctionResponse$ = ListVersionsByFunctionResponse$;
+    exports2.LogFormat = LogFormat;
+    exports2.LogType = LogType;
+    exports2.LoggingConfig$ = LoggingConfig$;
+    exports2.ModeNotSupportedException = ModeNotSupportedException;
+    exports2.ModeNotSupportedException$ = ModeNotSupportedException$;
+    exports2.NoPublishedVersionException = NoPublishedVersionException;
+    exports2.NoPublishedVersionException$ = NoPublishedVersionException$;
+    exports2.OnFailure$ = OnFailure$;
+    exports2.OnSuccess$ = OnSuccess$;
+    exports2.Operation$ = Operation$;
+    exports2.OperationAction = OperationAction;
+    exports2.OperationStatus = OperationStatus;
+    exports2.OperationType = OperationType;
+    exports2.OperationUpdate$ = OperationUpdate$;
+    exports2.PackageType = PackageType;
+    exports2.PolicyLengthExceededException = PolicyLengthExceededException;
+    exports2.PolicyLengthExceededException$ = PolicyLengthExceededException$;
+    exports2.PreconditionFailedException = PreconditionFailedException;
+    exports2.PreconditionFailedException$ = PreconditionFailedException$;
+    exports2.PropagateTags$ = PropagateTags$;
+    exports2.PropagateTagsMode = PropagateTagsMode;
+    exports2.ProvisionedConcurrencyConfigListItem$ = ProvisionedConcurrencyConfigListItem$;
+    exports2.ProvisionedConcurrencyConfigNotFoundException = ProvisionedConcurrencyConfigNotFoundException;
+    exports2.ProvisionedConcurrencyConfigNotFoundException$ = ProvisionedConcurrencyConfigNotFoundException$;
+    exports2.ProvisionedConcurrencyStatusEnum = ProvisionedConcurrencyStatusEnum;
+    exports2.ProvisionedPollerConfig$ = ProvisionedPollerConfig$;
+    exports2.PublicPolicyException = PublicPolicyException;
+    exports2.PublicPolicyException$ = PublicPolicyException$;
+    exports2.PublishLayerVersion$ = PublishLayerVersion$;
+    exports2.PublishLayerVersionCommand = PublishLayerVersionCommand;
+    exports2.PublishLayerVersionRequest$ = PublishLayerVersionRequest$;
+    exports2.PublishLayerVersionResponse$ = PublishLayerVersionResponse$;
+    exports2.PublishVersion$ = PublishVersion$;
+    exports2.PublishVersionCommand = PublishVersionCommand;
+    exports2.PublishVersionRequest$ = PublishVersionRequest$;
+    exports2.PutFunctionCodeSigningConfig$ = PutFunctionCodeSigningConfig$;
+    exports2.PutFunctionCodeSigningConfigCommand = PutFunctionCodeSigningConfigCommand;
+    exports2.PutFunctionCodeSigningConfigRequest$ = PutFunctionCodeSigningConfigRequest$;
+    exports2.PutFunctionCodeSigningConfigResponse$ = PutFunctionCodeSigningConfigResponse$;
+    exports2.PutFunctionConcurrency$ = PutFunctionConcurrency$;
+    exports2.PutFunctionConcurrencyCommand = PutFunctionConcurrencyCommand;
+    exports2.PutFunctionConcurrencyRequest$ = PutFunctionConcurrencyRequest$;
+    exports2.PutFunctionEventInvokeConfig$ = PutFunctionEventInvokeConfig$;
+    exports2.PutFunctionEventInvokeConfigCommand = PutFunctionEventInvokeConfigCommand;
+    exports2.PutFunctionEventInvokeConfigRequest$ = PutFunctionEventInvokeConfigRequest$;
+    exports2.PutFunctionRecursionConfig$ = PutFunctionRecursionConfig$;
+    exports2.PutFunctionRecursionConfigCommand = PutFunctionRecursionConfigCommand;
+    exports2.PutFunctionRecursionConfigRequest$ = PutFunctionRecursionConfigRequest$;
+    exports2.PutFunctionRecursionConfigResponse$ = PutFunctionRecursionConfigResponse$;
+    exports2.PutFunctionScalingConfig$ = PutFunctionScalingConfig$;
+    exports2.PutFunctionScalingConfigCommand = PutFunctionScalingConfigCommand;
+    exports2.PutFunctionScalingConfigRequest$ = PutFunctionScalingConfigRequest$;
+    exports2.PutFunctionScalingConfigResponse$ = PutFunctionScalingConfigResponse$;
+    exports2.PutProvisionedConcurrencyConfig$ = PutProvisionedConcurrencyConfig$;
+    exports2.PutProvisionedConcurrencyConfigCommand = PutProvisionedConcurrencyConfigCommand;
+    exports2.PutProvisionedConcurrencyConfigRequest$ = PutProvisionedConcurrencyConfigRequest$;
+    exports2.PutProvisionedConcurrencyConfigResponse$ = PutProvisionedConcurrencyConfigResponse$;
+    exports2.PutRuntimeManagementConfig$ = PutRuntimeManagementConfig$;
+    exports2.PutRuntimeManagementConfigCommand = PutRuntimeManagementConfigCommand;
+    exports2.PutRuntimeManagementConfigRequest$ = PutRuntimeManagementConfigRequest$;
+    exports2.PutRuntimeManagementConfigResponse$ = PutRuntimeManagementConfigResponse$;
+    exports2.RecursiveInvocationException = RecursiveInvocationException;
+    exports2.RecursiveInvocationException$ = RecursiveInvocationException$;
+    exports2.RecursiveLoop = RecursiveLoop;
+    exports2.RemoveLayerVersionPermission$ = RemoveLayerVersionPermission$;
+    exports2.RemoveLayerVersionPermissionCommand = RemoveLayerVersionPermissionCommand;
+    exports2.RemoveLayerVersionPermissionRequest$ = RemoveLayerVersionPermissionRequest$;
+    exports2.RemovePermission$ = RemovePermission$;
+    exports2.RemovePermissionCommand = RemovePermissionCommand;
+    exports2.RemovePermissionRequest$ = RemovePermissionRequest$;
+    exports2.RequestTooLargeException = RequestTooLargeException;
+    exports2.RequestTooLargeException$ = RequestTooLargeException$;
+    exports2.ResolvedS3Object$ = ResolvedS3Object$;
+    exports2.ResourceConflictException = ResourceConflictException;
+    exports2.ResourceConflictException$ = ResourceConflictException$;
+    exports2.ResourceInUseException = ResourceInUseException;
+    exports2.ResourceInUseException$ = ResourceInUseException$;
+    exports2.ResourceNotFoundException = ResourceNotFoundException2;
+    exports2.ResourceNotFoundException$ = ResourceNotFoundException$2;
+    exports2.ResourceNotReadyException = ResourceNotReadyException;
+    exports2.ResourceNotReadyException$ = ResourceNotReadyException$;
+    exports2.ResponseStreamingInvocationType = ResponseStreamingInvocationType;
+    exports2.RetryDetails$ = RetryDetails$;
+    exports2.Runtime = Runtime;
+    exports2.RuntimeVersionConfig$ = RuntimeVersionConfig$;
+    exports2.RuntimeVersionError$ = RuntimeVersionError$;
+    exports2.S3FilesMountConnectivityException = S3FilesMountConnectivityException;
+    exports2.S3FilesMountConnectivityException$ = S3FilesMountConnectivityException$;
+    exports2.S3FilesMountFailureException = S3FilesMountFailureException;
+    exports2.S3FilesMountFailureException$ = S3FilesMountFailureException$;
+    exports2.S3FilesMountTimeoutException = S3FilesMountTimeoutException;
+    exports2.S3FilesMountTimeoutException$ = S3FilesMountTimeoutException$;
+    exports2.S3ObjectStorageMode = S3ObjectStorageMode;
+    exports2.ScalingConfig$ = ScalingConfig$;
+    exports2.SchemaRegistryEventRecordFormat = SchemaRegistryEventRecordFormat;
+    exports2.SelfManagedEventSource$ = SelfManagedEventSource$;
+    exports2.SelfManagedKafkaEventSourceConfig$ = SelfManagedKafkaEventSourceConfig$;
+    exports2.SendDurableExecutionCallbackFailure$ = SendDurableExecutionCallbackFailure$;
+    exports2.SendDurableExecutionCallbackFailureCommand = SendDurableExecutionCallbackFailureCommand;
+    exports2.SendDurableExecutionCallbackFailureRequest$ = SendDurableExecutionCallbackFailureRequest$;
+    exports2.SendDurableExecutionCallbackFailureResponse$ = SendDurableExecutionCallbackFailureResponse$;
+    exports2.SendDurableExecutionCallbackHeartbeat$ = SendDurableExecutionCallbackHeartbeat$;
+    exports2.SendDurableExecutionCallbackHeartbeatCommand = SendDurableExecutionCallbackHeartbeatCommand;
+    exports2.SendDurableExecutionCallbackHeartbeatRequest$ = SendDurableExecutionCallbackHeartbeatRequest$;
+    exports2.SendDurableExecutionCallbackHeartbeatResponse$ = SendDurableExecutionCallbackHeartbeatResponse$;
+    exports2.SendDurableExecutionCallbackSuccess$ = SendDurableExecutionCallbackSuccess$;
+    exports2.SendDurableExecutionCallbackSuccessCommand = SendDurableExecutionCallbackSuccessCommand;
+    exports2.SendDurableExecutionCallbackSuccessRequest$ = SendDurableExecutionCallbackSuccessRequest$;
+    exports2.SendDurableExecutionCallbackSuccessResponse$ = SendDurableExecutionCallbackSuccessResponse$;
+    exports2.SerializedRequestEntityTooLargeException = SerializedRequestEntityTooLargeException;
+    exports2.SerializedRequestEntityTooLargeException$ = SerializedRequestEntityTooLargeException$;
+    exports2.ServiceException = ServiceException3;
+    exports2.ServiceException$ = ServiceException$;
+    exports2.ServiceQuotaExceededException = ServiceQuotaExceededException;
+    exports2.ServiceQuotaExceededException$ = ServiceQuotaExceededException$;
+    exports2.SnapStart$ = SnapStart$;
+    exports2.SnapStartApplyOn = SnapStartApplyOn;
+    exports2.SnapStartException = SnapStartException;
+    exports2.SnapStartException$ = SnapStartException$;
+    exports2.SnapStartNotReadyException = SnapStartNotReadyException;
+    exports2.SnapStartNotReadyException$ = SnapStartNotReadyException$;
+    exports2.SnapStartOptimizationStatus = SnapStartOptimizationStatus;
+    exports2.SnapStartRegenerationFailureException = SnapStartRegenerationFailureException;
+    exports2.SnapStartRegenerationFailureException$ = SnapStartRegenerationFailureException$;
+    exports2.SnapStartResponse$ = SnapStartResponse$;
+    exports2.SnapStartTimeoutException = SnapStartTimeoutException;
+    exports2.SnapStartTimeoutException$ = SnapStartTimeoutException$;
+    exports2.SourceAccessConfiguration$ = SourceAccessConfiguration$;
+    exports2.SourceAccessType = SourceAccessType;
+    exports2.State = State;
+    exports2.StateReasonCode = StateReasonCode;
+    exports2.StepDetails$ = StepDetails$;
+    exports2.StepFailedDetails$ = StepFailedDetails$;
+    exports2.StepOptions$ = StepOptions$;
+    exports2.StepStartedDetails$ = StepStartedDetails$;
+    exports2.StepSucceededDetails$ = StepSucceededDetails$;
+    exports2.StopDurableExecution$ = StopDurableExecution$;
+    exports2.StopDurableExecutionCommand = StopDurableExecutionCommand;
+    exports2.StopDurableExecutionRequest$ = StopDurableExecutionRequest$;
+    exports2.StopDurableExecutionResponse$ = StopDurableExecutionResponse$;
+    exports2.SubnetIPAddressLimitReachedException = SubnetIPAddressLimitReachedException;
+    exports2.SubnetIPAddressLimitReachedException$ = SubnetIPAddressLimitReachedException$;
+    exports2.SystemLogLevel = SystemLogLevel;
+    exports2.TagResource$ = TagResource$;
+    exports2.TagResourceCommand = TagResourceCommand;
+    exports2.TagResourceRequest$ = TagResourceRequest$;
+    exports2.TagsError$ = TagsError$;
+    exports2.TargetTrackingScalingPolicy$ = TargetTrackingScalingPolicy$;
+    exports2.TenancyConfig$ = TenancyConfig$;
+    exports2.TenantIsolationMode = TenantIsolationMode;
+    exports2.ThrottleReason = ThrottleReason;
+    exports2.TooManyRequestsException = TooManyRequestsException2;
+    exports2.TooManyRequestsException$ = TooManyRequestsException$2;
+    exports2.TraceHeader$ = TraceHeader$;
+    exports2.TracingConfig$ = TracingConfig$;
+    exports2.TracingConfigResponse$ = TracingConfigResponse$;
+    exports2.TracingMode = TracingMode;
+    exports2.UnsupportedMediaTypeException = UnsupportedMediaTypeException;
+    exports2.UnsupportedMediaTypeException$ = UnsupportedMediaTypeException$;
+    exports2.UntagResource$ = UntagResource$;
+    exports2.UntagResourceCommand = UntagResourceCommand;
+    exports2.UntagResourceRequest$ = UntagResourceRequest$;
+    exports2.UpdateAlias$ = UpdateAlias$;
+    exports2.UpdateAliasCommand = UpdateAliasCommand;
+    exports2.UpdateAliasRequest$ = UpdateAliasRequest$;
+    exports2.UpdateCapacityProvider$ = UpdateCapacityProvider$;
+    exports2.UpdateCapacityProviderCommand = UpdateCapacityProviderCommand;
+    exports2.UpdateCapacityProviderRequest$ = UpdateCapacityProviderRequest$;
+    exports2.UpdateCapacityProviderResponse$ = UpdateCapacityProviderResponse$;
+    exports2.UpdateCodeSigningConfig$ = UpdateCodeSigningConfig$;
+    exports2.UpdateCodeSigningConfigCommand = UpdateCodeSigningConfigCommand;
+    exports2.UpdateCodeSigningConfigRequest$ = UpdateCodeSigningConfigRequest$;
+    exports2.UpdateCodeSigningConfigResponse$ = UpdateCodeSigningConfigResponse$;
+    exports2.UpdateEventSourceMapping$ = UpdateEventSourceMapping$;
+    exports2.UpdateEventSourceMappingCommand = UpdateEventSourceMappingCommand;
+    exports2.UpdateEventSourceMappingRequest$ = UpdateEventSourceMappingRequest$;
+    exports2.UpdateFunctionCode$ = UpdateFunctionCode$;
+    exports2.UpdateFunctionCodeCommand = UpdateFunctionCodeCommand;
+    exports2.UpdateFunctionCodeRequest$ = UpdateFunctionCodeRequest$;
+    exports2.UpdateFunctionConfiguration$ = UpdateFunctionConfiguration$;
+    exports2.UpdateFunctionConfigurationCommand = UpdateFunctionConfigurationCommand;
+    exports2.UpdateFunctionConfigurationRequest$ = UpdateFunctionConfigurationRequest$;
+    exports2.UpdateFunctionEventInvokeConfig$ = UpdateFunctionEventInvokeConfig$;
+    exports2.UpdateFunctionEventInvokeConfigCommand = UpdateFunctionEventInvokeConfigCommand;
+    exports2.UpdateFunctionEventInvokeConfigRequest$ = UpdateFunctionEventInvokeConfigRequest$;
+    exports2.UpdateFunctionUrlConfig$ = UpdateFunctionUrlConfig$;
+    exports2.UpdateFunctionUrlConfigCommand = UpdateFunctionUrlConfigCommand;
+    exports2.UpdateFunctionUrlConfigRequest$ = UpdateFunctionUrlConfigRequest$;
+    exports2.UpdateFunctionUrlConfigResponse$ = UpdateFunctionUrlConfigResponse$;
+    exports2.UpdateRuntimeOn = UpdateRuntimeOn;
+    exports2.VpcConfig$ = VpcConfig$;
+    exports2.VpcConfigResponse$ = VpcConfigResponse$;
+    exports2.WaitCancelledDetails$ = WaitCancelledDetails$;
+    exports2.WaitDetails$ = WaitDetails$;
+    exports2.WaitOptions$ = WaitOptions$;
+    exports2.WaitStartedDetails$ = WaitStartedDetails$;
+    exports2.WaitSucceededDetails$ = WaitSucceededDetails$;
+    exports2.errorTypeRegistries = errorTypeRegistries5;
+    exports2.paginateGetDurableExecutionHistory = paginateGetDurableExecutionHistory;
+    exports2.paginateGetDurableExecutionState = paginateGetDurableExecutionState;
+    exports2.paginateListAliases = paginateListAliases;
+    exports2.paginateListCapacityProviders = paginateListCapacityProviders;
+    exports2.paginateListCodeSigningConfigs = paginateListCodeSigningConfigs;
+    exports2.paginateListDurableExecutionsByFunction = paginateListDurableExecutionsByFunction;
+    exports2.paginateListEventSourceMappings = paginateListEventSourceMappings;
+    exports2.paginateListFunctionEventInvokeConfigs = paginateListFunctionEventInvokeConfigs;
+    exports2.paginateListFunctionUrlConfigs = paginateListFunctionUrlConfigs;
+    exports2.paginateListFunctionVersionsByCapacityProvider = paginateListFunctionVersionsByCapacityProvider;
+    exports2.paginateListFunctions = paginateListFunctions;
+    exports2.paginateListFunctionsByCodeSigningConfig = paginateListFunctionsByCodeSigningConfig;
+    exports2.paginateListLayerVersions = paginateListLayerVersions;
+    exports2.paginateListLayers = paginateListLayers;
+    exports2.paginateListProvisionedConcurrencyConfigs = paginateListProvisionedConcurrencyConfigs;
+    exports2.paginateListVersionsByFunction = paginateListVersionsByFunction;
+    exports2.waitForFunctionActive = waitForFunctionActive;
+    exports2.waitForFunctionActiveV2 = waitForFunctionActiveV2;
+    exports2.waitForFunctionExists = waitForFunctionExists;
+    exports2.waitForFunctionUpdated = waitForFunctionUpdated;
+    exports2.waitForFunctionUpdatedV2 = waitForFunctionUpdatedV2;
+    exports2.waitForPublishedVersionActive = waitForPublishedVersionActive;
+    exports2.waitUntilFunctionActive = waitUntilFunctionActive;
+    exports2.waitUntilFunctionActiveV2 = waitUntilFunctionActiveV2;
+    exports2.waitUntilFunctionExists = waitUntilFunctionExists;
+    exports2.waitUntilFunctionUpdated = waitUntilFunctionUpdated;
+    exports2.waitUntilFunctionUpdatedV2 = waitUntilFunctionUpdatedV2;
+    exports2.waitUntilPublishedVersionActive = waitUntilPublishedVersionActive;
+  }
+});
+
 // src/handlers/webhook.ts
 var webhook_exports = {};
 __export(webhook_exports, {
@@ -65813,11 +72928,11 @@ function buildMeta(options) {
     version: "v1"
   };
 }
-function createResponse(statusCode, body, options) {
+function createResponse(statusCode, body2, options) {
   return {
     statusCode,
     headers: responseHeaders(options),
-    body: JSON.stringify(body)
+    body: JSON.stringify(body2)
   };
 }
 function normalizeData(data) {
@@ -65828,7 +72943,7 @@ function normalizeData(data) {
 }
 var ApiResponse = class {
   static ok(data, message2, options) {
-    const body = {
+    const body2 = {
       success: true,
       statusCode: 200,
       message: typeof message2 === "string" ? { title: message2, description: message2, severity: "SUCCESS" } : message2,
@@ -65837,12 +72952,12 @@ var ApiResponse = class {
       meta: buildMeta(options)
     };
     if (options.fhir !== void 0) {
-      body.fhir = options.fhir;
+      body2.fhir = options.fhir;
     }
     if (options.fhirValidation !== void 0) {
-      body.fhirValidation = options.fhirValidation;
+      body2.fhirValidation = options.fhirValidation;
     }
-    return createResponse(200, body, options);
+    return createResponse(200, body2, options);
   }
   static created(data, message2, options) {
     return createResponse(
@@ -67256,18 +74371,18 @@ var Logger = class _Logger extends Utility {
    * @deprecated This method is deprecated and will be removed in the future major versions. Use {@link resetKeys()} instead.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextAfterOrOnError(logger10, _persistentAttributes, options) {
+  static injectLambdaContextAfterOrOnError(logger11, _persistentAttributes, options) {
     if (options && (options.clearState || options?.resetKeys)) {
-      logger10.resetKeys();
+      logger11.resetKeys();
     }
   }
   /**
    * @deprecated - This method is deprecated and will be removed in the next major version.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextBefore(logger10, event, context, options) {
-    logger10.addContext(context);
-    logger10.logEventIfEnabled(event, options?.logEvent);
+  static injectLambdaContextBefore(logger11, event, context, options) {
+    logger11.addContext(context);
+    logger11.logEventIfEnabled(event, options?.logEvent);
   }
   /**
    * Log the AWS Lambda event payload for the current invocation if the environment variable `POWERTOOLS_LOGGER_LOG_EVENT` is set to `true`.
@@ -85826,14 +92941,14 @@ function fromDataURI(uri, asBlob, options) {
     const type = match[1];
     const params = match[2];
     const encoding = match[3] ? "base64" : "utf8";
-    const body = match[4];
+    const body2 = match[4];
     let mime = "";
     if (type) {
       mime = params ? type + params : type;
     } else if (params) {
       mime = "text/plain" + params;
     }
-    const buffer = encoding === "base64" ? Buffer.from(body, "base64") : Buffer.from(decodeURIComponent(body), encoding);
+    const buffer = encoding === "base64" ? Buffer.from(body2, "base64") : Buffer.from(decodeURIComponent(body2), encoding);
     if (asBlob) {
       if (!_Blob) {
         throw new AxiosError_default("Blob is not supported", AxiosError_default.ERR_NOT_SUPPORT);
@@ -86472,15 +93587,15 @@ function estimateDataURLDecodedBytes(url3) {
   if (comma < 0)
     return 0;
   const meta3 = url3.slice(5, comma);
-  const body = url3.slice(comma + 1);
+  const body2 = url3.slice(comma + 1);
   const isBase64 = /;base64/i.test(meta3);
   if (isBase64) {
-    let effectiveLen = body.length;
-    const len = body.length;
+    let effectiveLen = body2.length;
+    const len = body2.length;
     for (let i5 = 0; i5 < len; i5++) {
-      if (body.charCodeAt(i5) === 37 && i5 + 2 < len) {
-        const a5 = body.charCodeAt(i5 + 1);
-        const b5 = body.charCodeAt(i5 + 2);
+      if (body2.charCodeAt(i5) === 37 && i5 + 2 < len) {
+        const a5 = body2.charCodeAt(i5 + 1);
+        const b5 = body2.charCodeAt(i5 + 2);
         const isHex = isHexDigit(a5) && isHexDigit(b5);
         if (isHex) {
           effectiveLen -= 2;
@@ -86490,11 +93605,11 @@ function estimateDataURLDecodedBytes(url3) {
     }
     let pad = 0;
     let idx = len - 1;
-    const tailIsPct3D = (j5) => j5 >= 2 && body.charCodeAt(j5 - 2) === 37 && // '%'
-    body.charCodeAt(j5 - 1) === 51 && // '3'
-    (body.charCodeAt(j5) === 68 || body.charCodeAt(j5) === 100);
+    const tailIsPct3D = (j5) => j5 >= 2 && body2.charCodeAt(j5 - 2) === 37 && // '%'
+    body2.charCodeAt(j5 - 1) === 51 && // '3'
+    (body2.charCodeAt(j5) === 68 || body2.charCodeAt(j5) === 100);
     if (idx >= 0) {
-      if (body.charCodeAt(idx) === 61) {
+      if (body2.charCodeAt(idx) === 61) {
         pad++;
         idx--;
       } else if (tailIsPct3D(idx)) {
@@ -86503,7 +93618,7 @@ function estimateDataURLDecodedBytes(url3) {
       }
     }
     if (pad === 1 && idx >= 0) {
-      if (body.charCodeAt(idx) === 61) {
+      if (body2.charCodeAt(idx) === 61) {
         pad++;
       } else if (tailIsPct3D(idx)) {
         pad++;
@@ -86514,9 +93629,9 @@ function estimateDataURLDecodedBytes(url3) {
     return bytes2 > 0 ? bytes2 : 0;
   }
   let bytes = 0;
-  for (let i5 = 0, len = body.length; i5 < len; i5++) {
-    const c5 = body.charCodeAt(i5);
-    if (c5 === 37 && isPercentEncodedByte(body, i5, len)) {
+  for (let i5 = 0, len = body2.length; i5 < len; i5++) {
+    const c5 = body2.charCodeAt(i5);
+    if (c5 === 37 && isPercentEncodedByte(body2, i5, len)) {
       bytes += 1;
       i5 += 2;
     } else if (c5 < 128) {
@@ -86524,7 +93639,7 @@ function estimateDataURLDecodedBytes(url3) {
     } else if (c5 < 2048) {
       bytes += 2;
     } else if (c5 >= 55296 && c5 <= 56319 && i5 + 1 < len) {
-      const next = body.charCodeAt(i5 + 1);
+      const next = body2.charCodeAt(i5 + 1);
       if (next >= 56320 && next <= 57343) {
         bytes += 4;
         i5++;
@@ -88130,33 +95245,33 @@ var factory = (env4) => {
       });
     });
   })();
-  const getBodyLength = async (body) => {
-    if (body == null) {
+  const getBodyLength = async (body2) => {
+    if (body2 == null) {
       return 0;
     }
-    if (utils_default.isBlob(body)) {
-      return body.size;
+    if (utils_default.isBlob(body2)) {
+      return body2.size;
     }
-    if (utils_default.isSpecCompliantForm(body)) {
+    if (utils_default.isSpecCompliantForm(body2)) {
       const _request = new Request(platform_default.origin, {
         method: "POST",
-        body
+        body: body2
       });
       return (await _request.arrayBuffer()).byteLength;
     }
-    if (utils_default.isArrayBufferView(body) || utils_default.isArrayBuffer(body)) {
-      return body.byteLength;
+    if (utils_default.isArrayBufferView(body2) || utils_default.isArrayBuffer(body2)) {
+      return body2.byteLength;
     }
-    if (utils_default.isURLSearchParams(body)) {
-      body = body + "";
+    if (utils_default.isURLSearchParams(body2)) {
+      body2 = body2 + "";
     }
-    if (utils_default.isString(body)) {
-      return (await encodeText(body)).byteLength;
+    if (utils_default.isString(body2)) {
+      return (await encodeText(body2)).byteLength;
     }
   };
-  const resolveBodyLength = async (headers, body) => {
+  const resolveBodyLength = async (headers, body2) => {
     const length = utils_default.toFiniteNumber(headers.getContentLength());
-    return length == null ? getBodyLength(body) : length;
+    return length == null ? getBodyLength(body2) : length;
   };
   return async (config3) => {
     let {
@@ -89208,6 +96323,7 @@ var schema = external_exports.object({
   WHATSAPP_PILOT_VENDOR_IDS: external_exports.string().default(""),
   WHATSAPP_BUSINESS_NAME: external_exports.string().default("Beauty on Wheels"),
   WHATSAPP_CUSTOMER_LINKS: external_exports.string().default(""),
+  STAFF_AVAILABILITY_DECLARE_FUNCTION: external_exports.string().default(""),
   DEFAULT_TIMEZONE: external_exports.string().default("Asia/Kolkata"),
   PORT: external_exports.coerce.number().int().positive().default(4010)
 });
@@ -89278,6 +96394,7 @@ function loadConfig3(source = process.env) {
       WHATSAPP_PILOT_VENDOR_IDS: source.WHATSAPP_PILOT_VENDOR_IDS,
       WHATSAPP_BUSINESS_NAME: source.WHATSAPP_BUSINESS_NAME,
       WHATSAPP_CUSTOMER_LINKS: source.WHATSAPP_CUSTOMER_LINKS,
+      STAFF_AVAILABILITY_DECLARE_FUNCTION: source.STAFF_AVAILABILITY_DECLARE_FUNCTION,
       DEFAULT_TIMEZONE: source.DEFAULT_TIMEZONE,
       PORT: source.PORT
     });
@@ -89317,6 +96434,7 @@ function loadConfig3(source = process.env) {
     pilotVendorIds: parsed.WHATSAPP_PILOT_VENDOR_IDS.split(",").map((id) => id.trim()).filter(Boolean),
     businessName: parsed.WHATSAPP_BUSINESS_NAME,
     customerLinks: parseLinks(parsed.WHATSAPP_CUSTOMER_LINKS),
+    staffAvailabilityDeclareFunction: parsed.STAFF_AVAILABILITY_DECLARE_FUNCTION.trim(),
     timezone: parsed.DEFAULT_TIMEZONE,
     port: parsed.PORT
   };
@@ -90488,13 +97606,13 @@ var MetaWhatsAppProvider = class {
     }
     return { messageId };
   }
-  async buttons(to, body, buttons) {
+  async buttons(to, body2, buttons) {
     await this.deliver({
       to,
       type: "interactive",
       interactive: {
         type: "button",
-        body: { text: body.slice(0, 1024) },
+        body: { text: body2.slice(0, 1024) },
         action: {
           buttons: buttons.slice(0, 3).map((button) => ({
             type: "reply",
@@ -90504,7 +97622,7 @@ var MetaWhatsAppProvider = class {
       }
     });
   }
-  async list(to, body, buttonText, rows) {
+  async list(to, body2, buttonText, rows) {
     if (rows.length === 0) {
       throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "Cannot send an empty WhatsApp list");
     }
@@ -90513,7 +97631,7 @@ var MetaWhatsAppProvider = class {
       type: "interactive",
       interactive: {
         type: "list",
-        body: { text: body.slice(0, 1024) },
+        body: { text: body2.slice(0, 1024) },
         action: {
           button: buttonText.slice(0, 20),
           sections: [{
@@ -90529,14 +97647,19 @@ var MetaWhatsAppProvider = class {
     });
   }
   async template(to, name, language, parameters) {
+    return this.sendTemplate(to, name, language, parameters.length ? [{ type: "body", parameters }] : []);
+  }
+  async sendTemplate(to, name, language, components = []) {
+    const template = {
+      name,
+      language: { code: language }
+    };
+    if (components.length > 0)
+      template.components = components;
     const payload2 = await this.deliver({
       to,
       type: "template",
-      template: {
-        name,
-        language: { code: language },
-        components: parameters.length ? [{ type: "body", parameters }] : []
-      }
+      template
     });
     const messageId = readMessageId(payload2);
     if (!messageId) {
@@ -90552,19 +97675,19 @@ var MetaWhatsAppProvider = class {
     });
   }
   async deliver(request) {
-    const body = {
+    const body2 = {
       messaging_product: "whatsapp",
       recipient_type: "individual",
       to: request.to,
       type: request.type
     };
     if (request.type === "text")
-      body.text = { preview_url: false, body: request.text ?? "" };
+      body2.text = { preview_url: false, body: request.text ?? "" };
     if (request.type === "interactive")
-      body.interactive = request.interactive;
+      body2.interactive = request.interactive;
     if (request.type === "template")
-      body.template = request.template;
-    const payload2 = await this.post(body);
+      body2.template = request.template;
+    const payload2 = await this.post(body2);
     if (readMessageId(payload2))
       recordMetric(WHATSAPP_METRIC.MESSAGES_SENT);
     return payload2;
@@ -90593,8 +97716,25 @@ var MetaWhatsAppProvider = class {
       text = text.split(token).join("[REDACTED]");
     return text.slice(0, 300);
   }
-  async post(body) {
+  async post(body2) {
     this.assertReady();
+    const attempts = Math.max(1, this.config.maxSendAttempts ?? 3);
+    let lastError;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        return await this.postOnce(body2);
+      } catch (error53) {
+        if (!(error53 instanceof ChannelError) || !error53.retryable || attempt === attempts)
+          throw error53;
+        lastError = error53;
+        const delay = (this.config.retryDelayMs ?? 250) * 2 ** (attempt - 1);
+        const jitter = Math.floor(Math.random() * Math.max(1, delay / 4));
+        await new Promise((resolve) => setTimeout(resolve, delay + jitter));
+      }
+    }
+    throw lastError ?? new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed");
+  }
+  async postOnce(body2) {
     let response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}/${this.config.phoneNumberId}/messages`, {
@@ -90603,7 +97743,7 @@ var MetaWhatsAppProvider = class {
           authorization: `Bearer ${this.config.accessToken}`,
           "content-type": "application/json"
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(body2),
         signal: AbortSignal.timeout(this.config.timeoutMs)
       });
     } catch (error53) {
@@ -90611,9 +97751,15 @@ var MetaWhatsAppProvider = class {
       const name = error53 instanceof Error ? error53.name : "Error";
       logger6.error({ event: "meta_api_failed", errorName: name });
       if (name === "TimeoutError" || name === "AbortError") {
-        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, "Meta WhatsApp API timed out", { retryable: true });
+        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, "Meta WhatsApp API timed out", {
+          retryable: false,
+          metadata: { ambiguous: true }
+        });
       }
-      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed", { retryable: true });
+      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed", {
+        retryable: false,
+        metadata: { ambiguous: true }
+      });
     }
     const raw = await readBody(response);
     if (!response.ok) {
@@ -90621,6 +97767,7 @@ var MetaWhatsAppProvider = class {
       const metaError = readMetaError(raw);
       const permanentAuth = isMetaAuthError(response.status, metaError.code);
       const retryable = !permanentAuth && (response.status === 429 || response.status >= 500);
+      const rateLimited = response.status === 429 || metaError.code === 4 || metaError.code === 80007 || metaError.code === 130429;
       logger6.error({
         event: "meta_api_failed",
         status: response.status,
@@ -90655,12 +97802,13 @@ var MetaWhatsAppProvider = class {
         });
       }
       throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, `Meta WhatsApp API failed with status ${response.status}`, {
-        retryable,
+        retryable: retryable || rateLimited,
         metadata: {
           denialSource: "metaGraphApi",
           status: response.status,
           metaErrorCode: metaError.code,
-          metaFbtraceId: metaError.fbtraceId
+          metaFbtraceId: metaError.fbtraceId,
+          rateLimited
         }
       });
     }
@@ -90754,10 +97902,10 @@ function isMetaAuthError(status, code) {
 
 // src/infra/http-client.ts
 var RETRYABLE = /* @__PURE__ */ new Set([CHANNEL_ERROR_CODE.TIMEOUT, CHANNEL_ERROR_CODE.UNAVAILABLE]);
-function unwrapData(body) {
-  if (!body || typeof body !== "object")
-    return body;
-  const record2 = body;
+function unwrapData(body2) {
+  if (!body2 || typeof body2 !== "object")
+    return body2;
+  const record2 = body2;
   if ("success" in record2 && "data" in record2) {
     if (record2.success === false) {
       const error53 = record2.error;
@@ -90767,7 +97915,7 @@ function unwrapData(body) {
     }
     return record2.data;
   }
-  return body;
+  return body2;
 }
 function asItems(data) {
   if (Array.isArray(data))
@@ -90802,13 +97950,13 @@ var ServiceHttpClient = class {
   get(path) {
     return this.request("GET", path, void 0, true);
   }
-  post(path, body, retry = false) {
-    return this.request("POST", path, body, retry);
+  post(path, body2, retry = false) {
+    return this.request("POST", path, body2, retry);
   }
-  put(path, body, retry = true) {
-    return this.request("PUT", path, body, retry);
+  put(path, body2, retry = true) {
+    return this.request("PUT", path, body2, retry);
   }
-  async request(method, path, body, retry) {
+  async request(method, path, body2, retry) {
     if (!this.options.baseUrl) {
       throw new ChannelError(CHANNEL_ERROR_CODE.UNAVAILABLE, `${this.options.dependency} base URL is not configured`, {
         retryable: false,
@@ -90819,7 +97967,7 @@ var ServiceHttpClient = class {
     let lastError;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
-        return await this.once(method, path, body);
+        return await this.once(method, path, body2);
       } catch (error53) {
         lastError = error53;
         const retryable = error53 instanceof ChannelError && RETRYABLE.has(error53.code);
@@ -90831,12 +97979,12 @@ var ServiceHttpClient = class {
     }
     throw lastError;
   }
-  async once(method, path, body) {
+  async once(method, path, body2) {
     const headers = {
       accept: "application/json",
       "x-correlation-id": getContext().correlationId || "unknown"
     };
-    if (body !== void 0)
+    if (body2 !== void 0)
       headers["content-type"] = "application/json";
     if (this.options.token)
       headers.authorization = `Bearer ${this.options.token}`;
@@ -90846,7 +97994,7 @@ var ServiceHttpClient = class {
       response = await this.fetchImpl(url3, {
         method,
         headers,
-        body: body === void 0 ? void 0 : JSON.stringify(body),
+        body: body2 === void 0 ? void 0 : JSON.stringify(body2),
         signal: AbortSignal.timeout(this.options.timeoutMs)
       });
     } catch (error53) {
@@ -90989,15 +98137,15 @@ var HttpBookingClient = class _HttpBookingClient {
   static fromConfig(config3, token) {
     return new _HttpBookingClient(http3(config3, "booking", config3.bookingServiceUrl, token));
   }
-  async create(body) {
+  async create(body2) {
     const data = unwrapData(await this.client.post("/bookings", {
-      customerId: body.customerId,
-      vendorId: body.vendorId,
-      vehicleId: body.vehicleId,
-      serviceIds: body.serviceIds,
-      bookingDate: body.bookingDate,
-      slotId: body.slotId,
-      totalAmount: body.totalAmount,
+      customerId: body2.customerId,
+      vendorId: body2.vendorId,
+      vehicleId: body2.vehicleId,
+      serviceIds: body2.serviceIds,
+      bookingDate: body2.bookingDate,
+      slotId: body2.slotId,
+      totalAmount: body2.totalAmount,
       paymentStatus: "PENDING",
       bookingStatus: "CREATED"
     }, false));
@@ -91506,7 +98654,11 @@ var DynamoConversationStore = class {
       ...current,
       status,
       metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
-      updatedAt
+      updatedAt,
+      ...status === "sent" ? { sentAt: current.sentAt ?? updatedAt } : {},
+      ...status === "delivered" ? { deliveredAt: current.deliveredAt ?? updatedAt } : {},
+      ...status === "read" ? { readAt: current.readAt ?? updatedAt } : {},
+      ...status === "failed" ? { failedAt: current.failedAt ?? updatedAt } : {}
     };
     await this.putDelivery(next);
     return next;
@@ -91524,10 +98676,16 @@ var DynamoConversationStore = class {
       status: out.Item.status,
       purpose: out.Item.purpose ? String(out.Item.purpose) : void 0,
       templateKey: out.Item.templateKey ? String(out.Item.templateKey) : void 0,
+      notificationType: out.Item.notificationType ? String(out.Item.notificationType) : void 0,
       recipientMasked: out.Item.recipientMasked ? String(out.Item.recipientMasked) : void 0,
       correlationId: out.Item.correlationId ? String(out.Item.correlationId) : void 0,
       idempotencyKey: out.Item.idempotencyKey ? String(out.Item.idempotencyKey) : void 0,
       metaErrorCode: out.Item.metaErrorCode,
+      attemptCount: typeof out.Item.attemptCount === "number" ? out.Item.attemptCount : void 0,
+      sentAt: out.Item.sentAt ? String(out.Item.sentAt) : void 0,
+      deliveredAt: out.Item.deliveredAt ? String(out.Item.deliveredAt) : void 0,
+      readAt: out.Item.readAt ? String(out.Item.readAt) : void 0,
+      failedAt: out.Item.failedAt ? String(out.Item.failedAt) : void 0,
       createdAt: String(out.Item.createdAt),
       updatedAt: String(out.Item.updatedAt),
       expiresAt: Number(out.Item.expiresAt)
@@ -91553,22 +98711,90 @@ var DynamoConversationStore = class {
   }
 };
 
-// src/services/channel.service.ts
+// src/services/availability-interaction.service.ts
+var import_client_lambda = __toESM(require_dist_cjs28());
 var logger7 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+  component: "availability-interaction"
+});
+var PAYLOAD = /^availability:([^:]+):([^:]+):([^:]+):(\d{4}-\d{2}-\d{2}):(available|unavailable)$/;
+function parseAvailabilityPayload(message2) {
+  const raw = message2.interactiveId?.trim() || "";
+  const match = PAYLOAD.exec(raw);
+  if (!match)
+    return void 0;
+  return {
+    vendorId: match[1],
+    staffId: match[2],
+    userId: match[3],
+    date: match[4],
+    status: match[5]
+  };
+}
+var AvailabilityInteractionService = class {
+  constructor(functionName, invoke = invokeLambda) {
+    this.functionName = functionName;
+    this.invoke = invoke;
+  }
+  async handle(message2, linkedUserId) {
+    const answer = parseAvailabilityPayload(message2);
+    if (!answer)
+      return false;
+    if (!linkedUserId || linkedUserId !== answer.userId) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR, "WhatsApp reply is not linked to this staff member", {
+        metadata: { field: "from" }
+      });
+    }
+    if (!this.functionName.trim()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.UNAVAILABLE, "Staff availability service is not configured", { retryable: true });
+    }
+    const result = await this.invoke(this.functionName, answer);
+    logger7.info({
+      event: "staff_availability_updated_from_whatsapp",
+      vendorId: answer.vendorId,
+      staffId: answer.staffId,
+      date: answer.date,
+      status: answer.status,
+      phoneMasked: maskPhone(message2.from)
+    });
+    if (result && typeof result === "object" && "error" in result) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.UNAVAILABLE, "Staff availability could not be updated", { retryable: true });
+    }
+    return true;
+  }
+};
+var lambda;
+async function invokeLambda(functionName, payload2) {
+  lambda ??= new import_client_lambda.LambdaClient({ maxAttempts: 2 });
+  const output = await lambda.send(new import_client_lambda.InvokeCommand({
+    FunctionName: functionName,
+    Payload: Buffer.from(JSON.stringify(payload2))
+  }));
+  if (output.FunctionError) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.UNAVAILABLE, "Staff availability service failed", { retryable: true });
+  }
+  const raw = Buffer.from(output.Payload ?? []).toString("utf8");
+  return raw ? JSON.parse(raw) : {};
+}
+
+// src/services/channel.service.ts
+var logger8 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "channel-service"
 });
 var WhatsAppChannelService = class {
-  constructor(store2, meta3, flow, customers) {
+  constructor(store2, meta3, flow, customers, availability = new AvailabilityInteractionService(
+    process.env.STAFF_AVAILABILITY_DECLARE_FUNCTION ?? ""
+  )) {
     this.store = store2;
     this.meta = meta3;
     this.flow = flow;
     this.customers = customers;
+    this.availability = availability;
   }
   async processWebhook(payload2, correlationId) {
     await withContext({ correlationId }, async () => {
       for (const status of this.meta.parseStatuses(payload2)) {
         const normalized = normalizeDeliveryStatus(status.status);
-        logger7.info({
+        logger8.info({
           event: "whatsapp_status",
           status: normalized ?? status.status,
           whatsappMessageId: status.messageId,
@@ -91578,7 +98804,7 @@ var WhatsAppChannelService = class {
           continue;
         const claimed = await this.store.claimEvent(status.eventId, status.messageId);
         if (!claimed) {
-          logger7.info({ event: "duplicate_status_webhook", whatsappMessageId: status.messageId, correlationId });
+          logger8.info({ event: "duplicate_status_webhook", whatsappMessageId: status.messageId, correlationId });
           continue;
         }
         try {
@@ -91594,17 +98820,17 @@ var WhatsAppChannelService = class {
         recordMetric(WHATSAPP_METRIC.MESSAGES_RECEIVED);
         const claimed = await this.store.claimEvent(message2.messageId, message2.messageId);
         if (!claimed) {
-          logger7.info({ event: "duplicate_webhook", whatsappMessageId: message2.messageId, correlationId });
+          logger8.info({ event: "duplicate_webhook", whatsappMessageId: message2.messageId, correlationId });
           continue;
         }
         try {
           await withContext({ correlationId, whatsappMessageId: message2.messageId }, async () => {
             await this.meta.markRead(message2.messageId).catch((error53) => {
-              logger7.warn({ event: "mark_read_failed", whatsappMessageId: message2.messageId, err: error53 });
+              logger8.warn({ event: "mark_read_failed", whatsappMessageId: message2.messageId, err: error53 });
             });
             const profileName = payload2.entry?.[0]?.changes?.[0]?.value?.contacts?.find((contact) => contact.wa_id === message2.from)?.profile?.name;
             const customerId = await this.customers.resolveCustomer(message2.from, profileName);
-            logger7.info({
+            logger8.info({
               event: "message_received",
               correlationId,
               whatsappMessageId: message2.messageId,
@@ -91612,7 +98838,9 @@ var WhatsAppChannelService = class {
               phoneMasked: maskPhone(message2.from),
               messageType: message2.type
             });
-            await this.flow.handle(message2, customerId);
+            const handledAvailability = await this.availability.handle(message2, customerId);
+            if (!handledAvailability)
+              await this.flow.handle(message2, customerId);
           });
           await this.store.completeEvent(message2.messageId);
         } catch (error53) {
@@ -91640,7 +98868,7 @@ function normalizeDeliveryStatus(status) {
 }
 
 // src/services/customer-channel.service.ts
-var logger8 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+var logger9 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "customer-channel"
 });
 var CustomerChannelService = class {
@@ -91665,7 +98893,7 @@ var CustomerChannelService = class {
       updatedAt: now2
     });
     if (!linked) {
-      logger8.info({ event: "customer_unlinked", phoneMasked: maskPhone(channelUserId) });
+      logger9.info({ event: "customer_unlinked", phoneMasked: maskPhone(channelUserId) });
     }
     return linked;
   }
@@ -91679,7 +98907,7 @@ var CustomerChannelService = class {
     try {
       await this.users.updateMarketingConsent(customerId, optedIn);
     } catch (error53) {
-      logger8.warn({
+      logger9.warn({
         event: "marketing_consent_profile_update_failed",
         customerId,
         code: error53 instanceof Error ? error53.name : "unknown"
@@ -91688,11 +98916,39 @@ var CustomerChannelService = class {
   }
 };
 
+// src/templates/types.ts
+var PARAMETER_FORMAT = {
+  POSITIONAL: "positional",
+  NAMED: "named"
+};
+
 // src/templates/registry.ts
 var MESSAGE_PURPOSE = {
   AUTHENTICATION: "authentication",
   UTILITY: "utility",
   MARKETING: "marketing"
+};
+var WHATSAPP_NOTIFICATION_TYPE = {
+  PACKAGE_ACTIVATED: "PACKAGE_ACTIVATED",
+  WASH_SCHEDULE_CONFIRMED: "WASH_SCHEDULE_CONFIRMED",
+  WASH_REMINDER: "WASH_REMINDER",
+  WASH_COMPLETED: "WASH_COMPLETED",
+  WASH_CANCELLED: "WASH_CANCELLED",
+  WASH_RESCHEDULED: "WASH_RESCHEDULED",
+  WASH_DELAYED: "WASH_DELAYED",
+  CUSTOMER_ACTION_REQUIRED: "CUSTOMER_ACTION_REQUIRED",
+  RENEWAL_REMINDER: "RENEWAL_REMINDER",
+  SUBSCRIPTION_RENEWED: "SUBSCRIPTION_RENEWED",
+  PAYMENT_FAILED: "PAYMENT_FAILED",
+  REFUND_COMPLETED: "REFUND_COMPLETED",
+  SUBSCRIPTION_CANCELLED: "SUBSCRIPTION_CANCELLED",
+  PARTNER_NEW_PROPOSAL: "PARTNER_NEW_PROPOSAL",
+  MANAGER_DAILY_WORKLOAD: "MANAGER_DAILY_WORKLOAD",
+  CAPACITY_SHORTAGE: "CAPACITY_SHORTAGE",
+  OPERATIONAL_EXCEPTION: "OPERATIONAL_EXCEPTION",
+  STAFF_AVAILABILITY: "STAFF_AVAILABILITY",
+  CREW_DAILY_WORKLOAD: "CREW_DAILY_WORKLOAD",
+  CREW_SCHEDULE_CHANGED: "CREW_SCHEDULE_CHANGED"
 };
 var TEMPLATE_KEY = {
   AUTH_OTP: "AUTH_OTP",
@@ -91702,101 +98958,100 @@ var TEMPLATE_KEY = {
   PAYMENT_PENDING: "PAYMENT_PENDING",
   PAYMENT_SUCCESS: "PAYMENT_SUCCESS",
   MARKETING_OFFER: "MARKETING_OFFER",
-  HELLO_WORLD: "hello_world"
+  HELLO_WORLD: "hello_world",
+  SAMPLE_SHIPPING_CONFIRMATION: "sample_shipping_confirmation",
+  APPOINTMENT_CONFIRMED: "appointment_confirmed",
+  ...WHATSAPP_NOTIFICATION_TYPE
 };
-var TEMPLATE_REGISTRY = {
-  AUTH_OTP: {
-    key: TEMPLATE_KEY.AUTH_OTP,
-    metaName: "auth_otp_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.AUTHENTICATION,
-    requiredVariables: ["otp"],
-    sensitiveVariables: ["otp"],
-    marketing: false,
-    approved: true
-  },
-  BOOKING_CONFIRMATION: {
-    key: TEMPLATE_KEY.BOOKING_CONFIRMATION,
-    metaName: "booking_confirmation_v1",
-    language: "en",
+var body = (...sources) => sources.map((source) => ({ type: "text", source }));
+function utility(key, metaName, requiredVariables, over = {}) {
+  return {
+    key,
+    metaName,
+    language: requiredVariables.length === 0 && key === "hello_world" ? "en_US" : "en",
     version: "1",
     purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "date", "amount"],
+    requiredVariables,
     sensitiveVariables: [],
     marketing: false,
-    approved: true
-  },
-  BOOKING_REMINDER: {
-    key: TEMPLATE_KEY.BOOKING_REMINDER,
-    metaName: "booking_reminder_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "date", "time"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  BOOKING_CANCELLED: {
-    key: TEMPLATE_KEY.BOOKING_CANCELLED,
-    metaName: "booking_cancelled_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  PAYMENT_PENDING: {
-    key: TEMPLATE_KEY.PAYMENT_PENDING,
-    metaName: "payment_pending_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "amount"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  PAYMENT_SUCCESS: {
-    key: TEMPLATE_KEY.PAYMENT_SUCCESS,
-    metaName: "payment_success_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "amount"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  MARKETING_OFFER: {
-    key: TEMPLATE_KEY.MARKETING_OFFER,
-    metaName: "marketing_offer_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.MARKETING,
-    requiredVariables: ["offerName"],
-    sensitiveVariables: [],
-    marketing: true,
-    approved: true
-  },
-  hello_world: {
-    key: TEMPLATE_KEY.HELLO_WORLD,
-    metaName: "hello_world",
+    approved: true,
+    enabled: true,
+    parameterFormat: PARAMETER_FORMAT.POSITIONAL,
+    bodyParameters: body(...requiredVariables),
+    supportedLanguages: ["en", "en_US"],
+    ...over
+  };
+}
+function pending(notificationType, requiredVariables) {
+  return utility(notificationType, "", requiredVariables, {
     language: "en_US",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: [],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  }
+    approved: false,
+    enabled: false,
+    notificationType,
+    supportedLanguages: ["en_US"]
+  });
+}
+var TEMPLATE_REGISTRY = {
+  AUTH_OTP: utility(TEMPLATE_KEY.AUTH_OTP, "auth_otp_v1", ["otp"], {
+    purpose: MESSAGE_PURPOSE.AUTHENTICATION,
+    sensitiveVariables: ["otp"]
+  }),
+  BOOKING_CONFIRMATION: utility(TEMPLATE_KEY.BOOKING_CONFIRMATION, "booking_confirmation_v1", ["bookingId", "date", "amount"]),
+  BOOKING_REMINDER: utility(TEMPLATE_KEY.BOOKING_REMINDER, "booking_reminder_v1", ["bookingId", "date", "time"]),
+  BOOKING_CANCELLED: utility(TEMPLATE_KEY.BOOKING_CANCELLED, "booking_cancelled_v1", ["bookingId"]),
+  PAYMENT_PENDING: utility(TEMPLATE_KEY.PAYMENT_PENDING, "payment_pending_v1", ["bookingId", "amount"]),
+  PAYMENT_SUCCESS: utility(TEMPLATE_KEY.PAYMENT_SUCCESS, "payment_success_v1", ["bookingId", "amount"]),
+  MARKETING_OFFER: utility(TEMPLATE_KEY.MARKETING_OFFER, "marketing_offer_v1", ["offerName"], {
+    purpose: MESSAGE_PURPOSE.MARKETING,
+    marketing: true
+  }),
+  sample_shipping_confirmation: utility(TEMPLATE_KEY.SAMPLE_SHIPPING_CONFIRMATION, "sample_shipping_confirmation", [], {
+    language: "en_US",
+    supportedLanguages: ["en_US"]
+  }),
+  hello_world: utility(TEMPLATE_KEY.HELLO_WORLD, "hello_world", [], {
+    language: "en_US",
+    supportedLanguages: ["en_US"]
+  }),
+  appointment_confirmed: utility(
+    TEMPLATE_KEY.APPOINTMENT_CONFIRMED,
+    "appointment_confirmed",
+    ["customerName", "formattedVisitDate", "serviceName", "confirmationNumber"],
+    { language: "en_US", supportedLanguages: ["en_US"] }
+  ),
+  PACKAGE_ACTIVATED: pending(WHATSAPP_NOTIFICATION_TYPE.PACKAGE_ACTIVATED, ["customerName", "packageName", "formattedActivationDate"]),
+  WASH_SCHEDULE_CONFIRMED: utility(
+    WHATSAPP_NOTIFICATION_TYPE.WASH_SCHEDULE_CONFIRMED,
+    "appointment_confirmed",
+    ["customerName", "formattedVisitDate", "serviceName", "confirmationNumber"],
+    {
+      language: "en_US",
+      supportedLanguages: ["en_US"],
+      notificationType: WHATSAPP_NOTIFICATION_TYPE.WASH_SCHEDULE_CONFIRMED
+    }
+  ),
+  WASH_REMINDER: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_REMINDER, ["customerName", "formattedVisitDate", "visitWindow"]),
+  WASH_COMPLETED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_COMPLETED, ["customerName", "formattedVisitDate"]),
+  WASH_CANCELLED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_CANCELLED, ["customerName", "formattedVisitDate"]),
+  WASH_RESCHEDULED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_RESCHEDULED, ["customerName", "formattedVisitDate"]),
+  WASH_DELAYED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_DELAYED, ["customerName", "visitWindow"]),
+  CUSTOMER_ACTION_REQUIRED: pending(WHATSAPP_NOTIFICATION_TYPE.CUSTOMER_ACTION_REQUIRED, ["customerName", "requiredAction"]),
+  RENEWAL_REMINDER: pending(WHATSAPP_NOTIFICATION_TYPE.RENEWAL_REMINDER, ["packageName", "formattedRenewalDate", "amount"]),
+  SUBSCRIPTION_RENEWED: pending(WHATSAPP_NOTIFICATION_TYPE.SUBSCRIPTION_RENEWED, ["packageName", "amount", "formattedRenewalDate"]),
+  PAYMENT_FAILED: pending(WHATSAPP_NOTIFICATION_TYPE.PAYMENT_FAILED, ["packageName", "amount", "paymentAction"]),
+  REFUND_COMPLETED: pending(WHATSAPP_NOTIFICATION_TYPE.REFUND_COMPLETED, ["amount", "reference"]),
+  SUBSCRIPTION_CANCELLED: pending(WHATSAPP_NOTIFICATION_TYPE.SUBSCRIPTION_CANCELLED, ["packageName", "formattedCancellationDate"]),
+  PARTNER_NEW_PROPOSAL: pending(WHATSAPP_NOTIFICATION_TYPE.PARTNER_NEW_PROPOSAL, ["communityName", "serviceWindow"]),
+  MANAGER_DAILY_WORKLOAD: pending(WHATSAPP_NOTIFICATION_TYPE.MANAGER_DAILY_WORKLOAD, ["formattedVisitDate", "washCount"]),
+  CAPACITY_SHORTAGE: pending(WHATSAPP_NOTIFICATION_TYPE.CAPACITY_SHORTAGE, ["communityName", "formattedVisitDate"]),
+  OPERATIONAL_EXCEPTION: pending(WHATSAPP_NOTIFICATION_TYPE.OPERATIONAL_EXCEPTION, ["communityName", "issueSummary"]),
+  STAFF_AVAILABILITY: pending(WHATSAPP_NOTIFICATION_TYPE.STAFF_AVAILABILITY, ["staffName", "formattedVisitDate"]),
+  CREW_DAILY_WORKLOAD: pending(WHATSAPP_NOTIFICATION_TYPE.CREW_DAILY_WORKLOAD, ["communityName", "formattedVisitDate", "washCount"]),
+  CREW_SCHEDULE_CHANGED: pending(WHATSAPP_NOTIFICATION_TYPE.CREW_SCHEDULE_CHANGED, ["communityName", "formattedVisitDate"])
 };
 
 // src/services/whatsapp-message.service.ts
-var logger9 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+var logger10 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "whatsapp-message"
 });
 var DELIVERY_TTL_SECONDS = 30 * 24 * 60 * 60;

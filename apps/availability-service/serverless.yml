@@ -41,6 +41,8 @@ provider:
     VENDOR_SCHEDULING_CREWS_FUNCTION: ${self:custom.capacityInventory.vendorSchedulingCrewsFunction}
     STAFF_AVAILABILITY_MAX_FUTURE_DAYS: "14"
     STAFF_AVAILABILITY_MAX_RANGE_DAYS: "31"
+    # StaffAvailability.Changed for Notification Service. Off unless the deploy sets it to "true".
+    STAFF_AVAILABILITY_EVENTS_ENABLED: ${env:STAFF_AVAILABILITY_EVENTS_ENABLED, 'false'}
     CAPACITY_DEPLOYMENT_STAGE: ${self:provider.stage}
     CAPACITY_RESERVATION_MODE: ${self:custom.capacityInventory.reservationMode}
     CAPACITY_RESERVATION_HOLD_SECONDS: "900"
@@ -2065,6 +2067,11 @@ functions:
   getVendorStaffAvailability:
     handler: src/handlers/staff-availability.getVendorStaffAvailability
     description: "Internal IAM invoke (Partner BFF). Staff day availability for one vendor and date range; notConfirmed derived from the crew roster."
+    timeout: 15
+
+  declareStaffAvailabilityInternal:
+    handler: src/handlers/staff-availability.declareStaffAvailabilityInternal
+    description: "Internal IAM invoke (WhatsApp channel). Records a staff availability answer after the caller has identified the staff member."
     timeout: 15
 
   auditCapacityReservations:

@@ -10,6 +10,7 @@ import {
 } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
+import { lifecycleEventsEnabled } from '../configs/visit-review.config';
 import { assertAdmin } from '../auth/admin';
 import {
   VendorScopedActor,
@@ -27,6 +28,7 @@ import {
   toOpsIssueResponse,
   toVendorIssueResponse,
 } from '../domain/vendor-issue';
+import { issueReportedOutbox, issueUpdatedOutbox, type VisitIssueOutboxItem } from '../domain/visit-issue-events';
 import { BookingError } from '../errors';
 import { requestQuery } from '../http/request-query';
 import { requireIdempotencyKey, requirePathParam } from '../http/idempotency';
@@ -40,6 +42,7 @@ import {
   VendorIssuesRepository,
   getVendorIssuesRepository,
 } from '../repositories/vendor-issues.repository';
+import type { PackageVisitRecord } from '../types/package-visit.types';
 import {
   AssignSchema,
   AttachmentUploadUrlSchema,
@@ -92,11 +95,12 @@ export class VendorIssuesService {
     const body = parseBody(CreateIssueSchema, request.body);
 
     let communityId = body.communityId;
+    let visit: PackageVisitRecord | undefined;
     if (actor.kind === 'crew' && !body.visitId) {
       throw new ForbiddenError('Crew may only file issues for a visit assigned to their crew');
     }
     if (body.visitId) {
-      const visit = await this.requireVisit(body.visitId);
+      visit = await this.requireVisit(body.visitId);
       assertVisitScope(actor, visit);
       communityId = communityId ?? visit.communityId;
     }
@@ -118,7 +122,7 @@ export class VendorIssuesService {
       nowIso: this.now().toISOString(),
     });
     try {
-      await this.issues.createIssue(record, { key, requestHash: hash });
+      await this.issues.createIssue(record, { key, requestHash: hash }, ...issueReportedOutbox(record, visit));
     } catch (error) {
       if (error instanceof ConditionalWriteConflictError) {
         const raced = await this.replay(actor.vendorId, key, hash);
@@ -279,7 +283,8 @@ export class VendorIssuesService {
       this.now().toISOString(),
     );
     if (result.idempotent) return toOpsIssueResponse(result.issue);
-    await this.save(result.issue, issue.version);
+    const visit = lifecycleEventsEnabled() && issue.visitId ? await this.plans.getVisitById(issue.visitId) : undefined;
+    await this.save(result.issue, issue.version, ...issueUpdatedOutbox(result.issue, visit));
     this.logger.info({
       event: 'vendor_issue_ops_action',
       issueId,
@@ -343,9 +348,9 @@ export class VendorIssuesService {
     return issue;
   }
 
-  private async save(next: VendorIssueRecord, expectedVersion: number): Promise<void> {
+  private async save(next: VendorIssueRecord, expectedVersion: number, ...outbox: VisitIssueOutboxItem[]): Promise<void> {
     try {
-      await this.issues.saveIssue(next, expectedVersion);
+      await this.issues.saveIssue(next, expectedVersion, ...outbox);
     } catch (error) {
       if (error instanceof ConditionalWriteConflictError) {
         throw new ConflictError('Issue was updated concurrently; reload and retry');

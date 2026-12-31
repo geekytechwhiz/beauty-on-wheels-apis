@@ -2,7 +2,7 @@
 
 Deployed Lambdas receive the variables below from `serverless.yml`. `DEFAULT_AWS_REGION` is set by Lambda and is not declared in the function environment.
 
-WhatsApp credentials are one JSON secret in Secrets Manager. The secret name is `WHATSAPP_SECRET_NAME`. The current dev secret is `apdev-beauty-on-wheels/whatsapp`. Production supplies a different name in the deployment environment. Application code does not build the name from the stage or resource prefix.
+WhatsApp credentials are one JSON secret in Secrets Manager. The secret name is `WHATSAPP_SECRET_NAME`. The current dev secret is `whatsapp-secret`. Production supplies a different name in the deployment environment. Application code does not build the name from the stage or resource prefix.
 
 ```json
 {
@@ -26,7 +26,7 @@ WhatsApp credentials are one JSON secret in Secrets Manager. The secret name is 
 | `STAGE` | Yes | Deployment stage. Default `dev`. |
 | `DEFAULT_AWS_REGION` | Injected | Region for DynamoDB and Secrets Manager. |
 | `WHATSAPP_API_VERSION` | Yes | Graph API version. Default `v25.0`. |
-| `WHATSAPP_SECRET_NAME` | Yes to send or validate POST signatures | Secrets Manager name. Dev default `apdev-beauty-on-wheels/whatsapp`. |
+| `WHATSAPP_SECRET_NAME` | Yes to send or validate POST signatures | Secrets Manager name. Dev default `whatsapp-secret`. |
 | `WHATSAPP_PHONE_NUMBER_ID` | Yes to send | Meta phone number id. Dev value `1431657753354506`. |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Yes | WhatsApp Business Account id. Dev value `1390181996618679`. |
 | `WHATSAPP_VERIFY_TOKEN` | Yes | Meta webhook verify token. Not stored in the WhatsApp secret. |

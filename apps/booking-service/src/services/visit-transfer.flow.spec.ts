@@ -237,6 +237,38 @@ describeLocal('visit allocation transfer on DynamoDB Local', () => {
     expect(await transfersRepo.listDue('2099-01-01T00:00:00.000Z', 50)).not.toContain(result.operationId);
   });
 
+  it('reports a transfer in the same transaction as the visit, and never one that was refused', async () => {
+    process.env.BOOKING_LIFECYCLE_EVENTS_ENABLED = 'true';
+    try {
+      const { ddbDocClient } = await import('@api-hub/utils');
+      const { QueryCommand } = await import('@aws-sdk/lib-dynamodb');
+      const outbox = async (visitId: string) => (await ddbDocClient.send(new QueryCommand({
+        TableName: TABLE,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+        ExpressionAttributeValues: { ':pk': `VISIT#${visitId}`, ':sk': 'OUTBOX#' },
+      }))).Items ?? [];
+
+      const moved = await seedVisit();
+      await service.reschedule(request({ visitId: moved.visitId, body: { date: '2027-01-08' } }));
+      expect(await outbox(moved.visitId)).toMatchObject([
+        { change: 'rescheduled', payload: { previousServiceDate: '2027-01-06', serviceDate: '2027-01-08', crewId: 'crew-a' } },
+      ]);
+
+      const handedOver = await seedVisit();
+      const result = await service.reassign(request({ visitId: handedOver.visitId, key: 'hand-over', body: { crewId: 'crew-b' } }));
+      expect(await outbox(handedOver.visitId)).toMatchObject([
+        { change: 'crewAssignmentChanged', payload: { cause: 'transfer', changeGroupId: result.operationId, previousCrewId: 'crew-a', crewId: 'crew-b' } },
+      ]);
+
+      const refused = await seedVisit();
+      capacity.mode = 'reject';
+      await expect(service.reassign(request({ visitId: refused.visitId, key: 'refused', body: { crewId: 'crew-b' } }))).rejects.toBeDefined();
+      expect(await outbox(refused.visitId)).toEqual([]);
+    } finally {
+      delete process.env.BOOKING_LIFECYCLE_EVENTS_ENABLED;
+    }
+  });
+
   it('P84-B02 a definitive Availability refusal unfences the visit unchanged', async () => {
     const visit = await seedVisit();
     capacity.mode = 'reject';

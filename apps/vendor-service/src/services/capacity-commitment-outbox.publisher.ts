@@ -1,8 +1,16 @@
 import { createChildLogger, createLogger } from '@api-hub/observability';
-import { VENDOR_COMMITMENT_EVENTS, publishEvent } from '@api-hub/event-platform';
+import {
+  CAPACITY_PROPOSAL_CLOSED_EVENT_TYPE,
+  CAPACITY_PROPOSAL_SENT_EVENT_TYPE,
+  CapacityProposalClosedEvent,
+  CapacityProposalSentEvent,
+  VENDOR_COMMITMENT_EVENTS,
+  publishEvent,
+} from '@api-hub/event-platform';
 import type { DynamoDBBatchResponse, DynamoDBRecord } from 'aws-lambda';
 
-import { CapacityCommitmentOutboxDdbItem, OUTBOX_STATUS } from '../domain/commitment-supply';
+import type { CapacityOutboxDdbItem } from '../domain/capacity-proposal-events';
+import { OUTBOX_STATUS } from '../domain/commitment-supply';
 import { ensureVendorEventPlatform } from '../events/configure-vendor-event-platform';
 import {
   CapacityCommitmentOutboxRepository,
@@ -15,21 +23,30 @@ const logger = createChildLogger(
   { service: 'CapacityCommitmentOutboxPublisher' },
 );
 
-export type CommitmentEventSender = (item: CapacityCommitmentOutboxDdbItem) => Promise<void>;
+export type CommitmentEventSender = (item: CapacityOutboxDdbItem) => Promise<void>;
 
 /** EventBridge send with the outbox row's stable eventId and idempotencyKey. */
 export const sendCommitmentEvent: CommitmentEventSender = async (item) => {
   ensureVendorEventPlatform();
-  const definition = VENDOR_COMMITMENT_EVENTS[item.eventType];
-  if (!definition) {
-    throw new Error(`Unknown commitment event type ${item.eventType}`);
-  }
-  await publishEvent(definition, item.payload, {
+  const options = {
     eventId: item.eventId,
     idempotencyKey: item.idempotencyKey,
     timestamp: item.createdAt,
     meta: { correlationId: item.correlationId },
-  });
+  };
+  if (item.eventType === CAPACITY_PROPOSAL_SENT_EVENT_TYPE) {
+    await publishEvent(CapacityProposalSentEvent, item.payload, options);
+    return;
+  }
+  if (item.eventType === CAPACITY_PROPOSAL_CLOSED_EVENT_TYPE) {
+    await publishEvent(CapacityProposalClosedEvent, item.payload, options);
+    return;
+  }
+  const definition = VENDOR_COMMITMENT_EVENTS[item.eventType];
+  if (!definition) {
+    throw new Error(`Unknown commitment event type ${item.eventType}`);
+  }
+  await publishEvent(definition, item.payload, options);
 };
 
 export interface ReplaySummary {
@@ -49,7 +66,7 @@ export class CapacityCommitmentOutboxPublisher {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async publish(item: CapacityCommitmentOutboxDdbItem): Promise<void> {
+  async publish(item: CapacityOutboxDdbItem): Promise<void> {
     if (item.status === OUTBOX_STATUS.PUBLISHED) {
       return;
     }
@@ -62,6 +79,7 @@ export class CapacityCommitmentOutboxPublisher {
         eventId: item.eventId,
         eventType: item.eventType,
         commitmentId: item.commitmentId,
+        proposalId: 'proposalId' in item ? item.proposalId : undefined,
         commitmentVersion: item.commitmentVersion,
         correlationId: item.correlationId,
         error: message,
@@ -75,6 +93,7 @@ export class CapacityCommitmentOutboxPublisher {
       eventId: item.eventId,
       eventType: item.eventType,
       commitmentId: item.commitmentId,
+      proposalId: 'proposalId' in item ? item.proposalId : undefined,
       commitmentVersion: item.commitmentVersion,
       correlationId: item.correlationId,
     });

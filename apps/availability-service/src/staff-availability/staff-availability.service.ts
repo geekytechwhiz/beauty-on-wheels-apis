@@ -1,3 +1,4 @@
+import { publishEvent, StaffAvailabilityChangedEvent, type StaffAvailabilityChangedPayload } from '@api-hub/event-platform';
 import { createLogger } from '@api-hub/observability';
 import {
   BaseError,
@@ -18,6 +19,7 @@ import { INVENTORY_MODE } from '../capacity-inventory/domain/constants';
 import { getCapacityInventoryRepository, type CapacityInventoryRepository } from '../capacity-inventory/repositories/capacity-inventory.repository';
 import { getCapacityGenerationService, type CapacityGenerationService } from '../capacity-inventory/services/capacity-generation.service';
 import { isValidDate } from '../domain/time';
+import { ensureAvailabilityEventPlatform } from '../events/configure-availability-event-platform';
 import { pathParam, queryValue } from '../utils/request';
 import {
   STAFF_AVAILABILITY_ENTITY,
@@ -100,6 +102,14 @@ function availabilityError(code: string, message: string, statusCode: number, fi
   return new BaseError(message, statusCode, code, field ? [{ field, message }] : undefined, { retryable: false, metadata });
 }
 
+async function publishAvailabilityChange(change: StaffAvailabilityChangedPayload): Promise<void> {
+  if (process.env.STAFF_AVAILABILITY_EVENTS_ENABLED !== 'true') return;
+  ensureAvailabilityEventPlatform();
+  await publishEvent(StaffAvailabilityChangedEvent, change, {
+    idempotencyKey: `staff-availability:${change.vendorId}:${change.staffId}:${change.date}:${change.aggregateVersion}`,
+  });
+}
+
 export class StaffAvailabilityService {
   constructor(
     private readonly repository: StaffAvailabilityRepository = getStaffAvailabilityRepository(),
@@ -108,6 +118,7 @@ export class StaffAvailabilityService {
     private readonly policy: StaffAvailabilityPolicy = staffAvailabilityPolicyFromEnv(),
     private readonly now: () => Date = () => new Date(),
     private readonly refreshCapacity: (vendorId: string) => Promise<unknown> = refreshWorkforceCapacity,
+    private readonly announce: (change: StaffAvailabilityChangedPayload) => Promise<void> = publishAvailabilityChange,
   ) {}
 
   /** Staff identity comes only from Vendor membership; path or body ids are never trusted. */
@@ -155,6 +166,32 @@ export class StaffAvailabilityService {
       })));
     }
     return this.declare(actor, date, parsed.data);
+  }
+
+  /** Service-to-service declaration after WhatsApp (or another channel) has identified the staff member. */
+  async declareForStaff(input: {
+    vendorId: string;
+    staffId: string;
+    userId: string;
+    date: string;
+    status: 'available' | 'unavailable';
+  }): Promise<StaffAvailabilityDay> {
+    const membership = await this.memberships.resolve(input.userId);
+    if (
+      membership.role !== VENDOR_MEMBERSHIP_ROLE.STAFF
+      || !membership.active
+      || membership.vendorId !== input.vendorId
+      || membership.staffId !== input.staffId
+    ) {
+      throw availabilityError('STAFF_ACCESS_REQUIRED', 'Staff identity does not match this vendor', 403);
+    }
+    return this.declare(
+      { userId: input.userId, vendorId: input.vendorId, staffId: input.staffId },
+      input.date,
+      input.status === STAFF_AVAILABILITY_STATUS.UNAVAILABLE
+        ? { status: STAFF_AVAILABILITY_STATUS.UNAVAILABLE, reason: STAFF_UNAVAILABILITY_REASON.OTHER }
+        : { status: STAFF_AVAILABILITY_STATUS.AVAILABLE },
+    );
   }
 
   async declare(actor: StaffActor, date: string, input: DeclareAvailabilityInput): Promise<StaffAvailabilityDay> {
@@ -233,6 +270,14 @@ export class StaffAvailabilityService {
       throw error;
     }
     logger.info({ event: 'staff_availability_declared', vendorId: actor.vendorId, staffId: actor.staffId, date, status: next.status, revision });
+    try {
+      await this.announce({
+        vendorId: actor.vendorId, staffId: actor.staffId, date, status: unavailable ? 'unavailable' : 'available', aggregateVersion: revision, occurredAt: at,
+      });
+    } catch (error) {
+      // The declaration is saved. Consumers read the day again before they act on it.
+      logger.error({ event: 'staff_availability_event_failed', vendorId: actor.vendorId, date, error: error instanceof Error ? error.message : String(error) });
+    }
     // Only a change of working time changes capacity: undeclared and available plan the same supply.
     if (unavailable !== (current?.status === STAFF_AVAILABILITY_STATUS.UNAVAILABLE)) {
       try {

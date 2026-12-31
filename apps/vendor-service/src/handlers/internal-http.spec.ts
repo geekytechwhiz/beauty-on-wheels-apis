@@ -1,10 +1,11 @@
 import { INTERNAL_SERVICE_PRINCIPAL } from '@api-hub/authentication-core';
 import type { LambdaRequest } from '@api-hub/utils';
 
-import { handleGetOperationalAccess, handlePartnerManagerRead } from './internal-http';
-import { getOperationalAccess, partnerManagerRead } from './internal';
+import { handleGetNotificationRecipients, handleGetOperationalAccess, handlePartnerManagerRead } from './internal-http';
+import { getNotificationRecipients, getOperationalAccess, partnerManagerRead } from './internal';
 
 jest.mock('./internal', () => ({
+  getNotificationRecipients: jest.fn(),
   getOperationalAccess: jest.fn(),
   partnerManagerRead: jest.fn(),
 }));
@@ -31,7 +32,9 @@ describe('vendor internal HTTP adapters', () => {
     ['a vendor user', vendorUser],
     ['a platform admin user token', adminUser],
     ['an unauthenticated request', undefined],
-  ])('rejects %s on both internal routes', async (_label, auth) => {
+  ])('rejects %s on every internal route', async (_label, auth) => {
+    await expect(handleGetNotificationRecipients(requestWith(auth, { vendorId: 'v1' }))).rejects.toMatchObject({ statusCode: 403 });
+    expect(getNotificationRecipients).not.toHaveBeenCalled();
     await expect(handleGetOperationalAccess(requestWith(auth, { userId: 'user-1' }))).rejects.toMatchObject({ statusCode: 403 });
     await expect(handlePartnerManagerRead(requestWith(auth))).rejects.toMatchObject({ statusCode: 403 });
     expect(getOperationalAccess).not.toHaveBeenCalled();

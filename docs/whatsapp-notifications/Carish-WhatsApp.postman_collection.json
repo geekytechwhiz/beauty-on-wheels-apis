@@ -1,0 +1,77 @@
+{
+  "info": {
+    "name": "Carish WhatsApp notification tests",
+    "description": "Authenticated developer tests for the WhatsApp Channel Service. Set baseUrl, serviceToken and testRecipient. Do not put access tokens in this collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4010/dev" },
+    { "key": "serviceToken", "value": "" },
+    { "key": "testRecipient", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "A — hello_world connectivity",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Idempotency-Key", "value": "test-hello-world" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateKey\": \"hello_world\"\n}"
+        }
+      }
+    },
+    {
+      "name": "B — appointment_confirmed dynamic parameters",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Idempotency-Key", "value": "test-appointment-confirmed" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateKey\": \"appointment_confirmed\",\n  \"locale\": \"en_US\",\n  \"parameters\": [\"Arun\", \"01 January 2027\", \"Car wash schedule\", \"plan-1\"]\n}"
+        }
+      }
+    },
+    {
+      "name": "C — WASH_SCHEDULE_CONFIRMED business notification",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "X-Idempotency-Key", "value": "test-wash-schedule-confirmed" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"notificationType\": \"WASH_SCHEDULE_CONFIRMED\",\n  \"context\": {\n    \"customerName\": \"Arun\",\n    \"vehicleNumber\": \"KL 07 AB 1234\",\n    \"formattedVisitDate\": \"01 January 2027\",\n    \"visitWindow\": \"Morning\",\n    \"serviceName\": \"Car wash schedule\",\n    \"confirmationNumber\": \"plan-1\"\n  }\n}"
+        }
+      }
+    },
+    {
+      "name": "Disabled WASH_REMINDER is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"notificationType\": \"WASH_REMINDER\",\n  \"context\": {\n    \"customerName\": \"Arun\",\n    \"formattedVisitDate\": \"01 January 2027\",\n    \"visitWindow\": \"Morning\"\n  }\n}"
+        }
+      }
+    }
+  ]
+}

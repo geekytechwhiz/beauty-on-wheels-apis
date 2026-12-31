@@ -44,7 +44,9 @@ provider:
     INBOUND_QUEUE_URL: !Ref WhatsAppInboundQueue
     WHATSAPP_PILOT_VENDOR_IDS: ${env:WHATSAPP_PILOT_VENDOR_IDS, ''}
     WHATSAPP_BUSINESS_NAME: ${env:WHATSAPP_BUSINESS_NAME, 'Beauty on Wheels'}
+    INTERNAL_SERVICE_TOKEN: ${env:INTERNAL_SERVICE_TOKEN, ''}
     WHATSAPP_CUSTOMER_LINKS: ${env:WHATSAPP_CUSTOMER_LINKS, ''}
+    STAFF_AVAILABILITY_DECLARE_FUNCTION: ${self:custom.staffAvailabilityDeclareFunction}
     DEFAULT_TIMEZONE: ${env:DEFAULT_TIMEZONE, 'Asia/Kolkata'}
   iam:
     role:
@@ -74,6 +76,11 @@ provider:
             - !Sub arn:aws:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:${self:custom.whatsappSecretName}-*
         - Effect: Allow
           Action:
+            - lambda:InvokeFunction
+          Resource:
+            - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.staffAvailabilityDeclareFunction}
+        - Effect: Allow
+          Action:
             - xray:PutTraceSegments
             - xray:PutTelemetryRecords
           Resource: '*'
@@ -93,7 +100,8 @@ custom:
   conversationTableName: ${self:service}-${self:provider.stage}-conversations
   inboundQueueName: ${self:custom.resourcePrefix}-whatsapp-inbound
   inboundDlqName: ${self:custom.resourcePrefix}-whatsapp-inbound-dlq
-  whatsappSecretName: ${env:WHATSAPP_SECRET_NAME, 'apdev-beauty-on-wheels/whatsapp'}
+  whatsappSecretName: ${env:WHATSAPP_SECRET_NAME, 'whatsapp-secret'}
+  staffAvailabilityDeclareFunction: aps1dev-availability-api-${self:provider.stage}-declareStaffAvailabilityInternal
   securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
   dotenv:
     exclude:

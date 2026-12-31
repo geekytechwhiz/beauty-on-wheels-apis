@@ -6,7 +6,7 @@ import { resetConfigForTests } from './config/env';
 import { resetSecretsForTests } from './infra/secrets';
 import { getWebhookRuntime, resetRuntimeForTests } from './composition';
 
-const SECRET_NAME = 'apdev-beauty-on-wheels/whatsapp';
+const SECRET_NAME = 'whatsapp-secret';
 const ACCESS_TOKEN = 'test-access-token-value';
 const APP_SECRET = 'test-app-secret-value';
 const PHONE_NUMBER_ID = '1431657753354506';
@@ -19,7 +19,9 @@ const ENV_KEYS = [
   'WHATSAPP_PHONE_NUMBER_ID',
   'WHATSAPP_BUSINESS_ACCOUNT_ID',
   'WHATSAPP_ACCESS_TOKEN',
+  'WHATSAPP_TOKEN',
   'WHATSAPP_APP_SECRET',
+  'WHATSAPP_LOCAL_APP_SECRET',
   'WHATSAPP_CONVERSATION_TABLE',
   'INBOUND_QUEUE_URL',
   'DEFAULT_AWS_REGION',
@@ -40,7 +42,9 @@ describe('webhook runtime credential loading', () => {
     process.env.DEFAULT_AWS_REGION = 'ap-south-1';
     process.env.WHATSAPP_CUSTOMER_LINKS = '';
     delete process.env.WHATSAPP_ACCESS_TOKEN;
+    delete process.env.WHATSAPP_TOKEN;
     delete process.env.WHATSAPP_APP_SECRET;
+    delete process.env.WHATSAPP_LOCAL_APP_SECRET;
     delete process.env.WHATSAPP_CONVERSATION_TABLE;
     delete process.env.INBOUND_QUEUE_URL;
     resetConfigForTests();

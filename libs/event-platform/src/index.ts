@@ -418,3 +418,9 @@ export {
   type ServiceVisitEventType,
 } from './core/contracts/service-visit.events';
 export type { RealtimeSocketEnvelope } from './core/realtime/types/realtime-socket-envelope.type';
+export * from './core/contracts/package-visit.events';
+export * from './core/contracts/review.events';
+export * from './core/contracts/visit-lifecycle.events';
+export * from './core/contracts/customer-plan-billing.events';
+export * from './core/contracts/capacity-proposal.events';
+export * from './core/contracts/staff-availability.events';

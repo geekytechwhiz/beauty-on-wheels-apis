@@ -1,6 +1,7 @@
 /* eslint-disable mvrx/no-controller-business-logic */
 import { BaseError } from '@api-hub/utils';
 
+import { getNotificationRecipientsService } from '../services/notification-recipients.service';
 import { getCheckoutEligibilityService } from '../services/checkout-eligibility.service';
 import { getSchedulingCrewsService } from '../services/scheduling-crews.service';
 import { getVendorsService } from '../services/vendors.service';
@@ -99,6 +100,15 @@ export const getOperationalAccess = async (event: {
     const userId = requireId(event?.userId, 'userId');
     const data = await getVendorsService().resolveOperationalAccess(userId);
     return { data };
+  } catch (error) {
+    return failure(error);
+  }
+};
+
+/** Managers and crew members of one vendor who can be notified. Ids only. */
+export const getNotificationRecipients = async (event: { vendorId?: unknown } | null): Promise<unknown> => {
+  try {
+    return { data: await getNotificationRecipientsService().get(requireId(event?.vendorId, 'vendorId')) };
   } catch (error) {
     return failure(error);
   }

@@ -3,7 +3,7 @@ import { StructuredLogger } from '@api-hub/observability';
 import { loadConfig, resetConfigForTests } from '../config/env';
 import { loadWhatsAppCredentials, resetSecretsForTests } from './secrets';
 
-const SECRET_NAME = 'apdev-beauty-on-wheels/whatsapp';
+const SECRET_NAME = 'whatsapp-secret';
 const ACCESS_TOKEN = 'test-access-token-value';
 const PHONE_NUMBER_ID = '1431657753354506';
 const BUSINESS_ACCOUNT_ID = '1390181996618679';

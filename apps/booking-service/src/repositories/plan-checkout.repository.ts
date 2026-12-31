@@ -2,6 +2,7 @@ import { BaseRepository, ConditionalWriteConflictError } from '@api-hub/utils';
 import type { TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 
 import { env } from '../configs/env.config';
+import type { PlanBillingOutboxItem } from '../domain/plan-billing-events';
 import type { CustomerPlanRecord, PlanPaymentDdbItem, PlanPaymentRecord } from '../types/customer-plan.types';
 import type { PackageVisitRecord } from '../types/package-visit.types';
 import {
@@ -150,6 +151,10 @@ export class PlanCheckoutRepository extends BaseRepository {
           : { ConditionExpression: 'version = :expected', ExpressionAttributeValues: { ':expected': expectedVersion } }),
       },
     };
+  }
+
+  billingOutboxPut(item: PlanBillingOutboxItem): TransactItem {
+    return { Put: { TableName: this.getTableName(), Item: item, ConditionExpression: 'attribute_not_exists(PK)' } };
   }
 
   async saveRenewal(record: PlanRenewalRecord, expectedVersion: number | null, extra: TransactItem[] = []): Promise<PlanRenewalRecord> {

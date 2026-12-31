@@ -3,8 +3,8 @@
   "swagger": "2.0",
   "info": {
     "title": "WhatsApp Channel Service API",
-    "version": "1.0.0",
-    "description": "Public Meta webhook and health endpoints for the Beauty on Wheels WhatsApp channel. Downstream catalog, vendor, vehicle, availability, booking, and user calls are not exposed here."
+    "version": "1.1.0",
+    "description": "Meta webhook, outbound WhatsApp notifications, and health endpoints for the Beauty on Wheels WhatsApp channel. Downstream catalog, vendor, vehicle, availability, booking, and user calls are not exposed here."
   },
   "paths": {
     "/health": {
@@ -48,6 +48,25 @@
         "summary": "Receive Meta WhatsApp webhook events",
         "description": "Validates the X-Hub-Signature-256 header, then enqueues the payload for conversation processing.",
         "operationId": "webhook.post./webhooks/whatsapp",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
+    "/whatsapp/messages": {
+      "post": {
+        "summary": "Send a WhatsApp notification",
+        "description": "Server-to-server send of registered templates (or development session text). Enable custom.securedAuthorizer on deployed stages. Credentials come from Secrets Manager or a local WHATSAPP_TOKEN override.",
+        "operationId": "sendMessage.post./whatsapp/messages",
         "consumes": [
           "application/json"
         ],

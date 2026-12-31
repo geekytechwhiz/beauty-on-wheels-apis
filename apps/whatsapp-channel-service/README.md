@@ -41,7 +41,7 @@ Examples: `cloudflared tunnel --url http://localhost:4010` or `ngrok http 4010`.
 1. Create a WhatsApp Cloud API app and phone number.
 2. Set the callback URL above and the verify token from `WHATSAPP_VERIFY_TOKEN`.
 3. Subscribe to `messages`.
-4. Store the access token in the JSON secret named by `WHATSAPP_SECRET_NAME` (dev: `apdev-beauty-on-wheels/whatsapp`). Add `WHATSAPP_APP_SECRET` to that same secret when the Meta app secret is available. Do not commit either value. The Graph API version is `v25.0`.
+4. Store the access token in the JSON secret named by `WHATSAPP_SECRET_NAME` (dev: `whatsapp-secret`). Add `WHATSAPP_APP_SECRET` to that same secret when the Meta app secret is available. Do not commit either value. The Graph API version is `v25.0`.
 5. Approved template names live in `src/templates/registry.ts`. Session messages inside the conversation use text and interactive replies. Templates are for out-of-session notifications.
 
 `GET /webhooks/whatsapp` returns `hub.challenge` as plain text. `POST /webhooks/whatsapp` checks `X-Hub-Signature-256`, then enqueues the body. The inbound worker runs the conversation. Duplicate Meta message ids are acknowledged and not processed twice.
@@ -79,7 +79,7 @@ cd apps/whatsapp-channel-service
 npx serverless deploy --stage dev
 ```
 
-Create the WhatsApp secret before traffic. The dev name is `apdev-beauty-on-wheels/whatsapp`. Set `WHATSAPP_SECRET_NAME` per stage. Do not create `nv<stage>-bw/whatsapp/access-token`, `app-secret`, or `service-auth-token`.
+Create the WhatsApp secret before traffic. The dev name is `whatsapp-secret`. Set `WHATSAPP_SECRET_NAME` per stage. Do not create `nv<stage>-bw/whatsapp/access-token`, `app-secret`, or `service-auth-token`.
 
 The stack creates the conversation table, the inbound queue, and the dead-letter queue. Shared networking, the deployment bucket, and the platform authorizer stay in the platform repository.
 

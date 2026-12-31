@@ -71,6 +71,12 @@
     },
     {
       "path": "./apps/partner-bff"
+    },
+    {
+      "path": "./apps/notification-service"
+    },
+    {
+      "path": "./apps/review-service"
     }
   ]
 }

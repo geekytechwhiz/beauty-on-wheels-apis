@@ -95,6 +95,19 @@ describe('PreferencesService', () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
+  it('lets a service principal read but not write', async () => {
+    const internal = {
+      body: { whatsapp: true, sms: true, email: true, push: true },
+      context: {
+        userContext: undefined,
+        authContext: { identityId: 'internal-service', roles: ['INTERNAL'] },
+      },
+    };
+    await expect(service.getPreferences(request(internal))).resolves.toMatchObject({ push: true });
+    await expect(service.putPreferences(request(internal))).rejects.toThrow();
+    expect(preferences.savePreferences).not.toHaveBeenCalled();
+  });
+
   it('rejects marketing consent on the preference contract', () => {
     expect(() =>
       validateOperationalPreferencesUpdate(

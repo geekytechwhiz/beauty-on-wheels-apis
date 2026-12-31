@@ -7,6 +7,9 @@ import {
   CAPACITY_SHORTFALL_DETECTED_EVENT_TYPE,
   CAPACITY_SHORTFALL_EVENT_VERSION,
   CapacityShortfallDetectedEvent,
+  STAFF_AVAILABILITY_CHANGED_EVENT_TYPE,
+  STAFF_AVAILABILITY_EVENT_VERSION,
+  StaffAvailabilityChangedEvent,
 } from '@api-hub/event-platform';
 
 import { env } from '../configs/env.config';
@@ -30,6 +33,9 @@ export function ensureAvailabilityEventPlatform(): void {
       },
       [CAPACITY_SHORTFALL_DETECTED_EVENT_TYPE]: {
         [CAPACITY_SHORTFALL_EVENT_VERSION]: CapacityShortfallDetectedEvent,
+      },
+      [STAFF_AVAILABILITY_CHANGED_EVENT_TYPE]: {
+        [STAFF_AVAILABILITY_EVENT_VERSION]: StaffAvailabilityChangedEvent,
       },
     },
   });

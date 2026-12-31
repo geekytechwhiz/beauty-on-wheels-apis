@@ -29,8 +29,8 @@ export class ReviewsRepository extends BaseRepository {
     return record;
   }
 
-  async getReviewForVisit(visitId: string): Promise<BookingReviewRecord | null> {
-    const item = await this.get<BookingReviewDdbItem>(this.getTableName(), { PK: `VISIT#${visitId}`, SK: 'REVIEW' });
+  async getReviewForVisit(visitId: string, options?: { consistent?: boolean }): Promise<BookingReviewRecord | null> {
+    const item = await this.get<BookingReviewDdbItem>(this.getTableName(), { PK: `VISIT#${visitId}`, SK: 'REVIEW' }, options);
     return item ? toRecord(item) : null;
   }
 

@@ -45,6 +45,8 @@ import {
 } from '../domain/visit-completion';
 import { activeStaff, buildAssignmentHistoryEntry } from '../domain/crew-assignment';
 import { DEFAULT_CREW_ACTOR } from '../domain/crew-day-capacity';
+import { packageVisitEventsEnabled } from '../configs/visit-review.config';
+import { visitCompletedOutbox, visitLifecycleOutbox } from '../domain/visit-events';
 import { VISIT_QUEUE_STATE, assertClaimDue, effectiveClaims, queueState, withClaim } from '../domain/visit-claims';
 import { BookingError } from '../errors';
 import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
@@ -495,7 +497,11 @@ export class PackageVisitsService {
       updatedAt: now,
       version: visit.version + 1,
     });
-    await this.plans.saveVisit(next, visit.version);
+    await this.plans.saveVisit(
+      next,
+      visit.version,
+      ...visitLifecycleOutbox(visit, next, { cancelledBy: actor.kind === 'vendor' ? 'vendor' : 'customer' }),
+    );
     await this.refreshPlanProgress(plan.planId);
     return toVisitResponse(next);
   }
@@ -692,7 +698,7 @@ export class PackageVisitsService {
       updatedAt: nowIso,
       version: visit.version + 1,
     };
-    await this.plans.saveVisit(next, visit.version);
+    await this.plans.saveVisit(next, visit.version, ...visitLifecycleOutbox(visit, next));
 
     if (plan.status !== 'ACTIVE') {
       await this.plans.savePlan(
@@ -862,6 +868,7 @@ export class PackageVisitsService {
         expectedVisitVersion: visit.version,
         plan: nextPlan,
         expectedPlanVersion: plan.version,
+        ...(packageVisitEventsEnabled() ? { outbox: visitCompletedOutbox({ ...completed, completedAt: nowIso }) } : {}),
       });
     } catch (error) {
       if (error instanceof ConditionalWriteConflictError) {
@@ -1209,13 +1216,15 @@ export class PackageVisitsService {
   /** A crew that changed with the schedule gets its assignment-history row in the same write. */
   private async saveScheduled(visit: PackageVisitRecord, next: PackageVisitRecord, now: string): Promise<void> {
     const crewId = next.crewAssignment?.crewId;
+    const outbox = visitLifecycleOutbox(visit, next, { crewCause: 'automatic' });
     if (next.crewAssignment?.assignedBy !== DEFAULT_CREW_ACTOR || crewId === visit.crewAssignment?.crewId) {
-      await this.plans.saveVisit(next, visit.version);
+      await this.plans.saveVisit(next, visit.version, ...outbox);
       return;
     }
     await this.plans.saveVisitAssignmentWithHistory({
       next,
       expectedVersion: visit.version,
+      ...(outbox.length > 0 ? { outbox } : {}),
       history: buildAssignmentHistoryEntry({
         visit,
         next,

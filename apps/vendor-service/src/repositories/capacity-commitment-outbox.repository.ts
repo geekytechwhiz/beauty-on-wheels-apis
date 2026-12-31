@@ -4,7 +4,8 @@ import type { DynamoDBRecord } from 'aws-lambda';
 import { BaseRepository, ConditionalWriteConflictError } from '@api-hub/utils';
 
 import { env } from '../configs/env.config';
-import { CapacityCommitmentOutboxDdbItem, OUTBOX_STATUS } from '../domain/commitment-supply';
+import type { CapacityOutboxDdbItem } from '../domain/capacity-proposal-events';
+import { OUTBOX_STATUS } from '../domain/commitment-supply';
 import {
   CAPACITY_COMMITMENT_OUTBOX_ENTITY_TYPE,
   VendorKeyBuilder,
@@ -13,17 +14,17 @@ import {
 const MAX_ERROR_LENGTH = 500;
 
 /** Outbox row from a stream INSERT, or null for any other record. */
-export function outboxItemFromStreamRecord(record: DynamoDBRecord): CapacityCommitmentOutboxDdbItem | null {
+export function outboxItemFromStreamRecord(record: DynamoDBRecord): CapacityOutboxDdbItem | null {
   const image = record.dynamodb?.NewImage;
   if (record.eventName !== 'INSERT' || image?.entityType?.S !== CAPACITY_COMMITMENT_OUTBOX_ENTITY_TYPE) {
     return null;
   }
-  return unmarshall(image as Record<string, AttributeValue>) as CapacityCommitmentOutboxDdbItem;
+  return unmarshall(image as Record<string, AttributeValue>) as CapacityOutboxDdbItem;
 }
 
 /**
- * Outbox rows for VendorCommitment* events. Rows are inserted by the commitment
- * transactions (capacity-proposals / capacity-change-requests repositories); this
+ * Outbox rows for VendorCommitment* and CapacityProposal.* events. Rows are inserted by the commitment
+ * and proposal transactions (capacity-proposals / capacity-change-requests repositories); this
  * repository only reads pending rows and records publish outcomes.
  */
 export class CapacityCommitmentOutboxRepository extends BaseRepository {
@@ -31,16 +32,16 @@ export class CapacityCommitmentOutboxRepository extends BaseRepository {
     return env.DYNAMODB_TABLE_NAME;
   }
 
-  async getOutbox(key: { PK: string; SK: string }): Promise<CapacityCommitmentOutboxDdbItem | null> {
-    return this.get<CapacityCommitmentOutboxDdbItem>(this.getTableName(), key, { consistent: true });
+  async getOutbox(key: { PK: string; SK: string }): Promise<CapacityOutboxDdbItem | null> {
+    return this.get<CapacityOutboxDdbItem>(this.getTableName(), key, { consistent: true });
   }
 
   /**
    * Pending rows created before `createdBefore`, oldest first. Sparse GSI1: published
    * rows drop their GSI1 keys, so this partition only ever holds the backlog.
    */
-  async listPending(input: { createdBefore: string; limit: number }): Promise<CapacityCommitmentOutboxDdbItem[]> {
-    const page = await this.queryPage<CapacityCommitmentOutboxDdbItem>({
+  async listPending(input: { createdBefore: string; limit: number }): Promise<CapacityOutboxDdbItem[]> {
+    const page = await this.queryPage<CapacityOutboxDdbItem>({
       TableName: this.getTableName(),
       IndexName: 'GSI1',
       KeyConditionExpression: 'GSI1PK = :pk AND GSI1SK < :before',
@@ -55,7 +56,7 @@ export class CapacityCommitmentOutboxRepository extends BaseRepository {
   }
 
   /** Idempotent: a row already published by another worker is left as is. */
-  async markPublished(item: Pick<CapacityCommitmentOutboxDdbItem, 'PK' | 'SK' | 'eventId'>, at: string): Promise<void> {
+  async markPublished(item: Pick<CapacityOutboxDdbItem, 'PK' | 'SK' | 'eventId'>, at: string): Promise<void> {
     try {
       await this.update({
         TableName: this.getTableName(),
@@ -76,7 +77,7 @@ export class CapacityCommitmentOutboxRepository extends BaseRepository {
     }
   }
 
-  async recordFailure(item: Pick<CapacityCommitmentOutboxDdbItem, 'PK' | 'SK' | 'eventId'>, error: string): Promise<void> {
+  async recordFailure(item: Pick<CapacityOutboxDdbItem, 'PK' | 'SK' | 'eventId'>, error: string): Promise<void> {
     try {
       await this.update({
         TableName: this.getTableName(),

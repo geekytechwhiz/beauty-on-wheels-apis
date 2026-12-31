@@ -35,3 +35,22 @@ export const getVendorStaffAvailability = internal<{ vendorId?: string; fromDate
     return getStaffAvailabilityService().vendorView(vendorId, fromDate, toDate);
   },
 );
+
+/** IAM invoke for WhatsApp quick-reply availability answers. */
+export const declareStaffAvailabilityInternal = internal<{
+  vendorId?: string;
+  staffId?: string;
+  userId?: string;
+  date?: string;
+  status?: string;
+}>('declareStaffAvailabilityInternal', async (input) => {
+  const vendorId = typeof input.vendorId === 'string' ? input.vendorId.trim() : '';
+  const staffId = typeof input.staffId === 'string' ? input.staffId.trim() : '';
+  const userId = typeof input.userId === 'string' ? input.userId.trim() : '';
+  const date = typeof input.date === 'string' ? input.date.trim() : '';
+  const status = input.status === 'unavailable' ? 'unavailable' : input.status === 'available' ? 'available' : '';
+  if (!vendorId || !staffId || !userId || !date || !status) {
+    throw new ValidationError('vendorId, staffId, userId, date and status are required');
+  }
+  return getStaffAvailabilityService().declareForStaff({ vendorId, staffId, userId, date, status });
+});

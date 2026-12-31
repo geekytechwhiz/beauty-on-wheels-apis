@@ -166,10 +166,16 @@ export interface OutboundDeliveryRecord {
   status: DeliveryStatus;
   purpose?: string;
   templateKey?: string;
+  notificationType?: string;
   recipientMasked?: string;
   correlationId?: string;
   idempotencyKey?: string;
   metaErrorCode?: string | number;
+  attemptCount?: number;
+  sentAt?: string;
+  deliveredAt?: string;
+  readAt?: string;
+  failedAt?: string;
   createdAt: string;
   updatedAt: string;
   expiresAt: number;

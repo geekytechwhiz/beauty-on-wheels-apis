@@ -2,6 +2,7 @@ import { BaseRepository } from '@api-hub/utils';
 import { QueryCommandInput } from '@aws-sdk/lib-dynamodb';
 
 import { env } from '../configs/env.config';
+import type { PackageVisitOutboxItem } from '../domain/visit-events';
 import {
   CustomerPlanDdbItem,
   CustomerPlanIdempotencyItem,
@@ -554,6 +555,7 @@ export class CustomerPlansRepository extends BaseRepository {
     expectedVersion: number;
     fromStatus?: 'UNSCHEDULED' | 'SCHEDULED';
     history: PackageVisitAssignmentHistoryRecord;
+    outbox?: PackageVisitOutboxItem[];
   }): Promise<void> {
     const visitPut = input.fromStatus
       ? {
@@ -588,13 +590,15 @@ export class CustomerPlansRepository extends BaseRepository {
             ConditionExpression: 'attribute_not_exists(PK)',
           },
         },
+        ...this.visitOutboxPut(input.outbox),
       ],
     });
   }
 
   /**
    * Bulk schedule-and-assign with one history item per visit in the same transaction.
-   * Keeps total items ≤ 25 (max 12 visit updates when history is included).
+   * At most 12 visit updates, so visits, history, outbox rows and the idempotency record stay
+   * well inside the 100-item transaction limit.
    */
   async saveScheduleAssignmentsWithHistory(input: {
     updates: Array<{
@@ -602,6 +606,7 @@ export class CustomerPlansRepository extends BaseRepository {
       expectedVersion: number;
       fromStatus: 'UNSCHEDULED' | 'SCHEDULED';
       history: PackageVisitAssignmentHistoryRecord;
+      outbox?: PackageVisitOutboxItem[];
     }>;
     idempotency?: VisitScheduleIdempotencyItem;
   }): Promise<void> {
@@ -626,6 +631,7 @@ export class CustomerPlansRepository extends BaseRepository {
           ConditionExpression: 'attribute_not_exists(PK)',
         },
       },
+      ...this.visitOutboxPut(update.outbox),
     ]);
     const idempotencyItems = input.idempotency
       ? [{
@@ -651,7 +657,12 @@ export class CustomerPlansRepository extends BaseRepository {
     });
   }
 
-  async saveVisit(next: PackageVisitRecord, expectedVersion: number): Promise<PackageVisitRecord> {
+  /** `outbox` commits with the visit, so an event exists exactly when the change does. */
+  async saveVisit(
+    next: PackageVisitRecord,
+    expectedVersion: number,
+    ...outbox: PackageVisitOutboxItem[]
+  ): Promise<PackageVisitRecord> {
     await this.transactWrite({
       TransactItems: [
         {
@@ -662,6 +673,7 @@ export class CustomerPlansRepository extends BaseRepository {
             ExpressionAttributeValues: { ':expectedVersion': expectedVersion },
           },
         },
+        ...this.visitOutboxPut(outbox),
       ],
     });
     return next;
@@ -700,6 +712,7 @@ export class CustomerPlansRepository extends BaseRepository {
     expectedVisitVersion: number;
     plan: CustomerPlanRecord;
     expectedPlanVersion: number;
+    outbox?: PackageVisitOutboxItem;
   }): Promise<{ visit: PackageVisitRecord; plan: CustomerPlanRecord }> {
     await this.transactWrite({
       TransactItems: [
@@ -722,9 +735,16 @@ export class CustomerPlansRepository extends BaseRepository {
             ExpressionAttributeValues: { ':expectedPlanVersion': input.expectedPlanVersion },
           },
         },
+        ...this.visitOutboxPut(input.outbox ? [input.outbox] : []),
       ],
     });
     return { visit: input.visit, plan: input.plan };
+  }
+
+  private visitOutboxPut(outbox: PackageVisitOutboxItem[] = []) {
+    return outbox.map((Item) => ({
+      Put: { TableName: this.getTableName(), Item, ConditionExpression: 'attribute_not_exists(PK)' },
+    }));
   }
 
   /**

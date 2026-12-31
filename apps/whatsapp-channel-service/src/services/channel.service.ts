@@ -6,6 +6,7 @@ import { recordMetric, WHATSAPP_METRIC } from '../infra/metrics';
 import { MetaWhatsAppProvider } from '../providers/meta-whatsapp.provider';
 import { DELIVERY_STATUS, DeliveryStatus } from '../types/domain';
 import { CustomerChannelService } from './customer-channel.service';
+import { AvailabilityInteractionService } from './availability-interaction.service';
 import { WhatsAppWebhookPayload } from '../types/whatsapp';
 
 const logger = createChildLogger(createLogger({ service: 'whatsapp-channel-service', redactPII: true }), {
@@ -18,6 +19,9 @@ export class WhatsAppChannelService {
     private readonly meta: MetaWhatsAppProvider,
     private readonly flow: ConversationFlow,
     private readonly customers: CustomerChannelService,
+    private readonly availability: Pick<AvailabilityInteractionService, 'handle'> = new AvailabilityInteractionService(
+      process.env.STAFF_AVAILABILITY_DECLARE_FUNCTION ?? '',
+    ),
   ) {}
 
   async processWebhook(payload: WhatsAppWebhookPayload, correlationId: string): Promise<void> {
@@ -68,7 +72,8 @@ export class WhatsAppChannelService {
               phoneMasked: maskPhone(message.from),
               messageType: message.type,
             });
-            await this.flow.handle(message, customerId);
+            const handledAvailability = await this.availability.handle(message, customerId);
+            if (!handledAvailability) await this.flow.handle(message, customerId);
           });
           await this.store.completeEvent(message.messageId);
         } catch (error) {

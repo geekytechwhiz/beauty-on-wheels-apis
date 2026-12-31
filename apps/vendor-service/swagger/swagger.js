@@ -4536,6 +4536,28 @@
         }
       }
     },
+    "/internal/notification-recipients": {
+      "post": {
+        "summary": "Internal notification recipients",
+        "description": "",
+        "tags": [
+          "Internal"
+        ],
+        "operationId": "getNotificationRecipientsHttp.post./internal/notification-recipients",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
     "/internal/partner/manager/read": {
       "post": {
         "summary": "Internal partner manager vendor read",

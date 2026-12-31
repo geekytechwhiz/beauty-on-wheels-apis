@@ -1802,9 +1802,9 @@ var init_command = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger11 } = configuration;
+        const { logger: logger12 } = configuration;
         const handlerExecutionContext = {
-          logger: logger11,
+          logger: logger12,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -3545,26 +3545,26 @@ var import_node_fs, calculateBodyLength;
 var init_calculateBodyLength = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-body-length/calculateBodyLength.js"() {
     import_node_fs = require("node:fs");
-    calculateBodyLength = (body) => {
-      if (!body) {
+    calculateBodyLength = (body2) => {
+      if (!body2) {
         return 0;
       }
-      if (typeof body === "string") {
-        return Buffer.byteLength(body);
-      } else if (typeof body.byteLength === "number") {
-        return body.byteLength;
-      } else if (typeof body.size === "number") {
-        return body.size;
-      } else if (typeof body.start === "number" && typeof body.end === "number") {
-        return body.end + 1 - body.start;
-      } else if (body instanceof import_node_fs.ReadStream) {
-        if (body.path != null) {
-          return (0, import_node_fs.lstatSync)(body.path).size;
-        } else if (typeof body.fd === "number") {
-          return (0, import_node_fs.fstatSync)(body.fd).size;
+      if (typeof body2 === "string") {
+        return Buffer.byteLength(body2);
+      } else if (typeof body2.byteLength === "number") {
+        return body2.byteLength;
+      } else if (typeof body2.size === "number") {
+        return body2.size;
+      } else if (typeof body2.start === "number" && typeof body2.end === "number") {
+        return body2.end + 1 - body2.start;
+      } else if (body2 instanceof import_node_fs.ReadStream) {
+        if (body2.path != null) {
+          return (0, import_node_fs.lstatSync)(body2.path).size;
+        } else if (typeof body2.fd === "number") {
+          return (0, import_node_fs.fstatSync)(body2.fd).size;
         }
       }
-      throw new Error(`Body Length computation failed for ${body}`);
+      throw new Error(`Body Length computation failed for ${body2}`);
     };
   }
 });
@@ -3679,19 +3679,19 @@ var init_ProviderError = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger11;
+        let logger12;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger11 = void 0;
+          logger12 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger11 = options.logger;
+          logger12 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger11?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger12?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -3771,19 +3771,19 @@ var init_memoize = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/config/property-provider/memoize.js"() {
     memoize = (provider, isExpired, requiresRefresh) => {
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async () => {
-        if (!pending) {
-          pending = provider();
+        if (!pending2) {
+          pending2 = provider();
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -4264,8 +4264,8 @@ var init_configLoader = __esm({
     init_fromSharedConfigFiles();
     init_fromStatic();
     loadConfig = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger11 } = configuration;
-      const envOptions = { signingName, logger: logger11 };
+      const { signingName, logger: logger12 } = configuration;
+      const envOptions = { signingName, logger: logger12 };
       return memoize(chain(fromEnv(environmentVariableSelector, envOptions), fromSharedConfigFiles(configFileSelector, configuration), fromStatic(defaultValue)));
     };
   }
@@ -5965,7 +5965,7 @@ var init_resolveEndpoint = __esm({
     init_types2();
     init_utils();
     resolveEndpoint = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger11 } = options;
+      const { endpointParams, logger: logger12 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId} Initial EndpointParams: ${toDebugString(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -5981,7 +5981,7 @@ var init_resolveEndpoint = __esm({
           throw new EndpointError(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules(rules, { endpointParams, logger: logger11, referenceRecord: {} });
+      const endpoint = evaluateRules(rules, { endpointParams, logger: logger12, referenceRecord: {} });
       options.logger?.debug?.(`${debugId} Resolved endpoint: ${toDebugString(endpoint)}`);
       return endpoint;
     };
@@ -6366,7 +6366,7 @@ var init_ByteArrayCollector = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream(upstream, size, logger11) {
+function createBufferedReadableStream(upstream, size, logger12) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -6404,7 +6404,7 @@ function createBufferedReadableStream(upstream, size, logger11) {
         const newSize = merge(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush(buffers, mode));
@@ -6463,9 +6463,9 @@ var init_createBufferedReadable_browser = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable(upstream, size, logger11) {
+function createBufferedReadable(upstream, size, logger12) {
   if (isReadableStream(upstream)) {
-    return createBufferedReadableStream(upstream, size, logger11);
+    return createBufferedReadableStream(upstream, size, logger12);
   }
   const downstream = new import_node_stream3.Readable({ read() {
   } });
@@ -6498,7 +6498,7 @@ function createBufferedReadable(upstream, size, logger11) {
       const newSize = merge(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush(buffers, mode));
@@ -7804,9 +7804,9 @@ var init_EventStreamCodec = __esm({
           }
         };
       }
-      encode({ headers: rawHeaders, body }) {
+      encode({ headers: rawHeaders, body: body2 }) {
         const headers = this.headerMarshaller.format(rawHeaders);
-        const length = headers.byteLength + body.byteLength + 16;
+        const length = headers.byteLength + body2.byteLength + 16;
         const out = new Uint8Array(length);
         const view2 = new DataView(out.buffer, out.byteOffset, out.byteLength);
         const checksum = new Crc32Node();
@@ -7815,14 +7815,14 @@ var init_EventStreamCodec = __esm({
         checksum.update(out.subarray(0, 8));
         view2.setUint32(8, checksum.digestSync(), false);
         out.set(headers, 12);
-        out.set(body, headers.byteLength + 12);
+        out.set(body2, headers.byteLength + 12);
         checksum.update(out.subarray(8, length - 4));
         view2.setUint32(length - 4, checksum.digestSync(), false);
         return out;
       }
       decode(message) {
-        const { headers, body } = splitMessage(message);
-        return { headers: this.headerMarshaller.parse(headers), body };
+        const { headers, body: body2 } = splitMessage(message);
+        return { headers: this.headerMarshaller.parse(headers), body: body2 };
       }
       formatHeaders(rawHeaders) {
         return this.headerMarshaller.format(rawHeaders);
@@ -8062,8 +8062,8 @@ var init_EventStreamMarshaller = __esm({
         this.eventStreamCodec = new EventStreamCodec(utf8Encoder, utf8Decoder);
         this.utfEncoder = utf8Encoder;
       }
-      deserialize(body, deserializer) {
-        const inputStream = getChunkedStream(body);
+      deserialize(body2, deserializer) {
+        const inputStream = getChunkedStream(body2);
         return new SmithyMessageDecoderStream({
           messageStream: new MessageDecoderStream({ inputStream, decoder: this.eventStreamCodec }),
           deserializer: getMessageUnmarshaller(deserializer, this.utfEncoder)
@@ -8121,8 +8121,8 @@ var init_EventStreamMarshaller2 = __esm({
           utf8Encoder
         });
       }
-      deserialize(body, deserializer) {
-        const bodyIterable = typeof body[Symbol.asyncIterator] === "function" ? body : readableToIterable(body);
+      deserialize(body2, deserializer) {
+        const bodyIterable = typeof body2[Symbol.asyncIterator] === "function" ? body2 : readableToIterable(body2);
         return this.universalMarshaller.deserialize(bodyIterable, deserializer);
       }
       serialize(input, serializer) {
@@ -8215,11 +8215,11 @@ var init_EventStreamSerde = __esm({
                 ":content-type": { type: "string", value: defaultContentType }
               };
               serializer.write(requestSchema, initialRequest);
-              const body = serializer.flush();
+              const body2 = serializer.flush();
               yield {
                 [initialRequestMarker]: true,
                 headers,
-                body
+                body: body2
               };
             }
             for await (const page of eventStream) {
@@ -8243,7 +8243,7 @@ var init_EventStreamSerde = __esm({
               break;
             }
           }
-          const { additionalHeaders, body, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
+          const { additionalHeaders, body: body2, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
           const headers = {
             ":event-type": { type: "string", value: eventType },
             ":message-type": { type: "string", value: "event" },
@@ -8252,7 +8252,7 @@ var init_EventStreamSerde = __esm({
           };
           return {
             headers,
-            body
+            body: body2
           };
         });
       }
@@ -8272,9 +8272,9 @@ var init_EventStreamSerde = __esm({
               break;
             }
           }
-          const body = event[unionMember].body;
+          const body2 = event[unionMember].body;
           if (unionMember === (initialMessageType ?? "initial-response")) {
-            const dataObject = await this.deserializer.read(responseSchema, body);
+            const dataObject = await this.deserializer.read(responseSchema, body2);
             delete dataObject[eventStreamMember];
             return {
               [initialResponseMarker]: true,
@@ -8290,11 +8290,11 @@ var init_EventStreamSerde = __esm({
                 hasBindings = hasBindings || Boolean(eventHeader || eventPayload);
                 if (eventPayload) {
                   if (member3.isBlobSchema()) {
-                    out[name] = body;
+                    out[name] = body2;
                   } else if (member3.isStringSchema()) {
-                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf8)(body);
+                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf8)(body2);
                   } else if (member3.isStructSchema()) {
-                    out[name] = await this.deserializer.read(member3, body);
+                    out[name] = await this.deserializer.read(member3, body2);
                   }
                 } else if (eventHeader) {
                   const value = event[unionMember].headers[name]?.value;
@@ -8312,11 +8312,11 @@ var init_EventStreamSerde = __esm({
                 }
               }
               return {
-                [unionMember]: await this.readEventMember(eventStreamSchema, body, hasBindings, out)
+                [unionMember]: await this.readEventMember(eventStreamSchema, body2, hasBindings, out)
               };
             }
             return {
-              [unionMember]: await this.deserializer.read(eventStreamSchema, body)
+              [unionMember]: await this.deserializer.read(eventStreamSchema, body2)
             };
           } else {
             return {
@@ -8354,7 +8354,7 @@ var init_EventStreamSerde = __esm({
           }
         };
       }
-      async readEventMember(eventStreamSchema, body, hasBindings, out) {
+      async readEventMember(eventStreamSchema, body2, hasBindings, out) {
         let ErrCtor;
         const staticStructuralSchema = eventStreamSchema.getSchema();
         if (Array.isArray(staticStructuralSchema) && staticStructuralSchema[0] === -3) {
@@ -8363,7 +8363,7 @@ var init_EventStreamSerde = __esm({
           this.compositeErrorRegistry?.copyFrom(nsRegistry);
           ErrCtor = (this.compositeErrorRegistry ?? nsRegistry)?.getErrorCtor(staticStructuralSchema);
         }
-        const dataObject = hasBindings ? out : body.byteLength === 0 ? {} : await this.deserializer.read(eventStreamSchema, body);
+        const dataObject = hasBindings ? out : body2.byteLength === 0 ? {} : await this.deserializer.read(eventStreamSchema, body2);
         if (ErrCtor) {
           const message = dataObject.message ?? dataObject.Message ?? "Unknown";
           const metadata = {};
@@ -8441,9 +8441,9 @@ var init_EventStreamSerde = __esm({
           }
         }
         const messageSerialization = serializer.flush() ?? new Uint8Array();
-        const body = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf8)(messageSerialization) : messageSerialization;
+        const body2 = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf8)(messageSerialization) : messageSerialization;
         return {
-          body,
+          body: body2,
           eventType,
           explicitPayloadContentType,
           additionalHeaders
@@ -9121,8 +9121,8 @@ var init_requestBuilder = __esm({
         this.query = query;
         return this;
       }
-      b(body) {
-        this.body = body;
+      b(body2) {
+        this.body = body2;
         return this;
       }
       m(method) {
@@ -9500,10 +9500,10 @@ function contentLengthMiddleware(bodyLengthChecker) {
   return (next) => async (args) => {
     const request = args.request;
     if (HttpRequest.isInstance(request)) {
-      const { body, headers } = request;
-      if (body && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER) === -1) {
+      const { body: body2, headers } = request;
+      if (body2 && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER) === -1) {
         try {
-          const length = bodyLengthChecker(body);
+          const length = bodyLengthChecker(body2);
           if (length != null) {
             request.headers = {
               ...request.headers,
@@ -9725,7 +9725,7 @@ var init_constants5 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader(response, logger11) {
+function parseRetryAfterHeader(response, logger12) {
   if (!HttpResponse.isInstance(response)) {
     return;
   }
@@ -9741,8 +9741,8 @@ function parseRetryAfterHeader(response, logger11) {
           const date7 = parseRfc7231DateTime(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger11?.trace?.("Failed to parse retry-after header");
-          logger11?.trace?.(e5);
+          logger12?.trace?.("Failed to parse retry-after header");
+          logger12?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -9759,7 +9759,7 @@ function parseRetryAfterHeader(response, logger11) {
       const v = response.headers[header2];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger11?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger12?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
@@ -9870,12 +9870,12 @@ var init_retryMiddleware = __esm({
     init_util();
     cooldown = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV2 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo = (error53, logger11) => {
+    getRetryErrorInfo = (error53, logger12) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger11);
+      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger12);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -10411,12 +10411,12 @@ var init_loggerMiddleware = __esm({
     loggerMiddleware = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger11?.info?.({
+        logger12?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10425,10 +10425,10 @@ var init_loggerMiddleware = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger11?.error?.({
+        logger12?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10910,19 +10910,19 @@ var init_memoizeIdentityProvider = __esm({
       }
       const normalizedProvider = typeof provider !== "function" ? async () => Promise.resolve(provider) : provider;
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async (options) => {
-        if (!pending) {
-          pending = normalizedProvider(options);
+        if (!pending2) {
+          pending2 = normalizedProvider(options);
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -10989,11 +10989,11 @@ function resolveUserAgentConfig(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId(appId)) {
-        const logger11 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger12 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger11?.warn("userAgentAppId must be a string or undefined.");
+          logger12?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger11?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger12?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -14727,26 +14727,26 @@ var import_node_fs2, calculateBodyLength2;
 var init_calculateBodyLength2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-body-length/calculateBodyLength.js"() {
     import_node_fs2 = require("node:fs");
-    calculateBodyLength2 = (body) => {
-      if (!body) {
+    calculateBodyLength2 = (body2) => {
+      if (!body2) {
         return 0;
       }
-      if (typeof body === "string") {
-        return Buffer.byteLength(body);
-      } else if (typeof body.byteLength === "number") {
-        return body.byteLength;
-      } else if (typeof body.size === "number") {
-        return body.size;
-      } else if (typeof body.start === "number" && typeof body.end === "number") {
-        return body.end + 1 - body.start;
-      } else if (body instanceof import_node_fs2.ReadStream) {
-        if (body.path != null) {
-          return (0, import_node_fs2.lstatSync)(body.path).size;
-        } else if (typeof body.fd === "number") {
-          return (0, import_node_fs2.fstatSync)(body.fd).size;
+      if (typeof body2 === "string") {
+        return Buffer.byteLength(body2);
+      } else if (typeof body2.byteLength === "number") {
+        return body2.byteLength;
+      } else if (typeof body2.size === "number") {
+        return body2.size;
+      } else if (typeof body2.start === "number" && typeof body2.end === "number") {
+        return body2.end + 1 - body2.start;
+      } else if (body2 instanceof import_node_fs2.ReadStream) {
+        if (body2.path != null) {
+          return (0, import_node_fs2.lstatSync)(body2.path).size;
+        } else if (typeof body2.fd === "number") {
+          return (0, import_node_fs2.fstatSync)(body2.fd).size;
         }
       }
-      throw new Error(`Body Length computation failed for ${body}`);
+      throw new Error(`Body Length computation failed for ${body2}`);
     };
   }
 });
@@ -14861,19 +14861,19 @@ var init_ProviderError2 = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger11;
+        let logger12;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger11 = void 0;
+          logger12 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger11 = options.logger;
+          logger12 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger11?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger12?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -14953,19 +14953,19 @@ var init_memoize2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/config/property-provider/memoize.js"() {
     memoize2 = (provider, isExpired, requiresRefresh) => {
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async () => {
-        if (!pending) {
-          pending = provider();
+        if (!pending2) {
+          pending2 = provider();
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -15446,8 +15446,8 @@ var init_configLoader2 = __esm({
     init_fromSharedConfigFiles2();
     init_fromStatic2();
     loadConfig2 = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger11 } = configuration;
-      const envOptions = { signingName, logger: logger11 };
+      const { signingName, logger: logger12 } = configuration;
+      const envOptions = { signingName, logger: logger12 };
       return memoize2(chain2(fromEnv2(environmentVariableSelector, envOptions), fromSharedConfigFiles2(configFileSelector, configuration), fromStatic2(defaultValue)));
     };
   }
@@ -16946,9 +16946,9 @@ var init_command2 = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger11 } = configuration;
+        const { logger: logger12 } = configuration;
         const handlerExecutionContext = {
-          logger: logger11,
+          logger: logger12,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -19256,7 +19256,7 @@ var init_resolveEndpoint3 = __esm({
     init_types4();
     init_utils3();
     resolveEndpoint2 = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger11 } = options;
+      const { endpointParams, logger: logger12 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId2} Initial EndpointParams: ${toDebugString2(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -19270,7 +19270,7 @@ var init_resolveEndpoint3 = __esm({
           throw new EndpointError2(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger11, referenceRecord: {} });
+      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger12, referenceRecord: {} });
       options.logger?.debug?.(`${debugId2} Resolved endpoint: ${toDebugString2(endpoint)}`);
       return endpoint;
     };
@@ -19684,7 +19684,7 @@ var init_ByteArrayCollector2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream2(upstream, size, logger11) {
+function createBufferedReadableStream2(upstream, size, logger12) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -19722,7 +19722,7 @@ function createBufferedReadableStream2(upstream, size, logger11) {
         const newSize = merge2(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush2(buffers, mode));
@@ -19781,9 +19781,9 @@ var init_createBufferedReadable_browser2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable2(upstream, size, logger11) {
+function createBufferedReadable2(upstream, size, logger12) {
   if (isReadableStream2(upstream)) {
-    return createBufferedReadableStream2(upstream, size, logger11);
+    return createBufferedReadableStream2(upstream, size, logger12);
   }
   const downstream = new import_node_stream11.Readable({ read() {
   } });
@@ -19816,7 +19816,7 @@ function createBufferedReadable2(upstream, size, logger11) {
       const newSize = merge2(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger11?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush2(buffers, mode));
@@ -21461,9 +21461,9 @@ var init_EventStreamCodec2 = __esm({
           }
         };
       }
-      encode({ headers: rawHeaders, body }) {
+      encode({ headers: rawHeaders, body: body2 }) {
         const headers = this.headerMarshaller.format(rawHeaders);
-        const length = headers.byteLength + body.byteLength + 16;
+        const length = headers.byteLength + body2.byteLength + 16;
         const out = new Uint8Array(length);
         const view2 = new DataView(out.buffer, out.byteOffset, out.byteLength);
         const checksum = new Crc32Node2();
@@ -21472,14 +21472,14 @@ var init_EventStreamCodec2 = __esm({
         checksum.update(out.subarray(0, 8));
         view2.setUint32(8, checksum.digestSync(), false);
         out.set(headers, 12);
-        out.set(body, headers.byteLength + 12);
+        out.set(body2, headers.byteLength + 12);
         checksum.update(out.subarray(8, length - 4));
         view2.setUint32(length - 4, checksum.digestSync(), false);
         return out;
       }
       decode(message) {
-        const { headers, body } = splitMessage2(message);
-        return { headers: this.headerMarshaller.parse(headers), body };
+        const { headers, body: body2 } = splitMessage2(message);
+        return { headers: this.headerMarshaller.parse(headers), body: body2 };
       }
       formatHeaders(rawHeaders) {
         return this.headerMarshaller.format(rawHeaders);
@@ -21719,8 +21719,8 @@ var init_EventStreamMarshaller3 = __esm({
         this.eventStreamCodec = new EventStreamCodec2(utf8Encoder, utf8Decoder);
         this.utfEncoder = utf8Encoder;
       }
-      deserialize(body, deserializer) {
-        const inputStream = getChunkedStream2(body);
+      deserialize(body2, deserializer) {
+        const inputStream = getChunkedStream2(body2);
         return new SmithyMessageDecoderStream2({
           messageStream: new MessageDecoderStream2({ inputStream, decoder: this.eventStreamCodec }),
           deserializer: getMessageUnmarshaller2(deserializer, this.utfEncoder)
@@ -21778,8 +21778,8 @@ var init_EventStreamMarshaller4 = __esm({
           utf8Encoder
         });
       }
-      deserialize(body, deserializer) {
-        const bodyIterable = typeof body[Symbol.asyncIterator] === "function" ? body : readableToIterable2(body);
+      deserialize(body2, deserializer) {
+        const bodyIterable = typeof body2[Symbol.asyncIterator] === "function" ? body2 : readableToIterable2(body2);
         return this.universalMarshaller.deserialize(bodyIterable, deserializer);
       }
       serialize(input, serializer) {
@@ -21868,11 +21868,11 @@ var init_EventStreamSerde2 = __esm({
                 ":content-type": { type: "string", value: defaultContentType }
               };
               serializer.write(requestSchema, initialRequest);
-              const body = serializer.flush();
+              const body2 = serializer.flush();
               yield {
                 [initialRequestMarker]: true,
                 headers,
-                body
+                body: body2
               };
             }
             for await (const page of eventStream) {
@@ -21894,7 +21894,7 @@ var init_EventStreamSerde2 = __esm({
               break;
             }
           }
-          const { additionalHeaders, body, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
+          const { additionalHeaders, body: body2, eventType, explicitPayloadContentType } = this.writeEventBody(unionMember, unionSchema, event);
           const headers = {
             ":event-type": { type: "string", value: eventType },
             ":message-type": { type: "string", value: "event" },
@@ -21903,7 +21903,7 @@ var init_EventStreamSerde2 = __esm({
           };
           return {
             headers,
-            body
+            body: body2
           };
         });
       }
@@ -21921,9 +21921,9 @@ var init_EventStreamSerde2 = __esm({
               break;
             }
           }
-          const body = event[unionMember].body;
+          const body2 = event[unionMember].body;
           if (unionMember === "initial-response") {
-            const dataObject = await this.deserializer.read(responseSchema, body);
+            const dataObject = await this.deserializer.read(responseSchema, body2);
             delete dataObject[eventStreamMember];
             return {
               [initialResponseMarker]: true,
@@ -21939,11 +21939,11 @@ var init_EventStreamSerde2 = __esm({
                 hasBindings = hasBindings || Boolean(eventHeader || eventPayload);
                 if (eventPayload) {
                   if (member3.isBlobSchema()) {
-                    out[name] = body;
+                    out[name] = body2;
                   } else if (member3.isStringSchema()) {
-                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf83)(body);
+                    out[name] = (this.serdeContext?.utf8Encoder ?? toUtf83)(body2);
                   } else if (member3.isStructSchema()) {
-                    out[name] = await this.deserializer.read(member3, body);
+                    out[name] = await this.deserializer.read(member3, body2);
                   }
                 } else if (eventHeader) {
                   const value = event[unionMember].headers[name]?.value;
@@ -21965,14 +21965,14 @@ var init_EventStreamSerde2 = __esm({
                   [unionMember]: out
                 };
               }
-              if (body.byteLength === 0) {
+              if (body2.byteLength === 0) {
                 return {
                   [unionMember]: {}
                 };
               }
             }
             return {
-              [unionMember]: await this.deserializer.read(eventStreamSchema, body)
+              [unionMember]: await this.deserializer.read(eventStreamSchema, body2)
             };
           } else {
             return {
@@ -22072,9 +22072,9 @@ var init_EventStreamSerde2 = __esm({
           }
         }
         const messageSerialization = serializer.flush() ?? new Uint8Array();
-        const body = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf83)(messageSerialization) : messageSerialization;
+        const body2 = typeof messageSerialization === "string" ? (this.serdeContext?.utf8Decoder ?? fromUtf83)(messageSerialization) : messageSerialization;
         return {
-          body,
+          body: body2,
           eventType,
           explicitPayloadContentType,
           additionalHeaders
@@ -22735,8 +22735,8 @@ var init_requestBuilder2 = __esm({
         this.query = query;
         return this;
       }
-      b(body) {
-        this.body = body;
+      b(body2) {
+        this.body = body2;
         return this;
       }
       m(method) {
@@ -23111,10 +23111,10 @@ function contentLengthMiddleware2(bodyLengthChecker) {
   return (next) => async (args) => {
     const request = args.request;
     if (HttpRequest2.isInstance(request)) {
-      const { body, headers } = request;
-      if (body && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER2) === -1) {
+      const { body: body2, headers } = request;
+      if (body2 && Object.keys(headers).map((str) => str.toLowerCase()).indexOf(CONTENT_LENGTH_HEADER2) === -1) {
         try {
-          const length = bodyLengthChecker(body);
+          const length = bodyLengthChecker(body2);
           request.headers = {
             ...request.headers,
             [CONTENT_LENGTH_HEADER2]: String(length)
@@ -23502,19 +23502,19 @@ var init_memoizeIdentityProvider2 = __esm({
       }
       const normalizedProvider = typeof provider !== "function" ? async () => Promise.resolve(provider) : provider;
       let resolved2;
-      let pending;
+      let pending2;
       let hasResult;
       let isConstant = false;
       const coalesceProvider = async (options) => {
-        if (!pending) {
-          pending = normalizedProvider(options);
+        if (!pending2) {
+          pending2 = normalizedProvider(options);
         }
         try {
-          resolved2 = await pending;
+          resolved2 = await pending2;
           hasResult = true;
           isConstant = false;
         } finally {
-          pending = void 0;
+          pending2 = void 0;
         }
         return resolved2;
       };
@@ -23696,7 +23696,7 @@ var init_constants11 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader2(response, logger11) {
+function parseRetryAfterHeader2(response, logger12) {
   if (!HttpResponse2.isInstance(response)) {
     return;
   }
@@ -23710,8 +23710,8 @@ function parseRetryAfterHeader2(response, logger11) {
           const date7 = parseRfc7231DateTime2(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger11?.trace?.("Failed to parse retry-after header");
-          logger11?.trace?.(e5);
+          logger12?.trace?.("Failed to parse retry-after header");
+          logger12?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -23728,15 +23728,15 @@ function parseRetryAfterHeader2(response, logger11) {
       const v = response.headers[header2];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger11?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger12?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
     }
   }
 }
-function getRetryAfterHint(response, logger11) {
-  return parseRetryAfterHeader2(response, logger11);
+function getRetryAfterHint(response, logger12) {
+  return parseRetryAfterHeader2(response, logger12);
 }
 var init_parseRetryAfterHeader2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js"() {
@@ -23841,12 +23841,12 @@ var init_retryMiddleware2 = __esm({
     init_util2();
     cooldown2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV22 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo2 = (error53, logger11) => {
+    getRetryErrorInfo2 = (error53, logger12) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType2(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger11);
+      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger12);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -25161,17 +25161,17 @@ ${toHex3(hashedRequest)}`;
       }
       return canonical;
     };
-    var getPayloadHash = async ({ headers, body }, hashConstructor) => {
+    var getPayloadHash = async ({ headers, body: body2 }, hashConstructor) => {
       for (const headerName of Object.keys(headers)) {
         if (headerName.toLowerCase() === SHA256_HEADER) {
           return headers[headerName];
         }
       }
-      if (body == void 0) {
+      if (body2 == void 0) {
         return "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-      } else if (typeof body === "string" || ArrayBuffer.isView(body) || isArrayBuffer4(body)) {
+      } else if (typeof body2 === "string" || ArrayBuffer.isView(body2) || isArrayBuffer4(body2)) {
         const hashCtor = new hashConstructor();
-        hashCtor.update(toUint8Array3(body));
+        hashCtor.update(toUint8Array3(body2));
         return toHex3(await hashCtor.digest());
       }
       return UNSIGNED_PAYLOAD;
@@ -25690,12 +25690,12 @@ var init_loggerMiddleware2 = __esm({
     loggerMiddleware2 = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger11?.info?.({
+        logger12?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25704,10 +25704,10 @@ var init_loggerMiddleware2 = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger11, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger11?.error?.({
+        logger12?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25838,11 +25838,11 @@ function resolveUserAgentConfig2(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId2(appId)) {
-        const logger11 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger12 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger11?.warn("userAgentAppId must be a string or undefined.");
+          logger12?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger11?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger12?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -26906,7 +26906,7 @@ var require_dist_cjs6 = __commonJS({
     var CMDS_IP = "169.254.170.2";
     var GREENGRASS_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1"]);
     var GREENGRASS_PROTOCOLS = /* @__PURE__ */ new Set(["http:", "https:"]);
-    var getCmdsUri = async ({ logger: logger11 }) => {
+    var getCmdsUri = async ({ logger: logger12 }) => {
       if (process.env[ENV_CMDS_RELATIVE_URI]) {
         return {
           hostname: CMDS_IP,
@@ -26918,18 +26918,18 @@ var require_dist_cjs6 = __commonJS({
         try {
           parsed = new URL(process.env[ENV_CMDS_FULL_URI]);
         } catch {
-          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger11 });
+          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger12 });
         }
         if (!parsed.hostname || !GREENGRASS_HOSTS.has(parsed.hostname)) {
           throw new CredentialsProviderError3(`${parsed.hostname} is not a valid container metadata service hostname`, {
             tryNextLink: false,
-            logger: logger11
+            logger: logger12
           });
         }
         if (!parsed.protocol || !GREENGRASS_PROTOCOLS.has(parsed.protocol)) {
           throw new CredentialsProviderError3(`${parsed.protocol} is not a valid container metadata service protocol`, {
             tryNextLink: false,
-            logger: logger11
+            logger: logger12
           });
         }
         return {
@@ -26941,7 +26941,7 @@ var require_dist_cjs6 = __commonJS({
       }
       throw new CredentialsProviderError3(`The container metadata credential provider cannot be used unless the ${ENV_CMDS_RELATIVE_URI} or ${ENV_CMDS_FULL_URI} environment variable is set`, {
         tryNextLink: false,
-        logger: logger11
+        logger: logger12
       });
     };
     var InstanceMetadataV1FallbackError = class _InstanceMetadataV1FallbackError extends CredentialsProviderError3 {
@@ -26993,10 +26993,10 @@ var require_dist_cjs6 = __commonJS({
     var STATIC_STABILITY_REFRESH_INTERVAL_SECONDS = 5 * 60;
     var STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS = 5 * 60;
     var STATIC_STABILITY_DOC_URL = "https://docs.aws.amazon.com/sdkref/latest/guide/feature-static-credentials.html";
-    var getExtendedInstanceMetadataCredentials = (credentials, logger11) => {
+    var getExtendedInstanceMetadataCredentials = (credentials, logger12) => {
       const refreshInterval = STATIC_STABILITY_REFRESH_INTERVAL_SECONDS + Math.floor(Math.random() * STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS);
       const newExpiration = new Date(Date.now() + refreshInterval * 1e3);
-      logger11.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
+      logger12.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
 For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       const originalExpiration = credentials.originalExpiration ?? credentials.expiration;
       return {
@@ -27006,19 +27006,19 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       };
     };
     var staticStabilityProvider = (provider, options = {}) => {
-      const logger11 = options?.logger || console;
+      const logger12 = options?.logger || console;
       let pastCredentials;
       return async () => {
         let credentials;
         try {
           credentials = await provider();
           if (credentials.expiration && credentials.expiration.getTime() < Date.now()) {
-            credentials = getExtendedInstanceMetadataCredentials(credentials, logger11);
+            credentials = getExtendedInstanceMetadataCredentials(credentials, logger12);
           }
         } catch (e5) {
           if (pastCredentials) {
-            logger11.warn("Credential renew failed: ", e5);
-            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger11);
+            logger12.warn("Credential renew failed: ", e5);
+            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger12);
           } else {
             throw e5;
           }
@@ -27035,7 +27035,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
     var fromInstanceMetadata = (init = {}) => staticStabilityProvider(getInstanceMetadataProvider(init), { logger: init.logger });
     var getInstanceMetadataProvider = (init = {}) => {
       let disableFetchToken = false;
-      const { logger: logger11, profile } = init;
+      const { logger: logger12, profile } = init;
       const { timeout, maxRetries } = providerConfigFromInit(init);
       const getCredentials = async (maxRetries2, options) => {
         const isImdsV1Fallback = disableFetchToken || options.headers?.[X_AWS_EC2_METADATA_TOKEN3] == null;
@@ -27099,7 +27099,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       return async () => {
         const endpoint = await getInstanceMetadataEndpoint();
         if (disableFetchToken) {
-          logger11?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
+          logger12?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
           return getCredentials(maxRetries, { ...endpoint, timeout });
         } else {
           let token;
@@ -27113,7 +27113,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
             } else if (error53.message === "TimeoutError" || [403, 404, 405].includes(error53.statusCode)) {
               disableFetchToken = true;
             }
-            logger11?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
+            logger12?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
             return getCredentials(maxRetries, { ...endpoint, timeout });
           }
           return getCredentials(maxRetries, {
@@ -27236,7 +27236,7 @@ var require_dist_cjs7 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger11) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger12) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -27249,7 +27249,7 @@ var require_dist_cjs7 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger11?.warn?.(msg);
+            logger12?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -27327,28 +27327,28 @@ var require_dist_cjs7 = __commonJS({
         writeBody(httpRequest, request.body);
       }
     }
-    function writeBody(httpRequest, body) {
-      if (body instanceof Readable14) {
-        body.pipe(httpRequest);
+    function writeBody(httpRequest, body2) {
+      if (body2 instanceof Readable14) {
+        body2.pipe(httpRequest);
         return;
       }
-      if (body) {
-        const isBuffer3 = Buffer.isBuffer(body);
-        const isString3 = typeof body === "string";
+      if (body2) {
+        const isBuffer3 = Buffer.isBuffer(body2);
+        const isString3 = typeof body2 === "string";
         if (isBuffer3 || isString3) {
-          if (isBuffer3 && body.byteLength === 0) {
+          if (isBuffer3 && body2.byteLength === 0) {
             httpRequest.end();
           } else {
-            httpRequest.end(body);
+            httpRequest.end(body2);
           }
           return;
         }
-        const uint8 = body;
+        const uint8 = body2;
         if (typeof uint8 === "object" && uint8.buffer && typeof uint8.byteOffset === "number" && typeof uint8.byteLength === "number") {
           httpRequest.end(Buffer.from(uint8.buffer, uint8.byteOffset, uint8.byteLength));
           return;
         }
-        httpRequest.end(Buffer.from(body));
+        httpRequest.end(Buffer.from(body2));
         return;
       }
       httpRequest.end();
@@ -27368,7 +27368,7 @@ var require_dist_cjs7 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger11 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger12 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -27384,7 +27384,7 @@ var require_dist_cjs7 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger11?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger12?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -27413,7 +27413,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           this.config = await this.configProvider;
         }
         const config3 = this.config;
-        const logger11 = config3.logger;
+        const logger12 = config3.logger;
         const isSSL = request.protocol === "https:";
         if (!isSSL && !this.config.httpAgent) {
           this.config.httpAgent = await this.config.httpAgentProvider();
@@ -27457,7 +27457,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             });
           }
           socketWarningTimeoutId = timing.setTimeout(() => {
-            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger11);
+            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger12);
           }, config3.socketAcquisitionWarningTimeout ?? (config3.requestTimeout ?? 2e3) + (config3.connectionTimeout ?? 1e3));
           const queryString = request.query ? buildQueryString3(request.query) : "";
           let auth = void 0;
@@ -27521,7 +27521,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           }
           const effectiveRequestTimeout = requestTimeout ?? config3.requestTimeout;
           connectionTimeoutId = setConnectionTimeout(req, reject, config3.connectionTimeout);
-          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger11 ?? console);
+          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger12 ?? console);
           socketTimeoutId = setSocketTimeout(req, reject, config3.socketTimeout);
           const httpAgent = nodeHttpsOptions.agent;
           if (typeof httpAgent === "object" && "keepAlive" in httpAgent) {
@@ -27555,7 +27555,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger11 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger12 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -27582,7 +27582,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger11
+          logger: logger12
         };
       }
     };
@@ -27995,7 +27995,7 @@ var require_dist_cjs8 = __commonJS({
     var ECS_CONTAINER_HOST = "169.254.170.2";
     var EKS_CONTAINER_HOST_IPv4 = "169.254.170.23";
     var EKS_CONTAINER_HOST_IPv6 = "[fd00:ec2::23]";
-    var checkUrl = (url3, logger11) => {
+    var checkUrl = (url3, logger12) => {
       if (url3.protocol === "https:") {
         return;
       }
@@ -28022,7 +28022,7 @@ var require_dist_cjs8 = __commonJS({
       throw new CredentialsProviderError3(`URL not accepted. It must either be HTTPS or match one of the following:
   - loopback CIDR 127.0.0.0/8 or [::1/128]
   - ECS container host 169.254.170.2
-  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger11 });
+  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger12 });
     };
     function createGetRequest(url3) {
       return new HttpRequest3({
@@ -28037,13 +28037,13 @@ var require_dist_cjs8 = __commonJS({
         fragment: url3.hash
       });
     }
-    async function getCredentials(response, logger11) {
+    async function getCredentials(response, logger12) {
       const stream4 = sdkStreamMixin5(response.body);
       const str = await stream4.transformToString();
       if (response.statusCode === 200) {
         const parsed = JSON.parse(str);
         if (typeof parsed.AccessKeyId !== "string" || typeof parsed.SecretAccessKey !== "string" || typeof parsed.Token !== "string" || typeof parsed.Expiration !== "string") {
-          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger11 });
+          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger12 });
         }
         return {
           accessKeyId: parsed.AccessKeyId,
@@ -28058,12 +28058,12 @@ var require_dist_cjs8 = __commonJS({
           parsedBody = JSON.parse(str);
         } catch (e5) {
         }
-        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger11 }), {
+        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger12 }), {
           Code: parsedBody.Code,
           Message: parsedBody.Message
         });
       }
-      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger11 });
+      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger12 });
     }
     var retryWrapper = (toRetry, maxRetries, delayMs) => {
       return async () => {
@@ -28719,7 +28719,7 @@ ${toHex3(hashedRequest)}`;
       }
       return canonical;
     };
-    var getPayloadHash = async ({ headers, body }, hashConstructor) => {
+    var getPayloadHash = async ({ headers, body: body2 }, hashConstructor) => {
       for (const headerName in headers) {
         if (!hasOwn2(headers, headerName))
           continue;
@@ -28727,11 +28727,11 @@ ${toHex3(hashedRequest)}`;
           return headers[headerName];
         }
       }
-      if (body == void 0) {
+      if (body2 == void 0) {
         return "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-      } else if (typeof body === "string" || ArrayBuffer.isView(body) || isArrayBuffer4(body)) {
+      } else if (typeof body2 === "string" || ArrayBuffer.isView(body2) || isArrayBuffer4(body2)) {
         const hashCtor = new hashConstructor();
-        hashCtor.update(toUint8Array3(body));
+        hashCtor.update(toUint8Array3(body2));
         return toHex3(await hashCtor.digest());
       }
       return UNSIGNED_PAYLOAD;
@@ -31213,7 +31213,7 @@ var init_common = __esm({
   "../../node_modules/.pnpm/@aws-sdk+core@3.977.9/node_modules/@aws-sdk/core/dist-es/submodules/protocols/common.js"() {
     init_protocols();
     init_serde();
-    collectBodyString = (streamBody, context) => collectBody(streamBody, context).then((body) => (context?.utf8Encoder ?? toUtf8)(body));
+    collectBodyString = (streamBody, context) => collectBody(streamBody, context).then((body2) => (context?.utf8Encoder ?? toUtf8)(body2));
   }
 });
 
@@ -35148,14 +35148,14 @@ var require_dist_cjs11 = __commonJS({
     var { getBearerTokenEnvKey: getBearerTokenEnvKey3 } = (init_httpAuthSchemes4(), __toCommonJS(httpAuthSchemes_exports2));
     var { TokenProviderError: TokenProviderError3, getSSOTokenFilepath: getSSOTokenFilepath3, parseKnownFiles: parseKnownFiles3, getProfileName: getProfileName3, loadSsoSessionData: loadSsoSessionData3, getSSOTokenFromFile: getSSOTokenFromFile3, memoize: memoize3, chain: chain3 } = (init_config2(), __toCommonJS(config_exports));
     var { promises } = require("node:fs");
-    var fromEnvSigningName = ({ logger: logger11, signingName } = {}) => async () => {
-      logger11?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
+    var fromEnvSigningName = ({ logger: logger12, signingName } = {}) => async () => {
+      logger12?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
       if (!signingName) {
-        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger11 });
+        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger12 });
       }
       const bearerTokenKey = getBearerTokenEnvKey3(signingName);
       if (!(bearerTokenKey in process.env)) {
-        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger11 });
+        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger12 });
       }
       const token = { token: process.env[bearerTokenKey] };
       setTokenFeature3(token, "BEARER_SERVICE_ENV_VARS", "3");
@@ -35269,8 +35269,8 @@ var require_dist_cjs11 = __commonJS({
         return existingToken;
       }
     };
-    var fromStatic3 = ({ token, logger: logger11 }) => async () => {
-      logger11?.debug("@aws-sdk/token-providers - fromStatic");
+    var fromStatic3 = ({ token, logger: logger12 }) => async () => {
+      logger12?.debug("@aws-sdk/token-providers - fromStatic");
       if (!token || !token.token) {
         throw new TokenProviderError3(`Please pass a valid token to fromStatic`, false);
       }
@@ -35987,7 +35987,7 @@ var require_dist_cjs12 = __commonJS({
     var { fromSso } = require_dist_cjs11();
     var isSsoProfile = (arg) => arg && (typeof arg.sso_start_url === "string" || typeof arg.sso_account_id === "string" || typeof arg.sso_session === "string" || typeof arg.sso_region === "string" || typeof arg.sso_role_name === "string");
     var SHOULD_FAIL_CREDENTIAL_CHAIN = false;
-    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger11 }) => {
+    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger12 }) => {
       let token;
       const refreshMessage = `To refresh this SSO session run aws sso login with the corresponding profile.`;
       if (ssoSession) {
@@ -35999,7 +35999,7 @@ var require_dist_cjs12 = __commonJS({
             ignoreCache,
             clientConfig,
             parentClientConfig,
-            logger: logger11
+            logger: logger12
           })({ callerClientConfig });
           token = {
             accessToken: _token.token,
@@ -36008,7 +36008,7 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(e5.message, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger11
+            logger: logger12
           });
         }
       } else {
@@ -36017,14 +36017,14 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(`The SSO session associated with this profile is invalid. ${refreshMessage}`, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger11
+            logger: logger12
           });
         }
       }
       if (new Date(token.expiresAt).getTime() - Date.now() <= 0) {
         throw new CredentialsProviderError3(`The SSO session associated with this profile has expired. ${refreshMessage}`, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger11
+          logger: logger12
         });
       }
       const { accessToken } = token;
@@ -36044,14 +36044,14 @@ var require_dist_cjs12 = __commonJS({
       } catch (e5) {
         throw new CredentialsProviderError3(e5, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger11
+          logger: logger12
         });
       }
       const { roleCredentials: { accessKeyId, secretAccessKey, sessionToken, expiration, credentialScope, accountId } = {} } = ssoResp;
       if (!accessKeyId || !secretAccessKey || !sessionToken || !expiration) {
         throw new CredentialsProviderError3("SSO returns an invalid temporary credential.", {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger11
+          logger: logger12
         });
       }
       const credentials = {
@@ -36069,11 +36069,11 @@ var require_dist_cjs12 = __commonJS({
       }
       return credentials;
     };
-    var validateSsoProfile = (profile, logger11) => {
+    var validateSsoProfile = (profile, logger12) => {
       const { sso_start_url, sso_account_id, sso_region, sso_role_name } = profile;
       if (!sso_start_url || !sso_account_id || !sso_region || !sso_role_name) {
         throw new CredentialsProviderError3(`Profile is configured with invalid SSO credentials. Required parameters "sso_account_id", "sso_region", "sso_role_name", "sso_start_url". Got ${Object.keys(profile).join(", ")}
-Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger11 });
+Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger12 });
       }
       return profile;
     };
@@ -37341,9 +37341,9 @@ var init_defaultStsRoleAssumers = __esm({
       return async (sourceCreds, params) => {
         closureSourceCreds = sourceCreds;
         if (!stsClient) {
-          const { logger: logger11 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger12 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger11,
+            logger: logger12,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37354,7 +37354,7 @@ var init_defaultStsRoleAssumers = __esm({
             credentialDefaultProvider: () => async () => closureSourceCreds,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger11
+            logger: logger12
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleCommand(params));
@@ -37378,9 +37378,9 @@ var init_defaultStsRoleAssumers = __esm({
       let stsClient;
       return async (params) => {
         if (!stsClient) {
-          const { logger: logger11 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger12 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger11,
+            logger: logger12,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37390,7 +37390,7 @@ var init_defaultStsRoleAssumers = __esm({
             profile,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger11
+            logger: logger12
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleWithWebIdentityCommand(params));
@@ -38377,7 +38377,7 @@ var require_dist_cjs14 = __commonJS({
       }
       async refresh(token) {
         const { SigninClient: SigninClient2, CreateOAuth2TokenCommand: CreateOAuth2TokenCommand2 } = (init_signin(), __toCommonJS(signin_exports));
-        const { logger: logger11, userAgentAppId } = this.callerClientConfig ?? {};
+        const { logger: logger12, userAgentAppId } = this.callerClientConfig ?? {};
         const isH22 = (requestHandler2) => {
           return requestHandler2?.metadata?.handlerProtocol === "h2";
         };
@@ -38390,7 +38390,7 @@ var require_dist_cjs14 = __commonJS({
           },
           region: region2,
           requestHandler,
-          logger: logger11,
+          logger: logger12,
           userAgentAppId,
           ...this.init?.clientConfig
         });
@@ -38642,7 +38642,7 @@ var require_dist_cjs15 = __commonJS({
       setCredentialFeature3(credentials, "CREDENTIALS_PROCESS", "w");
       return credentials;
     };
-    var resolveProcessCredentials = async (profileName, profiles, logger11) => {
+    var resolveProcessCredentials = async (profileName, profiles, logger12) => {
       const profile = profiles[profileName];
       if (profiles[profileName]) {
         const credentialProcess = profile["credential_process"];
@@ -38658,14 +38658,14 @@ var require_dist_cjs15 = __commonJS({
             }
             return getValidatedProcessCredentials(profileName, data, profiles);
           } catch (error53) {
-            throw new CredentialsProviderError3(error53.message, { logger: logger11 });
+            throw new CredentialsProviderError3(error53.message, { logger: logger12 });
           }
         } else {
-          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger11 });
+          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger12 });
         }
       } else {
         throw new CredentialsProviderError3(`Profile ${profileName} could not be found in shared credentials file.`, {
-          logger: logger11
+          logger: logger12
         });
       }
     };
@@ -38745,21 +38745,21 @@ var require_dist_cjs17 = __commonJS({
   "../../node_modules/.pnpm/@aws-sdk+credential-provider-ini@3.973.1/node_modules/@aws-sdk/credential-provider-ini/dist-cjs/index.js"(exports2) {
     var { CredentialsProviderError: CredentialsProviderError3, chain: chain3, getProfileName: getProfileName3, parseKnownFiles: parseKnownFiles3 } = (init_config2(), __toCommonJS(config_exports));
     var { setCredentialFeature: setCredentialFeature3 } = (init_client6(), __toCommonJS(client_exports4));
-    var resolveCredentialSource = (credentialSource, profileName, logger11) => {
+    var resolveCredentialSource = (credentialSource, profileName, logger12) => {
       const sourceProvidersMap = {
         EcsContainer: async (options) => {
           const { fromHttp } = require_dist_cjs8();
           const { fromContainerMetadata } = require_dist_cjs6();
-          logger11?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
+          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
           return async () => chain3(fromHttp(options ?? {}), fromContainerMetadata(options))().then(setNamedProvider);
         },
         Ec2InstanceMetadata: async (options) => {
-          logger11?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
+          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
           const { fromInstanceMetadata } = require_dist_cjs6();
           return async () => fromInstanceMetadata(options)().then(setNamedProvider);
         },
         Environment: async (options) => {
-          logger11?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
+          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
           const { fromEnv: fromEnv3 } = require_dist_cjs5();
           return async () => fromEnv3(options)().then(setNamedProvider);
         }
@@ -38767,24 +38767,24 @@ var require_dist_cjs17 = __commonJS({
       if (credentialSource in sourceProvidersMap) {
         return sourceProvidersMap[credentialSource];
       } else {
-        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger11 });
+        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger12 });
       }
     };
     var setNamedProvider = (creds) => setCredentialFeature3(creds, "CREDENTIALS_PROFILE_NAMED_PROVIDER", "p");
-    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger11 } = {}) => {
-      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger11 }) || isCredentialSourceProfile(arg, { profile, logger: logger11 }));
+    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger12 } = {}) => {
+      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger12 }) || isCredentialSourceProfile(arg, { profile, logger: logger12 }));
     };
-    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger11 }) => {
+    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger12 }) => {
       const withSourceProfile = typeof arg.source_profile === "string" && typeof arg.credential_source === "undefined";
       if (withSourceProfile) {
-        logger11?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
+        logger12?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
       }
       return withSourceProfile;
     };
-    var isCredentialSourceProfile = (arg, { profile, logger: logger11 }) => {
+    var isCredentialSourceProfile = (arg, { profile, logger: logger12 }) => {
       const withProviderProfile = typeof arg.credential_source === "string" && typeof arg.source_profile === "undefined";
       if (withProviderProfile) {
-        logger11?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
+        logger12?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
       }
       return withProviderProfile;
     };
@@ -39164,7 +39164,7 @@ var require_dist_cjs19 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger11) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger12) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -39177,7 +39177,7 @@ var require_dist_cjs19 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger11?.warn?.(msg);
+            logger12?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -39255,28 +39255,28 @@ var require_dist_cjs19 = __commonJS({
         writeBody(httpRequest, request.body);
       }
     }
-    function writeBody(httpRequest, body) {
-      if (body instanceof Readable14) {
-        body.pipe(httpRequest);
+    function writeBody(httpRequest, body2) {
+      if (body2 instanceof Readable14) {
+        body2.pipe(httpRequest);
         return;
       }
-      if (body) {
-        const isBuffer3 = Buffer.isBuffer(body);
-        const isString3 = typeof body === "string";
+      if (body2) {
+        const isBuffer3 = Buffer.isBuffer(body2);
+        const isString3 = typeof body2 === "string";
         if (isBuffer3 || isString3) {
-          if (isBuffer3 && body.byteLength === 0) {
+          if (isBuffer3 && body2.byteLength === 0) {
             httpRequest.end();
           } else {
-            httpRequest.end(body);
+            httpRequest.end(body2);
           }
           return;
         }
-        const uint8 = body;
+        const uint8 = body2;
         if (typeof uint8 === "object" && uint8.buffer && typeof uint8.byteOffset === "number" && typeof uint8.byteLength === "number") {
           httpRequest.end(Buffer.from(uint8.buffer, uint8.byteOffset, uint8.byteLength));
           return;
         }
-        httpRequest.end(Buffer.from(body));
+        httpRequest.end(Buffer.from(body2));
         return;
       }
       httpRequest.end();
@@ -39296,7 +39296,7 @@ var require_dist_cjs19 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger11 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger12 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -39310,7 +39310,7 @@ var require_dist_cjs19 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger11?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger12?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -39474,7 +39474,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger11 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger12 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -39501,7 +39501,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger11
+          logger: logger12
         };
       }
     };
@@ -40229,7 +40229,7 @@ var init_common2 = __esm({
   "../../node_modules/.pnpm/@aws-sdk+core@3.975.1/node_modules/@aws-sdk/core/dist-es/submodules/protocols/common.js"() {
     init_protocols();
     init_serde();
-    collectBodyString2 = (streamBody, context) => collectBody(streamBody, context).then((body) => (context?.utf8Encoder ?? toUtf8)(body));
+    collectBodyString2 = (streamBody, context) => collectBody(streamBody, context).then((body2) => (context?.utf8Encoder ?? toUtf8)(body2));
   }
 });
 
@@ -63479,11 +63479,11 @@ function buildMeta(options) {
     version: "v1"
   };
 }
-function createResponse(statusCode, body, options) {
+function createResponse(statusCode, body2, options) {
   return {
     statusCode,
     headers: responseHeaders(options),
-    body: JSON.stringify(body)
+    body: JSON.stringify(body2)
   };
 }
 function normalizeData(data) {
@@ -63494,7 +63494,7 @@ function normalizeData(data) {
 }
 var ApiResponse = class {
   static ok(data, message, options) {
-    const body = {
+    const body2 = {
       success: true,
       statusCode: 200,
       message: typeof message === "string" ? { title: message, description: message, severity: "SUCCESS" } : message,
@@ -63503,12 +63503,12 @@ var ApiResponse = class {
       meta: buildMeta(options)
     };
     if (options.fhir !== void 0) {
-      body.fhir = options.fhir;
+      body2.fhir = options.fhir;
     }
     if (options.fhirValidation !== void 0) {
-      body.fhirValidation = options.fhirValidation;
+      body2.fhirValidation = options.fhirValidation;
     }
-    return createResponse(200, body, options);
+    return createResponse(200, body2, options);
   }
   static created(data, message, options) {
     return createResponse(
@@ -64915,18 +64915,18 @@ var Logger = class _Logger extends Utility {
    * @deprecated This method is deprecated and will be removed in the future major versions. Use {@link resetKeys()} instead.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextAfterOrOnError(logger11, _persistentAttributes, options) {
+  static injectLambdaContextAfterOrOnError(logger12, _persistentAttributes, options) {
     if (options && (options.clearState || options?.resetKeys)) {
-      logger11.resetKeys();
+      logger12.resetKeys();
     }
   }
   /**
    * @deprecated - This method is deprecated and will be removed in the next major version.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextBefore(logger11, event, context, options) {
-    logger11.addContext(context);
-    logger11.logEventIfEnabled(event, options?.logEvent);
+  static injectLambdaContextBefore(logger12, event, context, options) {
+    logger12.addContext(context);
+    logger12.logEventIfEnabled(event, options?.logEvent);
   }
   /**
    * Log the AWS Lambda event payload for the current invocation if the environment variable `POWERTOOLS_LOGGER_LOG_EVENT` is set to `true`.
@@ -83450,14 +83450,14 @@ function fromDataURI(uri, asBlob, options) {
     const type = match[1];
     const params = match[2];
     const encoding = match[3] ? "base64" : "utf8";
-    const body = match[4];
+    const body2 = match[4];
     let mime = "";
     if (type) {
       mime = params ? type + params : type;
     } else if (params) {
       mime = "text/plain" + params;
     }
-    const buffer = encoding === "base64" ? Buffer.from(body, "base64") : Buffer.from(decodeURIComponent(body), encoding);
+    const buffer = encoding === "base64" ? Buffer.from(body2, "base64") : Buffer.from(decodeURIComponent(body2), encoding);
     if (asBlob) {
       if (!_Blob) {
         throw new AxiosError_default("Blob is not supported", AxiosError_default.ERR_NOT_SUPPORT);
@@ -84096,15 +84096,15 @@ function estimateDataURLDecodedBytes(url3) {
   if (comma < 0)
     return 0;
   const meta3 = url3.slice(5, comma);
-  const body = url3.slice(comma + 1);
+  const body2 = url3.slice(comma + 1);
   const isBase64 = /;base64/i.test(meta3);
   if (isBase64) {
-    let effectiveLen = body.length;
-    const len = body.length;
+    let effectiveLen = body2.length;
+    const len = body2.length;
     for (let i5 = 0; i5 < len; i5++) {
-      if (body.charCodeAt(i5) === 37 && i5 + 2 < len) {
-        const a5 = body.charCodeAt(i5 + 1);
-        const b5 = body.charCodeAt(i5 + 2);
+      if (body2.charCodeAt(i5) === 37 && i5 + 2 < len) {
+        const a5 = body2.charCodeAt(i5 + 1);
+        const b5 = body2.charCodeAt(i5 + 2);
         const isHex = isHexDigit(a5) && isHexDigit(b5);
         if (isHex) {
           effectiveLen -= 2;
@@ -84114,11 +84114,11 @@ function estimateDataURLDecodedBytes(url3) {
     }
     let pad = 0;
     let idx = len - 1;
-    const tailIsPct3D = (j5) => j5 >= 2 && body.charCodeAt(j5 - 2) === 37 && // '%'
-    body.charCodeAt(j5 - 1) === 51 && // '3'
-    (body.charCodeAt(j5) === 68 || body.charCodeAt(j5) === 100);
+    const tailIsPct3D = (j5) => j5 >= 2 && body2.charCodeAt(j5 - 2) === 37 && // '%'
+    body2.charCodeAt(j5 - 1) === 51 && // '3'
+    (body2.charCodeAt(j5) === 68 || body2.charCodeAt(j5) === 100);
     if (idx >= 0) {
-      if (body.charCodeAt(idx) === 61) {
+      if (body2.charCodeAt(idx) === 61) {
         pad++;
         idx--;
       } else if (tailIsPct3D(idx)) {
@@ -84127,7 +84127,7 @@ function estimateDataURLDecodedBytes(url3) {
       }
     }
     if (pad === 1 && idx >= 0) {
-      if (body.charCodeAt(idx) === 61) {
+      if (body2.charCodeAt(idx) === 61) {
         pad++;
       } else if (tailIsPct3D(idx)) {
         pad++;
@@ -84138,9 +84138,9 @@ function estimateDataURLDecodedBytes(url3) {
     return bytes2 > 0 ? bytes2 : 0;
   }
   let bytes = 0;
-  for (let i5 = 0, len = body.length; i5 < len; i5++) {
-    const c5 = body.charCodeAt(i5);
-    if (c5 === 37 && isPercentEncodedByte(body, i5, len)) {
+  for (let i5 = 0, len = body2.length; i5 < len; i5++) {
+    const c5 = body2.charCodeAt(i5);
+    if (c5 === 37 && isPercentEncodedByte(body2, i5, len)) {
       bytes += 1;
       i5 += 2;
     } else if (c5 < 128) {
@@ -84148,7 +84148,7 @@ function estimateDataURLDecodedBytes(url3) {
     } else if (c5 < 2048) {
       bytes += 2;
     } else if (c5 >= 55296 && c5 <= 56319 && i5 + 1 < len) {
-      const next = body.charCodeAt(i5 + 1);
+      const next = body2.charCodeAt(i5 + 1);
       if (next >= 56320 && next <= 57343) {
         bytes += 4;
         i5++;
@@ -85754,33 +85754,33 @@ var factory = (env4) => {
       });
     });
   })();
-  const getBodyLength = async (body) => {
-    if (body == null) {
+  const getBodyLength = async (body2) => {
+    if (body2 == null) {
       return 0;
     }
-    if (utils_default.isBlob(body)) {
-      return body.size;
+    if (utils_default.isBlob(body2)) {
+      return body2.size;
     }
-    if (utils_default.isSpecCompliantForm(body)) {
+    if (utils_default.isSpecCompliantForm(body2)) {
       const _request = new Request(platform_default.origin, {
         method: "POST",
-        body
+        body: body2
       });
       return (await _request.arrayBuffer()).byteLength;
     }
-    if (utils_default.isArrayBufferView(body) || utils_default.isArrayBuffer(body)) {
-      return body.byteLength;
+    if (utils_default.isArrayBufferView(body2) || utils_default.isArrayBuffer(body2)) {
+      return body2.byteLength;
     }
-    if (utils_default.isURLSearchParams(body)) {
-      body = body + "";
+    if (utils_default.isURLSearchParams(body2)) {
+      body2 = body2 + "";
     }
-    if (utils_default.isString(body)) {
-      return (await encodeText(body)).byteLength;
+    if (utils_default.isString(body2)) {
+      return (await encodeText(body2)).byteLength;
     }
   };
-  const resolveBodyLength = async (headers, body) => {
+  const resolveBodyLength = async (headers, body2) => {
     const length = utils_default.toFiniteNumber(headers.getContentLength());
-    return length == null ? getBodyLength(body) : length;
+    return length == null ? getBodyLength(body2) : length;
   };
   return async (config3) => {
     let {
@@ -86829,6 +86829,7 @@ var schema = external_exports.object({
   WHATSAPP_PILOT_VENDOR_IDS: external_exports.string().default(""),
   WHATSAPP_BUSINESS_NAME: external_exports.string().default("Beauty on Wheels"),
   WHATSAPP_CUSTOMER_LINKS: external_exports.string().default(""),
+  STAFF_AVAILABILITY_DECLARE_FUNCTION: external_exports.string().default(""),
   DEFAULT_TIMEZONE: external_exports.string().default("Asia/Kolkata"),
   PORT: external_exports.coerce.number().int().positive().default(4010)
 });
@@ -86899,6 +86900,7 @@ function loadConfig3(source = process.env) {
       WHATSAPP_PILOT_VENDOR_IDS: source.WHATSAPP_PILOT_VENDOR_IDS,
       WHATSAPP_BUSINESS_NAME: source.WHATSAPP_BUSINESS_NAME,
       WHATSAPP_CUSTOMER_LINKS: source.WHATSAPP_CUSTOMER_LINKS,
+      STAFF_AVAILABILITY_DECLARE_FUNCTION: source.STAFF_AVAILABILITY_DECLARE_FUNCTION,
       DEFAULT_TIMEZONE: source.DEFAULT_TIMEZONE,
       PORT: source.PORT
     });
@@ -86938,6 +86940,7 @@ function loadConfig3(source = process.env) {
     pilotVendorIds: parsed.WHATSAPP_PILOT_VENDOR_IDS.split(",").map((id) => id.trim()).filter(Boolean),
     businessName: parsed.WHATSAPP_BUSINESS_NAME,
     customerLinks: parseLinks(parsed.WHATSAPP_CUSTOMER_LINKS),
+    staffAvailabilityDeclareFunction: parsed.STAFF_AVAILABILITY_DECLARE_FUNCTION.trim(),
     timezone: parsed.DEFAULT_TIMEZONE,
     port: parsed.PORT
   };
@@ -87292,13 +87295,13 @@ var MetaWhatsAppProvider = class {
     }
     return { messageId };
   }
-  async buttons(to, body, buttons) {
+  async buttons(to, body2, buttons) {
     await this.deliver({
       to,
       type: "interactive",
       interactive: {
         type: "button",
-        body: { text: body.slice(0, 1024) },
+        body: { text: body2.slice(0, 1024) },
         action: {
           buttons: buttons.slice(0, 3).map((button) => ({
             type: "reply",
@@ -87308,7 +87311,7 @@ var MetaWhatsAppProvider = class {
       }
     });
   }
-  async list(to, body, buttonText, rows) {
+  async list(to, body2, buttonText, rows) {
     if (rows.length === 0) {
       throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "Cannot send an empty WhatsApp list");
     }
@@ -87317,7 +87320,7 @@ var MetaWhatsAppProvider = class {
       type: "interactive",
       interactive: {
         type: "list",
-        body: { text: body.slice(0, 1024) },
+        body: { text: body2.slice(0, 1024) },
         action: {
           button: buttonText.slice(0, 20),
           sections: [{
@@ -87333,14 +87336,19 @@ var MetaWhatsAppProvider = class {
     });
   }
   async template(to, name, language, parameters) {
+    return this.sendTemplate(to, name, language, parameters.length ? [{ type: "body", parameters }] : []);
+  }
+  async sendTemplate(to, name, language, components = []) {
+    const template = {
+      name,
+      language: { code: language }
+    };
+    if (components.length > 0)
+      template.components = components;
     const payload2 = await this.deliver({
       to,
       type: "template",
-      template: {
-        name,
-        language: { code: language },
-        components: parameters.length ? [{ type: "body", parameters }] : []
-      }
+      template
     });
     const messageId = readMessageId(payload2);
     if (!messageId) {
@@ -87356,19 +87364,19 @@ var MetaWhatsAppProvider = class {
     });
   }
   async deliver(request) {
-    const body = {
+    const body2 = {
       messaging_product: "whatsapp",
       recipient_type: "individual",
       to: request.to,
       type: request.type
     };
     if (request.type === "text")
-      body.text = { preview_url: false, body: request.text ?? "" };
+      body2.text = { preview_url: false, body: request.text ?? "" };
     if (request.type === "interactive")
-      body.interactive = request.interactive;
+      body2.interactive = request.interactive;
     if (request.type === "template")
-      body.template = request.template;
-    const payload2 = await this.post(body);
+      body2.template = request.template;
+    const payload2 = await this.post(body2);
     if (readMessageId(payload2))
       recordMetric(WHATSAPP_METRIC.MESSAGES_SENT);
     return payload2;
@@ -87397,8 +87405,25 @@ var MetaWhatsAppProvider = class {
       text = text.split(token).join("[REDACTED]");
     return text.slice(0, 300);
   }
-  async post(body) {
+  async post(body2) {
     this.assertReady();
+    const attempts = Math.max(1, this.config.maxSendAttempts ?? 3);
+    let lastError;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        return await this.postOnce(body2);
+      } catch (error53) {
+        if (!(error53 instanceof ChannelError) || !error53.retryable || attempt === attempts)
+          throw error53;
+        lastError = error53;
+        const delay = (this.config.retryDelayMs ?? 250) * 2 ** (attempt - 1);
+        const jitter = Math.floor(Math.random() * Math.max(1, delay / 4));
+        await new Promise((resolve) => setTimeout(resolve, delay + jitter));
+      }
+    }
+    throw lastError ?? new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed");
+  }
+  async postOnce(body2) {
     let response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}/${this.config.phoneNumberId}/messages`, {
@@ -87407,7 +87432,7 @@ var MetaWhatsAppProvider = class {
           authorization: `Bearer ${this.config.accessToken}`,
           "content-type": "application/json"
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(body2),
         signal: AbortSignal.timeout(this.config.timeoutMs)
       });
     } catch (error53) {
@@ -87415,9 +87440,15 @@ var MetaWhatsAppProvider = class {
       const name = error53 instanceof Error ? error53.name : "Error";
       logger6.error({ event: "meta_api_failed", errorName: name });
       if (name === "TimeoutError" || name === "AbortError") {
-        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, "Meta WhatsApp API timed out", { retryable: true });
+        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, "Meta WhatsApp API timed out", {
+          retryable: false,
+          metadata: { ambiguous: true }
+        });
       }
-      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed", { retryable: true });
+      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed", {
+        retryable: false,
+        metadata: { ambiguous: true }
+      });
     }
     const raw = await readBody(response);
     if (!response.ok) {
@@ -87425,6 +87456,7 @@ var MetaWhatsAppProvider = class {
       const metaError = readMetaError(raw);
       const permanentAuth = isMetaAuthError(response.status, metaError.code);
       const retryable = !permanentAuth && (response.status === 429 || response.status >= 500);
+      const rateLimited = response.status === 429 || metaError.code === 4 || metaError.code === 80007 || metaError.code === 130429;
       logger6.error({
         event: "meta_api_failed",
         status: response.status,
@@ -87459,12 +87491,13 @@ var MetaWhatsAppProvider = class {
         });
       }
       throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, `Meta WhatsApp API failed with status ${response.status}`, {
-        retryable,
+        retryable: retryable || rateLimited,
         metadata: {
           denialSource: "metaGraphApi",
           status: response.status,
           metaErrorCode: metaError.code,
-          metaFbtraceId: metaError.fbtraceId
+          metaFbtraceId: metaError.fbtraceId,
+          rateLimited
         }
       });
     }
@@ -87727,11 +87760,16 @@ var InMemoryConversationStore = class {
     if ((DELIVERY_RANK[status] ?? -1) < (DELIVERY_RANK[current.status] ?? -1) && status !== "failed") {
       return clone2(current);
     }
+    const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
     const next = {
       ...current,
       status,
       metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
-      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      updatedAt,
+      ...status === "sent" ? { sentAt: current.sentAt ?? updatedAt } : {},
+      ...status === "delivered" ? { deliveredAt: current.deliveredAt ?? updatedAt } : {},
+      ...status === "read" ? { readAt: current.readAt ?? updatedAt } : {},
+      ...status === "failed" ? { failedAt: current.failedAt ?? updatedAt } : {}
     };
     this.deliveries.set(notificationId, next);
     return clone2(next);
@@ -88064,7 +88102,11 @@ var DynamoConversationStore = class {
       ...current,
       status,
       metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
-      updatedAt
+      updatedAt,
+      ...status === "sent" ? { sentAt: current.sentAt ?? updatedAt } : {},
+      ...status === "delivered" ? { deliveredAt: current.deliveredAt ?? updatedAt } : {},
+      ...status === "read" ? { readAt: current.readAt ?? updatedAt } : {},
+      ...status === "failed" ? { failedAt: current.failedAt ?? updatedAt } : {}
     };
     await this.putDelivery(next);
     return next;
@@ -88082,10 +88124,16 @@ var DynamoConversationStore = class {
       status: out.Item.status,
       purpose: out.Item.purpose ? String(out.Item.purpose) : void 0,
       templateKey: out.Item.templateKey ? String(out.Item.templateKey) : void 0,
+      notificationType: out.Item.notificationType ? String(out.Item.notificationType) : void 0,
       recipientMasked: out.Item.recipientMasked ? String(out.Item.recipientMasked) : void 0,
       correlationId: out.Item.correlationId ? String(out.Item.correlationId) : void 0,
       idempotencyKey: out.Item.idempotencyKey ? String(out.Item.idempotencyKey) : void 0,
       metaErrorCode: out.Item.metaErrorCode,
+      attemptCount: typeof out.Item.attemptCount === "number" ? out.Item.attemptCount : void 0,
+      sentAt: out.Item.sentAt ? String(out.Item.sentAt) : void 0,
+      deliveredAt: out.Item.deliveredAt ? String(out.Item.deliveredAt) : void 0,
+      readAt: out.Item.readAt ? String(out.Item.readAt) : void 0,
+      failedAt: out.Item.failedAt ? String(out.Item.failedAt) : void 0,
       createdAt: String(out.Item.createdAt),
       updatedAt: String(out.Item.updatedAt),
       expiresAt: Number(out.Item.expiresAt)
@@ -88111,21 +88159,167 @@ var DynamoConversationStore = class {
   }
 };
 
-// src/services/channel.service.ts
+// src/services/availability-interaction.service.ts
 var logger7 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+  component: "availability-interaction"
+});
+
+// src/services/channel.service.ts
+var logger8 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "channel-service"
 });
 
 // src/services/customer-channel.service.ts
-var logger8 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+var logger9 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "customer-channel"
 });
+
+// src/templates/types.ts
+var PARAMETER_FORMAT = {
+  POSITIONAL: "positional",
+  NAMED: "named"
+};
+
+// src/templates/payload.ts
+var LANGUAGE = /^[a-z]{2}(?:_[A-Z]{2})?$/;
+function assertLanguage(definition, language) {
+  const code = language.trim();
+  if (!LANGUAGE.test(code) || !definition.supportedLanguages.includes(code)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Unsupported language ${code} for template ${definition.key}`, {
+      metadata: { field: "locale", templateKey: definition.key }
+    });
+  }
+  return code;
+}
+function mapContextToVariables(definition, context) {
+  const sources = [
+    ...definition.headerParameters ?? [],
+    ...definition.bodyParameters ?? [],
+    ...(definition.buttons ?? []).flatMap((button) => button.parameters)
+  ];
+  const variables = { ...context };
+  for (const parameter of sources) {
+    const value = context[parameter.source];
+    if (value !== void 0)
+      variables[parameter.source] = value;
+  }
+  return variables;
+}
+function buildTemplateComponents(definition, variables) {
+  const components = [];
+  if (definition.headerParameters?.length) {
+    components.push({ type: "header", parameters: definition.headerParameters.map((item) => toParameter(definition, item, variables)) });
+  }
+  const body2 = definition.bodyParameters ?? definition.requiredVariables.map((source) => ({ type: "text", source }));
+  if (body2.length > 0) {
+    components.push({ type: "body", parameters: body2.map((item) => toParameter(definition, item, variables)) });
+  }
+  for (const button of definition.buttons ?? []) {
+    if (!Number.isInteger(button.index) || button.index < 0 || button.index > 9) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Invalid button index ${button.index}`, {
+        metadata: { field: "buttons", templateKey: definition.key }
+      });
+    }
+    if (button.subType !== "quick_reply" && button.subType !== "url") {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Invalid button subtype ${button.subType}`, {
+        metadata: { field: "buttons", templateKey: definition.key }
+      });
+    }
+    components.push({
+      type: "button",
+      sub_type: button.subType,
+      index: String(button.index),
+      parameters: button.parameters.map((item) => toParameter(definition, item, variables))
+    });
+  }
+  return components;
+}
+function validateTemplateSend(definition, variables, language) {
+  if (!definition.enabled) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Template is disabled pending an approved Meta template: ${definition.key}`, {
+      metadata: { field: "templateKey", templateKey: definition.key }
+    });
+  }
+  if (!definition.approved || !definition.metaName.trim()) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Template is not approved: ${definition.key}`, {
+      metadata: { field: "templateKey", templateKey: definition.key }
+    });
+  }
+  assertLanguage(definition, language);
+  const missing = definition.requiredVariables.filter((name) => !variables[name]?.trim());
+  if (missing.length > 0) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Missing template variables: ${missing.join(", ")}`, {
+      metadata: { templateKey: definition.key, missing }
+    });
+  }
+  const bodyCount = (definition.bodyParameters ?? definition.requiredVariables).length;
+  if (bodyCount !== definition.requiredVariables.length && definition.bodyParameters) {
+    const sources = definition.bodyParameters.map((item) => item.source);
+    if (sources.join() !== definition.requiredVariables.join()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "Template parameter mapping does not match required variables", {
+        metadata: { templateKey: definition.key }
+      });
+    }
+  }
+  if (definition.parameterFormat === PARAMETER_FORMAT.NAMED) {
+    for (const parameter of definition.bodyParameters ?? []) {
+      if (!parameter.parameterName?.trim()) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Named parameter is missing for ${parameter.source}`, {
+          metadata: { templateKey: definition.key, field: parameter.source }
+        });
+      }
+    }
+  }
+}
+function toParameter(definition, source, variables) {
+  const value = variables[source.source]?.trim() ?? "";
+  if (!value) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Missing template variable: ${source.source}`, {
+      metadata: { templateKey: definition.key, field: source.source }
+    });
+  }
+  if (source.type === "payload")
+    return { type: "payload", payload: value };
+  if (source.type === "image")
+    return { type: "image", image: { link: value } };
+  if (source.type === "document")
+    return { type: "document", document: { link: value } };
+  if (source.type === "video")
+    return { type: "video", video: { link: value } };
+  return {
+    type: "text",
+    text: value,
+    ...definition.parameterFormat === PARAMETER_FORMAT.NAMED && source.parameterName ? { parameter_name: source.parameterName } : {}
+  };
+}
 
 // src/templates/registry.ts
 var MESSAGE_PURPOSE = {
   AUTHENTICATION: "authentication",
   UTILITY: "utility",
   MARKETING: "marketing"
+};
+var WHATSAPP_NOTIFICATION_TYPE = {
+  PACKAGE_ACTIVATED: "PACKAGE_ACTIVATED",
+  WASH_SCHEDULE_CONFIRMED: "WASH_SCHEDULE_CONFIRMED",
+  WASH_REMINDER: "WASH_REMINDER",
+  WASH_COMPLETED: "WASH_COMPLETED",
+  WASH_CANCELLED: "WASH_CANCELLED",
+  WASH_RESCHEDULED: "WASH_RESCHEDULED",
+  WASH_DELAYED: "WASH_DELAYED",
+  CUSTOMER_ACTION_REQUIRED: "CUSTOMER_ACTION_REQUIRED",
+  RENEWAL_REMINDER: "RENEWAL_REMINDER",
+  SUBSCRIPTION_RENEWED: "SUBSCRIPTION_RENEWED",
+  PAYMENT_FAILED: "PAYMENT_FAILED",
+  REFUND_COMPLETED: "REFUND_COMPLETED",
+  SUBSCRIPTION_CANCELLED: "SUBSCRIPTION_CANCELLED",
+  PARTNER_NEW_PROPOSAL: "PARTNER_NEW_PROPOSAL",
+  MANAGER_DAILY_WORKLOAD: "MANAGER_DAILY_WORKLOAD",
+  CAPACITY_SHORTAGE: "CAPACITY_SHORTAGE",
+  OPERATIONAL_EXCEPTION: "OPERATIONAL_EXCEPTION",
+  STAFF_AVAILABILITY: "STAFF_AVAILABILITY",
+  CREW_DAILY_WORKLOAD: "CREW_DAILY_WORKLOAD",
+  CREW_SCHEDULE_CHANGED: "CREW_SCHEDULE_CHANGED"
 };
 var TEMPLATE_KEY = {
   AUTH_OTP: "AUTH_OTP",
@@ -88135,97 +88329,96 @@ var TEMPLATE_KEY = {
   PAYMENT_PENDING: "PAYMENT_PENDING",
   PAYMENT_SUCCESS: "PAYMENT_SUCCESS",
   MARKETING_OFFER: "MARKETING_OFFER",
-  HELLO_WORLD: "hello_world"
+  HELLO_WORLD: "hello_world",
+  SAMPLE_SHIPPING_CONFIRMATION: "sample_shipping_confirmation",
+  APPOINTMENT_CONFIRMED: "appointment_confirmed",
+  ...WHATSAPP_NOTIFICATION_TYPE
 };
-var TEMPLATE_REGISTRY = {
-  AUTH_OTP: {
-    key: TEMPLATE_KEY.AUTH_OTP,
-    metaName: "auth_otp_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.AUTHENTICATION,
-    requiredVariables: ["otp"],
-    sensitiveVariables: ["otp"],
-    marketing: false,
-    approved: true
-  },
-  BOOKING_CONFIRMATION: {
-    key: TEMPLATE_KEY.BOOKING_CONFIRMATION,
-    metaName: "booking_confirmation_v1",
-    language: "en",
+var body = (...sources) => sources.map((source) => ({ type: "text", source }));
+function utility(key, metaName, requiredVariables, over = {}) {
+  return {
+    key,
+    metaName,
+    language: requiredVariables.length === 0 && key === "hello_world" ? "en_US" : "en",
     version: "1",
     purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "date", "amount"],
+    requiredVariables,
     sensitiveVariables: [],
     marketing: false,
-    approved: true
-  },
-  BOOKING_REMINDER: {
-    key: TEMPLATE_KEY.BOOKING_REMINDER,
-    metaName: "booking_reminder_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "date", "time"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  BOOKING_CANCELLED: {
-    key: TEMPLATE_KEY.BOOKING_CANCELLED,
-    metaName: "booking_cancelled_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  PAYMENT_PENDING: {
-    key: TEMPLATE_KEY.PAYMENT_PENDING,
-    metaName: "payment_pending_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "amount"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  PAYMENT_SUCCESS: {
-    key: TEMPLATE_KEY.PAYMENT_SUCCESS,
-    metaName: "payment_success_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: ["bookingId", "amount"],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  },
-  MARKETING_OFFER: {
-    key: TEMPLATE_KEY.MARKETING_OFFER,
-    metaName: "marketing_offer_v1",
-    language: "en",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.MARKETING,
-    requiredVariables: ["offerName"],
-    sensitiveVariables: [],
-    marketing: true,
-    approved: true
-  },
-  hello_world: {
-    key: TEMPLATE_KEY.HELLO_WORLD,
-    metaName: "hello_world",
+    approved: true,
+    enabled: true,
+    parameterFormat: PARAMETER_FORMAT.POSITIONAL,
+    bodyParameters: body(...requiredVariables),
+    supportedLanguages: ["en", "en_US"],
+    ...over
+  };
+}
+function pending(notificationType, requiredVariables) {
+  return utility(notificationType, "", requiredVariables, {
     language: "en_US",
-    version: "1",
-    purpose: MESSAGE_PURPOSE.UTILITY,
-    requiredVariables: [],
-    sensitiveVariables: [],
-    marketing: false,
-    approved: true
-  }
+    approved: false,
+    enabled: false,
+    notificationType,
+    supportedLanguages: ["en_US"]
+  });
+}
+var TEMPLATE_REGISTRY = {
+  AUTH_OTP: utility(TEMPLATE_KEY.AUTH_OTP, "auth_otp_v1", ["otp"], {
+    purpose: MESSAGE_PURPOSE.AUTHENTICATION,
+    sensitiveVariables: ["otp"]
+  }),
+  BOOKING_CONFIRMATION: utility(TEMPLATE_KEY.BOOKING_CONFIRMATION, "booking_confirmation_v1", ["bookingId", "date", "amount"]),
+  BOOKING_REMINDER: utility(TEMPLATE_KEY.BOOKING_REMINDER, "booking_reminder_v1", ["bookingId", "date", "time"]),
+  BOOKING_CANCELLED: utility(TEMPLATE_KEY.BOOKING_CANCELLED, "booking_cancelled_v1", ["bookingId"]),
+  PAYMENT_PENDING: utility(TEMPLATE_KEY.PAYMENT_PENDING, "payment_pending_v1", ["bookingId", "amount"]),
+  PAYMENT_SUCCESS: utility(TEMPLATE_KEY.PAYMENT_SUCCESS, "payment_success_v1", ["bookingId", "amount"]),
+  MARKETING_OFFER: utility(TEMPLATE_KEY.MARKETING_OFFER, "marketing_offer_v1", ["offerName"], {
+    purpose: MESSAGE_PURPOSE.MARKETING,
+    marketing: true
+  }),
+  sample_shipping_confirmation: utility(TEMPLATE_KEY.SAMPLE_SHIPPING_CONFIRMATION, "sample_shipping_confirmation", [], {
+    language: "en_US",
+    supportedLanguages: ["en_US"]
+  }),
+  hello_world: utility(TEMPLATE_KEY.HELLO_WORLD, "hello_world", [], {
+    language: "en_US",
+    supportedLanguages: ["en_US"]
+  }),
+  appointment_confirmed: utility(
+    TEMPLATE_KEY.APPOINTMENT_CONFIRMED,
+    "appointment_confirmed",
+    ["customerName", "formattedVisitDate", "serviceName", "confirmationNumber"],
+    { language: "en_US", supportedLanguages: ["en_US"] }
+  ),
+  PACKAGE_ACTIVATED: pending(WHATSAPP_NOTIFICATION_TYPE.PACKAGE_ACTIVATED, ["customerName", "packageName", "formattedActivationDate"]),
+  WASH_SCHEDULE_CONFIRMED: utility(
+    WHATSAPP_NOTIFICATION_TYPE.WASH_SCHEDULE_CONFIRMED,
+    "appointment_confirmed",
+    ["customerName", "formattedVisitDate", "serviceName", "confirmationNumber"],
+    {
+      language: "en_US",
+      supportedLanguages: ["en_US"],
+      notificationType: WHATSAPP_NOTIFICATION_TYPE.WASH_SCHEDULE_CONFIRMED
+    }
+  ),
+  WASH_REMINDER: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_REMINDER, ["customerName", "formattedVisitDate", "visitWindow"]),
+  WASH_COMPLETED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_COMPLETED, ["customerName", "formattedVisitDate"]),
+  WASH_CANCELLED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_CANCELLED, ["customerName", "formattedVisitDate"]),
+  WASH_RESCHEDULED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_RESCHEDULED, ["customerName", "formattedVisitDate"]),
+  WASH_DELAYED: pending(WHATSAPP_NOTIFICATION_TYPE.WASH_DELAYED, ["customerName", "visitWindow"]),
+  CUSTOMER_ACTION_REQUIRED: pending(WHATSAPP_NOTIFICATION_TYPE.CUSTOMER_ACTION_REQUIRED, ["customerName", "requiredAction"]),
+  RENEWAL_REMINDER: pending(WHATSAPP_NOTIFICATION_TYPE.RENEWAL_REMINDER, ["packageName", "formattedRenewalDate", "amount"]),
+  SUBSCRIPTION_RENEWED: pending(WHATSAPP_NOTIFICATION_TYPE.SUBSCRIPTION_RENEWED, ["packageName", "amount", "formattedRenewalDate"]),
+  PAYMENT_FAILED: pending(WHATSAPP_NOTIFICATION_TYPE.PAYMENT_FAILED, ["packageName", "amount", "paymentAction"]),
+  REFUND_COMPLETED: pending(WHATSAPP_NOTIFICATION_TYPE.REFUND_COMPLETED, ["amount", "reference"]),
+  SUBSCRIPTION_CANCELLED: pending(WHATSAPP_NOTIFICATION_TYPE.SUBSCRIPTION_CANCELLED, ["packageName", "formattedCancellationDate"]),
+  PARTNER_NEW_PROPOSAL: pending(WHATSAPP_NOTIFICATION_TYPE.PARTNER_NEW_PROPOSAL, ["communityName", "serviceWindow"]),
+  MANAGER_DAILY_WORKLOAD: pending(WHATSAPP_NOTIFICATION_TYPE.MANAGER_DAILY_WORKLOAD, ["formattedVisitDate", "washCount"]),
+  CAPACITY_SHORTAGE: pending(WHATSAPP_NOTIFICATION_TYPE.CAPACITY_SHORTAGE, ["communityName", "formattedVisitDate"]),
+  OPERATIONAL_EXCEPTION: pending(WHATSAPP_NOTIFICATION_TYPE.OPERATIONAL_EXCEPTION, ["communityName", "issueSummary"]),
+  STAFF_AVAILABILITY: pending(WHATSAPP_NOTIFICATION_TYPE.STAFF_AVAILABILITY, ["staffName", "formattedVisitDate"]),
+  CREW_DAILY_WORKLOAD: pending(WHATSAPP_NOTIFICATION_TYPE.CREW_DAILY_WORKLOAD, ["communityName", "formattedVisitDate", "washCount"]),
+  CREW_SCHEDULE_CHANGED: pending(WHATSAPP_NOTIFICATION_TYPE.CREW_SCHEDULE_CHANGED, ["communityName", "formattedVisitDate"])
 };
 function isTemplateKey(value) {
   return Object.prototype.hasOwnProperty.call(TEMPLATE_REGISTRY, value);
@@ -88237,16 +88430,13 @@ function resolveTemplateKey(value) {
   if (isTemplateKey(trimmed))
     return trimmed;
   for (const definition of Object.values(TEMPLATE_REGISTRY)) {
-    if (definition.metaName === trimmed)
+    if (definition.metaName && definition.metaName === trimmed)
       return definition.key;
   }
   return void 0;
 }
 function isMessagePurpose(value) {
   return Object.values(MESSAGE_PURPOSE).includes(value);
-}
-function missingTemplateVariables(definition, variables) {
-  return definition.requiredVariables.filter((name) => !variables[name]?.trim());
 }
 function redactTemplateVariables(definition, variables) {
   const redacted = {};
@@ -88269,11 +88459,6 @@ var OutboundMessageService = class {
       });
     }
     const definition = TEMPLATE_REGISTRY[key];
-    if (!definition.approved) {
-      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Template is not approved: ${key}`, {
-        metadata: { field: "templateKey", templateKey: key }
-      });
-    }
     if (options?.purpose) {
       if (!isMessagePurpose(options.purpose)) {
         throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "Unsupported message purpose", {
@@ -88288,12 +88473,6 @@ var OutboundMessageService = class {
         );
       }
     }
-    const missing = missingTemplateVariables(definition, variables);
-    if (missing.length > 0) {
-      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Missing template variables: ${missing.join(", ")}`, {
-        metadata: { templateKey: key, missing }
-      });
-    }
     if (definition.marketing || definition.purpose === MESSAGE_PURPOSE.MARKETING) {
       const optedIn = await this.store.getMarketingConsent(to);
       if (!optedIn) {
@@ -88303,14 +88482,25 @@ var OutboundMessageService = class {
       }
     }
     const language = options?.locale?.trim() || definition.language;
-    const parameters = definition.requiredVariables.map((name) => ({ type: "text", text: variables[name] }));
-    return this.meta.template(to, definition.metaName, language, parameters);
+    const mapped = mapContextToVariables(definition, variables);
+    validateTemplateSend(definition, mapped, language);
+    const components = buildTemplateComponents(definition, mapped);
+    if (this.meta.sendTemplate) {
+      return this.meta.sendTemplate(to, definition.metaName, language, components);
+    }
+    const body2 = components.find((component) => component.type === "body")?.parameters ?? [];
+    return this.meta.template(
+      to,
+      definition.metaName,
+      language,
+      body2.map((parameter) => ({ type: "text", text: parameter.text ?? "" }))
+    );
   }
 };
 
 // src/services/whatsapp-message.service.ts
 var import_node_crypto12 = require("node:crypto");
-var logger9 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+var logger10 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "whatsapp-message"
 });
 var E164 = /^\+?[1-9]\d{7,14}$/;
@@ -88350,7 +88540,7 @@ var WhatsAppMessageService = class {
         };
       }
     }
-    const templateKey = optionalString(command5.templateKey);
+    const templateKey = optionalString(command5.templateKey) ?? optionalString(command5.notificationType);
     if (templateKey) {
       return this.sendTemplate(to, templateKey, command5, correlationId, idempotencyKey);
     }
@@ -88391,9 +88581,19 @@ var WhatsAppMessageService = class {
         metadata: { field: "purpose" }
       });
     }
-    const parameters = readParameters(command5.parameters);
     const definition = TEMPLATE_REGISTRY[templateKey];
-    logger9.info({
+    if (Array.isArray(command5.parameters) && command5.parameters.length !== definition.requiredVariables.length) {
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.VALIDATION_ERROR,
+        `Template ${templateKey} requires ${definition.requiredVariables.length} parameters`,
+        { metadata: { field: "parameters", templateKey } }
+      );
+    }
+    const parameters = bindParameters(definition.requiredVariables, {
+      ...readParameters(command5.context),
+      ...readParameters(command5.parameters)
+    });
+    logger10.info({
       event: "whatsapp_send_attempted",
       to: maskPhone(to),
       purpose: purpose ?? definition.purpose,
@@ -88415,6 +88615,7 @@ var WhatsAppMessageService = class {
         status: DELIVERY_STATUS.SUBMITTED,
         purpose: purpose ?? definition.purpose,
         templateKey,
+        notificationType: definition.notificationType ?? templateKey,
         correlationId,
         idempotencyKey,
         now: now2,
@@ -88429,7 +88630,7 @@ var WhatsAppMessageService = class {
         templateKey
       };
     } catch (error53) {
-      logger9.error({
+      logger10.error({
         event: "whatsapp_send_failed",
         to: maskPhone(to),
         templateKey,
@@ -88440,7 +88641,7 @@ var WhatsAppMessageService = class {
   }
   async sendSessionText(to, messageValue, correlationId, idempotencyKey) {
     const message = this.body(messageValue);
-    logger9.info({ event: "whatsapp_send_attempted", to: maskPhone(to), purpose: "sessionText" });
+    logger10.info({ event: "whatsapp_send_attempted", to: maskPhone(to), purpose: "sessionText" });
     const notificationId = (0, import_node_crypto12.randomUUID)();
     const now2 = (/* @__PURE__ */ new Date()).toISOString();
     const expiresAt = Math.floor(Date.now() / 1e3) + DELIVERY_TTL_SECONDS;
@@ -88465,7 +88666,7 @@ var WhatsAppMessageService = class {
         purpose: MESSAGE_PURPOSE.UTILITY
       };
     } catch (error53) {
-      logger9.error({
+      logger10.error({
         event: "whatsapp_send_failed",
         to: maskPhone(to),
         code: isChannelError(error53) ? error53.code : CHANNEL_ERROR_CODE.INTERNAL_ERROR
@@ -88481,7 +88682,10 @@ var WhatsAppMessageService = class {
         status: input.status,
         purpose: input.purpose,
         templateKey: input.templateKey,
+        notificationType: input.notificationType,
         recipientMasked: maskPhone(input.to),
+        attemptCount: 1,
+        sentAt: input.now,
         correlationId: input.correlationId,
         idempotencyKey: input.idempotencyKey,
         createdAt: input.now,
@@ -88499,7 +88703,7 @@ var WhatsAppMessageService = class {
         });
       }
     } catch (error53) {
-      logger9.warn({
+      logger10.warn({
         event: "whatsapp_delivery_persist_failed",
         notificationId: input.notificationId,
         errorName: error53 instanceof Error ? error53.name : "Error"
@@ -88550,6 +88754,16 @@ var WhatsAppMessageService = class {
     return message;
   }
 };
+function bindParameters(required2, values) {
+  const positional = required2.every((_, index) => values[String(index)] !== void 0) && required2.length > 0 && Object.keys(values).every((key) => /^\d+$/.test(key));
+  if (!positional)
+    return values;
+  const bound = { ...values };
+  required2.forEach((name, index) => {
+    bound[name] = values[String(index)];
+  });
+  return bound;
+}
 function optionalString(value) {
   if (typeof value !== "string")
     return void 0;
@@ -88559,13 +88773,29 @@ function optionalString(value) {
 function readParameters(value) {
   if (value === void 0 || value === null)
     return {};
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (Array.isArray(value)) {
+    const parameters2 = {};
+    value.forEach((entry, index) => {
+      if (typeof entry !== "string") {
+        throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `parameters[${index}] must be a string`, {
+          metadata: { field: "parameters" }
+        });
+      }
+      parameters2[String(index)] = entry;
+    });
+    return parameters2;
+  }
+  if (!value || typeof value !== "object") {
     throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "parameters must be an object", {
       metadata: { field: "parameters" }
     });
   }
   const parameters = {};
   for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === "number" && Number.isFinite(entry)) {
+      parameters[key] = String(entry);
+      continue;
+    }
     if (typeof entry !== "string") {
       throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `parameters.${key} must be a string`, {
         metadata: { field: `parameters.${key}` }
@@ -88608,13 +88838,13 @@ function getWhatsAppMessageService() {
 
 // src/services/message-http.ts
 var import_node_crypto13 = require("node:crypto");
-var logger10 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+var logger11 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "whatsapp-messages-http"
 });
 var SEND_FAILED_MESSAGE = "Failed to send WhatsApp message";
 async function handleSendMessageRequest(request, serviceFactory) {
   const correlationId = header(request.headers, "x-correlation-id") || `corr-${Date.now()}`;
-  logger10.info({
+  logger11.info({
     event: "whatsapp_send_request_received",
     correlationId,
     method: request.method,
@@ -88644,7 +88874,7 @@ async function handleSendMessageRequest(request, serviceFactory) {
     ));
   } catch (error53) {
     const channel = normalizeError(error53);
-    logger10.error({
+    logger11.error({
       event: "whatsapp_send_failed",
       correlationId,
       code: channel.code,
@@ -88658,7 +88888,7 @@ async function handleSendMessageRequest(request, serviceFactory) {
 function assertCallerAuthorized(headers) {
   let expected;
   try {
-    expected = loadConfig3().serviceAuthToken;
+    expected = loadConfig3().serviceAuthToken || process.env.INTERNAL_SERVICE_TOKEN?.trim() || void 0;
   } catch {
     expected = void 0;
   }
@@ -88700,7 +88930,7 @@ function readCommand(rawBody, correlationId, idempotencyHeader) {
   }
   const record2 = parsed;
   const metaTemplate = readMetaTemplate(record2);
-  const templateKey = record2.templateKey ?? metaTemplate?.templateKey;
+  const templateKey = record2.templateKey ?? record2.notificationType ?? metaTemplate?.templateKey;
   const locale = record2.locale ?? metaTemplate?.locale;
   const parameters = record2.parameters ?? metaTemplate?.parameters;
   if (isMetaTemplateIntent(record2) && !templateKey) {
@@ -88715,8 +88945,10 @@ function readCommand(rawBody, correlationId, idempotencyHeader) {
     message: record2.message,
     purpose: record2.purpose,
     templateKey,
+    notificationType: record2.notificationType,
     locale,
     parameters,
+    context: record2.context,
     correlationId: record2.correlationId ?? correlationId,
     idempotencyKey: record2.idempotencyKey ?? idempotencyHeader
   };
@@ -88733,10 +88965,10 @@ function readMetaTemplate(record2) {
   if (!template || typeof template !== "object" || Array.isArray(template)) {
     return {};
   }
-  const body = template;
-  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const body2 = template;
+  const name = typeof body2.name === "string" ? body2.name.trim() : "";
   const templateKey = name ? resolveTemplateKey(name) ?? name : void 0;
-  const language = body.language;
+  const language = body2.language;
   let locale;
   if (typeof language === "string" && language.trim()) {
     locale = language.trim();
@@ -88745,21 +88977,21 @@ function readMetaTemplate(record2) {
     if (typeof code === "string" && code.trim())
       locale = code.trim();
   }
-  const parameters = readMetaTemplateParameters(body.components, templateKey);
+  const parameters = readMetaTemplateParameters(body2.components, templateKey);
   return { templateKey, locale, parameters };
 }
 function readMetaTemplateParameters(components, templateKey) {
   if (!Array.isArray(components))
     return void 0;
-  const body = components.find((entry) => {
+  const body2 = components.find((entry) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry))
       return false;
     return entry.type === "body";
   });
-  if (!body || !Array.isArray(body.parameters))
+  if (!body2 || !Array.isArray(body2.parameters))
     return void 0;
   const texts = [];
-  for (const entry of body.parameters) {
+  for (const entry of body2.parameters) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry))
       continue;
     const param = entry;
@@ -88809,7 +89041,7 @@ function normalizeError(error53) {
       }
     );
   }
-  logger10.error({
+  logger11.error({
     event: "whatsapp_send_unexpected",
     errorName: name || "Error",
     errorMessage: text || void 0
@@ -88820,17 +89052,17 @@ function toErrorResponse(error53, correlationId) {
   const field = typeof error53.metadata?.field === "string" ? error53.metadata.field : void 0;
   const mapped = publicError(error53);
   const message = { title: "Error", description: mapped.message, severity: "ERROR" };
-  const body = errorBody(mapped.code, mapped.message, field, error53);
+  const body2 = errorBody(mapped.code, mapped.message, field, error53);
   const options = { correlationId };
   if (mapped.statusCode === 400)
-    return ApiResponse.badRequest(message, options, body);
+    return ApiResponse.badRequest(message, options, body2);
   if (mapped.statusCode === 401)
-    return ApiResponse.unauthorized(message, options, body);
+    return ApiResponse.unauthorized(message, options, body2);
   if (mapped.statusCode === 403)
-    return ApiResponse.forbidden(message, options, body);
+    return ApiResponse.forbidden(message, options, body2);
   if (mapped.statusCode === 500)
-    return ApiResponse.internalServerError(message, options, body);
-  return ApiResponse.error(mapped.statusCode, message, options, body);
+    return ApiResponse.internalServerError(message, options, body2);
+  return ApiResponse.error(mapped.statusCode, message, options, body2);
 }
 function publicError(error53) {
   switch (error53.code) {

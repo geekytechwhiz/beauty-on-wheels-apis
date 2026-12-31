@@ -11,6 +11,7 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 import { assertAdmin } from '../auth/admin';
 import { assertVisitScope, resolveVendorScopedActor } from '../auth/vendor-issue-access';
 import { ForbiddenError } from '@api-hub/utils';
+import { packageVisitEventsEnabled } from '../configs/visit-review.config';
 import { toVisitResponse } from '../domain/package-visit';
 import {
   applyCompletionReview,
@@ -18,6 +19,7 @@ import {
   evidenceFileName,
   evidencePrefix,
 } from '../domain/visit-completion';
+import { visitCompletionReviewedOutbox } from '../domain/visit-events';
 import { BookingError } from '../errors';
 import { requireIdempotencyKey, requirePathParam } from '../http/idempotency';
 import { SchedulingCrewGateway, getSchedulingCrewGateway } from '../integrations/scheduling-crews.client';
@@ -156,7 +158,11 @@ export class VisitCompletionService {
       }
     }
     try {
-      await this.plans.saveVisit(result.visit, visit.version);
+      if (packageVisitEventsEnabled()) {
+        await this.plans.saveVisit(result.visit, visit.version, visitCompletionReviewedOutbox(result.visit));
+      } else {
+        await this.plans.saveVisit(result.visit, visit.version);
+      }
     } catch (error) {
       if (error instanceof ConditionalWriteConflictError) {
         throw new ConflictError('Visit was updated concurrently; reload and retry');

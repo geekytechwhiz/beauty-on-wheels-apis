@@ -11,6 +11,8 @@
     { "project": "apps/service-catalog-service", "name": "service-catalog-service" },
     { "project": "apps/user-service", "name": "user-service" },
     { "project": "apps/vehicle-service", "name": "vehicle-service" },
+    { "project": "apps/notification-service", "name": "notification-service" },
+    { "project": "apps/review-service", "name": "review-service" },
     { "project": "apps/partner-bff", "name": "partner-bff" }
   ]
 }

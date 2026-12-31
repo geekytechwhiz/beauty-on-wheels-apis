@@ -1,0 +1,3639 @@
+service: aps1dev-review-service
+
+frameworkVersion: "3"
+
+plugins:
+  - serverless-esbuild
+  - serverless-dotenv-plugin
+  - serverless-auto-swagger
+  - serverless-offline
+  - serverless-openapi-documenter
+
+provider:
+  name: aws
+  profile: carish-new
+  runtime: nodejs22.x
+  stage: ${opt:stage,'dev'}
+  region: ${opt:region,'ap-south-1'}
+  versionFunctions: false
+  logRetentionInDays: 30
+
+  environment:
+    CORS_ALLOWED_ORIGINS: ${self:custom.corsAllowedOrigins}
+    SERVICE_NAME: review-service
+    LOG_LEVEL: INFO
+    REGION: ${self:provider.region}
+    DEFAULT_REGION: ${self:provider.region}
+    DYNAMODB_TABLE_NAME: ${self:custom.tableName}
+    # Every switch is off unless the deploy sets it to exactly "true".
+    # Reports need people who handle the cases. Reviews need reports; edits need reviews.
+    QUALITY_CASE_ENABLED: ${param:qualityCaseEnabled, 'false'}
+    REVIEW_WRITE_ENABLED: ${param:reviewWriteEnabled, 'false'}
+    REVIEW_EDIT_ENABLED: ${param:reviewEditEnabled, 'false'}
+    # Off: every visit uses the global template.
+    DYNAMIC_TEMPLATES_ENABLED: ${param:dynamicTemplatesEnabled, 'false'}
+    # Comma-separated community ids, or * for all. Empty means none.
+    REVIEW_COMMUNITIES: ${param:reviewCommunities, ''}
+
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+          Resource:
+            - !GetAtt ReviewTable.Arn
+            - !Join ["/", [!GetAtt ReviewTable.Arn, "index", "*"]]
+        # Read-only: what was delivered in a visit, and whether it was paid.
+        - Effect: Allow
+          Action: lambda:InvokeFunction
+          Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.bookingVisitSnapshotFunction}
+        - Effect: Allow
+          Action: events:PutEvents
+          Resource: !Sub
+            - arn:${AWS::Partition}:events:${AWS::Region}:${AWS::AccountId}:event-bus/${BusName}
+            - BusName:
+                Fn::ImportValue: ${self:custom.resourcePrefix}-vendor-event-bus-name
+          Condition:
+            StringEquals:
+              events:source: review-service
+        - Effect: Allow
+          Action: sqs:SendMessage
+          Resource:
+            - !GetAtt VisitEventsDlq.Arn
+            - !GetAtt OutboxStreamDlq.Arn
+        - Effect: Allow
+          Action:
+            - xray:PutTraceSegments
+            - xray:PutTelemetryRecords
+          Resource: "*"
+
+custom:
+  httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
+  corsAllowedOrigins: ${file(../../infra/serverless/config/cors-allowed-origins.yml):value}
+  securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
+  resourcePrefix: nv${self:provider.stage}-bw
+  tableName: review-table-${self:provider.stage}
+  bookingVisitSnapshotFunction: booking-service-${self:provider.stage}-getVisitExecutionSnapshot
+  # Signs list tokens. While empty, a list longer than one page fails instead of returning an unsigned token.
+  cursorSigningSecret: ${env:REVIEW_CURSOR_SIGNING_SECRET, ''}
+
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node22
+    platform: node
+    concurrency: 10
+    plugins: ./esbuild-plugins.js
+
+  autoswagger:
+    title: "Beauty on Wheels - Review Service API"
+    apiType: http
+    basePath: /${self:provider.stage}
+    schemes:
+      - https
+      - http
+    generateSwaggerOnDeploy: true
+    swaggerFiles:
+      - swagger.json
+    useStage: true
+    swaggerPath: swagger
+    typefiles:
+      - ./src/types/api-types.d.ts
+    excludeStages:
+      - production
+
+  documentation:
+    version: 1.0.0
+    title: Beauty on Wheels - Review Service API
+    description: >
+      Customer reviews of completed package visits, problems reported by customers, and the templates and
+      policies behind them. The caller comes from the authorizer, never from the request. Reviews do not
+      change plans, payments, settlements, capacity or schedules.
+    securitySchemes:
+      bearerAuth:
+        type: http
+        scheme: bearer
+        bearerFormat: JWT
+    security:
+      - bearerAuth: []
+    servers:
+      - url: https://{apiId}.execute-api.ap-south-1.amazonaws.com/{stage}
+        description: Deployed API Gateway stage
+        variables:
+          apiId:
+            default: localhost
+            description: API Gateway id
+          stage:
+            default: dev
+            description: Deployment stage
+    tags:
+      - name: Reviews
+        description: The signed-in customer's reviews
+      - name: Service issues
+        description: Problems reported by the signed-in customer
+      - name: Review templates
+        description: Questions and tags. Administrators only.
+      - name: Review policies
+        description: Deadlines and limits. Administrators only.
+    models:
+      - name: SubmitReviewRequest
+        description: Answers of the customer
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                templateId:
+                  type: string
+                templateVersion:
+                  type: integer
+                overallRating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                parameterRatings:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      questionId:
+                        type: string
+                      rating:
+                        type: integer
+                        minimum: 1
+                        maximum: 5
+                    required:
+                      - questionId
+                      - rating
+                    additionalProperties: false
+                  maxItems: 4
+                feedbackTagIds:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 6
+                comment:
+                  type: string
+                  maxLength: 1000
+                  description: Plain text.
+              required:
+                - templateId
+                - templateVersion
+                - overallRating
+              additionalProperties: false
+      - name: ReviseReviewRequest
+        description: All answers again, replacing the previous ones
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expectedRevision:
+                  type: integer
+                templateId:
+                  type: string
+                templateVersion:
+                  type: integer
+                overallRating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                parameterRatings:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      questionId:
+                        type: string
+                      rating:
+                        type: integer
+                        minimum: 1
+                        maximum: 5
+                    required:
+                      - questionId
+                      - rating
+                    additionalProperties: false
+                  maxItems: 4
+                feedbackTagIds:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 6
+                comment:
+                  type: string
+                  maxLength: 1000
+                  description: Plain text.
+              required:
+                - expectedRevision
+                - templateId
+                - templateVersion
+                - overallRating
+              additionalProperties: false
+      - name: ReportServiceIssueRequest
+        description: A problem with one visit
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subject:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - packageVisit
+                    planId:
+                      type: string
+                    visitId:
+                      type: string
+                  required:
+                    - type
+                    - planId
+                    - visitId
+                  additionalProperties: false
+                issueCode:
+                  type: string
+                  enum:
+                    - VEHICLE_DAMAGE
+                    - SERVICE_NOT_PERFORMED
+                    - INCOMPLETE_WASH
+                    - WATER_MARKS
+                    - WHEELS_NOT_CLEANED
+                    - LATE_SERVICE
+                    - OTHER_ISSUE
+                description:
+                  type: string
+                  maxLength: 1000
+              required:
+                - subject
+                - issueCode
+              additionalProperties: false
+      - name: CreateReviewTemplateRequest
+        description: New template draft
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                scope:
+                  type: object
+                  properties:
+                    packageId:
+                      type: string
+                    communityId:
+                      type: string
+                    serviceCode:
+                      type: string
+                    categoryId:
+                      type: string
+                  additionalProperties: false
+                  description: Empty for all services. Otherwise a category, a service, a package, or a package with a community.
+                content:
+                  type: object
+                  properties:
+                    overallLabel:
+                      type: object
+                      properties:
+                        en-IN:
+                          type: string
+                        ml-IN:
+                          type: string
+                      required:
+                        - en-IN
+                      additionalProperties: false
+                    questions:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          questionId:
+                            type: string
+                          metricId:
+                            type: string
+                          kind:
+                            type: string
+                            enum:
+                              - star
+                          label:
+                            type: object
+                            properties:
+                              en-IN:
+                                type: string
+                              ml-IN:
+                                type: string
+                            required:
+                              - en-IN
+                            additionalProperties: false
+                          order:
+                            type: integer
+                          required:
+                            type: boolean
+                            enum:
+                              - false
+                          enabled:
+                            type: boolean
+                          applicableServiceCodes:
+                            type: array
+                            items:
+                              type: string
+                            maxItems: 20
+                        required:
+                          - questionId
+                          - metricId
+                          - kind
+                          - label
+                          - order
+                          - required
+                          - enabled
+                        additionalProperties: false
+                      maxItems: 20
+                    tags:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          tagId:
+                            type: string
+                          issueCode:
+                            type: string
+                            enum:
+                              - VEHICLE_DAMAGE
+                              - SERVICE_NOT_PERFORMED
+                              - INCOMPLETE_WASH
+                              - WATER_MARKS
+                              - WHEELS_NOT_CLEANED
+                              - LATE_SERVICE
+                              - OTHER_ISSUE
+                          label:
+                            type: object
+                            properties:
+                              en-IN:
+                                type: string
+                              ml-IN:
+                                type: string
+                            required:
+                              - en-IN
+                            additionalProperties: false
+                          order:
+                            type: integer
+                          visibleFor:
+                            type: array
+                            items:
+                              type: integer
+                              minimum: 1
+                              maximum: 5
+                            minItems: 1
+                            maxItems: 5
+                          applicableServiceCodes:
+                            type: array
+                            items:
+                              type: string
+                            maxItems: 20
+                        required:
+                          - tagId
+                          - label
+                          - order
+                          - visibleFor
+                        additionalProperties: false
+                      maxItems: 40
+                    minimumClientSchemaVersion:
+                      type: integer
+                  required:
+                    - overallLabel
+                    - questions
+                    - tags
+                    - minimumClientSchemaVersion
+                  additionalProperties: false
+              required:
+                - name
+                - scope
+                - content
+              additionalProperties: false
+      - name: SaveReviewTemplateDraftRequest
+        description: New draft content
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expectedRevision:
+                  type: integer
+                content:
+                  type: object
+                  properties:
+                    overallLabel:
+                      type: object
+                      properties:
+                        en-IN:
+                          type: string
+                        ml-IN:
+                          type: string
+                      required:
+                        - en-IN
+                      additionalProperties: false
+                    questions:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          questionId:
+                            type: string
+                          metricId:
+                            type: string
+                          kind:
+                            type: string
+                            enum:
+                              - star
+                          label:
+                            type: object
+                            properties:
+                              en-IN:
+                                type: string
+                              ml-IN:
+                                type: string
+                            required:
+                              - en-IN
+                            additionalProperties: false
+                          order:
+                            type: integer
+                          required:
+                            type: boolean
+                            enum:
+                              - false
+                          enabled:
+                            type: boolean
+                          applicableServiceCodes:
+                            type: array
+                            items:
+                              type: string
+                            maxItems: 20
+                        required:
+                          - questionId
+                          - metricId
+                          - kind
+                          - label
+                          - order
+                          - required
+                          - enabled
+                        additionalProperties: false
+                      maxItems: 20
+                    tags:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          tagId:
+                            type: string
+                          issueCode:
+                            type: string
+                            enum:
+                              - VEHICLE_DAMAGE
+                              - SERVICE_NOT_PERFORMED
+                              - INCOMPLETE_WASH
+                              - WATER_MARKS
+                              - WHEELS_NOT_CLEANED
+                              - LATE_SERVICE
+                              - OTHER_ISSUE
+                          label:
+                            type: object
+                            properties:
+                              en-IN:
+                                type: string
+                              ml-IN:
+                                type: string
+                            required:
+                              - en-IN
+                            additionalProperties: false
+                          order:
+                            type: integer
+                          visibleFor:
+                            type: array
+                            items:
+                              type: integer
+                              minimum: 1
+                              maximum: 5
+                            minItems: 1
+                            maxItems: 5
+                          applicableServiceCodes:
+                            type: array
+                            items:
+                              type: string
+                            maxItems: 20
+                        required:
+                          - tagId
+                          - label
+                          - order
+                          - visibleFor
+                        additionalProperties: false
+                      maxItems: 40
+                    minimumClientSchemaVersion:
+                      type: integer
+                  required:
+                    - overallLabel
+                    - questions
+                    - tags
+                    - minimumClientSchemaVersion
+                  additionalProperties: false
+              required:
+                - expectedRevision
+                - content
+              additionalProperties: false
+      - name: PublishReviewTemplateRequest
+        description: Publish the current draft
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expectedRevision:
+                  type: integer
+                effectiveFrom:
+                  type: string
+                  format: date-time
+              required:
+                - expectedRevision
+              additionalProperties: false
+      - name: ArchiveReviewTemplateRequest
+        description: Archive the template
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expectedRevision:
+                  type: integer
+              required:
+                - expectedRevision
+              additionalProperties: false
+      - name: SaveReviewPolicyRequest
+        description: New policy version
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                communityId:
+                  type: string
+                expectedVersion:
+                  type: integer
+                  minimum: 0
+                values:
+                  type: object
+                  properties:
+                    reviewWindowHours:
+                      type: integer
+                      minimum: 24
+                      maximum: 720
+                    editWindowHours:
+                      type: integer
+                      minimum: 0
+                      maximum: 168
+                    maxTags:
+                      type: integer
+                      minimum: 0
+                      maximum: 6
+                    maxCommentLength:
+                      type: integer
+                      minimum: 0
+                      maximum: 1000
+                    maxIssueReportsPerDay:
+                      type: integer
+                      minimum: 1
+                      maximum: 50
+                  required:
+                    - reviewWindowHours
+                    - editWindowHours
+                    - maxTags
+                    - maxCommentLength
+                    - maxIssueReportsPerDay
+                  additionalProperties: false
+                effectiveFrom:
+                  type: string
+                  format: date-time
+              required:
+                - expectedVersion
+                - values
+              additionalProperties: false
+      - name: PendingReviewPageResponse
+        description: Visits that can still be reviewed
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          subject:
+                            type: object
+                            properties:
+                              type:
+                                type: string
+                                enum:
+                                  - packageVisit
+                              planId:
+                                type: string
+                              visitId:
+                                type: string
+                            required:
+                              - type
+                              - planId
+                              - visitId
+                          service:
+                            type: object
+                            properties:
+                              label:
+                                type: string
+                              vehicleLabel:
+                                type: string
+                                description: Brand and model. Never the registration number.
+                              completedAt:
+                                type: string
+                                format: date-time
+                              serviceLocalDate:
+                                type: string
+                              visitWindowLabel:
+                                type: string
+                                description: Approximate visit window, not a promised time.
+                            required:
+                              - label
+                              - vehicleLabel
+                          expiresAt:
+                            type: string
+                            format: date-time
+                          canSubmit:
+                            type: boolean
+                        required:
+                          - subject
+                          - service
+                          - expiresAt
+                          - canSubmit
+                    nextToken:
+                      type: string
+                  required:
+                    - items
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewContextResponse
+        description: Data for the review form
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    subject:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - packageVisit
+                        planId:
+                          type: string
+                        visitId:
+                          type: string
+                      required:
+                        - type
+                        - planId
+                        - visitId
+                    service:
+                      type: object
+                      properties:
+                        label:
+                          type: string
+                        vehicleLabel:
+                          type: string
+                          description: Brand and model. Never the registration number.
+                        completedAt:
+                          type: string
+                          format: date-time
+                        serviceLocalDate:
+                          type: string
+                        visitWindowLabel:
+                          type: string
+                          description: Approximate visit window, not a promised time.
+                        validationStatus:
+                          type: string
+                          enum:
+                            - pendingReview
+                            - approved
+                            - rejected
+                          description: State of the completion check. Do not show a completion as verified unless it is approved.
+                      required:
+                        - label
+                        - vehicleLabel
+                    eligibility:
+                      type: object
+                      properties:
+                        state:
+                          type: string
+                          enum:
+                            - ineligible
+                            - eligible
+                            - reviewed
+                            - expired
+                            - revoked
+                        expiresAt:
+                          type: string
+                          format: date-time
+                        canSubmit:
+                          type: boolean
+                        canReportIssue:
+                          type: boolean
+                      required:
+                        - state
+                        - canSubmit
+                        - canReportIssue
+                    template:
+                      type: object
+                      properties:
+                        templateId:
+                          type: string
+                        templateVersion:
+                          type: integer
+                        schemaVersion:
+                          type: integer
+                        minimumClientSchemaVersion:
+                          type: integer
+                        overallLabel:
+                          type: string
+                        questions:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              questionId:
+                                type: string
+                              metricId:
+                                type: string
+                              kind:
+                                type: string
+                                enum:
+                                  - star
+                              label:
+                                type: string
+                              required:
+                                type: boolean
+                            required:
+                              - questionId
+                              - metricId
+                              - kind
+                              - label
+                              - required
+                        tags:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              tagId:
+                                type: string
+                              label:
+                                type: string
+                              visibleFor:
+                                type: array
+                                items:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 5
+                            required:
+                              - tagId
+                              - label
+                              - visibleFor
+                        limits:
+                          type: object
+                          properties:
+                            maxTags:
+                              type: integer
+                            maxCommentLength:
+                              type: integer
+                          required:
+                            - maxTags
+                            - maxCommentLength
+                      required:
+                        - templateId
+                        - templateVersion
+                        - schemaVersion
+                        - minimumClientSchemaVersion
+                        - overallLabel
+                        - questions
+                        - tags
+                        - limits
+                      nullable: true
+                    existingReview:
+                      type: object
+                      properties:
+                        reviewId:
+                          type: string
+                        revision:
+                          type: integer
+                        state:
+                          type: string
+                          enum:
+                            - submitted
+                            - redacted
+                        subject:
+                          type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - packageVisit
+                            planId:
+                              type: string
+                            visitId:
+                              type: string
+                          required:
+                            - type
+                            - planId
+                            - visitId
+                        service:
+                          type: object
+                          properties:
+                            label:
+                              type: string
+                            vehicleLabel:
+                              type: string
+                              description: Brand and model. Never the registration number.
+                            completedAt:
+                              type: string
+                              format: date-time
+                            serviceLocalDate:
+                              type: string
+                            visitWindowLabel:
+                              type: string
+                              description: Approximate visit window, not a promised time.
+                          required:
+                            - label
+                            - vehicleLabel
+                        templateId:
+                          type: string
+                        templateVersion:
+                          type: integer
+                        overallRating:
+                          type: integer
+                          minimum: 1
+                          maximum: 5
+                        parameterRatings:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              questionId:
+                                type: string
+                              rating:
+                                type: integer
+                                minimum: 1
+                                maximum: 5
+                            required:
+                              - questionId
+                              - rating
+                            additionalProperties: false
+                          maxItems: 4
+                        feedbackTagIds:
+                          type: array
+                          items:
+                            type: string
+                          maxItems: 6
+                        comment:
+                          type: string
+                          maxLength: 1000
+                          description: Plain text.
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                        editUntil:
+                          type: string
+                          format: date-time
+                        canEdit:
+                          type: boolean
+                      required:
+                        - reviewId
+                        - revision
+                        - state
+                        - subject
+                        - service
+                        - templateId
+                        - templateVersion
+                        - overallRating
+                        - parameterRatings
+                        - feedbackTagIds
+                        - createdAt
+                        - updatedAt
+                        - editUntil
+                        - canEdit
+                      nullable: true
+                  required:
+                    - subject
+                    - service
+                    - eligibility
+                    - template
+                    - existingReview
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewReceiptResponse
+        description: Accepted review
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    reviewId:
+                      type: string
+                    revision:
+                      type: integer
+                    state:
+                      type: string
+                      enum:
+                        - submitted
+                    createdAt:
+                      type: string
+                      format: date-time
+                    editUntil:
+                      type: string
+                      format: date-time
+                    caseEvaluationStatus:
+                      type: string
+                      enum:
+                        - pending
+                  required:
+                    - reviewId
+                    - revision
+                    - state
+                    - createdAt
+                    - editUntil
+                    - caseEvaluationStatus
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewResponse
+        description: One review
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    reviewId:
+                      type: string
+                    revision:
+                      type: integer
+                    state:
+                      type: string
+                      enum:
+                        - submitted
+                        - redacted
+                    subject:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - packageVisit
+                        planId:
+                          type: string
+                        visitId:
+                          type: string
+                      required:
+                        - type
+                        - planId
+                        - visitId
+                    service:
+                      type: object
+                      properties:
+                        label:
+                          type: string
+                        vehicleLabel:
+                          type: string
+                          description: Brand and model. Never the registration number.
+                        completedAt:
+                          type: string
+                          format: date-time
+                        serviceLocalDate:
+                          type: string
+                        visitWindowLabel:
+                          type: string
+                          description: Approximate visit window, not a promised time.
+                      required:
+                        - label
+                        - vehicleLabel
+                    templateId:
+                      type: string
+                    templateVersion:
+                      type: integer
+                    overallRating:
+                      type: integer
+                      minimum: 1
+                      maximum: 5
+                    parameterRatings:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          questionId:
+                            type: string
+                          rating:
+                            type: integer
+                            minimum: 1
+                            maximum: 5
+                        required:
+                          - questionId
+                          - rating
+                        additionalProperties: false
+                      maxItems: 4
+                    feedbackTagIds:
+                      type: array
+                      items:
+                        type: string
+                      maxItems: 6
+                    comment:
+                      type: string
+                      maxLength: 1000
+                      description: Plain text.
+                    createdAt:
+                      type: string
+                      format: date-time
+                    updatedAt:
+                      type: string
+                      format: date-time
+                    editUntil:
+                      type: string
+                      format: date-time
+                    canEdit:
+                      type: boolean
+                  required:
+                    - reviewId
+                    - revision
+                    - state
+                    - subject
+                    - service
+                    - templateId
+                    - templateVersion
+                    - overallRating
+                    - parameterRatings
+                    - feedbackTagIds
+                    - createdAt
+                    - updatedAt
+                    - editUntil
+                    - canEdit
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewPageResponse
+        description: Page of reviews
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          reviewId:
+                            type: string
+                          revision:
+                            type: integer
+                          state:
+                            type: string
+                            enum:
+                              - submitted
+                              - redacted
+                          subject:
+                            type: object
+                            properties:
+                              type:
+                                type: string
+                                enum:
+                                  - packageVisit
+                              planId:
+                                type: string
+                              visitId:
+                                type: string
+                            required:
+                              - type
+                              - planId
+                              - visitId
+                          service:
+                            type: object
+                            properties:
+                              label:
+                                type: string
+                              vehicleLabel:
+                                type: string
+                                description: Brand and model. Never the registration number.
+                              completedAt:
+                                type: string
+                                format: date-time
+                              serviceLocalDate:
+                                type: string
+                              visitWindowLabel:
+                                type: string
+                                description: Approximate visit window, not a promised time.
+                            required:
+                              - label
+                              - vehicleLabel
+                          templateId:
+                            type: string
+                          templateVersion:
+                            type: integer
+                          overallRating:
+                            type: integer
+                            minimum: 1
+                            maximum: 5
+                          parameterRatings:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                questionId:
+                                  type: string
+                                rating:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 5
+                              required:
+                                - questionId
+                                - rating
+                              additionalProperties: false
+                            maxItems: 4
+                          feedbackTagIds:
+                            type: array
+                            items:
+                              type: string
+                            maxItems: 6
+                          comment:
+                            type: string
+                            maxLength: 1000
+                            description: Plain text.
+                          createdAt:
+                            type: string
+                            format: date-time
+                          updatedAt:
+                            type: string
+                            format: date-time
+                          editUntil:
+                            type: string
+                            format: date-time
+                          canEdit:
+                            type: boolean
+                        required:
+                          - reviewId
+                          - revision
+                          - state
+                          - subject
+                          - service
+                          - templateId
+                          - templateVersion
+                          - overallRating
+                          - parameterRatings
+                          - feedbackTagIds
+                          - createdAt
+                          - updatedAt
+                          - editUntil
+                          - canEdit
+                    nextToken:
+                      type: string
+                  required:
+                    - items
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ServiceIssueReceiptResponse
+        description: Accepted report
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    caseId:
+                      type: string
+                    status:
+                      type: string
+                      enum:
+                        - open
+                        - triaged
+                        - actionRequired
+                        - inProgress
+                        - resolved
+                        - closed
+                        - reopened
+                    issueCode:
+                      type: string
+                      enum:
+                        - VEHICLE_DAMAGE
+                        - SERVICE_NOT_PERFORMED
+                        - INCOMPLETE_WASH
+                        - WATER_MARKS
+                        - WHEELS_NOT_CLEANED
+                        - LATE_SERVICE
+                        - OTHER_ISSUE
+                    addedToExisting:
+                      type: boolean
+                    createdAt:
+                      type: string
+                      format: date-time
+                  required:
+                    - caseId
+                    - status
+                    - issueCode
+                    - addedToExisting
+                    - createdAt
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ServiceIssuePageResponse
+        description: Page of reported problems
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          caseId:
+                            type: string
+                          subject:
+                            type: object
+                            properties:
+                              type:
+                                type: string
+                                enum:
+                                  - packageVisit
+                              planId:
+                                type: string
+                              visitId:
+                                type: string
+                            required:
+                              - type
+                              - planId
+                              - visitId
+                          serviceLabel:
+                            type: string
+                          serviceLocalDate:
+                            type: string
+                          issueCodes:
+                            type: array
+                            items:
+                              type: string
+                              enum:
+                                - VEHICLE_DAMAGE
+                                - SERVICE_NOT_PERFORMED
+                                - INCOMPLETE_WASH
+                                - WATER_MARKS
+                                - WHEELS_NOT_CLEANED
+                                - LATE_SERVICE
+                                - OTHER_ISSUE
+                          status:
+                            type: string
+                            enum:
+                              - open
+                              - triaged
+                              - actionRequired
+                              - inProgress
+                              - resolved
+                              - closed
+                              - reopened
+                          createdAt:
+                            type: string
+                            format: date-time
+                          updatedAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - caseId
+                          - subject
+                          - serviceLabel
+                          - issueCodes
+                          - status
+                          - createdAt
+                          - updatedAt
+                    nextToken:
+                      type: string
+                  required:
+                    - items
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ServiceIssueResponse
+        description: One reported problem
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    caseId:
+                      type: string
+                    subject:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          enum:
+                            - packageVisit
+                        planId:
+                          type: string
+                        visitId:
+                          type: string
+                      required:
+                        - type
+                        - planId
+                        - visitId
+                    serviceLabel:
+                      type: string
+                    serviceLocalDate:
+                      type: string
+                    issueCodes:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - VEHICLE_DAMAGE
+                          - SERVICE_NOT_PERFORMED
+                          - INCOMPLETE_WASH
+                          - WATER_MARKS
+                          - WHEELS_NOT_CLEANED
+                          - LATE_SERVICE
+                          - OTHER_ISSUE
+                    status:
+                      type: string
+                      enum:
+                        - open
+                        - triaged
+                        - actionRequired
+                        - inProgress
+                        - resolved
+                        - closed
+                        - reopened
+                    createdAt:
+                      type: string
+                      format: date-time
+                    updatedAt:
+                      type: string
+                      format: date-time
+                    reports:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          issueCode:
+                            type: string
+                            enum:
+                              - VEHICLE_DAMAGE
+                              - SERVICE_NOT_PERFORMED
+                              - INCOMPLETE_WASH
+                              - WATER_MARKS
+                              - WHEELS_NOT_CLEANED
+                              - LATE_SERVICE
+                              - OTHER_ISSUE
+                          description:
+                            type: string
+                          createdAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - issueCode
+                          - createdAt
+                  required:
+                    - caseId
+                    - subject
+                    - serviceLabel
+                    - issueCodes
+                    - status
+                    - createdAt
+                    - updatedAt
+                    - reports
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewTemplateResponse
+        description: Template
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    templateId:
+                      type: string
+                    name:
+                      type: string
+                    scope:
+                      type: object
+                      properties:
+                        packageId:
+                          type: string
+                        communityId:
+                          type: string
+                        serviceCode:
+                          type: string
+                        categoryId:
+                          type: string
+                      additionalProperties: false
+                      description: Empty for all services. Otherwise a category, a service, a package, or a package with a community.
+                    scopeKey:
+                      type: string
+                    status:
+                      type: string
+                      enum:
+                        - draft
+                        - published
+                        - archived
+                    draftRevision:
+                      type: integer
+                    publishedDraftRevision:
+                      type: integer
+                    latestVersion:
+                      type: integer
+                    createdAt:
+                      type: string
+                      format: date-time
+                    updatedAt:
+                      type: string
+                      format: date-time
+                  required:
+                    - templateId
+                    - name
+                    - scope
+                    - scopeKey
+                    - status
+                    - draftRevision
+                    - publishedDraftRevision
+                    - latestVersion
+                    - createdAt
+                    - updatedAt
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewTemplatePageResponse
+        description: Page of templates
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          templateId:
+                            type: string
+                          name:
+                            type: string
+                          scope:
+                            type: object
+                            properties:
+                              packageId:
+                                type: string
+                              communityId:
+                                type: string
+                              serviceCode:
+                                type: string
+                              categoryId:
+                                type: string
+                            additionalProperties: false
+                            description: Empty for all services. Otherwise a category, a service, a package, or a package with a community.
+                          scopeKey:
+                            type: string
+                          status:
+                            type: string
+                            enum:
+                              - draft
+                              - published
+                              - archived
+                          draftRevision:
+                            type: integer
+                          publishedDraftRevision:
+                            type: integer
+                          latestVersion:
+                            type: integer
+                          createdAt:
+                            type: string
+                            format: date-time
+                          updatedAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - templateId
+                          - name
+                          - scope
+                          - scopeKey
+                          - status
+                          - draftRevision
+                          - publishedDraftRevision
+                          - latestVersion
+                          - createdAt
+                          - updatedAt
+                    nextToken:
+                      type: string
+                  required:
+                    - items
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewTemplateVersionResponse
+        description: Published version. It never changes.
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    templateId:
+                      type: string
+                    version:
+                      type: integer
+                    schemaVersion:
+                      type: integer
+                    scope:
+                      type: object
+                      properties:
+                        packageId:
+                          type: string
+                        communityId:
+                          type: string
+                        serviceCode:
+                          type: string
+                        categoryId:
+                          type: string
+                      additionalProperties: false
+                      description: Empty for all services. Otherwise a category, a service, a package, or a package with a community.
+                    publishedAt:
+                      type: string
+                      format: date-time
+                    effectiveFrom:
+                      type: string
+                      format: date-time
+                    overallLabel:
+                      type: object
+                      properties:
+                        en-IN:
+                          type: string
+                        ml-IN:
+                          type: string
+                      required:
+                        - en-IN
+                      additionalProperties: false
+                    questions:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          questionId:
+                            type: string
+                          metricId:
+                            type: string
+                          kind:
+                            type: string
+                            enum:
+                              - star
+                          label:
+                            type: object
+                            properties:
+                              en-IN:
+                                type: string
+                              ml-IN:
+                                type: string
+                            required:
+                              - en-IN
+                            additionalProperties: false
+                          order:
+                            type: integer
+                          required:
+                            type: boolean
+                            enum:
+                              - false
+                          enabled:
+                            type: boolean
+                          applicableServiceCodes:
+                            type: array
+                            items:
+                              type: string
+                            maxItems: 20
+                        required:
+                          - questionId
+                          - metricId
+                          - kind
+                          - label
+                          - order
+                          - required
+                          - enabled
+                        additionalProperties: false
+                      maxItems: 20
+                    tags:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          tagId:
+                            type: string
+                          issueCode:
+                            type: string
+                            enum:
+                              - VEHICLE_DAMAGE
+                              - SERVICE_NOT_PERFORMED
+                              - INCOMPLETE_WASH
+                              - WATER_MARKS
+                              - WHEELS_NOT_CLEANED
+                              - LATE_SERVICE
+                              - OTHER_ISSUE
+                          label:
+                            type: object
+                            properties:
+                              en-IN:
+                                type: string
+                              ml-IN:
+                                type: string
+                            required:
+                              - en-IN
+                            additionalProperties: false
+                          order:
+                            type: integer
+                          visibleFor:
+                            type: array
+                            items:
+                              type: integer
+                              minimum: 1
+                              maximum: 5
+                            minItems: 1
+                            maxItems: 5
+                          applicableServiceCodes:
+                            type: array
+                            items:
+                              type: string
+                            maxItems: 20
+                        required:
+                          - tagId
+                          - label
+                          - order
+                          - visibleFor
+                        additionalProperties: false
+                      maxItems: 40
+                    minimumClientSchemaVersion:
+                      type: integer
+                  required:
+                    - templateId
+                    - version
+                    - schemaVersion
+                    - scope
+                    - publishedAt
+                    - effectiveFrom
+                    - overallLabel
+                    - questions
+                    - tags
+                    - minimumClientSchemaVersion
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ReviewPolicyResponse
+        description: Policy
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    scopeKey:
+                      type: string
+                    version:
+                      type: integer
+                      description: 0 is the built-in default.
+                    effectiveFrom:
+                      type: string
+                      format: date-time
+                    values:
+                      type: object
+                      properties:
+                        reviewWindowHours:
+                          type: integer
+                          minimum: 24
+                          maximum: 720
+                        editWindowHours:
+                          type: integer
+                          minimum: 0
+                          maximum: 168
+                        maxTags:
+                          type: integer
+                          minimum: 0
+                          maximum: 6
+                        maxCommentLength:
+                          type: integer
+                          minimum: 0
+                          maximum: 1000
+                        maxIssueReportsPerDay:
+                          type: integer
+                          minimum: 1
+                          maximum: 50
+                      required:
+                        - reviewWindowHours
+                        - editWindowHours
+                        - maxTags
+                        - maxCommentLength
+                        - maxIssueReportsPerDay
+                      additionalProperties: false
+                  required:
+                    - scopeKey
+                    - version
+                    - effectiveFrom
+                    - values
+              required:
+                - success
+                - statusCode
+                - data
+      - name: EffectiveReviewPolicyResponse
+        description: Policy in force
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    effective:
+                      type: object
+                      properties:
+                        scopeKey:
+                          type: string
+                        version:
+                          type: integer
+                          description: 0 is the built-in default.
+                        effectiveFrom:
+                          type: string
+                          format: date-time
+                        values:
+                          type: object
+                          properties:
+                            reviewWindowHours:
+                              type: integer
+                              minimum: 24
+                              maximum: 720
+                            editWindowHours:
+                              type: integer
+                              minimum: 0
+                              maximum: 168
+                            maxTags:
+                              type: integer
+                              minimum: 0
+                              maximum: 6
+                            maxCommentLength:
+                              type: integer
+                              minimum: 0
+                              maximum: 1000
+                            maxIssueReportsPerDay:
+                              type: integer
+                              minimum: 1
+                              maximum: 50
+                          required:
+                            - reviewWindowHours
+                            - editWindowHours
+                            - maxTags
+                            - maxCommentLength
+                            - maxIssueReportsPerDay
+                          additionalProperties: false
+                      required:
+                        - scopeKey
+                        - version
+                        - effectiveFrom
+                        - values
+                    latestVersion:
+                      type: integer
+                  required:
+                    - effective
+                    - latestVersion
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ErrorResponse
+        description: Platform error envelope
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                message:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    description:
+                      type: string
+                    severity:
+                      type: string
+                  required:
+                    - title
+                    - description
+                    - severity
+                error:
+                  type: object
+                  properties:
+                    code:
+                      type: string
+                    details:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          field:
+                            type: string
+                          message:
+                            type: string
+                        required:
+                          - message
+                  required:
+                    - code
+                    - details
+              required:
+                - success
+                - statusCode
+                - message
+                - error
+
+functions:
+  listMyReviewEligibility:
+    handler: src/handlers/customer.handleListReviewEligibility
+    timeout: 15
+    environment:
+      CURSOR_SIGNING_SECRET: ${self:custom.cursorSigningSecret}
+    events:
+      - http:
+          path: /me/review-eligibility
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: List visits I can still review
+          description: Soonest deadline first.
+          swaggerTags:
+            - Reviews
+          queryStringParameters:
+            limit:
+              required: false
+              type: integer
+              description: Page size
+            nextToken:
+              required: false
+              type: string
+              description: Token from the previous page
+          responseData:
+            "200":
+              description: Success
+              bodyType: PendingReviewPageResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: List visits I can still review
+            description: Soonest deadline first.
+            tags:
+              - Reviews
+            queryParams:
+              - name: limit
+                description: Page size
+                schema:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 25
+              - name: nextToken
+                description: Token from the previous page
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: PendingReviewPageResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  getMyVisitReviewContext:
+    handler: src/handlers/customer.handleGetReviewContext
+    timeout: 15
+    environment:
+      BOOKING_VISIT_SNAPSHOT_FUNCTION: ${self:custom.bookingVisitSnapshotFunction}
+    events:
+      - http:
+          path: /me/package-visits/{visitId}/review-context
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Get the review form for a visit
+          description: Returns the questions fixed for this visit, the deadline, and the review if there is one.
+          swaggerTags:
+            - Reviews
+          queryStringParameters:
+            planId:
+              required: true
+              type: string
+              description: Plan that the visit belongs to
+            locale:
+              required: false
+              type: string
+              description: en-IN or ml-IN. English is used where a translation is missing.
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewContextResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "404":
+              description: Not found, or not yours
+            "500":
+              description: Unexpected failure
+            "502":
+              description: "SOURCE_UNAVAILABLE: Booking could not confirm the visit. Nothing was saved. Safe to retry."
+          documentation:
+            summary: Get the review form for a visit
+            description: Returns the questions fixed for this visit, the deadline, and the review if there is one.
+            tags:
+              - Reviews
+            pathParams:
+              - name: visitId
+                description: Visit id
+                required: true
+                schema:
+                  type: string
+            queryParams:
+              - name: planId
+                description: Plan that the visit belongs to
+                required: true
+                schema:
+                  type: string
+              - name: locale
+                description: en-IN or ml-IN. English is used where a translation is missing.
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewContextResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: Not found, or not yours
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 502
+                responseBody:
+                  description: "SOURCE_UNAVAILABLE: Booking could not confirm the visit. Nothing was saved. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  submitMyVisitReview:
+    handler: src/handlers/customer.handleSubmitReview
+    timeout: 15
+    environment:
+      BOOKING_VISIT_SNAPSHOT_FUNCTION: ${self:custom.bookingVisitSnapshotFunction}
+    events:
+      - http:
+          path: /me/package-visits/{visitId}/review
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Review a completed visit
+          description: "Send the same Idempotency-Key to retry: the first result is returned again. One review per visit. Only the overall rating is required."
+          swaggerTags:
+            - Reviews
+          queryStringParameters:
+            planId:
+              required: true
+              type: string
+              description: Plan that the visit belongs to
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: SubmitReviewRequest
+          responseData:
+            "201":
+              description: Success
+              bodyType: ReviewReceiptResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: FEATURE_DISABLED
+            "404":
+              description: Not found, or not yours
+            "409":
+              description: REVIEW_ALREADY_EXISTS, REVIEW_NOT_ELIGIBLE, REVIEW_EXPIRED, TEMPLATE_VERSION_MISMATCH or IDEMPOTENCY_CONFLICT
+            "500":
+              description: Unexpected failure
+            "502":
+              description: "SOURCE_UNAVAILABLE: Booking could not confirm the visit. Nothing was saved. Safe to retry."
+          documentation:
+            summary: Review a completed visit
+            description: "Send the same Idempotency-Key to retry: the first result is returned again. One review per visit. Only the overall rating is required."
+            tags:
+              - Reviews
+            pathParams:
+              - name: visitId
+                description: Visit id
+                required: true
+                schema:
+                  type: string
+            queryParams:
+              - name: planId
+                description: Plan that the visit belongs to
+                required: true
+                schema:
+                  type: string
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: Answers of the customer
+              required: true
+            requestModels:
+              application/json: SubmitReviewRequest
+            methodResponses:
+              - statusCode: 201
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewReceiptResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: FEATURE_DISABLED
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: Not found, or not yours
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: REVIEW_ALREADY_EXISTS, REVIEW_NOT_ELIGIBLE, REVIEW_EXPIRED, TEMPLATE_VERSION_MISMATCH or IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 502
+                responseBody:
+                  description: "SOURCE_UNAVAILABLE: Booking could not confirm the visit. Nothing was saved. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  listMyReviews:
+    handler: src/handlers/customer.handleListReviews
+    timeout: 15
+    environment:
+      CURSOR_SIGNING_SECRET: ${self:custom.cursorSigningSecret}
+    events:
+      - http:
+          path: /me/reviews
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: List my reviews
+          description: Newest first.
+          swaggerTags:
+            - Reviews
+          queryStringParameters:
+            limit:
+              required: false
+              type: integer
+              description: Page size
+            nextToken:
+              required: false
+              type: string
+              description: Token from the previous page
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewPageResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: List my reviews
+            description: Newest first.
+            tags:
+              - Reviews
+            queryParams:
+              - name: limit
+                description: Page size
+                schema:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 25
+              - name: nextToken
+                description: Token from the previous page
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewPageResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  getMyReview:
+    handler: src/handlers/customer.handleGetReview
+    timeout: 15
+    events:
+      - http:
+          path: /me/reviews/{reviewId}
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Get one of my reviews
+          description: Get one of my reviews
+          swaggerTags:
+            - Reviews
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "404":
+              description: Not found, or not yours
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Get one of my reviews
+            description: Get one of my reviews
+            tags:
+              - Reviews
+            pathParams:
+              - name: reviewId
+                description: Review id
+                required: true
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: Not found, or not yours
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  reviseMyReview:
+    handler: src/handlers/customer.handleReviseReview
+    timeout: 15
+    events:
+      - http:
+          path: /me/reviews/{reviewId}
+          method: patch
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Edit my review
+          description: "Send the same Idempotency-Key to retry: the first result is returned again. Send all answers: they replace the previous ones. Possible until editUntil."
+          swaggerTags:
+            - Reviews
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: ReviseReviewRequest
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewReceiptResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: FEATURE_DISABLED
+            "404":
+              description: Not found, or not yours
+            "409":
+              description: REVISION_CONFLICT, REVIEW_EDIT_EXPIRED, TEMPLATE_VERSION_MISMATCH or IDEMPOTENCY_CONFLICT
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Edit my review
+            description: "Send the same Idempotency-Key to retry: the first result is returned again. Send all answers: they replace the previous ones. Possible until editUntil."
+            tags:
+              - Reviews
+            pathParams:
+              - name: reviewId
+                description: Review id
+                required: true
+                schema:
+                  type: string
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: All answers again, replacing the previous ones
+              required: true
+            requestModels:
+              application/json: ReviseReviewRequest
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewReceiptResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: FEATURE_DISABLED
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: Not found, or not yours
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: REVISION_CONFLICT, REVIEW_EDIT_EXPIRED, TEMPLATE_VERSION_MISMATCH or IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  reportMyServiceIssue:
+    handler: src/handlers/customer.handleReportServiceIssue
+    timeout: 15
+    environment:
+      BOOKING_VISIT_SNAPSHOT_FUNCTION: ${self:custom.bookingVisitSnapshotFunction}
+    events:
+      - http:
+          path: /me/service-issues
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Report a problem with a visit
+          description: "Send the same Idempotency-Key to retry: the first result is returned again. No review or rating is needed, and there is no review deadline. Reports about the same visit and kind of problem share one case."
+          swaggerTags:
+            - Service issues
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: ReportServiceIssueRequest
+          responseData:
+            "201":
+              description: Success
+              bodyType: ServiceIssueReceiptResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: FEATURE_DISABLED
+            "404":
+              description: Not found, or not yours
+            "409":
+              description: ISSUE_NOT_REPORTABLE or IDEMPOTENCY_CONFLICT
+            "429":
+              description: ISSUE_LIMIT_REACHED
+            "500":
+              description: Unexpected failure
+            "502":
+              description: "SOURCE_UNAVAILABLE: Booking could not confirm the visit. Nothing was saved. Safe to retry."
+          documentation:
+            summary: Report a problem with a visit
+            description: "Send the same Idempotency-Key to retry: the first result is returned again. No review or rating is needed, and there is no review deadline. Reports about the same visit and kind of problem share one case."
+            tags:
+              - Service issues
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: A problem with one visit
+              required: true
+            requestModels:
+              application/json: ReportServiceIssueRequest
+            methodResponses:
+              - statusCode: 201
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ServiceIssueReceiptResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: FEATURE_DISABLED
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: Not found, or not yours
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: ISSUE_NOT_REPORTABLE or IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 429
+                responseBody:
+                  description: ISSUE_LIMIT_REACHED
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 502
+                responseBody:
+                  description: "SOURCE_UNAVAILABLE: Booking could not confirm the visit. Nothing was saved. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  listMyServiceIssues:
+    handler: src/handlers/customer.handleListServiceIssues
+    timeout: 15
+    environment:
+      CURSOR_SIGNING_SECRET: ${self:custom.cursorSigningSecret}
+    events:
+      - http:
+          path: /me/service-issues
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: List problems I reported
+          description: Newest first.
+          swaggerTags:
+            - Service issues
+          queryStringParameters:
+            limit:
+              required: false
+              type: integer
+              description: Page size
+            nextToken:
+              required: false
+              type: string
+              description: Token from the previous page
+          responseData:
+            "200":
+              description: Success
+              bodyType: ServiceIssuePageResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: List problems I reported
+            description: Newest first.
+            tags:
+              - Service issues
+            queryParams:
+              - name: limit
+                description: Page size
+                schema:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 25
+              - name: nextToken
+                description: Token from the previous page
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ServiceIssuePageResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  getMyServiceIssue:
+    handler: src/handlers/customer.handleGetServiceIssue
+    timeout: 15
+    events:
+      - http:
+          path: /me/service-issues/{caseId}
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Get a problem I reported
+          description: Get a problem I reported
+          swaggerTags:
+            - Service issues
+          responseData:
+            "200":
+              description: Success
+              bodyType: ServiceIssueResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "404":
+              description: Not found, or not yours
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Get a problem I reported
+            description: Get a problem I reported
+            tags:
+              - Service issues
+            pathParams:
+              - name: caseId
+                description: Id of the reported problem
+                required: true
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ServiceIssueResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: Not found, or not yours
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  listReviewTemplates:
+    handler: src/handlers/admin.handleListTemplates
+    timeout: 15
+    environment:
+      CURSOR_SIGNING_SECRET: ${self:custom.cursorSigningSecret}
+    events:
+      - http:
+          path: /admin/review-templates
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: List review templates
+          description: Administrators only.
+          swaggerTags:
+            - Review templates
+          queryStringParameters:
+            limit:
+              required: false
+              type: integer
+              description: Page size
+            nextToken:
+              required: false
+              type: string
+              description: Token from the previous page
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewTemplatePageResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: List review templates
+            description: Administrators only.
+            tags:
+              - Review templates
+            queryParams:
+              - name: limit
+                description: Page size
+                schema:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 25
+              - name: nextToken
+                description: Token from the previous page
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewTemplatePageResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  createReviewTemplate:
+    handler: src/handlers/admin.handleCreateTemplate
+    timeout: 15
+    events:
+      - http:
+          path: /admin/review-templates
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Create a template draft
+          description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again."
+          swaggerTags:
+            - Review templates
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: CreateReviewTemplateRequest
+          responseData:
+            "201":
+              description: Success
+              bodyType: ReviewTemplateResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "409":
+              description: IDEMPOTENCY_CONFLICT
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Create a template draft
+            description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again."
+            tags:
+              - Review templates
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: New template draft
+              required: true
+            requestModels:
+              application/json: CreateReviewTemplateRequest
+            methodResponses:
+              - statusCode: 201
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewTemplateResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  getReviewTemplateVersion:
+    handler: src/handlers/admin.handleGetTemplateVersion
+    timeout: 15
+    events:
+      - http:
+          path: /admin/review-templates/{templateId}/versions/{version}
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Get a published version
+          description: Administrators only.
+          swaggerTags:
+            - Review templates
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewTemplateVersionResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "404":
+              description: No such version
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Get a published version
+            description: Administrators only.
+            tags:
+              - Review templates
+            pathParams:
+              - name: templateId
+                description: Template id
+                required: true
+                schema:
+                  type: string
+              - name: version
+                description: Version number
+                required: true
+                schema:
+                  type: integer
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewTemplateVersionResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: No such version
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  saveReviewTemplateDraft:
+    handler: src/handlers/admin.handleSaveTemplateDraft
+    timeout: 15
+    events:
+      - http:
+          path: /admin/review-templates/{templateId}/draft
+          method: patch
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Save the draft
+          description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Published versions do not change."
+          swaggerTags:
+            - Review templates
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: SaveReviewTemplateDraftRequest
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewTemplateResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "404":
+              description: No such template
+            "409":
+              description: REVISION_CONFLICT, TEMPLATE_STATE_INVALID or IDEMPOTENCY_CONFLICT
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Save the draft
+            description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Published versions do not change."
+            tags:
+              - Review templates
+            pathParams:
+              - name: templateId
+                description: Template id
+                required: true
+                schema:
+                  type: string
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: New draft content
+              required: true
+            requestModels:
+              application/json: SaveReviewTemplateDraftRequest
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewTemplateResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: No such template
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: REVISION_CONFLICT, TEMPLATE_STATE_INVALID or IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  publishReviewTemplate:
+    handler: src/handlers/admin.handlePublishTemplate
+    timeout: 15
+    events:
+      - http:
+          path: /admin/review-templates/{templateId}/publish
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Publish the draft as a new version
+          description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Applies to visits completed from effectiveFrom on. To roll back, publish the earlier content again."
+          swaggerTags:
+            - Review templates
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: PublishReviewTemplateRequest
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewTemplateVersionResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "404":
+              description: No such template
+            "409":
+              description: REVISION_CONFLICT, TEMPLATE_SCOPE_TAKEN, TEMPLATE_STATE_INVALID or IDEMPOTENCY_CONFLICT
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Publish the draft as a new version
+            description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Applies to visits completed from effectiveFrom on. To roll back, publish the earlier content again."
+            tags:
+              - Review templates
+            pathParams:
+              - name: templateId
+                description: Template id
+                required: true
+                schema:
+                  type: string
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: Publish the current draft
+              required: true
+            requestModels:
+              application/json: PublishReviewTemplateRequest
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewTemplateVersionResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: No such template
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: REVISION_CONFLICT, TEMPLATE_SCOPE_TAKEN, TEMPLATE_STATE_INVALID or IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  archiveReviewTemplate:
+    handler: src/handlers/admin.handleArchiveTemplate
+    timeout: 15
+    events:
+      - http:
+          path: /admin/review-templates/{templateId}/archive
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Archive a template
+          description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Later visits use the next wider template. The published global template cannot be archived."
+          swaggerTags:
+            - Review templates
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: ArchiveReviewTemplateRequest
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewTemplateResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "404":
+              description: No such template
+            "409":
+              description: REVISION_CONFLICT, TEMPLATE_STATE_INVALID or IDEMPOTENCY_CONFLICT
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Archive a template
+            description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Later visits use the next wider template. The published global template cannot be archived."
+            tags:
+              - Review templates
+            pathParams:
+              - name: templateId
+                description: Template id
+                required: true
+                schema:
+                  type: string
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: Archive the template
+              required: true
+            requestModels:
+              application/json: ArchiveReviewTemplateRequest
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewTemplateResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 404
+                responseBody:
+                  description: No such template
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: REVISION_CONFLICT, TEMPLATE_STATE_INVALID or IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  getReviewPolicy:
+    handler: src/handlers/admin.handleGetPolicy
+    timeout: 15
+    events:
+      - http:
+          path: /admin/review-policies
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Get the policy in force
+          description: Administrators only. Falls back from the community to the global policy, then to the built-in default.
+          swaggerTags:
+            - Review policies
+          queryStringParameters:
+            communityId:
+              required: false
+              type: string
+              description: Community
+          responseData:
+            "200":
+              description: Success
+              bodyType: EffectiveReviewPolicyResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Get the policy in force
+            description: Administrators only. Falls back from the community to the global policy, then to the built-in default.
+            tags:
+              - Review policies
+            queryParams:
+              - name: communityId
+                description: Community
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: EffectiveReviewPolicyResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  saveReviewPolicy:
+    handler: src/handlers/admin.handleSavePolicy
+    timeout: 15
+    events:
+      - http:
+          path: /admin/review-policies
+          method: put
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Save a new policy version
+          description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Applies to visits completed from effectiveFrom on."
+          swaggerTags:
+            - Review policies
+          headerParameters:
+            Idempotency-Key:
+              required: true
+              type: string
+              description: Unique per action, at most 128 characters
+          bodyType: SaveReviewPolicyRequest
+          responseData:
+            "200":
+              description: Success
+              bodyType: ReviewPolicyResponse
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: Administrator access is required
+            "409":
+              description: REVISION_CONFLICT or IDEMPOTENCY_CONFLICT
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Save a new policy version
+            description: "Administrators only. Send the same Idempotency-Key to retry: the first result is returned again. Applies to visits completed from effectiveFrom on."
+            tags:
+              - Review policies
+            headerParams:
+              - name: Idempotency-Key
+                description: Unique per action
+                required: true
+                schema:
+                  type: string
+                  maxLength: 128
+            requestBody:
+              description: New policy version
+              required: true
+            requestModels:
+              application/json: SaveReviewPolicyRequest
+            methodResponses:
+              - statusCode: 200
+                responseBody:
+                  description: Success
+                responseModels:
+                  application/json: ReviewPolicyResponse
+              - statusCode: 400
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 401
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 403
+                responseBody:
+                  description: Administrator access is required
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 409
+                responseBody:
+                  description: REVISION_CONFLICT or IDEMPOTENCY_CONFLICT
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: 500
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  consumeVisitEvents:
+    handler: src/handlers/workers.consumeVisitEvents
+    description: Keeps review eligibility in step with Booking visit completions.
+    timeout: 30
+    environment:
+      DLQ_QUEUE_URL: !Ref VisitEventsDlq
+      BOOKING_VISIT_SNAPSHOT_FUNCTION: ${self:custom.bookingVisitSnapshotFunction}
+    events:
+      - sqs:
+          arn: !GetAtt VisitEventsQueue.Arn
+          batchSize: 10
+          functionResponseType: ReportBatchItemFailures
+
+  publishOutbox:
+    handler: src/handlers/workers.publishOutbox
+    description: Publishes review events from the table stream.
+    timeout: 30
+    environment:
+      EVENT_BUS_NAME:
+        Fn::ImportValue: ${self:custom.resourcePrefix}-vendor-event-bus-name
+    events:
+      - stream:
+          type: dynamodb
+          arn: !GetAtt ReviewTable.StreamArn
+          batchSize: 10
+          startingPosition: TRIM_HORIZON
+          maximumRetryAttempts: 5
+          bisectBatchOnFunctionError: true
+          functionResponseType: ReportBatchItemFailures
+          destinations:
+            onFailure:
+              arn: !GetAtt OutboxStreamDlq.Arn
+              type: sqs
+          filterPatterns:
+            - eventName:
+                - INSERT
+              dynamodb:
+                NewImage:
+                  entityType:
+                    S:
+                      - ReviewOutbox
+
+  sweepOutbox:
+    handler: src/handlers/workers.sweepOutbox
+    description: Publishes review events that the stream could not. Fails while any is still stuck.
+    timeout: 60
+    environment:
+      EVENT_BUS_NAME:
+        Fn::ImportValue: ${self:custom.resourcePrefix}-vendor-event-bus-name
+    events:
+      - schedule:
+          rate: rate(5 minutes)
+          enabled: true
+
+resources:
+  Resources:
+    ReviewTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        TableName: ${self:custom.tableName}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: PK
+            AttributeType: S
+          - AttributeName: SK
+            AttributeType: S
+          - AttributeName: GSI1PK
+            AttributeType: S
+          - AttributeName: GSI1SK
+            AttributeType: S
+          - AttributeName: GSI2PK
+            AttributeType: S
+          - AttributeName: GSI2SK
+            AttributeType: S
+        KeySchema:
+          - AttributeName: PK
+            KeyType: HASH
+          - AttributeName: SK
+            KeyType: RANGE
+        GlobalSecondaryIndexes:
+          # A customer's pending reviews, reviews and cases, and the template list.
+          - IndexName: GSI1
+            KeySchema:
+              - AttributeName: GSI1PK
+                KeyType: HASH
+              - AttributeName: GSI1SK
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+          # Sparse: events that still have to be published.
+          - IndexName: GSI2
+            KeySchema:
+              - AttributeName: GSI2PK
+                KeyType: HASH
+              - AttributeName: GSI2SK
+                KeyType: RANGE
+            Projection:
+              ProjectionType: KEYS_ONLY
+        StreamSpecification:
+          StreamViewType: NEW_IMAGE
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: true
+        SSESpecification:
+          SSEEnabled: true
+
+    OutboxStreamDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-review-outbox-stream-dlq
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+
+    VisitEventsDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-review-visit-events-dlq
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+
+    VisitEventsQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-review-visit-events
+        # At least 6x the consumer timeout.
+        VisibilityTimeout: 180
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt VisitEventsDlq.Arn
+          # The consumer dead-letters after 8 deliveries. This covers crashes and timeouts.
+          maxReceiveCount: 10
+
+    VisitEventsQueuePolicy:
+      Type: AWS::SQS::QueuePolicy
+      Properties:
+        Queues:
+          - !Ref VisitEventsQueue
+          - !Ref VisitEventsDlq
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: events.amazonaws.com
+              Action: sqs:SendMessage
+              Resource:
+                - !GetAtt VisitEventsQueue.Arn
+                - !GetAtt VisitEventsDlq.Arn
+              Condition:
+                ArnEquals:
+                  aws:SourceArn: !GetAtt PackageVisitEventsRule.Arn
+
+    PackageVisitEventsRule:
+      Type: AWS::Events::Rule
+      Properties:
+        Name: ${self:custom.resourcePrefix}-review-package-visit-events
+        Description: Package visit completions and completion decisions from Booking
+        EventBusName:
+          Fn::ImportValue: ${self:custom.resourcePrefix}-vendor-event-bus-name
+        EventPattern:
+          source:
+            - booking-service
+          detail-type:
+            - PackageVisit.Completed
+            - PackageVisit.CompletionReviewed
+          detail:
+            eventVersion:
+              - "1.0.0"
+        State: ENABLED
+        Targets:
+          - Id: ReviewVisitEventsQueue
+            Arn: !GetAtt VisitEventsQueue.Arn
+            DeadLetterConfig:
+              Arn: !GetAtt VisitEventsDlq.Arn
+            RetryPolicy:
+              MaximumRetryAttempts: 185
+              MaximumEventAgeInSeconds: 86400
+
+    VisitEventsDlqDepthAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-review-visit-events-dlq-depth
+        AlarmDescription: Visit events were dead-lettered. Eligibility is still created when the customer opens the form.
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt VisitEventsDlq.QueueName
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    VisitEventsAgeAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-review-visit-events-age
+        AlarmDescription: Visit events have waited more than 15 minutes.
+        Namespace: AWS/SQS
+        MetricName: ApproximateAgeOfOldestMessage
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt VisitEventsQueue.QueueName
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 900
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    OutboxSweepErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-review-outbox-sweep-errors
+        AlarmDescription: Review events cannot be published. They stay in the table until they can.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref SweepOutboxLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    GatewayResponseDefault4XX: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseDefault4XX}
+    GatewayResponseDefault5XX: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseDefault5XX}
+    GatewayResponseUnauthorized: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseUnauthorized}
+    GatewayResponseAccessDenied: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseAccessDenied}
+    GatewayResponseMissingAuthenticationToken: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseMissingAuthenticationToken}
+    GatewayResponseExpiredToken: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseExpiredToken}
+    GatewayResponseIntegrationFailure: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseIntegrationFailure}
+    GatewayResponseIntegrationTimeout: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseIntegrationTimeout}
+    GatewayResponseAuthorizerFailure: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseAuthorizerFailure}
+    GatewayResponseAuthorizerConfigurationError: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseAuthorizerConfigurationError}
+    GatewayResponseInvalidSignature: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseInvalidSignature}

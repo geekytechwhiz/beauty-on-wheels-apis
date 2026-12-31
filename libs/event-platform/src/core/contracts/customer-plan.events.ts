@@ -25,6 +25,8 @@ export const CustomerPlanActivatedPayloadSchema = z
     paidBillingCycles: z.array(z.number().int().positive()),
     visitCount: z.number().int().nonnegative(),
     activatedAt: z.string().min(1),
+    /** Earliest dated wash on the activated plan, when Booking already has one. */
+    firstServiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   })
   .strict();
 

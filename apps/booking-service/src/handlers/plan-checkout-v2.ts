@@ -7,6 +7,8 @@ import { getCapacityScopeObligationsService } from '../services/capacity-scope-o
 import { getPlanCheckoutV2Service } from '../services/plan-checkout-v2.service';
 import { getPlanRenewalsService } from '../services/plan-renewals.service';
 import { getRazorpayWebhookService, type RawWebhookRequest } from '../services/razorpay-webhook.service';
+import { getVisitAgendaService } from '../services/visit-agenda.service';
+import { getVisitExecutionSnapshotService } from '../services/visit-execution-snapshot.service';
 import { getVisitGenerationService } from '../services/visit-generation.service';
 import { getVisitTransferService } from '../services/visit-transfer.service';
 
@@ -55,6 +57,14 @@ export const getCapacityScopeObligations = internal('getCapacityScopeObligations
 export const getPlanPaymentDisposition = internal('getPlanPaymentDisposition', (input) =>
   v2().disposition(text(input, 'paymentAttemptId')),
 );
+
+/** Review Service reads what was delivered before it accepts a customer review. Read-only. */
+export const getVisitExecutionSnapshot = internal('getVisitExecutionSnapshot', (input) =>
+  getVisitExecutionSnapshotService().get({ planId: text(input, 'planId'), visitId: text(input, 'visitId') }),
+);
+
+/** Notification Service reads the paid visits of one date for reminders and daily summaries. Read-only. */
+export const getVisitAgenda = internal('getVisitAgenda', (input) => getVisitAgendaService().list(input));
 
 /**
  * Scheduled: drives due checkout attempts forward (expiry, lost orders, unfinished fulfilment),

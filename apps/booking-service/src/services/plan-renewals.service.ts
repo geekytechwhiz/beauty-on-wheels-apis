@@ -3,6 +3,7 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 import { BusinessRuleError, ConditionalWriteConflictError } from '@api-hub/utils';
 
 import { CAPACITY_ENGINE, capacityV2Config, type CapacityV2Config } from '../configs/capacity-v2.config';
+import { renewalDueOutbox, type PlanBillingOutboxItem } from '../domain/plan-billing-events';
 import { isPayable, lastPaidCycle, planTimezone, startOfDayIso, toRenewalResponse } from '../domain/plan-renewal';
 import { addCalendarDays, calendarDateInTimeZone } from '../domain/vendor-package-visits';
 import { isRolling } from '../domain/visit-generation';
@@ -152,7 +153,11 @@ export class PlanRenewalsService {
       if (renewal.status === RENEWAL_STATUS.SCHEDULED && now >= Date.parse(renewal.opensAt)) {
         recordCheckoutMetric(CHECKOUT_METRIC.RENEWAL_DUE);
         this.logger.info({ event: 'plan_renewal_due', planId, billingCycle, payBy: renewal.payBy });
-        await this.save(renewal, { status: RENEWAL_STATUS.DUE, nextActionAt: renewal.payBy });
+        await this.save(
+          renewal,
+          { status: RENEWAL_STATUS.DUE, nextActionAt: renewal.payBy },
+          renewalDueOutbox(renewal, this.nowIso()),
+        );
       } else {
         await this.save(renewal, { nextActionAt: renewal.status === RENEWAL_STATUS.DUE ? renewal.payBy : renewal.opensAt });
       }
@@ -264,10 +269,15 @@ export class PlanRenewalsService {
     });
   }
 
-  private async save(renewal: PlanRenewalRecord, patch: Partial<PlanRenewalRecord>): Promise<void> {
+  private async save(
+    renewal: PlanRenewalRecord,
+    patch: Partial<PlanRenewalRecord>,
+    outbox: PlanBillingOutboxItem[] = [],
+  ): Promise<void> {
     await this.deps.checkout.saveRenewal(
       { ...renewal, failures: undefined, ...patch, version: renewal.version + 1, updatedAt: this.nowIso() },
       renewal.version,
+      outbox.map((item) => this.deps.checkout.billingOutboxPut(item)),
     );
   }
 

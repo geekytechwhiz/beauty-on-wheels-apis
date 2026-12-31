@@ -11,6 +11,8 @@ import {
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { requireCustomerId } from '../auth/access';
+import { bookingOwnsVisitReviews } from '../configs/visit-review.config';
+import { BookingError } from '../errors';
 import {
   getBookingsRepository,
   BookingsRepository,
@@ -99,6 +101,9 @@ export class ReviewsService {
 
   async submitPlanVisit(request: LambdaRequest): Promise<BookingReviewRecord> {
     const customerId = requireCustomerId(request);
+    if (!bookingOwnsVisitReviews()) {
+      throw new BookingError('REVIEW_MOVED', 'Visit reviews are now submitted through the review service', 409, undefined, false);
+    }
     const planId = pathId(request, 'planId');
     const visitId = pathId(request, 'visitId');
     const body = (request.body ?? {}) as { rating?: unknown; comment?: unknown; highlightIds?: unknown };

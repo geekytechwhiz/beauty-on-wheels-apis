@@ -30,6 +30,7 @@ import {
   enrichVisitFromPlan,
   withoutCrewAssignment,
 } from '../domain/package-visit';
+import { visitLifecycleOutbox } from '../domain/visit-events';
 import { SUMMARY_VISIT_CAP, addCalendarDays } from '../domain/vendor-package-visits';
 import { assertNoPendingTransfer, assertV2AssignmentAllowed, entitledVisits } from '../domain/v2-visit-rules';
 import { BookingError } from '../errors';
@@ -175,8 +176,10 @@ export class CrewAssignmentsService {
         staffIds,
       });
       const event = assignmentEventFor(visit, command.crewId);
+      const outbox = visitLifecycleOutbox(visit, next, { crewCause: 'manager', changeGroupId: scheduleId });
       return {
         next,
+        ...(outbox.length > 0 ? { outbox } : {}),
         expectedVersion: visit.version,
         fromStatus: (visit.status === PACKAGE_VISIT_STATUS.SCHEDULED
           ? PACKAGE_VISIT_STATUS.SCHEDULED
@@ -296,8 +299,10 @@ export class CrewAssignmentsService {
       actorId: actor.userId,
       now,
     });
+    const outbox = visitLifecycleOutbox(visit, next, { crewCause: 'manager' });
     try {
       await this.plans.saveVisitAssignmentWithHistory({
+        ...(outbox.length > 0 ? { outbox } : {}),
         next,
         expectedVersion: visit.version,
         fromStatus: PACKAGE_VISIT_STATUS.SCHEDULED,

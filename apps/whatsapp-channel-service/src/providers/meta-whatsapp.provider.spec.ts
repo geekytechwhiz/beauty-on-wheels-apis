@@ -11,6 +11,7 @@ const config = {
   appSecret: 'secret',
   verifyToken: 'verify',
   timeoutMs: 1000,
+  maxSendAttempts: 1,
 };
 
 describe('MetaWhatsAppProvider', () => {
@@ -100,6 +101,22 @@ describe('MetaWhatsAppProvider', () => {
       entry: [{ changes: [{ value: { statuses: [{ id: 'm1', status: 'delivered', timestamp: '1', recipient_id: '919800000000' }] } }] }],
     });
     expect(statuses[0]).toMatchObject({ messageId: 'm1', status: 'delivered' });
+  });
+
+  it('retries a rate-limited Meta response and then succeeds', async () => {
+    const fetchImpl = jest.fn()
+      .mockResolvedValueOnce({ ok: false, status: 429, text: async () => JSON.stringify({ error: { code: 130429 } }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, text: async () => JSON.stringify({ messages: [{ id: 'wamid.retry' }] }) });
+    const retrying = new MetaWhatsAppProvider({ ...config, maxSendAttempts: 2, retryDelayMs: 1 }, fetchImpl as unknown as typeof fetch);
+    await expect(retrying.sendText('919800000000', 'hello')).resolves.toEqual({ messageId: 'wamid.retry' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry an ambiguous timeout', async () => {
+    const fetchImpl = jest.fn().mockRejectedValue(Object.assign(new Error('timed out'), { name: 'TimeoutError' }));
+    const retrying = new MetaWhatsAppProvider({ ...config, maxSendAttempts: 3, retryDelayMs: 1 }, fetchImpl as unknown as typeof fetch);
+    await expect(retrying.sendText('919800000000', 'hello')).rejects.toMatchObject({ code: CHANNEL_ERROR_CODE.TIMEOUT });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('does not include the access token in Meta API errors', async () => {

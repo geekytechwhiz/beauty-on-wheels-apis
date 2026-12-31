@@ -1,4 +1,5 @@
 import { StructuredLogger } from '@api-hub/observability';
+import { resetConfigForTests } from '../config/env';
 import { MetaWhatsAppProvider, MetaClientConfig } from '../providers/meta-whatsapp.provider';
 import { InMemoryConversationStore } from '../repositories/conversation.repository';
 import { TEMPLATE_KEY } from '../templates/registry';
@@ -18,6 +19,7 @@ function metaConfig(overrides: Partial<MetaClientConfig> = {}): MetaClientConfig
     accessToken: ACCESS_TOKEN,
     verifyToken: 'verify',
     timeoutMs: 1000,
+    maxSendAttempts: 1,
     ...overrides,
   };
 }
@@ -65,7 +67,23 @@ function harness(
 }
 
 describe('POST /whatsapp/messages', () => {
+  const previousAuth = {
+    INTERNAL_SERVICE_TOKEN: process.env.INTERNAL_SERVICE_TOKEN,
+    SERVICE_AUTH_TOKEN: process.env.SERVICE_AUTH_TOKEN,
+  };
+
+  beforeEach(() => {
+    delete process.env.INTERNAL_SERVICE_TOKEN;
+    delete process.env.SERVICE_AUTH_TOKEN;
+    resetConfigForTests();
+  });
+
   afterEach(() => {
+    if (previousAuth.INTERNAL_SERVICE_TOKEN === undefined) delete process.env.INTERNAL_SERVICE_TOKEN;
+    else process.env.INTERNAL_SERVICE_TOKEN = previousAuth.INTERNAL_SERVICE_TOKEN;
+    if (previousAuth.SERVICE_AUTH_TOKEN === undefined) delete process.env.SERVICE_AUTH_TOKEN;
+    else process.env.SERVICE_AUTH_TOKEN = previousAuth.SERVICE_AUTH_TOKEN;
+    resetConfigForTests();
     jest.restoreAllMocks();
   });
 
@@ -155,9 +173,70 @@ describe('POST /whatsapp/messages', () => {
       template: {
         name: 'hello_world',
         language: { code: 'en_US' },
-        components: [],
       },
     });
+  });
+
+  it('sends WASH_SCHEDULE_CONFIRMED using appointment_confirmed parameters', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      messages: [{ id: 'wamid.appt' }],
+    }));
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      notificationType: 'WASH_SCHEDULE_CONFIRMED',
+      context: {
+        customerName: 'Arun',
+        formattedVisitDate: '01 January 2027',
+        serviceName: 'Car wash schedule',
+        confirmationNumber: 'plan-1',
+        vehicleNumber: 'KL 07 AB 1234',
+      },
+    });
+    const payload = JSON.parse(response.body) as { data: { messageId: string; templateKey: string } };
+    expect(response.statusCode).toBe(200);
+    expect(payload.data.messageId).toBe('wamid.appt');
+    expect(JSON.parse((fetchImpl.mock.calls[0] as [string, { body: string }])[1].body)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: RECIPIENT,
+      type: 'template',
+      template: {
+        name: 'appointment_confirmed',
+        language: { code: 'en_US' },
+        components: [{
+          type: 'body',
+          parameters: [
+            { type: 'text', text: 'Arun' },
+            { type: 'text', text: '01 January 2027' },
+            { type: 'text', text: 'Car wash schedule' },
+            { type: 'text', text: 'plan-1' },
+          ],
+        }],
+      },
+    });
+  });
+
+  it('rejects an incorrect parameter count before calling Meta', async () => {
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      notificationType: 'WASH_SCHEDULE_CONFIRMED',
+      parameters: ['Arun', '01 January 2027'],
+    });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body).error.message).toContain('requires 4 parameters');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('rejects a disabled business template before calling Meta', async () => {
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      notificationType: 'WASH_REMINDER',
+      context: { customerName: 'Arun', formattedVisitDate: '01 January 2027', visitWindow: 'Morning' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('rejects a Meta-style template payload missing template.name', async () => {

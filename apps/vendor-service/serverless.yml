@@ -42,6 +42,8 @@ provider:
     DOCUMENT_MAX_FILE_SIZE: ${env:DOCUMENT_MAX_FILE_SIZE, '10485760'}
     DOCUMENT_ALLOWED_CONTENT_TYPES: ${env:DOCUMENT_ALLOWED_CONTENT_TYPES, 'application/pdf,image/jpeg,image/png'}
     EVENT_BUS_NAME: ${self:custom.vendorEventBusName}
+    # CapacityProposal.Sent and CapacityProposal.Closed. Off unless the deploy sets it to exactly "true".
+    CAPACITY_PROPOSAL_EVENTS_ENABLED: ${env:CAPACITY_PROPOSAL_EVENTS_ENABLED, 'false'}
     COGNITO_REGION: ${self:provider.region}
     # Identity owns the user pool; ImportValue keeps new-account deploys on the live pool.
     COGNITO_USER_POOL_ID:
@@ -11858,6 +11860,39 @@ functions:
               - statusCode: "200"
                 responseBody:
                   description: Operational access
+              - statusCode: "401"
+                responseBody:
+                  description: Missing or invalid internal token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: Caller is not the internal service principal
+                responseModels:
+                  application/json: ErrorResponse
+
+  getNotificationRecipientsHttp:
+    handler: src/handlers/internal-http.handleGetNotificationRecipients
+    timeout: 10
+    description: Internal HTTP lookup of the manager and crew user ids of one vendor. Auth is the platform internal bearer.
+    events:
+      - http:
+          path: /internal/notification-recipients
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: "Internal notification recipients"
+          swaggerTags:
+            - Internal
+          documentation:
+            summary: Internal notification recipients
+            description: Notification Service only. Body `{ vendorId }`. Returns user and staff ids of the manager and of active crew members. No names or contact details.
+            tags:
+              - Internal
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Recipients. Empty when the vendor is not active.
               - statusCode: "401"
                 responseBody:
                   description: Missing or invalid internal token

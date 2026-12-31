@@ -208,11 +208,16 @@ export class InMemoryConversationStore implements ConversationStore {
     if ((DELIVERY_RANK[status] ?? -1) < (DELIVERY_RANK[current.status] ?? -1) && status !== 'failed') {
       return clone(current);
     }
+    const updatedAt = new Date().toISOString();
     const next: OutboundDeliveryRecord = {
       ...current,
       status,
       metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
+      ...(status === 'sent' ? { sentAt: current.sentAt ?? updatedAt } : {}),
+      ...(status === 'delivered' ? { deliveredAt: current.deliveredAt ?? updatedAt } : {}),
+      ...(status === 'read' ? { readAt: current.readAt ?? updatedAt } : {}),
+      ...(status === 'failed' ? { failedAt: current.failedAt ?? updatedAt } : {}),
     };
     this.deliveries.set(notificationId, next);
     return clone(next);
@@ -557,6 +562,10 @@ export class DynamoConversationStore implements ConversationStore {
       status,
       metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
       updatedAt,
+      ...(status === 'sent' ? { sentAt: current.sentAt ?? updatedAt } : {}),
+      ...(status === 'delivered' ? { deliveredAt: current.deliveredAt ?? updatedAt } : {}),
+      ...(status === 'read' ? { readAt: current.readAt ?? updatedAt } : {}),
+      ...(status === 'failed' ? { failedAt: current.failedAt ?? updatedAt } : {}),
     };
     await this.putDelivery(next);
     return next;
@@ -574,10 +583,16 @@ export class DynamoConversationStore implements ConversationStore {
       status: out.Item.status as DeliveryStatus,
       purpose: out.Item.purpose ? String(out.Item.purpose) : undefined,
       templateKey: out.Item.templateKey ? String(out.Item.templateKey) : undefined,
+      notificationType: out.Item.notificationType ? String(out.Item.notificationType) : undefined,
       recipientMasked: out.Item.recipientMasked ? String(out.Item.recipientMasked) : undefined,
       correlationId: out.Item.correlationId ? String(out.Item.correlationId) : undefined,
       idempotencyKey: out.Item.idempotencyKey ? String(out.Item.idempotencyKey) : undefined,
       metaErrorCode: out.Item.metaErrorCode as string | number | undefined,
+      attemptCount: typeof out.Item.attemptCount === 'number' ? out.Item.attemptCount : undefined,
+      sentAt: out.Item.sentAt ? String(out.Item.sentAt) : undefined,
+      deliveredAt: out.Item.deliveredAt ? String(out.Item.deliveredAt) : undefined,
+      readAt: out.Item.readAt ? String(out.Item.readAt) : undefined,
+      failedAt: out.Item.failedAt ? String(out.Item.failedAt) : undefined,
       createdAt: String(out.Item.createdAt),
       updatedAt: String(out.Item.updatedAt),
       expiresAt: Number(out.Item.expiresAt),

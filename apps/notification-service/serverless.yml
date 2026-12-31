@@ -1,0 +1,1324 @@
+service: aps1dev-notification-service
+
+frameworkVersion: "3"
+
+plugins:
+  - serverless-esbuild
+  - serverless-dotenv-plugin
+  - serverless-auto-swagger
+  - serverless-offline
+  - serverless-openapi-documenter
+
+provider:
+  name: aws
+  profile: carish-new
+  runtime: nodejs22.x
+  stage: ${opt:stage,'dev'}
+  region: ${opt:region,'ap-south-1'}
+  versionFunctions: false
+  logRetentionInDays: 30
+
+  environment:
+    CORS_ALLOWED_ORIGINS: ${self:custom.corsAllowedOrigins}
+    SERVICE_NAME: notification-service
+    LOG_LEVEL: INFO
+    REGION: ${self:provider.region}
+    DEFAULT_REGION: ${self:provider.region}
+    DYNAMODB_TABLE_NAME: ${self:custom.tableName}
+    # Every switch is off unless the deploy sets it to exactly "true".
+    NOTIFICATIONS_INGEST_ENABLED: ${env:NOTIFICATIONS_INGEST_ENABLED, 'false'}
+    NOTIFICATIONS_SHADOW_MODE: ${env:NOTIFICATIONS_SHADOW_MODE, 'false'}
+    NOTIFICATIONS_PUSH_ENABLED: ${env:NOTIFICATIONS_PUSH_ENABLED, 'false'}
+    # "expo" sends real pushes, and only to the user ids in the audience, or to everyone when it is "all".
+    PUSH_PROVIDER: ${env:PUSH_PROVIDER, 'fake'}
+    NOTIFICATIONS_PUSH_AUDIENCE: ${env:NOTIFICATIONS_PUSH_AUDIENCE, ''}
+    NOTIFICATIONS_SCHEDULER_ENABLED: ${env:NOTIFICATIONS_SCHEDULER_ENABLED, 'false'}
+    # Daily summaries and reminders. Needs the scheduler switch too.
+    NOTIFICATIONS_CLOCK_RULES_ENABLED: ${env:NOTIFICATIONS_CLOCK_RULES_ENABLED, 'false'}
+    # Send times in Asia/Kolkata that differ from src/domain/schedule.ts, for example C03=18:30,M05=06:00.
+    NOTIFICATIONS_SCHEDULE: ${env:NOTIFICATIONS_SCHEDULE, ''}
+    # Comma-separated rule codes, for example C01,C12. Empty means no rule runs.
+    NOTIFICATIONS_ENABLED_RULES: ${env:NOTIFICATIONS_ENABLED_RULES, ''}
+    # Comma-separated Expo project ids per app. Empty means push tokens are refused.
+    # They come from SSM and are read at deploy time, so redeploy after changing them.
+    EXPO_PROJECT_IDS_CUSTOMER: ${ssm:/${self:provider.stage}/platform/expo-project-ids-customer, ''}
+    EXPO_PROJECT_IDS_PARTNER: ${ssm:/${self:provider.stage}/platform/expo-project-ids-partner, ''}
+    # Owner services. While unset, partner access and push delivery fail closed.
+    USER_BASE_URL: ${env:USER_BASE_URL, ''}
+    WHATSAPP_BASE_URL: ${env:WHATSAPP_BASE_URL, ''}
+    NOTIFICATIONS_WHATSAPP_ENABLED: ${env:NOTIFICATIONS_WHATSAPP_ENABLED, 'false'}
+    NOTIFICATIONS_WHATSAPP_AUDIENCE: ${env:NOTIFICATIONS_WHATSAPP_AUDIENCE, ''}
+    VENDOR_BASE_URL: ${env:VENDOR_BASE_URL, self:custom.vendorBaseUrl.${self:provider.stage}, ''}
+    BOOKING_VISIT_AGENDA_FUNCTION: ${self:custom.bookingVisitAgendaFunction}
+    STAFF_AVAILABILITY_FUNCTION: ${self:custom.staffAvailabilityFunction}
+
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Query
+            - dynamodb:ConditionCheckItem
+          Resource:
+            - !GetAtt NotificationTable.Arn
+            - !Join ["/", [!GetAtt NotificationTable.Arn, "index", "*"]]
+        - Effect: Allow
+          Action: sqs:SendMessage
+          Resource:
+            - !GetAtt PushDispatchQueue.Arn
+            - !GetAtt SourceEventsDlq.Arn
+        - Effect: Allow
+          Action: lambda:InvokeFunction
+          Resource:
+            - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.bookingVisitAgendaFunction}
+            - !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.staffAvailabilityFunction}
+        - Effect: Allow
+          Action:
+            - xray:PutTraceSegments
+            - xray:PutTelemetryRecords
+          Resource: "*"
+
+custom:
+  httpCors: ${file(../../infra/serverless/config/rest-api-cors.yml)}
+  corsAllowedOrigins: ${file(../../infra/serverless/config/cors-allowed-origins.yml):value}
+  securedAuthorizer: ${file(../../infra/serverless/config/http-api-authorizer.yml)}
+  # Vendor Service address per stage. Setting VENDOR_BASE_URL at deploy replaces it.
+  vendorBaseUrl:
+    dev: https://flxnnhk0be.execute-api.ap-south-1.amazonaws.com/dev
+  internalServiceToken: ${file(../../infra/serverless/config/internal-service-token.yml):value}
+  bookingVisitAgendaFunction: booking-service-${self:provider.stage}-getVisitAgenda
+  staffAvailabilityFunction: aps1dev-availability-api-${self:provider.stage}-getVendorStaffAvailability
+  resourcePrefix: nv${self:provider.stage}-bw
+  tableName: notification-table-${self:provider.stage}
+
+  esbuild:
+    bundle: true
+    minify: false
+    sourcemap: true
+    target: node22
+    platform: node
+    concurrency: 10
+    plugins: ./esbuild-plugins.js
+
+  autoswagger:
+    title: "Beauty on Wheels - Notification Service API"
+    apiType: http
+    basePath: /${self:provider.stage}
+    schemes:
+      - https
+      - http
+    generateSwaggerOnDeploy: true
+    swaggerFiles:
+      - swagger.json
+    useStage: true
+    swaggerPath: swagger
+    typefiles:
+      - ./src/types/api-types.d.ts
+    excludeStages:
+      - production
+
+  documentation:
+    version: 1.0.0
+    title: Beauty on Wheels - Notification Service API
+    description: >
+      Device registration and the in-app notification inbox. The caller's identity, role and vendor come
+      from the authorizer and Vendor Service, never from the request. There is no API to send a notification.
+    securitySchemes:
+      bearerAuth:
+        type: http
+        scheme: bearer
+        bearerFormat: JWT
+    security:
+      - bearerAuth: []
+    servers:
+      - url: https://{apiId}.execute-api.ap-south-1.amazonaws.com/{stage}
+        description: Deployed API Gateway stage
+        variables:
+          apiId:
+            default: localhost
+            description: API Gateway id
+          stage:
+            default: dev
+            description: Deployment stage
+    tags:
+      - name: Devices
+        description: App installations that can receive a push
+      - name: Inbox
+        description: Notifications of the signed-in user
+    models:
+      - name: DeviceRegistrationRequest
+        description: App installation of the signed-in user
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                appId:
+                  type: string
+                  enum:
+                    - customer
+                    - partner
+                platform:
+                  type: string
+                  enum:
+                    - ios
+                    - android
+                permissionStatus:
+                  type: string
+                  enum:
+                    - granted
+                    - denied
+                    - undetermined
+                expoPushToken:
+                  type: string
+                  description: Omit when permission is not granted. Never returned.
+                expoProjectId:
+                  type: string
+                appVersion:
+                  type: string
+                locale:
+                  type: string
+                  example: en-IN
+              required:
+                - appId
+                - platform
+                - permissionStatus
+                - expoProjectId
+                - appVersion
+              additionalProperties: false
+      - name: DeviceRegistrationResponse
+        description: Registration in the platform envelope
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    installationId:
+                      type: string
+                    appId:
+                      type: string
+                      enum:
+                        - customer
+                        - partner
+                    status:
+                      type: string
+                      enum:
+                        - active
+                        - inboxOnly
+                        - revoked
+                    tokenGeneration:
+                      type: integer
+                  required:
+                    - installationId
+                    - appId
+                    - status
+                    - tokenGeneration
+              required:
+                - success
+                - statusCode
+                - data
+      - name: NotificationPageResponse
+        description: Page of notifications in the platform envelope
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          notificationId:
+                            type: string
+                            format: uuid
+                          ruleCode:
+                            type: string
+                          category:
+                            type: string
+                            enum:
+                              - washes
+                              - subscriptions
+                              - payments
+                              - support
+                              - offers
+                              - operations
+                              - proposals
+                              - workforce
+                              - capacity
+                              - business
+                              - availability
+                              - work
+                              - issues
+                          priority:
+                            type: string
+                            enum:
+                              - critical
+                              - high
+                              - normal
+                              - low
+                              - promotional
+                          title:
+                            type: string
+                          body:
+                            type: string
+                          locale:
+                            type: string
+                          templateVersion:
+                            type: integer
+                          target:
+                            type: object
+                            properties:
+                              routeKey:
+                                type: string
+                                description: "Logical route, for example customerVisit, managerProposal or crewToday. The full list is ROUTE_KEY in src/domain/constants.ts. Ignore keys the app does not know."
+                              resourceId:
+                                type: string
+                              secondaryId:
+                                type: string
+                            required:
+                              - routeKey
+                          actionRequired:
+                            type: boolean
+                          state:
+                            type: string
+                            enum:
+                              - active
+                              - resolved
+                              - superseded
+                          createdAt:
+                            type: string
+                            format: date-time
+                          expiresAt:
+                            type: string
+                            format: date-time
+                          readAt:
+                            type: string
+                            format: date-time
+                        required:
+                          - notificationId
+                          - ruleCode
+                          - category
+                          - priority
+                          - title
+                          - body
+                          - locale
+                          - templateVersion
+                          - target
+                          - actionRequired
+                          - state
+                          - createdAt
+                          - expiresAt
+                    unreadCount:
+                      type: integer
+                    nextToken:
+                      type: string
+                  required:
+                    - items
+                    - unreadCount
+              required:
+                - success
+                - statusCode
+                - data
+      - name: UnreadCountResponse
+        description: Unread count in the platform envelope
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    unreadCount:
+                      type: integer
+                    asOf:
+                      type: string
+                      format: date-time
+                  required:
+                    - unreadCount
+                    - asOf
+              required:
+                - success
+                - statusCode
+                - data
+      - name: NotificationReadResponse
+        description: Read result in the platform envelope
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                data:
+                  type: object
+                  properties:
+                    notificationId:
+                      type: string
+                    readAt:
+                      type: string
+                      format: date-time
+                    unreadCount:
+                      type: integer
+                  required:
+                    - notificationId
+                    - readAt
+                    - unreadCount
+              required:
+                - success
+                - statusCode
+                - data
+      - name: ErrorResponse
+        description: Platform error envelope
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success:
+                  type: boolean
+                statusCode:
+                  type: integer
+                message:
+                  type: object
+                  properties:
+                    title:
+                      type: string
+                    description:
+                      type: string
+                    severity:
+                      type: string
+                  required:
+                    - title
+                    - description
+                    - severity
+                error:
+                  type: object
+                  properties:
+                    code:
+                      type: string
+                    details:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          field:
+                            type: string
+                          message:
+                            type: string
+                        required:
+                          - message
+                  required:
+                    - code
+                    - details
+              required:
+                - success
+                - statusCode
+                - message
+                - error
+
+functions:
+  registerDevice:
+    handler: src/handlers/notifications.handleRegisterDevice
+    timeout: 15
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+    events:
+      - http:
+          path: "/notifications/devices/{installationId}"
+          method: put
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Register or refresh this installation
+          description: "Idempotent. Call after sign-in, on foreground, and when the token or permission changes. A token belongs to one installation, so registering it here removes it from any other."
+          swaggerTags:
+            - Devices
+          bodyType: DeviceRegistrationRequest
+          responseData:
+            "200":
+              description: Registration
+              bodyType: DeviceRegistration
+            "400":
+              description: "Invalid request, or the Expo project is not allowed for this app"
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: No active role in this app
+            "409":
+              description: Concurrent update. Retry.
+            "500":
+              description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+          documentation:
+            summary: Register or refresh this installation
+            description: "Idempotent. Call after sign-in, on foreground, and when the token or permission changes. A token belongs to one installation, so registering it here removes it from any other."
+            tags:
+              - Devices
+            pathParams:
+              - name: installationId
+                description: Random id created by the app and kept for the life of the installation
+                required: true
+                schema:
+                  type: string
+                  minLength: 16
+                  maxLength: 64
+            requestBody:
+              description: App installation
+              required: true
+            requestModels:
+              application/json: DeviceRegistrationRequest
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Registration
+                responseModels:
+                  application/json: DeviceRegistrationResponse
+              - statusCode: "400"
+                responseBody:
+                  description: "Invalid request, or the Expo project is not allowed for this app"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: No active role in this app
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Concurrent update. Retry.
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "500"
+                responseBody:
+                  description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  revokeDevice:
+    handler: src/handlers/notifications.handleRevokeDevice
+    timeout: 15
+    events:
+      - http:
+          path: "/notifications/devices/{installationId}"
+          method: delete
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Revoke this installation
+          description: "Call before the session is cleared at sign-out. Repeat-safe. Also returns 204 when the installation is unknown or belongs to someone else, and changes nothing."
+          swaggerTags:
+            - Devices
+          queryStringParameters:
+            appId:
+              required: true
+              type: string
+              description: App whose inbox or device is addressed. Access is checked on the server.
+          responseData:
+            "204":
+              description: "Revoked, or nothing to revoke"
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "409":
+              description: Concurrent update. Retry.
+            "500":
+              description: Unexpected failure
+          documentation:
+            summary: Revoke this installation
+            description: "Call before the session is cleared at sign-out. Repeat-safe. Also returns 204 when the installation is unknown or belongs to someone else, and changes nothing."
+            tags:
+              - Devices
+            pathParams:
+              - name: installationId
+                description: Random id created by the app and kept for the life of the installation
+                required: true
+                schema:
+                  type: string
+                  minLength: 16
+                  maxLength: 64
+            queryParams:
+              - name: appId
+                description: App whose inbox or device is addressed. Access is checked on the server.
+                required: true
+                schema:
+                  type: string
+                  enum:
+                    - customer
+                    - partner
+            methodResponses:
+              - statusCode: "204"
+                responseBody:
+                  description: "Revoked, or nothing to revoke"
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Concurrent update. Retry.
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "500"
+                responseBody:
+                  description: Unexpected failure
+                responseModels:
+                  application/json: ErrorResponse
+
+  listNotifications:
+    handler: src/handlers/notifications.handleListNotifications
+    timeout: 15
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+    events:
+      - http:
+          path: /notifications/me
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: List my notifications
+          description: Newest first. A filtered page can hold fewer items than the limit and still have a nextToken. A nextToken is valid only with the same filters.
+          swaggerTags:
+            - Inbox
+          queryStringParameters:
+            appId:
+              required: true
+              type: string
+              description: App whose inbox or device is addressed. Access is checked on the server.
+            category:
+              required: false
+              type: string
+              description: Only this category
+            unread:
+              required: false
+              type: string
+              description: "true for unread, false for read"
+            limit:
+              required: false
+              type: integer
+              description: Page size
+            nextToken:
+              required: false
+              type: string
+              description: Token from the previous page
+          responseData:
+            "200":
+              description: Notifications
+              bodyType: NotificationPage
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: No active role in this app
+            "500":
+              description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+          documentation:
+            summary: List my notifications
+            description: Newest first. A filtered page can hold fewer items than the limit and still have a nextToken. A nextToken is valid only with the same filters.
+            tags:
+              - Inbox
+            queryParams:
+              - name: appId
+                description: App whose inbox or device is addressed. Access is checked on the server.
+                required: true
+                schema:
+                  type: string
+                  enum:
+                    - customer
+                    - partner
+              - name: category
+                description: Only this category
+                schema:
+                  type: string
+                  enum:
+                    - washes
+                    - subscriptions
+                    - payments
+                    - support
+                    - offers
+                    - operations
+                    - proposals
+                    - workforce
+                    - capacity
+                    - business
+                    - availability
+                    - work
+                    - issues
+              - name: unread
+                description: "true for unread, false for read"
+                schema:
+                  type: string
+                  enum:
+                    - "true"
+                    - "false"
+              - name: limit
+                description: Page size
+                schema:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+                  default: 20
+              - name: nextToken
+                description: Token from the previous page
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Notifications
+                responseModels:
+                  application/json: NotificationPageResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: No active role in this app
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "500"
+                responseBody:
+                  description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  getUnreadCount:
+    handler: src/handlers/notifications.handleGetUnreadCount
+    timeout: 15
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+    events:
+      - http:
+          path: /notifications/me/unread-count
+          method: get
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Count my unread notifications
+          description: Strongly consistent with reads and new notifications. Items that expired unread are removed from the count within a day.
+          swaggerTags:
+            - Inbox
+          queryStringParameters:
+            appId:
+              required: true
+              type: string
+              description: App whose inbox or device is addressed. Access is checked on the server.
+          responseData:
+            "200":
+              description: Unread count
+              bodyType: UnreadCount
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: No active role in this app
+            "500":
+              description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+          documentation:
+            summary: Count my unread notifications
+            description: Strongly consistent with reads and new notifications. Items that expired unread are removed from the count within a day.
+            tags:
+              - Inbox
+            queryParams:
+              - name: appId
+                description: App whose inbox or device is addressed. Access is checked on the server.
+                required: true
+                schema:
+                  type: string
+                  enum:
+                    - customer
+                    - partner
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Unread count
+                responseModels:
+                  application/json: UnreadCountResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: No active role in this app
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "500"
+                responseBody:
+                  description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  markNotificationRead:
+    handler: src/handlers/notifications.handleMarkRead
+    timeout: 15
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+    events:
+      - http:
+          path: "/notifications/me/{notificationId}/read"
+          method: patch
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Mark one notification read
+          description: Idempotent. Reading a notification does not complete the task it describes.
+          swaggerTags:
+            - Inbox
+          queryStringParameters:
+            appId:
+              required: true
+              type: string
+              description: App whose inbox or device is addressed. Access is checked on the server.
+          responseData:
+            "200":
+              description: Read time and new unread count
+              bodyType: NotificationReadResult
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: No active role in this app
+            "404":
+              description: "Not in this inbox, or expired"
+            "409":
+              description: Concurrent update. Retry.
+            "500":
+              description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+          documentation:
+            summary: Mark one notification read
+            description: Idempotent. Reading a notification does not complete the task it describes.
+            tags:
+              - Inbox
+            pathParams:
+              - name: notificationId
+                description: Notification id
+                required: true
+                schema:
+                  type: string
+                  format: uuid
+            queryParams:
+              - name: appId
+                description: App whose inbox or device is addressed. Access is checked on the server.
+                required: true
+                schema:
+                  type: string
+                  enum:
+                    - customer
+                    - partner
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: Read time and new unread count
+                responseModels:
+                  application/json: NotificationReadResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: No active role in this app
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "404"
+                responseBody:
+                  description: "Not in this inbox, or expired"
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Concurrent update. Retry.
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "500"
+                responseBody:
+                  description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  markAllNotificationsRead:
+    handler: src/handlers/notifications.handleMarkAllRead
+    timeout: 15
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+    events:
+      - http:
+          path: /notifications/me/read-all
+          method: post
+          cors: ${self:custom.httpCors}
+          authorizer: ${self:custom.securedAuthorizer}
+          summary: Mark all my notifications read
+          description: Covers everything that exists when the request is processed. Notifications that arrive later stay unread.
+          swaggerTags:
+            - Inbox
+          queryStringParameters:
+            appId:
+              required: true
+              type: string
+              description: App whose inbox or device is addressed. Access is checked on the server.
+          responseData:
+            "200":
+              description: New unread count
+              bodyType: UnreadCount
+            "400":
+              description: Invalid request
+            "401":
+              description: Missing or invalid token
+            "403":
+              description: No active role in this app
+            "409":
+              description: Concurrent update. Retry.
+            "500":
+              description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+          documentation:
+            summary: Mark all my notifications read
+            description: Covers everything that exists when the request is processed. Notifications that arrive later stay unread.
+            tags:
+              - Inbox
+            queryParams:
+              - name: appId
+                description: App whose inbox or device is addressed. Access is checked on the server.
+                required: true
+                schema:
+                  type: string
+                  enum:
+                    - customer
+                    - partner
+            methodResponses:
+              - statusCode: "200"
+                responseBody:
+                  description: New unread count
+                responseModels:
+                  application/json: UnreadCountResponse
+              - statusCode: "400"
+                responseBody:
+                  description: Invalid request
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "401"
+                responseBody:
+                  description: Missing or invalid token
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "403"
+                responseBody:
+                  description: No active role in this app
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "409"
+                responseBody:
+                  description: Concurrent update. Retry.
+                responseModels:
+                  application/json: ErrorResponse
+              - statusCode: "500"
+                responseBody:
+                  description: "Unexpected failure, or DEPENDENCY_UNAVAILABLE when partner access could not be checked. Safe to retry."
+                responseModels:
+                  application/json: ErrorResponse
+
+  ingestSourceEvents:
+    handler: src/handlers/workers.ingestSourceEvents
+    description: Turns owner events into inbox items. Acknowledges and writes nothing while ingest is off.
+    timeout: 30
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+      WHATSAPP_BASE_URL: ${env:WHATSAPP_BASE_URL, ''}
+      DLQ_QUEUE_URL: !Ref SourceEventsDlq
+      DISPATCH_QUEUE_URL: !Ref PushDispatchQueue
+    events:
+      - sqs:
+          arn: !GetAtt SourceEventsQueue.Arn
+          batchSize: 10
+          functionResponseType: ReportBatchItemFailures
+
+  dispatchPushes:
+    handler: src/handlers/workers.dispatchPushes
+    description: Re-checks access, preferences and quiet hours, then hands the push to the provider.
+    timeout: 60
+    environment:
+      EXPO_ACCESS_TOKEN_CUSTOMER: ${env:EXPO_ACCESS_TOKEN_CUSTOMER, ''}
+      EXPO_ACCESS_TOKEN_PARTNER: ${env:EXPO_ACCESS_TOKEN_PARTNER, ''}
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+    events:
+      - sqs:
+          arn: !GetAtt PushDispatchQueue.Arn
+          batchSize: 5
+          maximumConcurrency: 5
+          functionResponseType: ReportBatchItemFailures
+
+  relayDuePushes:
+    handler: src/handlers/workers.relayDuePushes
+    description: Queues due pushes, including any missed while it was not running. Does nothing while the scheduler is off.
+    timeout: 50
+    environment:
+      DISPATCH_QUEUE_URL: !Ref PushDispatchQueue
+    events:
+      - schedule:
+          rate: rate(1 minute)
+          enabled: true
+
+  runClockRules:
+    handler: src/handlers/workers.runClockRules
+    description: Daily summaries, reminders and planned notifications. Catches up after a missed run. Does nothing while clock rules are off.
+    # Shorter than the six-minute run lease in schedule.repository.ts.
+    timeout: 290
+    maximumRetryAttempts: 0
+    environment:
+      INTERNAL_SERVICE_TOKEN: ${self:custom.internalServiceToken}
+      DISPATCH_QUEUE_URL: !Ref PushDispatchQueue
+      WHATSAPP_BASE_URL: ${env:WHATSAPP_BASE_URL, ''}
+    events:
+      - schedule:
+          rate: rate(5 minutes)
+          enabled: true
+
+  pollPushReceipts:
+    handler: src/handlers/workers.pollPushReceipts
+    description: Reads provider receipts for accepted pushes. Does nothing while push or the scheduler is off.
+    timeout: 120
+    environment:
+      EXPO_ACCESS_TOKEN_CUSTOMER: ${env:EXPO_ACCESS_TOKEN_CUSTOMER, ''}
+      EXPO_ACCESS_TOKEN_PARTNER: ${env:EXPO_ACCESS_TOKEN_PARTNER, ''}
+    events:
+      - schedule:
+          rate: rate(5 minutes)
+          enabled: true
+
+resources:
+  Resources:
+    NotificationTable:
+      Type: AWS::DynamoDB::Table
+      DeletionPolicy: Retain
+      UpdateReplacePolicy: Retain
+      Properties:
+        TableName: ${self:custom.tableName}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: PK
+            AttributeType: S
+          - AttributeName: SK
+            AttributeType: S
+          - AttributeName: GSI1PK
+            AttributeType: S
+          - AttributeName: GSI1SK
+            AttributeType: S
+        KeySchema:
+          - AttributeName: PK
+            KeyType: HASH
+          - AttributeName: SK
+            KeyType: RANGE
+        # Sparse: active installations, due pushes and awaited receipts only.
+        GlobalSecondaryIndexes:
+          - IndexName: GSI1
+            KeySchema:
+              - AttributeName: GSI1PK
+                KeyType: HASH
+              - AttributeName: GSI1SK
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+        PointInTimeRecoverySpecification:
+          PointInTimeRecoveryEnabled: true
+        SSESpecification:
+          SSEEnabled: true
+
+    SourceEventsDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-notification-source-events-dlq
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+
+    SourceEventsQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-notification-source-events
+        # At least 6x the consumer timeout.
+        VisibilityTimeout: 180
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt SourceEventsDlq.Arn
+          maxReceiveCount: 5
+
+    SourceEventsQueuePolicy:
+      Type: AWS::SQS::QueuePolicy
+      Properties:
+        Queues:
+          - !Ref SourceEventsQueue
+          - !Ref SourceEventsDlq
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: events.amazonaws.com
+              Action: sqs:SendMessage
+              Resource:
+                - !GetAtt SourceEventsQueue.Arn
+                - !GetAtt SourceEventsDlq.Arn
+              Condition:
+                ArnEquals:
+                  aws:SourceArn:
+                    - !GetAtt BookingPlanEventsRule.Arn
+                    - !GetAtt PartnerEventsRule.Arn
+
+    BookingPlanEventsRule:
+      Type: AWS::Events::Rule
+      Properties:
+        Name: ${self:custom.resourcePrefix}-notification-booking-plan-events
+        Description: Booking events that have a notification rule
+        EventBusName:
+          Fn::ImportValue: ${self:custom.resourcePrefix}-vendor-event-bus-name
+        EventPattern:
+          source:
+            - booking-service
+          detail-type:
+            - CustomerPlan.Activated
+            - CustomerPlan.Cancelled
+            - CustomerPlan.RenewalDue
+            - CustomerPlan.Renewed
+            - CustomerPlan.PaymentFailed
+            - PackageVisit.Started
+            - PackageVisit.Completed
+            - PackageVisit.Rescheduled
+            - PackageVisit.Cancelled
+            - PackageVisit.CrewAssignmentChanged
+            - VisitIssue.Reported
+            - VisitIssue.Updated
+          detail:
+            eventVersion:
+              - "1.0.0"
+        State: ENABLED
+        Targets:
+          - Id: NotificationSourceEventsQueue
+            Arn: !GetAtt SourceEventsQueue.Arn
+            DeadLetterConfig:
+              Arn: !GetAtt SourceEventsDlq.Arn
+            RetryPolicy:
+              MaximumRetryAttempts: 185
+              MaximumEventAgeInSeconds: 86400
+
+    # The consumer also checks that each type comes from the service that owns it.
+    PartnerEventsRule:
+      Type: AWS::Events::Rule
+      Properties:
+        Name: ${self:custom.resourcePrefix}-notification-partner-events
+        Description: Vendor, Availability and Review events that have a notification rule
+        EventBusName:
+          Fn::ImportValue: ${self:custom.resourcePrefix}-vendor-event-bus-name
+        EventPattern:
+          source:
+            - vendor-service
+            - availability-service
+            - review-service
+          detail-type:
+            - CapacityProposal.Sent
+            - CapacityProposal.Closed
+            - VendorCommitmentActivated
+            - CapacityShortfallDetected
+            - StaffAvailability.Changed
+            - QualityCase.Opened
+          detail:
+            eventVersion:
+              - "1.0.0"
+        State: ENABLED
+        Targets:
+          - Id: NotificationSourceEventsQueue
+            Arn: !GetAtt SourceEventsQueue.Arn
+            DeadLetterConfig:
+              Arn: !GetAtt SourceEventsDlq.Arn
+            RetryPolicy:
+              MaximumRetryAttempts: 185
+              MaximumEventAgeInSeconds: 86400
+
+    PushDispatchDlq:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-notification-push-dispatch-dlq
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+
+    PushDispatchQueue:
+      Type: AWS::SQS::Queue
+      Properties:
+        QueueName: ${self:custom.resourcePrefix}-notification-push-dispatch
+        # At least 6x the consumer timeout, and longer than the two-minute delivery lease.
+        VisibilityTimeout: 360
+        MessageRetentionPeriod: 1209600
+        SqsManagedSseEnabled: true
+        RedrivePolicy:
+          deadLetterTargetArn: !GetAtt PushDispatchDlq.Arn
+          maxReceiveCount: 5
+
+    SourceEventsDlqDepthAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-notification-source-events-dlq-depth
+        AlarmDescription: Source events were dead-lettered. Their inbox items do not exist until the events are replayed.
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt SourceEventsDlq.QueueName
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    PushDispatchDlqDepthAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-notification-push-dispatch-dlq-depth
+        AlarmDescription: Pushes were dead-lettered. The inbox items are intact.
+        Namespace: AWS/SQS
+        MetricName: ApproximateNumberOfMessagesVisible
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt PushDispatchDlq.QueueName
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    SourceEventsAgeAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-notification-source-events-age
+        AlarmDescription: Source events have waited more than 15 minutes.
+        Namespace: AWS/SQS
+        MetricName: ApproximateAgeOfOldestMessage
+        Dimensions:
+          - Name: QueueName
+            Value: !GetAtt SourceEventsQueue.QueueName
+        Statistic: Maximum
+        Period: 300
+        EvaluationPeriods: 1
+        Threshold: 900
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    RelayErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-notification-relay-errors
+        AlarmDescription: The relay is failing. Held and retried pushes are not being queued.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref RelayDuePushesLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    ClockRulesErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-notification-clock-rules-errors
+        AlarmDescription: Daily notifications failed on two runs in a row. They are retried until their grace period ends.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref RunClockRulesLambdaFunction
+        Statistic: Sum
+        Period: 300
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    ReceiptPollErrorAlarm:
+      Type: AWS::CloudWatch::Alarm
+      Properties:
+        AlarmName: ${self:custom.resourcePrefix}-notification-receipt-poll-errors
+        AlarmDescription: Receipt polling is failing. Dead tokens are not being removed.
+        Namespace: AWS/Lambda
+        MetricName: Errors
+        Dimensions:
+          - Name: FunctionName
+            Value: !Ref PollPushReceiptsLambdaFunction
+        Statistic: Sum
+        Period: 600
+        EvaluationPeriods: 2
+        Threshold: 0
+        ComparisonOperator: GreaterThanThreshold
+        TreatMissingData: notBreaching
+
+    GatewayResponseDefault4XX: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseDefault4XX}
+    GatewayResponseDefault5XX: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseDefault5XX}
+    GatewayResponseUnauthorized: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseUnauthorized}
+    GatewayResponseAccessDenied: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseAccessDenied}
+    GatewayResponseMissingAuthenticationToken: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseMissingAuthenticationToken}
+    GatewayResponseExpiredToken: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseExpiredToken}
+    GatewayResponseIntegrationFailure: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseIntegrationFailure}
+    GatewayResponseIntegrationTimeout: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseIntegrationTimeout}
+    GatewayResponseAuthorizerFailure: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseAuthorizerFailure}
+    GatewayResponseAuthorizerConfigurationError: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseAuthorizerConfigurationError}
+    GatewayResponseInvalidSignature: ${file(../../infra/serverless/config/rest-gateway-cors-responses.yml):GatewayResponseInvalidSignature}

@@ -69,6 +69,13 @@
       COMMUNITY_OFFERING_ENFORCEMENT: 'false'
       # Sandbox payment completion for local/dev/staging. Set false when a real gateway owns confirmation.
       PAYMENT_SANDBOX_ENABLED: ${env:PAYMENT_SANDBOX_ENABLED, 'true'}
+      # Writes PackageVisit.* outbox rows with completions. Turn on before the review service goes live.
+      PACKAGE_VISIT_EVENTS_ENABLED: ${env:PACKAGE_VISIT_EVENTS_ENABLED, 'false'}
+      # Writes outbox rows for visit starts, moves, cancellations, crew changes, issues and plan billing.
+      # Turn on before enabling the notification rules that use them.
+      BOOKING_LIFECYCLE_EVENTS_ENABLED: ${env:BOOKING_LIFECYCLE_EVENTS_ENABLED, 'false'}
+      # booking | reviewService: which service accepts new package-visit reviews. Never let both write.
+      PLAN_VISIT_REVIEW_OWNER: ${env:PLAN_VISIT_REVIEW_OWNER, 'booking'}
       # Local/test only: permits an ONLINE selection without fabricating payment success.
       # The Lambda startup guard rejects this setting for prod/production.
       ALLOW_UNPAID_ONLINE_BOOKING: ${env:ALLOW_UNPAID_ONLINE_BOOKING, 'false'}
@@ -2093,6 +2100,16 @@
       timeout: 60
       memorySize: 1024
 
+    # Review Service reads completion, payment and crew facts before accepting a review. IAM invoke only, read-only.
+    getVisitExecutionSnapshot:
+      handler: src/handlers/plan-checkout-v2.getVisitExecutionSnapshot
+      timeout: 10
+
+    # IAM-invoked only. Paid visits of one date, ids and counts, for Notification Service.
+    getVisitAgenda:
+      handler: src/handlers/plan-checkout-v2.getVisitAgenda
+      timeout: 10
+
     recoverPlanCheckouts:
       handler: src/handlers/plan-checkout-v2.recoverPlanCheckouts
       timeout: 120
@@ -2150,6 +2167,9 @@
                         - BookingConfirmationOutbox
                         - CustomerPlanActivationOutbox
                         - CustomerPlanChangeOutbox
+                        - PackageVisitOutbox
+                        - CustomerPlanBillingOutbox
+                        - VisitIssueOutbox
 
 
     postcheckin:

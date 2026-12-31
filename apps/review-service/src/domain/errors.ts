@@ -1,0 +1,40 @@
+import { BaseError } from '@api-hub/utils';
+
+export const REVIEW_ERROR = {
+  REVIEW_NOT_ELIGIBLE: 'REVIEW_NOT_ELIGIBLE',
+  REVIEW_EXPIRED: 'REVIEW_EXPIRED',
+  REVIEW_ALREADY_EXISTS: 'REVIEW_ALREADY_EXISTS',
+  REVIEW_EDIT_EXPIRED: 'REVIEW_EDIT_EXPIRED',
+  TEMPLATE_VERSION_MISMATCH: 'TEMPLATE_VERSION_MISMATCH',
+  INVALID_QUESTION: 'INVALID_QUESTION',
+  INVALID_FEEDBACK_TAG: 'INVALID_FEEDBACK_TAG',
+  IDEMPOTENCY_CONFLICT: 'IDEMPOTENCY_CONFLICT',
+  REVISION_CONFLICT: 'REVISION_CONFLICT',
+  ISSUE_NOT_REPORTABLE: 'ISSUE_NOT_REPORTABLE',
+  ISSUE_LIMIT_REACHED: 'ISSUE_LIMIT_REACHED',
+  SOURCE_UNAVAILABLE: 'SOURCE_UNAVAILABLE',
+  FEATURE_DISABLED: 'FEATURE_DISABLED',
+  TEMPLATE_SCOPE_TAKEN: 'TEMPLATE_SCOPE_TAKEN',
+  TEMPLATE_STATE_INVALID: 'TEMPLATE_STATE_INVALID',
+  EFFECTIVE_TIME_INVALID: 'EFFECTIVE_TIME_INVALID',
+} as const;
+export type ReviewErrorCode = (typeof REVIEW_ERROR)[keyof typeof REVIEW_ERROR];
+
+const STATUS: Partial<Record<ReviewErrorCode, number>> = {
+  INVALID_QUESTION: 400,
+  INVALID_FEEDBACK_TAG: 400,
+  EFFECTIVE_TIME_INVALID: 400,
+  FEATURE_DISABLED: 403,
+  ISSUE_LIMIT_REACHED: 429,
+  // The shared error handler turns 503 into 500, so an unavailable owner service is reported as 502.
+  SOURCE_UNAVAILABLE: 502,
+};
+
+export class ReviewError extends BaseError {
+  constructor(code: ReviewErrorCode, message: string, field?: string) {
+    super(message, STATUS[code] ?? 409, code, [{ ...(field ? { field } : {}), message }], {
+      retryable: code === REVIEW_ERROR.SOURCE_UNAVAILABLE,
+    });
+    this.name = 'ReviewError';
+  }
+}

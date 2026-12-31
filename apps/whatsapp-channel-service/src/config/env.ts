@@ -37,6 +37,7 @@ const schema = z.object({
   WHATSAPP_PILOT_VENDOR_IDS: z.string().default(''),
   WHATSAPP_BUSINESS_NAME: z.string().default('Beauty on Wheels'),
   WHATSAPP_CUSTOMER_LINKS: z.string().default(''),
+  STAFF_AVAILABILITY_DECLARE_FUNCTION: z.string().default(''),
   DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
   PORT: z.coerce.number().int().positive().default(4010),
 });
@@ -70,6 +71,7 @@ export interface ChannelConfig {
   pilotVendorIds: string[];
   businessName: string;
   customerLinks: Record<string, string>;
+  staffAvailabilityDeclareFunction: string;
   timezone: string;
   port: number;
 }
@@ -143,6 +145,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
       WHATSAPP_PILOT_VENDOR_IDS: source.WHATSAPP_PILOT_VENDOR_IDS,
       WHATSAPP_BUSINESS_NAME: source.WHATSAPP_BUSINESS_NAME,
       WHATSAPP_CUSTOMER_LINKS: source.WHATSAPP_CUSTOMER_LINKS,
+      STAFF_AVAILABILITY_DECLARE_FUNCTION: source.STAFF_AVAILABILITY_DECLARE_FUNCTION,
       DEFAULT_TIMEZONE: source.DEFAULT_TIMEZONE,
       PORT: source.PORT,
     });
@@ -185,6 +188,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
     pilotVendorIds: parsed.WHATSAPP_PILOT_VENDOR_IDS.split(',').map((id) => id.trim()).filter(Boolean),
     businessName: parsed.WHATSAPP_BUSINESS_NAME,
     customerLinks: parseLinks(parsed.WHATSAPP_CUSTOMER_LINKS),
+    staffAvailabilityDeclareFunction: parsed.STAFF_AVAILABILITY_DECLARE_FUNCTION.trim(),
     timezone: parsed.DEFAULT_TIMEZONE,
     port: parsed.PORT,
   };

@@ -18,6 +18,7 @@ import {
   CapacityProposalDdbItem,
   CapacityProposalStatus,
 } from '../domain/capacity-proposal';
+import { capacityProposalOutbox } from '../domain/capacity-proposal-events';
 import type {
   CapacityCommitmentRevisionDdbItem,
   CapacityPoolMemberDdbItem,
@@ -408,8 +409,14 @@ export class CapacityProposalsRepository extends BaseRepository {
           },
         },
         this.coverageApprovedCheck(item.vendorId, item.communityId),
+        ...this.proposalOutboxPuts(item),
       ],
     });
+  }
+
+  /** Always last, so the indexes above keep their meaning. The versioned proposal write makes each row unique. */
+  private proposalOutboxPuts(item: CapacityProposalDdbItem) {
+    return capacityProposalOutbox(item).map((Item) => ({ Put: { TableName: this.getTableName(), Item } }));
   }
 
   /**
@@ -433,6 +440,7 @@ export class CapacityProposalsRepository extends BaseRepository {
     if (input.requireApprovedCoverage) {
       items.push(this.coverageApprovedCheck(input.item.vendorId, input.item.communityId));
     }
+    items.push(...this.proposalOutboxPuts(input.item));
     await this.transactWrite({ TransactItems: items as never });
   }
 
@@ -512,6 +520,7 @@ export class CapacityProposalsRepository extends BaseRepository {
               : []),
           ]
           : []),
+        ...this.proposalOutboxPuts(item),
       ] as never,
     });
   }

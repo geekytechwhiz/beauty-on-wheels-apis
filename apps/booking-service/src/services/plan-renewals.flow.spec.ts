@@ -190,6 +190,49 @@ describeLocal('V2 plan renewals on DynamoDB Local', () => {
     expect(await renewals.view(plan)).toMatchObject({ status: 'due', payable: true });
   });
 
+  describe('billing events', () => {
+    const outbox = async (planId: string) => {
+      const { ddbDocClient } = await import('@api-hub/utils');
+      const { QueryCommand } = await import('@aws-sdk/lib-dynamodb');
+      const { Items } = await ddbDocClient.send(new QueryCommand({
+        TableName: TABLE,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+        ExpressionAttributeValues: { ':pk': `CUSTOMER_PLAN#${planId}`, ':sk': 'OUTBOX#CustomerPlan.' },
+      }));
+      return (Items ?? []).map((item) => [item.change, item.payload.billingCycle]);
+    };
+    beforeEach(() => { process.env.BOOKING_LIFECYCLE_EVENTS_ENABLED = 'true'; });
+    afterEach(() => { delete process.env.BOOKING_LIFECYCLE_EVENTS_ENABLED; });
+
+    it('reports a renewal once when it opens and once when it is paid', async () => {
+      const plan = await boughtPlan();
+      expect(await outbox(plan.planId)).toEqual([]);
+      at(OPENS);
+      await renewals.runDue();
+      await renewals.runDue();
+      expect(await outbox(plan.planId)).toEqual([['renewalDue', 2]]);
+      const paid = await capture(await pay(plan.planId, 'renew-events'));
+      await checkout.recordCapture({ planId: plan.planId, paymentId: paid.paymentId, providerPaymentId: paid.providerPaymentId!, source: 'clientConfirm' });
+      expect((await outbox(plan.planId)).sort()).toEqual([['renewalDue', 2], ['renewed', 2]]);
+    });
+
+    it('reports a failed payment only when the provider refused one and the attempt has ended', async () => {
+      const refused = await boughtPlan();
+      const left = await boughtPlan();
+      at(OPENS);
+      const payment = await pay(refused.planId, 'refused');
+      await pay(left.planId, 'left');
+      razorpay.pay(payment.providerOrderId!, { status: 'failed' });
+      await checkout.recoverDue();
+      expect(await outbox(refused.planId)).toEqual([]);
+      at('2027-01-30T04:30:00.000Z');
+      await checkout.recoverDue();
+      await checkout.recoverDue();
+      expect(await outbox(refused.planId)).toEqual([['paymentFailed', 2]]);
+      expect(await outbox(left.planId)).toEqual([]);
+    });
+  });
+
   it('lead and grace days are settings', async () => {
     configure({ RENEWAL_LEAD_DAYS: '5', RENEWAL_GRACE_DAYS: '1' });
     expect(await renewals.view(await boughtPlan())).toMatchObject({ opensAt: '2027-01-27T18:30:00.000Z', payBy: '2027-02-02T18:30:00.000Z' });

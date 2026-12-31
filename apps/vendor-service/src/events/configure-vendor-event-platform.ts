@@ -1,4 +1,9 @@
 import {
+  CAPACITY_PROPOSAL_CLOSED_EVENT_TYPE,
+  CAPACITY_PROPOSAL_EVENT_VERSION,
+  CAPACITY_PROPOSAL_SENT_EVENT_TYPE,
+  CapacityProposalClosedEvent,
+  CapacityProposalSentEvent,
   configureEventPlatform,
   EventBridgeAdapter,
   VendorApprovedEvent,
@@ -80,6 +85,8 @@ export function ensureVendorEventPlatform(): void {
       [STAFF_ACCOUNT_PROVISIONING_REQUESTED_EVENT_TYPE]: {
         [STAFF_ACCOUNT_PROVISIONING_EVENT_VERSION]: StaffAccountProvisioningRequestedEvent,
       },
+      [CAPACITY_PROPOSAL_SENT_EVENT_TYPE]: { [CAPACITY_PROPOSAL_EVENT_VERSION]: CapacityProposalSentEvent },
+      [CAPACITY_PROPOSAL_CLOSED_EVENT_TYPE]: { [CAPACITY_PROPOSAL_EVENT_VERSION]: CapacityProposalClosedEvent },
       ...Object.fromEntries(
         Object.entries(VENDOR_COMMITMENT_EVENTS).map(([eventType, definition]) => [
           eventType,

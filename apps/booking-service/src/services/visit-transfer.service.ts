@@ -12,6 +12,7 @@ import {
   type SchedulingCrew,
 } from '../domain/crew-assignment';
 import { appendScheduleHistory } from '../domain/package-visit';
+import { visitLifecycleOutbox } from '../domain/visit-events';
 import { assertVisitDeliverable, isV2Visit } from '../domain/v2-visit-rules';
 import { OPERATIONS_TIMEZONE, addCalendarDays, calendarDateInTimeZone } from '../domain/vendor-package-visits';
 import { BookingError } from '../errors';
@@ -398,6 +399,8 @@ export class VisitTransferService {
         now,
       })));
     }
+    extra.push(...visitLifecycleOutbox(visit, next, { crewCause: 'transfer', changeGroupId: operation.operationId })
+      .map((item) => this.transfers.outboxPut(item)));
     const completed: VisitTransferOperation = {
       ...operation,
       status: VISIT_TRANSFER_STATUS.COMPLETED,

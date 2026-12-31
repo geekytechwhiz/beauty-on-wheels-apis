@@ -2,6 +2,7 @@ import { BaseRepository } from '@api-hub/utils';
 import type { TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 
 import { env } from '../configs/env.config';
+import type { PackageVisitOutboxItem } from '../domain/visit-events';
 import type { PackageVisitAssignmentHistoryRecord, PackageVisitRecord } from '../types/package-visit.types';
 import {
   TERMINAL_VISIT_TRANSFER_STATUSES,
@@ -100,6 +101,10 @@ export class VisitTransfersRepository extends BaseRepository {
         ConditionExpression: 'attribute_not_exists(PK)',
       },
     };
+  }
+
+  outboxPut(item: PackageVisitOutboxItem): TransactItem {
+    return { Put: { TableName: this.getTableName(), Item: item, ConditionExpression: 'attribute_not_exists(PK)' } };
   }
 
   /** Recovery queue: non-terminal operations whose next attempt is due, oldest first. */

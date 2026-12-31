@@ -17,7 +17,7 @@ import {
   OperationalPreferences,
   OperationalPreferencesUpdate,
 } from '../types/api-types';
-import { assertOwnerOrAdmin, getUserId } from '../utils';
+import { assertOwnerAdminOrService, assertOwnerOrAdmin, getUserId } from '../utils';
 
 const baseLogger = createLogger({
   service: 'preferences-service',
@@ -36,7 +36,7 @@ export class PreferencesService {
 
   async getPreferences(request: LambdaRequest): Promise<OperationalPreferences> {
     const userId = getUserId(request);
-    assertOwnerOrAdmin(request, userId);
+    assertOwnerAdminOrService(request, userId);
 
     const record = await this.preferences.getPreferences(userId);
 

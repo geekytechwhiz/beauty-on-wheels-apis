@@ -1,6 +1,7 @@
 import { BaseRepository } from '@api-hub/utils';
 
 import { env } from '../configs/env.config';
+import type { VisitIssueOutboxItem } from '../domain/visit-issue-events';
 import {
   IssueIdempotencyItem,
   VENDOR_ISSUE_STATUS,
@@ -42,7 +43,12 @@ export class VendorIssuesRepository extends BaseRepository {
     return this.get<IssueIdempotencyItem>(this.getTableName(), idempotencyKey(vendorId, key));
   }
 
-  async createIssue(record: VendorIssueRecord, idempotency: { key: string; requestHash: string }): Promise<void> {
+  /** `outbox` commits with the issue, so an event exists exactly when the change does. */
+  async createIssue(
+    record: VendorIssueRecord,
+    idempotency: { key: string; requestHash: string },
+    ...outbox: VisitIssueOutboxItem[]
+  ): Promise<void> {
     const pointer: IssueIdempotencyItem = {
       ...idempotencyKey(record.vendorId, idempotency.key),
       issueId: record.issueId,
@@ -67,12 +73,13 @@ export class VendorIssuesRepository extends BaseRepository {
           },
         },
         ...(record.visitId ? [this.linkPut(record)] : []),
+        ...this.outboxPuts(outbox),
       ],
     });
   }
 
   /** Optimistic write. Throws ConditionalWriteConflictError when another writer bumped the version. */
-  async saveIssue(next: VendorIssueRecord, expectedVersion: number): Promise<void> {
+  async saveIssue(next: VendorIssueRecord, expectedVersion: number, ...outbox: VisitIssueOutboxItem[]): Promise<void> {
     await this.transactWrite({
       TransactItems: [
         {
@@ -84,6 +91,7 @@ export class VendorIssuesRepository extends BaseRepository {
           },
         },
         ...(next.visitId ? [this.linkPut(next)] : []),
+        ...this.outboxPuts(outbox),
       ],
     });
   }
@@ -135,6 +143,12 @@ export class VendorIssuesRepository extends BaseRepository {
       ExpressionAttributeValues: { ':pk': `VISIT_ISSUE#${visitId}`, ':prefix': 'ISSUE#' },
       ConsistentRead: true,
     });
+  }
+
+  private outboxPuts(outbox: VisitIssueOutboxItem[]) {
+    return outbox.map((Item) => ({
+      Put: { TableName: this.getTableName(), Item, ConditionExpression: 'attribute_not_exists(PK)' },
+    }));
   }
 
   private linkPut(record: VendorIssueRecord) {

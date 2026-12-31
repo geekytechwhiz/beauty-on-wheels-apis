@@ -1,18 +1,18 @@
 import { ChannelError, CHANNEL_ERROR_CODE } from '../errors/channel-error';
 import { ConversationStore } from '../repositories/conversation.repository';
 import { MetaWhatsAppProvider } from '../providers/meta-whatsapp.provider';
+import { buildTemplateComponents, mapContextToVariables, validateTemplateSend } from '../templates/payload';
 import {
   isMessagePurpose,
   isTemplateKey,
   MESSAGE_PURPOSE,
-  missingTemplateVariables,
   TEMPLATE_REGISTRY,
   TemplateKey,
 } from '../templates/registry';
 
 export class OutboundMessageService {
   constructor(
-    private readonly meta: Pick<MetaWhatsAppProvider, 'template'>,
+    private readonly meta: Pick<MetaWhatsAppProvider, 'template'> & Partial<Pick<MetaWhatsAppProvider, 'sendTemplate'>>,
     private readonly store: Pick<ConversationStore, 'getMarketingConsent'>,
   ) {}
 
@@ -28,11 +28,6 @@ export class OutboundMessageService {
       });
     }
     const definition = TEMPLATE_REGISTRY[key];
-    if (!definition.approved) {
-      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Template is not approved: ${key}`, {
-        metadata: { field: 'templateKey', templateKey: key },
-      });
-    }
     if (options?.purpose) {
       if (!isMessagePurpose(options.purpose)) {
         throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, 'Unsupported message purpose', {
@@ -47,12 +42,6 @@ export class OutboundMessageService {
         );
       }
     }
-    const missing = missingTemplateVariables(definition, variables);
-    if (missing.length > 0) {
-      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Missing template variables: ${missing.join(', ')}`, {
-        metadata: { templateKey: key, missing },
-      });
-    }
     if (definition.marketing || definition.purpose === MESSAGE_PURPOSE.MARKETING) {
       const optedIn = await this.store.getMarketingConsent(to);
       if (!optedIn) {
@@ -62,7 +51,18 @@ export class OutboundMessageService {
       }
     }
     const language = options?.locale?.trim() || definition.language;
-    const parameters = definition.requiredVariables.map((name) => ({ type: 'text' as const, text: variables[name] }));
-    return this.meta.template(to, definition.metaName, language, parameters);
+    const mapped = mapContextToVariables(definition, variables);
+    validateTemplateSend(definition, mapped, language);
+    const components = buildTemplateComponents(definition, mapped);
+    if (this.meta.sendTemplate) {
+      return this.meta.sendTemplate(to, definition.metaName, language, components);
+    }
+    const body = components.find((component) => component.type === 'body')?.parameters ?? [];
+    return this.meta.template(
+      to,
+      definition.metaName,
+      language,
+      body.map((parameter) => ({ type: 'text' as const, text: parameter.text ?? '' })),
+    );
   }
 }

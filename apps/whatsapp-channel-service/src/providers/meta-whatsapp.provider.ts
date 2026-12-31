@@ -3,6 +3,7 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 import { ChannelError, CHANNEL_ERROR_CODE } from '../errors/channel-error';
 import { recordMetric, WHATSAPP_METRIC } from '../infra/metrics';
 import { IncomingMessage, SendMessageRequest, StatusEvent, WhatsAppWebhookPayload } from '../types/whatsapp';
+import type { MetaTemplateComponent } from '../templates/types';
 
 const logger = createChildLogger(createLogger({ service: 'whatsapp-channel-service', redactPII: true }), {
   component: 'meta-whatsapp',
@@ -16,6 +17,9 @@ export interface MetaClientConfig {
   appSecret?: string;
   verifyToken: string;
   timeoutMs: number;
+  /** Bounded retries for 429 and 5xx. Timeouts are never retried. */
+  maxSendAttempts?: number;
+  retryDelayMs?: number;
 }
 
 export interface ReplyButton {
@@ -154,14 +158,24 @@ export class MetaWhatsAppProvider {
     language: string,
     parameters: Array<{ type: 'text'; text: string }>,
   ): Promise<{ messageId: string }> {
+    return this.sendTemplate(to, name, language, parameters.length ? [{ type: 'body', parameters }] : []);
+  }
+
+  async sendTemplate(
+    to: string,
+    name: string,
+    language: string,
+    components: MetaTemplateComponent[] = [],
+  ): Promise<{ messageId: string }> {
+    const template: Record<string, unknown> = {
+      name,
+      language: { code: language },
+    };
+    if (components.length > 0) template.components = components;
     const payload = await this.deliver({
       to,
       type: 'template',
-      template: {
-        name,
-        language: { code: language },
-        components: parameters.length ? [{ type: 'body', parameters }] : [],
-      },
+      template,
     });
     const messageId = readMessageId(payload);
     if (!messageId) {
@@ -220,6 +234,23 @@ export class MetaWhatsAppProvider {
 
   private async post(body: Record<string, unknown>): Promise<Record<string, unknown>> {
     this.assertReady();
+    const attempts = Math.max(1, this.config.maxSendAttempts ?? 3);
+    let lastError: ChannelError | undefined;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      try {
+        return await this.postOnce(body);
+      } catch (error) {
+        if (!(error instanceof ChannelError) || !error.retryable || attempt === attempts) throw error;
+        lastError = error;
+        const delay = (this.config.retryDelayMs ?? 250) * 2 ** (attempt - 1);
+        const jitter = Math.floor(Math.random() * Math.max(1, delay / 4));
+        await new Promise((resolve) => setTimeout(resolve, delay + jitter));
+      }
+    }
+    throw lastError ?? new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, 'Meta WhatsApp API request failed');
+  }
+
+  private async postOnce(body: Record<string, unknown>): Promise<Record<string, unknown>> {
     let response: Response;
     try {
       response = await this.fetchImpl(`${this.baseUrl}/${this.config.phoneNumberId}/messages`, {
@@ -236,9 +267,15 @@ export class MetaWhatsAppProvider {
       const name = error instanceof Error ? error.name : 'Error';
       logger.error({ event: 'meta_api_failed', errorName: name });
       if (name === 'TimeoutError' || name === 'AbortError') {
-        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, 'Meta WhatsApp API timed out', { retryable: true });
+        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, 'Meta WhatsApp API timed out', {
+          retryable: false,
+          metadata: { ambiguous: true },
+        });
       }
-      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, 'Meta WhatsApp API request failed', { retryable: true });
+      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, 'Meta WhatsApp API request failed', {
+        retryable: false,
+        metadata: { ambiguous: true },
+      });
     }
 
     const raw = await readBody(response);
@@ -247,6 +284,7 @@ export class MetaWhatsAppProvider {
       const metaError = readMetaError(raw);
       const permanentAuth = isMetaAuthError(response.status, metaError.code);
       const retryable = !permanentAuth && (response.status === 429 || response.status >= 500);
+      const rateLimited = response.status === 429 || metaError.code === 4 || metaError.code === 80007 || metaError.code === 130429;
       logger.error({
         event: 'meta_api_failed',
         status: response.status,
@@ -281,12 +319,13 @@ export class MetaWhatsAppProvider {
         });
       }
       throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, `Meta WhatsApp API failed with status ${response.status}`, {
-        retryable,
+        retryable: retryable || rateLimited,
         metadata: {
           denialSource: 'metaGraphApi',
           status: response.status,
           metaErrorCode: metaError.code,
           metaFbtraceId: metaError.fbtraceId,
+          rateLimited,
         },
       });
     }

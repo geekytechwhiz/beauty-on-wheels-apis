@@ -71,7 +71,7 @@ export async function handleSendMessageRequest(
 function assertCallerAuthorized(headers: Record<string, string | undefined>): void {
   let expected: string | undefined;
   try {
-    expected = loadConfig().serviceAuthToken;
+    expected = loadConfig().serviceAuthToken || process.env.INTERNAL_SERVICE_TOKEN?.trim() || undefined;
   } catch {
     expected = undefined;
   }
@@ -117,7 +117,7 @@ function readCommand(
   }
   const record = parsed as Record<string, unknown>;
   const metaTemplate = readMetaTemplate(record);
-  const templateKey = record.templateKey ?? metaTemplate?.templateKey;
+  const templateKey = record.templateKey ?? record.notificationType ?? metaTemplate?.templateKey;
   const locale = record.locale ?? metaTemplate?.locale;
   const parameters = record.parameters ?? metaTemplate?.parameters;
 
@@ -134,8 +134,10 @@ function readCommand(
     message: record.message,
     purpose: record.purpose,
     templateKey,
+    notificationType: record.notificationType,
     locale,
     parameters,
+    context: record.context,
     correlationId: record.correlationId ?? correlationId,
     idempotencyKey: record.idempotencyKey ?? idempotencyHeader,
   };

@@ -279,6 +279,10 @@ export const VendorKeyBuilder = {
   ) =>
     `${CAPACITY_COMMITMENT_OUTBOX_SK_PREFIX}${commitmentId}#${padVersion(commitmentVersion)}`,
 
+  /** One row per proposal version, in the same outbox. */
+  capacityProposalOutboxSk: (proposalId: string, version: number) =>
+    `${CAPACITY_COMMITMENT_OUTBOX_SK_PREFIX}PROPOSAL#${proposalId}#${padVersion(version)}`,
+
   capacityEventPendingGsi1Pk: () => CAPACITY_EVENT_PENDING_GSI1_PK,
 
   capacityEventPendingGsi1Sk: (createdAt: string, eventId: string) =>

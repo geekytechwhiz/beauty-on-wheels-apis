@@ -49,6 +49,8 @@ Thumbs.db
 vite.config.*.timestamp*
 apps/user-service/.esbuild/
 apps/user-service/swagger/
+apps/notification-service/swagger/
+apps/review-service/swagger/
 apps/order-service/.esbuild/
 apps/device-service/.esbuild/
 apps/organization-service/.esbuild/

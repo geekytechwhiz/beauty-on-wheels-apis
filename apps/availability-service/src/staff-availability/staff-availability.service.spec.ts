@@ -86,6 +86,31 @@ afterAll(async () => {
   await store.teardown();
 });
 
+describe('announcing a declared day', () => {
+  const announcing = (announce: jest.Mock) =>
+    new StaffAvailabilityService(
+      new StaffAvailabilityRepository(), memberships, roster, { maxFutureDays: 14, maxRangeDays: 31 },
+      () => new Date('2027-01-04T00:30:00.000Z'), async () => undefined, announce,
+    );
+
+  it('announces each change once, without the reason or note', async () => {
+    const announce = jest.fn().mockResolvedValue(undefined);
+    const body = { status: 'unavailable', reason: 'sick', note: 'Private' };
+    const declareDay = () => announcing(announce).declareMyDay(request('user-s1', { path: { date: TODAY }, body }));
+    await declareDay();
+    await declareDay();
+    expect(announce.mock.calls).toEqual([[{
+      vendorId: expect.any(String), staffId: 's1', date: TODAY, status: 'unavailable', aggregateVersion: 1, occurredAt: '2027-01-04T00:30:00.000Z',
+    }]]);
+  });
+
+  it('keeps the declaration when the announcement fails', async () => {
+    const down = jest.fn().mockRejectedValue(new Error('bus unavailable'));
+    await expect(announcing(down).declareMyDay(request('user-s1', { path: { date: TODAY }, body: { status: 'available' } })))
+      .resolves.toMatchObject({ status: 'available', revision: 1 });
+  });
+});
+
 describe('Phase 8.4 G-02 staff availability', () => {
   it('P84-S01 declares a day and derives notConfirmed for undeclared days', async () => {
     const day = await declare('user-s1', '2027-01-05', { status: 'unavailable', reason: 'leave', note: 'Family function' });
@@ -210,6 +235,15 @@ describe('Phase 8.4 G-02 staff availability', () => {
       .resolves.toMatchObject({ error: { statusCode: 403 } });
     await expect(getVendorStaffAvailability({ fromDate: TODAY }))
       .resolves.toMatchObject({ error: { statusCode: 400 } });
+  });
+
+  it('records a WhatsApp availability answer only for the matching staff member', async () => {
+    await expect(service.declareForStaff({
+      vendorId: 'vendor-1', staffId: 's1', userId: 'user-s1', date: TODAY, status: 'available',
+    })).resolves.toMatchObject({ staffId: 's1', date: TODAY, status: 'available' });
+    await expect(service.declareForStaff({
+      vendorId: 'vendor-1', staffId: 's2', userId: 'user-s1', date: TODAY, status: 'unavailable',
+    })).rejects.toMatchObject({ statusCode: 403 });
   });
 
   it('P84-S11 never stores notConfirmed', async () => {

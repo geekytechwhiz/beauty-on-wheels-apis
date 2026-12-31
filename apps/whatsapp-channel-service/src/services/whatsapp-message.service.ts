@@ -29,8 +29,10 @@ export interface SendNotificationCommand {
   message?: unknown;
   purpose?: unknown;
   templateKey?: unknown;
+  notificationType?: unknown;
   locale?: unknown;
   parameters?: unknown;
+  context?: unknown;
   correlationId?: unknown;
   idempotencyKey?: unknown;
 }
@@ -84,7 +86,7 @@ export class WhatsAppMessageService {
       }
     }
 
-    const templateKey = optionalString(command.templateKey);
+    const templateKey = optionalString(command.templateKey) ?? optionalString(command.notificationType);
     if (templateKey) {
       return this.sendTemplate(to, templateKey, command, correlationId, idempotencyKey);
     }
@@ -135,8 +137,18 @@ export class WhatsAppMessageService {
         metadata: { field: 'purpose' },
       });
     }
-    const parameters = readParameters(command.parameters);
     const definition = TEMPLATE_REGISTRY[templateKey as TemplateKey];
+    if (Array.isArray(command.parameters) && command.parameters.length !== definition.requiredVariables.length) {
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.VALIDATION_ERROR,
+        `Template ${templateKey} requires ${definition.requiredVariables.length} parameters`,
+        { metadata: { field: 'parameters', templateKey } },
+      );
+    }
+    const parameters = bindParameters(definition.requiredVariables, {
+      ...readParameters(command.context),
+      ...readParameters(command.parameters),
+    });
     logger.info({
       event: 'whatsapp_send_attempted',
       to: maskPhone(to),
@@ -161,6 +173,7 @@ export class WhatsAppMessageService {
         status: DELIVERY_STATUS.SUBMITTED,
         purpose: purpose ?? definition.purpose,
         templateKey,
+        notificationType: definition.notificationType ?? templateKey,
         correlationId,
         idempotencyKey,
         now,
@@ -233,6 +246,7 @@ export class WhatsAppMessageService {
     status: DeliveryStatus;
     purpose?: string;
     templateKey?: string;
+    notificationType?: string;
     correlationId?: string;
     idempotencyKey?: string;
     now: string;
@@ -245,7 +259,10 @@ export class WhatsAppMessageService {
         status: input.status,
         purpose: input.purpose,
         templateKey: input.templateKey,
+        notificationType: input.notificationType,
         recipientMasked: maskPhone(input.to),
+        attemptCount: 1,
+        sentAt: input.now,
         correlationId: input.correlationId,
         idempotencyKey: input.idempotencyKey,
         createdAt: input.now,
@@ -316,6 +333,17 @@ export class WhatsAppMessageService {
   }
 }
 
+function bindParameters(required: string[], values: Record<string, string>): Record<string, string> {
+  const positional = required.every((_, index) => values[String(index)] !== undefined) && required.length > 0
+    && Object.keys(values).every((key) => /^\d+$/.test(key));
+  if (!positional) return values;
+  const bound: Record<string, string> = { ...values };
+  required.forEach((name, index) => {
+    bound[name] = values[String(index)];
+  });
+  return bound;
+}
+
 function optionalString(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const trimmed = value.trim();
@@ -324,13 +352,29 @@ function optionalString(value: unknown): string | undefined {
 
 function readParameters(value: unknown): Record<string, string> {
   if (value === undefined || value === null) return {};
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+  if (Array.isArray(value)) {
+    const parameters: Record<string, string> = {};
+    value.forEach((entry, index) => {
+      if (typeof entry !== 'string') {
+        throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `parameters[${index}] must be a string`, {
+          metadata: { field: 'parameters' },
+        });
+      }
+      parameters[String(index)] = entry;
+    });
+    return parameters;
+  }
+  if (!value || typeof value !== 'object') {
     throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, 'parameters must be an object', {
       metadata: { field: 'parameters' },
     });
   }
   const parameters: Record<string, string> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof entry === 'number' && Number.isFinite(entry)) {
+      parameters[key] = String(entry);
+      continue;
+    }
     if (typeof entry !== 'string') {
       throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `parameters.${key} must be a string`, {
         metadata: { field: `parameters.${key}` },

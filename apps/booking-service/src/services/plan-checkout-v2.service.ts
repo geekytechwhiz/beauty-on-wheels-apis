@@ -30,6 +30,7 @@ import { chosenServiceDays } from '../domain/customer-plan';
 import { visitsFromManifest } from '../domain/manifest-visits';
 import { computeVisitProgress, validityEndsAt, withoutCrewAssignment } from '../domain/package-visit';
 import { buildFirstJobBooking } from '../domain/package-first-job';
+import { paymentFailedOutbox, renewedOutbox } from '../domain/plan-billing-events';
 import { buildRenewal, lastPaidCycle, planTimezone, startOfDayIso } from '../domain/plan-renewal';
 import { isRolling, progressFields, rollingForNewPlan, termsFromManifest, visitsByCycle, withVisitCounts } from '../domain/visit-generation';
 import { planningStartDate } from '../domain/visit-recurrence';
@@ -487,6 +488,8 @@ export class PlanCheckoutV2Service {
 
   /** Pending payment after the hold window: capture wins, otherwise release after the grace period. */
   private async resolvePendingPayment(attempt: PlanPaymentRecord, mode: AdvanceMode): Promise<PlanPaymentRecord> {
+    // One refused payment is not final while the order is open: the customer can try again on it.
+    let refused = false;
     if (attempt.provider === 'RAZORPAY' && attempt.providerOrderId) {
       let payments: RazorpayPayment[];
       try {
@@ -503,11 +506,17 @@ export class PlanCheckoutV2Service {
           source: PAYMENT_CAPTURE_SOURCE.RECOVERY,
         });
       }
+      refused = payments.some((payment) => payment.status === 'failed');
       const inFlight = payments.some((payment) => payment.status === 'authorized' || payment.status === 'created');
       if (inFlight && !this.pastGrace(attempt)) return this.retryLater(attempt, 'PAYMENT_AUTHORIZED_NOT_CAPTURED', this.graceEnd(attempt));
     }
     if (!this.holdExpired(attempt)) return this.retryLater(attempt, undefined, attempt.holdExpiresAt);
-    return this.abandon(attempt, CAPACITY_RELEASE_REASON.CHECKOUT_ABANDONED, CHECKOUT_STATE.EXPIRED);
+    return this.abandon(
+      attempt,
+      CAPACITY_RELEASE_REASON.CHECKOUT_ABANDONED,
+      CHECKOUT_STATE.EXPIRED,
+      refused ? this.paymentFailedPuts(attempt) : [],
+    );
   }
 
   // --- Payment capture (client confirm, webhook, sandbox, recovery) ---------
@@ -611,7 +620,11 @@ export class PlanCheckoutV2Service {
       status: input.cancelled ? 'CANCELLED' : 'FAILED',
       completedAt: this.now().toISOString(),
       lastErrorCode: input.cancelled ? 'PAYMENT_CANCELLED' : 'PAYMENT_FAILED',
-    });
+    }, input.cancelled ? [] : this.paymentFailedPuts(attempt));
+  }
+
+  private paymentFailedPuts(attempt: PlanPaymentRecord) {
+    return paymentFailedOutbox(attempt, this.now().toISOString()).map((item) => this.deps.checkout.billingOutboxPut(item));
   }
 
   private async assertPaymentBelongsToAttempt(attempt: PlanPaymentRecord, payment: RazorpayPayment): Promise<string> {
@@ -701,6 +714,7 @@ export class PlanCheckoutV2Service {
           updatedAt: nowIso,
         }, renewal.version),
         ...await this.nextRenewalPuts(plan, renewal, nowIso),
+        ...renewedOutbox(attempt, billingCycle, nowIso).map((item) => this.deps.checkout.billingOutboxPut(item)),
       ]);
     } catch (error) {
       if (error instanceof ConditionalWriteConflictError) throw new AttemptRacedError();
@@ -933,6 +947,7 @@ export class PlanCheckoutV2Service {
             paidBillingCycles,
             visitCount: paidVisits.length,
             activatedAt: now,
+            ...firstServiceDateField(paidVisits),
           },
         },
       });
@@ -1292,8 +1307,9 @@ export class PlanCheckoutV2Service {
     attempt: PlanPaymentRecord,
     reason: CapacityReleaseReason,
     terminal: CheckoutState = CHECKOUT_STATE.EXPIRED,
+    extra: Parameters<PlanCheckoutRepository['saveAttempt']>[2] = [],
   ): Promise<PlanPaymentRecord> {
-    const compensating = await this.transition(attempt, { checkoutState: CHECKOUT_STATE.COMPENSATING, lastErrorCode: reason });
+    const compensating = await this.transition(attempt, { checkoutState: CHECKOUT_STATE.COMPENSATING, lastErrorCode: reason }, extra);
     return this.finishCompensation(compensating, reason, terminal);
   }
 
@@ -1463,6 +1479,14 @@ class PaymentOrderUnknownError extends BookingError {
     super('PAYMENT_PROVIDER_UNAVAILABLE', 'Payment order outcome is unknown; it will be reconciled', 503, undefined, true);
     this.name = 'PaymentOrderUnknownError';
   }
+}
+
+function firstServiceDateField(visits: Array<{ serviceDate?: string }>): { firstServiceDate: string } | Record<string, never> {
+  const firstServiceDate = visits
+    .map((visit) => visit.serviceDate)
+    .filter((date): date is string => Boolean(date && /^\d{4}-\d{2}-\d{2}$/.test(date)))
+    .sort()[0];
+  return firstServiceDate ? { firstServiceDate } : {};
 }
 
 function withPaidCycle(plan: CustomerPlanRecord, billingCycle: number): number[] {

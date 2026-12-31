@@ -1,15 +1,37 @@
 {
   "info": {
     "name": "Carish WhatsApp notification tests",
-    "description": "Authenticated developer tests for the WhatsApp Channel Service. Set baseUrl, serviceToken and testRecipient. Do not put access tokens in this collection.",
+    "description": "Authenticated developer tests for the WhatsApp Channel Service. Set baseUrl, serviceToken, testRecipient, templateName and languageCode. Do not put Meta access tokens or real credentials in this collection. Direct template requests use templateName and do not require a local business registry entry. Live Carish template sends succeed only after those templates exist and are approved on the configured WABA.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:4010/dev" },
     { "key": "serviceToken", "value": "" },
-    { "key": "testRecipient", "value": "" }
+    { "key": "testRecipient", "value": "" },
+    { "key": "templateName", "value": "hello_world" },
+    { "key": "languageCode", "value": "en_US" }
   ],
   "item": [
+    {
+      "name": "List available Meta templates",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/templates?refresh=true"
+      }
+    },
+    {
+      "name": "Retrieve template details",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/templates/{{templateName}}?language={{languageCode}}"
+      }
+    },
     {
       "name": "A — hello_world connectivity",
       "request": {
@@ -59,7 +81,217 @@
       }
     },
     {
-      "name": "Disabled WASH_REMINDER is rejected",
+      "name": "Direct Meta template — arbitrary approved template",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"{{templateName}}\",\n  \"languageCode\": \"{{languageCode}}\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Direct Meta template — body parameters",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"appointment_confirmed\",\n  \"languageCode\": \"en_US\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"01 January 2027\" },\n        { \"type\": \"text\", \"text\": \"Car wash schedule\" },\n        { \"type\": \"text\", \"text\": \"plan-1\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Direct Meta template — URL button",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"jaspers_market_order_confirmation_v1\",\n  \"languageCode\": \"en_US\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"ORD10245\" },\n        { \"type\": \"text\", \"text\": \"05 January 2027\" }\n      ]\n    },\n    {\n      \"type\": \"button\",\n      \"sub_type\": \"url\",\n      \"index\": \"0\",\n      \"parameters\": [{ \"type\": \"text\", \"text\": \"ORD10245\" }]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_wash_reminder",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_wash_reminder\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"KL 07 AB 1234\" },\n        { \"type\": \"text\", \"text\": \"02 January 2027\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_package_activated",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_package_activated\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"Car care subscription\" },\n        { \"type\": \"text\", \"text\": \"31 December 2026\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_wash_completed",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_wash_completed\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"02 January 2027\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_wash_cancelled",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_wash_cancelled\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"02 January 2027\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_wash_rescheduled",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_wash_rescheduled\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"03 January 2027\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_wash_delayed",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_wash_delayed\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"Morning\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_customer_action_required",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_customer_action_required\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"Open the Carish app to see what is needed\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_renewal_reminder",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_renewal_reminder\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Car care subscription\" },\n        { \"type\": \"text\", \"text\": \"05 January 2027\" },\n        { \"type\": \"text\", \"text\": \"299\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_payment_failed",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_payment_failed\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Car care subscription\" },\n        { \"type\": \"text\", \"text\": \"299\" },\n        { \"type\": \"text\", \"text\": \"Open the Carish app to retry payment\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "carish_refund_completed",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"templateName\": \"carish_refund_completed\",\n  \"languageCode\": \"{{languageCode}}\",\n  \"components\": [\n    {\n      \"type\": \"body\",\n      \"parameters\": [\n        { \"type\": \"text\", \"text\": \"Arun\" },\n        { \"type\": \"text\", \"text\": \"299\" },\n        { \"type\": \"text\", \"text\": \"05 January 2027\" },\n        { \"type\": \"text\", \"text\": \"REF10245\" }\n      ]\n    }\n  ]\n}"
+        }
+      }
+    },
+    {
+      "name": "Unknown internal notification key is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{serviceToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "url": "{{baseUrl}}/whatsapp/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"to\": \"{{testRecipient}}\",\n  \"notificationType\": \"NOT_A_REAL_NOTIFICATION\",\n  \"context\": { \"customerName\": \"Arun\" }\n}"
+        }
+      }
+    },
+    {
+      "name": "Disabled WASH_REMINDER registry send is rejected",
       "request": {
         "method": "POST",
         "header": [

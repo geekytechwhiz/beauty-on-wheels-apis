@@ -11,6 +11,7 @@ export interface HttpRequest {
   rawBody: string;
   headers: Record<string, string | undefined>;
   query: Record<string, string | undefined>;
+  pathParameters?: Record<string, string | undefined>;
 }
 
 export interface HttpResponse {
@@ -146,5 +147,6 @@ export function fromApiGatewayEvent(event: APIGatewayProxyEvent): HttpRequest {
     rawBody,
     headers: { ...headers, 'x-correlation-id': extractCorrelationId(event) },
     query: event.queryStringParameters ?? {},
+    pathParameters: event.pathParameters ?? {},
   };
 }

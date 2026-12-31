@@ -1,7 +1,8 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { runWithCorsContext } from '@api-hub/utils';
-import { getWhatsAppMessageService } from '../composition';
-import { handleSendMessageRequest } from '../services/message-http';
+import { getTemplateCatalog, getWhatsAppMessageService } from '../composition';
+import { handleSendMessageRequest, isSendMessageRequest } from '../services/message-http';
+import { handleTemplateInventoryRequest, isTemplateInventoryRequest } from '../services/template-http';
 import { fromApiGatewayEvent } from '../services/webhook-http';
 
 export async function handler(
@@ -9,9 +10,9 @@ export async function handler(
 ): Promise<APIGatewayProxyResult> {
   return runWithCorsContext(event, async () => {
     const request = fromApiGatewayEvent(event);
-    const response = await handleSendMessageRequest(request, () =>
-      getWhatsAppMessageService(),
-    );
+    const response = isTemplateInventoryRequest(request)
+      ? await handleTemplateInventoryRequest(request, () => getTemplateCatalog())
+      : await handleSendMessageRequest(request, () => getWhatsAppMessageService());
     return {
       statusCode: response.statusCode,
       body: response.body,
@@ -19,3 +20,5 @@ export async function handler(
     };
   });
 }
+
+export { isSendMessageRequest };

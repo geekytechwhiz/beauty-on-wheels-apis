@@ -33,6 +33,16 @@ export interface ListRow {
   description?: string;
 }
 
+export interface MetaMessageTemplate {
+  id: string;
+  name: string;
+  status: string;
+  category?: string;
+  language: string;
+  parameterFormat?: string;
+  components: unknown[];
+}
+
 export class MetaWhatsAppProvider {
   private readonly baseUrl: string;
 
@@ -192,6 +202,33 @@ export class MetaWhatsAppProvider {
     });
   }
 
+  async listMessageTemplates(name?: string): Promise<MetaMessageTemplate[]> {
+    this.assertReady();
+    if (!this.config.businessAccountId.trim()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, 'WhatsApp business account id is not configured', {
+        metadata: { field: 'WHATSAPP_BUSINESS_ACCOUNT_ID' },
+      });
+    }
+    const fields = 'id,name,status,category,language,components,parameter_format';
+    const query = new URLSearchParams({ fields, limit: '100' });
+    if (name?.trim()) query.set('name', name.trim());
+    let url: string | undefined = `${this.baseUrl}/${this.config.businessAccountId}/message_templates?${query.toString()}`;
+    const templates: MetaMessageTemplate[] = [];
+    for (let page = 0; url && page < 20; page += 1) {
+      const payload = await this.getJson(url, `/${this.config.apiVersion}/${this.config.businessAccountId}/message_templates`);
+      const data = Array.isArray(payload.data) ? payload.data : [];
+      for (const entry of data) {
+        const parsed = parseMessageTemplate(entry);
+        if (parsed) templates.push(parsed);
+      }
+      const paging = payload.paging && typeof payload.paging === 'object' && !Array.isArray(payload.paging)
+        ? payload.paging as { next?: unknown }
+        : undefined;
+      url = typeof paging?.next === 'string' && paging.next.trim() ? paging.next : undefined;
+    }
+    return templates;
+  }
+
   private async deliver(request: SendMessageRequest): Promise<Record<string, unknown>> {
     const body: Record<string, unknown> = {
       messaging_product: 'whatsapp',
@@ -318,16 +355,20 @@ export class MetaWhatsAppProvider {
           },
         });
       }
-      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, `Meta WhatsApp API failed with status ${response.status}`, {
-        retryable: retryable || rateLimited,
-        metadata: {
-          denialSource: 'metaGraphApi',
-          status: response.status,
-          metaErrorCode: metaError.code,
-          metaFbtraceId: metaError.fbtraceId,
-          rateLimited,
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.META_API_ERROR,
+        metaError.message ? this.redact(metaError.message) : `Meta WhatsApp API failed with status ${response.status}`,
+        {
+          retryable: retryable || rateLimited,
+          metadata: {
+            denialSource: 'metaGraphApi',
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+            rateLimited,
+          },
         },
-      });
+      );
     }
 
     const payload = parseJsonObject(raw);
@@ -337,6 +378,76 @@ export class MetaWhatsAppProvider {
       messageId: readMessageId(payload) || undefined,
     });
     return payload;
+  }
+
+  private async getJson(url: string, graphPath: string): Promise<Record<string, unknown>> {
+    this.assertReady();
+    let response: Response;
+    try {
+      response = await this.fetchImpl(url, {
+        method: 'GET',
+        headers: { authorization: `Bearer ${this.config.accessToken}` },
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+      });
+    } catch (error) {
+      recordMetric(WHATSAPP_METRIC.META_API_FAILED);
+      const name = error instanceof Error ? error.name : 'Error';
+      logger.error({ event: 'meta_api_failed', errorName: name, graphPath });
+      if (name === 'TimeoutError' || name === 'AbortError') {
+        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, 'Meta WhatsApp API timed out', { retryable: false });
+      }
+      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, 'Meta WhatsApp API request failed', { retryable: true });
+    }
+
+    const raw = await readBody(response);
+    if (!response.ok) {
+      recordMetric(WHATSAPP_METRIC.META_API_FAILED);
+      const metaError = readMetaError(raw);
+      logger.error({
+        event: 'meta_template_list_failed',
+        status: response.status,
+        denialSource: 'metaGraphApi',
+        graphPath,
+        metaErrorCode: metaError.code,
+        metaFbtraceId: metaError.fbtraceId,
+        metaErrorMessage: metaError.message ? this.redact(metaError.message) : undefined,
+      });
+      if (response.status === 401 || metaError.code === 190 || metaError.code === 0) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR, 'Meta WhatsApp API rejected the request', {
+          metadata: {
+            denialSource: 'metaGraphApi',
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+          },
+        });
+      }
+      if (response.status === 403 || metaError.code === 10 || metaError.code === 3) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR, 'Meta WhatsApp API rejected the request', {
+          metadata: {
+            denialSource: 'metaGraphApi',
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+          },
+        });
+      }
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.META_API_ERROR,
+        metaError.message ? this.redact(metaError.message) : `Meta WhatsApp API failed with status ${response.status}`,
+        {
+          retryable: response.status === 429 || response.status >= 500,
+          metadata: {
+            denialSource: 'metaGraphApi',
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+            rateLimited: response.status === 429,
+          },
+        },
+      );
+    }
+    return parseJsonObject(raw);
   }
 
   private parseMessage(message: Record<string, unknown>): IncomingMessage {
@@ -434,4 +545,21 @@ function readMetaError(raw: string): {
 function isMetaAuthError(status: number, code: number | string | undefined): boolean {
   if (status === 401 || status === 403) return true;
   return code === 0 || code === 3 || code === 10 || code === 190;
+}
+
+function parseMessageTemplate(value: unknown): MetaMessageTemplate | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  const name = typeof record.name === 'string' ? record.name.trim() : '';
+  const language = typeof record.language === 'string' ? record.language.trim() : '';
+  if (!name || !language) return undefined;
+  return {
+    id: typeof record.id === 'string' ? record.id : String(record.id ?? ''),
+    name,
+    status: typeof record.status === 'string' ? record.status : 'UNKNOWN',
+    category: typeof record.category === 'string' ? record.category : undefined,
+    language,
+    parameterFormat: typeof record.parameter_format === 'string' ? record.parameter_format : undefined,
+    components: Array.isArray(record.components) ? record.components : [],
+  };
 }

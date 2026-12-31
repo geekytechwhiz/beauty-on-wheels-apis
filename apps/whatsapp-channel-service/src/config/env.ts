@@ -21,6 +21,7 @@ const schema = z.object({
   WHATSAPP_MODE: z.enum(['development', 'production']).default('development'),
   WHATSAPP_TEST_RECIPIENTS: z.string().default(''),
   WHATSAPP_ALLOW_SESSION_TEXT: z.enum(['true', 'false']).default('true'),
+  WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(60),
   WHATSAPP_CONVERSATION_TABLE: z.string().default(''),
   CATALOG_SERVICE_URL: z.string().default(''),
   AVAILABILITY_SERVICE_URL: z.string().default(''),
@@ -55,6 +56,7 @@ export interface ChannelConfig {
   mode: 'development' | 'production';
   testRecipients: string[];
   allowSessionText: boolean;
+  templateCacheTtlSeconds: number;
   conversationTable: string;
   catalogServiceUrl: string;
   availabilityServiceUrl: string;
@@ -129,6 +131,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
       WHATSAPP_MODE: source.WHATSAPP_MODE,
       WHATSAPP_TEST_RECIPIENTS: source.WHATSAPP_TEST_RECIPIENTS,
       WHATSAPP_ALLOW_SESSION_TEXT: source.WHATSAPP_ALLOW_SESSION_TEXT,
+      WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: source.WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS,
       WHATSAPP_CONVERSATION_TABLE: source.WHATSAPP_CONVERSATION_TABLE,
       CATALOG_SERVICE_URL: source.CATALOG_SERVICE_URL,
       AVAILABILITY_SERVICE_URL: source.AVAILABILITY_SERVICE_URL,
@@ -172,6 +175,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
     mode: parsed.WHATSAPP_MODE,
     testRecipients: parseRecipients(parsed.WHATSAPP_TEST_RECIPIENTS),
     allowSessionText: parsed.WHATSAPP_ALLOW_SESSION_TEXT === 'true',
+    templateCacheTtlSeconds: parsed.WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS,
     conversationTable: parsed.WHATSAPP_CONVERSATION_TABLE,
     catalogServiceUrl: parsed.CATALOG_SERVICE_URL,
     availabilityServiceUrl: parsed.AVAILABILITY_SERVICE_URL,

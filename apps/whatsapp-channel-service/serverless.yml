@@ -29,6 +29,7 @@ provider:
     WHATSAPP_MODE: ${env:WHATSAPP_MODE, 'development'}
     WHATSAPP_TEST_RECIPIENTS: ${env:WHATSAPP_TEST_RECIPIENTS, ''}
     WHATSAPP_ALLOW_SESSION_TEXT: ${env:WHATSAPP_ALLOW_SESSION_TEXT, 'true'}
+    WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: ${env:WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS, '60'}
     WHATSAPP_SECRET_NAME: ${self:custom.whatsappSecretName}
     WHATSAPP_CONVERSATION_TABLE: ${self:custom.conversationTableName}
     CATALOG_SERVICE_URL: ${env:CATALOG_SERVICE_URL, ''}
@@ -198,7 +199,18 @@ custom:
                   description: Message purpose. Must match the registered template purpose when templateKey is set.
                 templateKey:
                   type: string
-                  description: Registered internal template key (preferred). Required when session text is disabled. Alternatively send type=template with template.name.
+                  description: Registered internal template or notification key for registry-based sending. Unregistered lowercase Meta names are accepted as direct template names.
+                templateName:
+                  type: string
+                  description: Direct Meta template name. Does not require a local business registry entry.
+                languageCode:
+                  type: string
+                  description: Meta template language code for direct sending. Defaults to en_US.
+                components:
+                  type: array
+                  description: Meta template components for direct sending (header, body, buttons).
+                  items:
+                    type: object
                 type:
                   type: string
                   enum:
@@ -428,6 +440,59 @@ functions:
               - statusCode: '504'
                 responseBody:
                   description: Meta API timed out
+      - http:
+          path: /whatsapp/templates
+          method: get
+          cors: ${self:custom.httpCors}
+          summary: List Meta WhatsApp templates
+          description: Returns the configured WABA template inventory, including approval status, language, category and components.
+          documentation:
+            summary: List Meta WhatsApp templates
+            description: Returns the configured WABA template inventory. Use refresh=true to bypass the in-memory cache.
+            operationId: listWhatsAppTemplates
+            tags:
+              - Messages
+            security:
+              - {}
+              - bearerAuth: []
+            queryParams:
+              - name: refresh
+                required: false
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: '200'
+                responseBody:
+                  description: Template inventory
+              - statusCode: '401'
+                responseBody:
+                  description: Caller is not authorized
+      - http:
+          path: /whatsapp/templates/{templateName}
+          method: get
+          cors: ${self:custom.httpCors}
+          summary: Get a Meta WhatsApp template
+          description: Returns one template from the configured WABA inventory.
+          documentation:
+            summary: Get a Meta WhatsApp template
+            operationId: getWhatsAppTemplate
+            tags:
+              - Messages
+            security:
+              - {}
+              - bearerAuth: []
+            pathParams:
+              - name: templateName
+                required: true
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: '200'
+                responseBody:
+                  description: Template details
+              - statusCode: '404'
+                responseBody:
+                  description: Template not found
 
   inbound:
     handler: src/handlers/inbound.handler

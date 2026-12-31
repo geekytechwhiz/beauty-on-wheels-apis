@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { createLogger } from '@api-hub/observability';
 import { createWhatsAppMessageService } from './composition';
+import { TemplateCatalog } from './templates/catalog';
 import { loadConfig } from './config/env';
 import { ConversationFlow } from './flows/conversation.flow';
 import { loadWhatsAppCredentials } from './infra/secrets';
@@ -18,6 +19,7 @@ import { InMemoryConversationStore } from './repositories/conversation.repositor
 import { WhatsAppChannelService } from './services/channel.service';
 import { CustomerChannelService } from './services/customer-channel.service';
 import { handleSendMessageRequest, isSendMessageRequest } from './services/message-http';
+import { handleTemplateInventoryRequest, isTemplateInventoryRequest } from './services/template-http';
 import { handleHttpRequest, healthResponse, HttpRequest, isHealthRequest, WebhookRuntime } from './services/webhook-http';
 
 const config = loadConfig();
@@ -94,13 +96,29 @@ createServer(async (req, res) => {
   try {
     const response = isHealthRequest(request)
       ? healthResponse(request.headers['x-correlation-id'])
-      : isSendMessageRequest(request)
-        ? await handleSendMessageRequest(request, async () => {
-            await localRuntime();
+      : isTemplateInventoryRequest(request)
+        ? await handleTemplateInventoryRequest(request, async () => {
             const credentials = await loadWhatsAppCredentials(config);
-            return createWhatsAppMessageService(config, credentials, localStore ?? new InMemoryConversationStore());
+            return new TemplateCatalog(
+              new MetaWhatsAppProvider({
+                apiVersion: config.apiVersion,
+                phoneNumberId: credentials.phoneNumberId,
+                businessAccountId: credentials.businessAccountId,
+                accessToken: credentials.accessToken,
+                appSecret: credentials.appSecret,
+                verifyToken: config.verifyToken,
+                timeoutMs: config.downstreamTimeoutMs,
+              }),
+              config.templateCacheTtlSeconds * 1000,
+            );
           })
-        : await handleHttpRequest(request, await localRuntime());
+        : isSendMessageRequest(request)
+          ? await handleSendMessageRequest(request, async () => {
+              await localRuntime();
+              const credentials = await loadWhatsAppCredentials(config);
+              return createWhatsAppMessageService(config, credentials, localStore ?? new InMemoryConversationStore());
+            })
+          : await handleHttpRequest(request, await localRuntime());
     res.writeHead(response.statusCode, response.headers);
     res.end(response.body);
   } catch (error) {

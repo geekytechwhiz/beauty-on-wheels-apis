@@ -1802,9 +1802,9 @@ var init_command = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger12 } = configuration;
+        const { logger: logger14 } = configuration;
         const handlerExecutionContext = {
-          logger: logger12,
+          logger: logger14,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -3679,19 +3679,19 @@ var init_ProviderError = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger12;
+        let logger14;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger12 = void 0;
+          logger14 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger12 = options.logger;
+          logger14 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger12?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger14?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -4264,8 +4264,8 @@ var init_configLoader = __esm({
     init_fromSharedConfigFiles();
     init_fromStatic();
     loadConfig = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger12 } = configuration;
-      const envOptions = { signingName, logger: logger12 };
+      const { signingName, logger: logger14 } = configuration;
+      const envOptions = { signingName, logger: logger14 };
       return memoize(chain(fromEnv(environmentVariableSelector, envOptions), fromSharedConfigFiles(configFileSelector, configuration), fromStatic(defaultValue)));
     };
   }
@@ -5965,7 +5965,7 @@ var init_resolveEndpoint = __esm({
     init_types2();
     init_utils();
     resolveEndpoint = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger12 } = options;
+      const { endpointParams, logger: logger14 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId} Initial EndpointParams: ${toDebugString(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -5981,7 +5981,7 @@ var init_resolveEndpoint = __esm({
           throw new EndpointError(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules(rules, { endpointParams, logger: logger12, referenceRecord: {} });
+      const endpoint = evaluateRules(rules, { endpointParams, logger: logger14, referenceRecord: {} });
       options.logger?.debug?.(`${debugId} Resolved endpoint: ${toDebugString(endpoint)}`);
       return endpoint;
     };
@@ -6366,7 +6366,7 @@ var init_ByteArrayCollector = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream(upstream, size, logger12) {
+function createBufferedReadableStream(upstream, size, logger14) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -6404,7 +6404,7 @@ function createBufferedReadableStream(upstream, size, logger12) {
         const newSize = merge(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger14?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush(buffers, mode));
@@ -6463,9 +6463,9 @@ var init_createBufferedReadable_browser = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable(upstream, size, logger12) {
+function createBufferedReadable(upstream, size, logger14) {
   if (isReadableStream(upstream)) {
-    return createBufferedReadableStream(upstream, size, logger12);
+    return createBufferedReadableStream(upstream, size, logger14);
   }
   const downstream = new import_node_stream3.Readable({ read() {
   } });
@@ -6498,7 +6498,7 @@ function createBufferedReadable(upstream, size, logger12) {
       const newSize = merge(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger14?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush(buffers, mode));
@@ -7556,36 +7556,36 @@ var init_HeaderMarshaller = __esm({
         }
         return out;
       }
-      formatHeaderValue(header2) {
-        switch (header2.type) {
+      formatHeaderValue(header3) {
+        switch (header3.type) {
           case "boolean":
-            return Uint8Array.from([header2.value ? 0 : 1]);
+            return Uint8Array.from([header3.value ? 0 : 1]);
           case "byte":
-            return Uint8Array.from([2, header2.value]);
+            return Uint8Array.from([2, header3.value]);
           case "short":
             const shortView = new DataView(new ArrayBuffer(3));
             shortView.setUint8(0, 3);
-            shortView.setInt16(1, header2.value, false);
+            shortView.setInt16(1, header3.value, false);
             return new Uint8Array(shortView.buffer);
           case "integer":
             const intView = new DataView(new ArrayBuffer(5));
             intView.setUint8(0, 4);
-            intView.setInt32(1, header2.value, false);
+            intView.setInt32(1, header3.value, false);
             return new Uint8Array(intView.buffer);
           case "long":
             const longBytes = new Uint8Array(9);
             longBytes[0] = 5;
-            longBytes.set(header2.value.bytes, 1);
+            longBytes.set(header3.value.bytes, 1);
             return longBytes;
           case "binary":
-            const binView = new DataView(new ArrayBuffer(3 + header2.value.byteLength));
+            const binView = new DataView(new ArrayBuffer(3 + header3.value.byteLength));
             binView.setUint8(0, 6);
-            binView.setUint16(1, header2.value.byteLength, false);
+            binView.setUint16(1, header3.value.byteLength, false);
             const binBytes = new Uint8Array(binView.buffer);
-            binBytes.set(header2.value, 3);
+            binBytes.set(header3.value, 3);
             return binBytes;
           case "string":
-            const utf8Bytes = this.fromUtf8(header2.value);
+            const utf8Bytes = this.fromUtf8(header3.value);
             const strView = new DataView(new ArrayBuffer(3 + utf8Bytes.byteLength));
             strView.setUint8(0, 7);
             strView.setUint16(1, utf8Bytes.byteLength, false);
@@ -7595,15 +7595,15 @@ var init_HeaderMarshaller = __esm({
           case "timestamp":
             const tsBytes = new Uint8Array(9);
             tsBytes[0] = 8;
-            tsBytes.set(Int64.fromNumber(header2.value.valueOf()).bytes, 1);
+            tsBytes.set(Int64.fromNumber(header3.value.valueOf()).bytes, 1);
             return tsBytes;
           case "uuid":
-            if (!UUID_PATTERN.test(header2.value)) {
-              throw new Error(`Invalid UUID received: ${header2.value}`);
+            if (!UUID_PATTERN.test(header3.value)) {
+              throw new Error(`Invalid UUID received: ${header3.value}`);
             }
             const uuidBytes = new Uint8Array(17);
             uuidBytes[0] = 9;
-            uuidBytes.set(fromHex(header2.value.replace(/-/g, "")), 1);
+            uuidBytes.set(fromHex(header3.value.replace(/-/g, "")), 1);
             return uuidBytes;
         }
       }
@@ -8835,12 +8835,12 @@ var init_HttpBindingProtocol = __esm({
           await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
           throw new Error("@smithy/core/protocols - HTTP Protocol error handler failed to throw.");
         }
-        for (const header2 in response.headers) {
-          if (!hasOwn(response.headers, header2))
+        for (const header3 in response.headers) {
+          if (!hasOwn(response.headers, header3))
             continue;
-          const value = response.headers[header2];
-          delete response.headers[header2];
-          response.headers[header2.toLowerCase()] = value;
+          const value = response.headers[header3];
+          delete response.headers[header3];
+          response.headers[header3.toLowerCase()] = value;
         }
         const nonHttpBindingMembers = await this.deserializeHttpMessage(ns, context, response, dataObject);
         if (nonHttpBindingMembers.length) {
@@ -8915,14 +8915,14 @@ var init_HttpBindingProtocol = __esm({
             }
           } else if (memberTraits.httpPrefixHeaders !== void 0) {
             dataObject[memberName] = {};
-            for (const header2 in response.headers) {
-              if (!hasOwn(response.headers, header2))
+            for (const header3 in response.headers) {
+              if (!hasOwn(response.headers, header3))
                 continue;
-              if (header2.startsWith(memberTraits.httpPrefixHeaders)) {
-                const value = response.headers[header2];
+              if (header3.startsWith(memberTraits.httpPrefixHeaders)) {
+                const value = response.headers[header3];
                 const valueSchema = memberSchema.getValueSchema();
-                valueSchema.getMergedTraits().httpHeader = header2;
-                dataObject[memberName][header2.slice(memberTraits.httpPrefixHeaders.length)] = await deserializer.read(valueSchema, value);
+                valueSchema.getMergedTraits().httpHeader = header3;
+                dataObject[memberName][header3.slice(memberTraits.httpPrefixHeaders.length)] = await deserializer.read(valueSchema, value);
               }
             }
           } else if (memberTraits.httpResponseCode) {
@@ -9010,12 +9010,12 @@ var init_RpcProtocol = __esm({
           await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
           throw new Error("@smithy/core/protocols - RPC Protocol error handler failed to throw.");
         }
-        for (const header2 in response.headers) {
-          if (!hasOwn(response.headers, header2))
+        for (const header3 in response.headers) {
+          if (!hasOwn(response.headers, header3))
             continue;
-          const value = response.headers[header2];
-          delete response.headers[header2];
-          response.headers[header2.toLowerCase()] = value;
+          const value = response.headers[header3];
+          delete response.headers[header3];
+          response.headers[header3.toLowerCase()] = value;
         }
         const eventStreamMember = ns.getEventStreamMember();
         if (eventStreamMember) {
@@ -9725,24 +9725,24 @@ var init_constants5 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader(response, logger12) {
+function parseRetryAfterHeader(response, logger14) {
   if (!HttpResponse.isInstance(response)) {
     return;
   }
-  for (const header2 in response.headers) {
-    if (!hasOwn(response.headers, header2))
+  for (const header3 in response.headers) {
+    if (!hasOwn(response.headers, header3))
       continue;
-    const h5 = header2.toLowerCase();
+    const h5 = header3.toLowerCase();
     if (h5 === "retry-after") {
-      const retryAfter = response.headers[header2];
+      const retryAfter = response.headers[header3];
       let retryAfterSeconds = NaN;
       if (retryAfter.endsWith("GMT")) {
         try {
           const date7 = parseRfc7231DateTime(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger12?.trace?.("Failed to parse retry-after header");
-          logger12?.trace?.(e5);
+          logger14?.trace?.("Failed to parse retry-after header");
+          logger14?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -9756,10 +9756,10 @@ function parseRetryAfterHeader(response, logger12) {
       }
       return new Date(Date.now() + retryAfterSeconds * 1e3);
     } else if (h5 === "x-amz-retry-after") {
-      const v = response.headers[header2];
+      const v = response.headers[header3];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger12?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger14?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
@@ -9870,12 +9870,12 @@ var init_retryMiddleware = __esm({
     init_util();
     cooldown = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV2 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo = (error53, logger12) => {
+    getRetryErrorInfo = (error53, logger14) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger12);
+      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger14);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -10411,12 +10411,12 @@ var init_loggerMiddleware = __esm({
     loggerMiddleware = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger14, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger12?.info?.({
+        logger14?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10425,10 +10425,10 @@ var init_loggerMiddleware = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger14, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger12?.error?.({
+        logger14?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10595,11 +10595,11 @@ var init_invoke_store = __esm({
 
 // ../../node_modules/.pnpm/@aws-sdk+core@3.975.1/node_modules/@aws-sdk/core/dist-es/submodules/client/middleware-recursion-detection/recursionDetectionMiddleware.js
 function sanitizeTraceHeaders(headers) {
-  for (const header2 of Object.keys(headers)) {
-    const lower = header2.toLowerCase();
-    if (header2 !== lower && (lower === TRACEPARENT || lower === TRACESTATE || lower === BAGGAGE)) {
-      headers[lower] = headers[header2];
-      delete headers[header2];
+  for (const header3 of Object.keys(headers)) {
+    const lower = header3.toLowerCase();
+    if (header3 !== lower && (lower === TRACEPARENT || lower === TRACESTATE || lower === BAGGAGE)) {
+      headers[lower] = headers[header3];
+      delete headers[header3];
     }
   }
 }
@@ -10989,11 +10989,11 @@ function resolveUserAgentConfig(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId(appId)) {
-        const logger12 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger14 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger12?.warn("userAgentAppId must be a string or undefined.");
+          logger14?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger12?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger14?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -14861,19 +14861,19 @@ var init_ProviderError2 = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger12;
+        let logger14;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger12 = void 0;
+          logger14 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger12 = options.logger;
+          logger14 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger12?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger14?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -15446,8 +15446,8 @@ var init_configLoader2 = __esm({
     init_fromSharedConfigFiles2();
     init_fromStatic2();
     loadConfig2 = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger12 } = configuration;
-      const envOptions = { signingName, logger: logger12 };
+      const { signingName, logger: logger14 } = configuration;
+      const envOptions = { signingName, logger: logger14 };
       return memoize2(chain2(fromEnv2(environmentVariableSelector, envOptions), fromSharedConfigFiles2(configFileSelector, configuration), fromStatic2(defaultValue)));
     };
   }
@@ -16946,9 +16946,9 @@ var init_command2 = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger12 } = configuration;
+        const { logger: logger14 } = configuration;
         const handlerExecutionContext = {
-          logger: logger12,
+          logger: logger14,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -19256,7 +19256,7 @@ var init_resolveEndpoint3 = __esm({
     init_types4();
     init_utils3();
     resolveEndpoint2 = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger12 } = options;
+      const { endpointParams, logger: logger14 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId2} Initial EndpointParams: ${toDebugString2(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -19270,7 +19270,7 @@ var init_resolveEndpoint3 = __esm({
           throw new EndpointError2(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger12, referenceRecord: {} });
+      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger14, referenceRecord: {} });
       options.logger?.debug?.(`${debugId2} Resolved endpoint: ${toDebugString2(endpoint)}`);
       return endpoint;
     };
@@ -19684,7 +19684,7 @@ var init_ByteArrayCollector2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream2(upstream, size, logger12) {
+function createBufferedReadableStream2(upstream, size, logger14) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -19722,7 +19722,7 @@ function createBufferedReadableStream2(upstream, size, logger12) {
         const newSize = merge2(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger14?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush2(buffers, mode));
@@ -19781,9 +19781,9 @@ var init_createBufferedReadable_browser2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable2(upstream, size, logger12) {
+function createBufferedReadable2(upstream, size, logger14) {
   if (isReadableStream2(upstream)) {
-    return createBufferedReadableStream2(upstream, size, logger12);
+    return createBufferedReadableStream2(upstream, size, logger14);
   }
   const downstream = new import_node_stream11.Readable({ read() {
   } });
@@ -19816,7 +19816,7 @@ function createBufferedReadable2(upstream, size, logger12) {
       const newSize = merge2(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger14?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush2(buffers, mode));
@@ -21213,36 +21213,36 @@ var init_HeaderMarshaller2 = __esm({
         }
         return out;
       }
-      formatHeaderValue(header2) {
-        switch (header2.type) {
+      formatHeaderValue(header3) {
+        switch (header3.type) {
           case "boolean":
-            return Uint8Array.from([header2.value ? 0 : 1]);
+            return Uint8Array.from([header3.value ? 0 : 1]);
           case "byte":
-            return Uint8Array.from([2, header2.value]);
+            return Uint8Array.from([2, header3.value]);
           case "short":
             const shortView = new DataView(new ArrayBuffer(3));
             shortView.setUint8(0, 3);
-            shortView.setInt16(1, header2.value, false);
+            shortView.setInt16(1, header3.value, false);
             return new Uint8Array(shortView.buffer);
           case "integer":
             const intView = new DataView(new ArrayBuffer(5));
             intView.setUint8(0, 4);
-            intView.setInt32(1, header2.value, false);
+            intView.setInt32(1, header3.value, false);
             return new Uint8Array(intView.buffer);
           case "long":
             const longBytes = new Uint8Array(9);
             longBytes[0] = 5;
-            longBytes.set(header2.value.bytes, 1);
+            longBytes.set(header3.value.bytes, 1);
             return longBytes;
           case "binary":
-            const binView = new DataView(new ArrayBuffer(3 + header2.value.byteLength));
+            const binView = new DataView(new ArrayBuffer(3 + header3.value.byteLength));
             binView.setUint8(0, 6);
-            binView.setUint16(1, header2.value.byteLength, false);
+            binView.setUint16(1, header3.value.byteLength, false);
             const binBytes = new Uint8Array(binView.buffer);
-            binBytes.set(header2.value, 3);
+            binBytes.set(header3.value, 3);
             return binBytes;
           case "string":
-            const utf8Bytes = this.fromUtf8(header2.value);
+            const utf8Bytes = this.fromUtf8(header3.value);
             const strView = new DataView(new ArrayBuffer(3 + utf8Bytes.byteLength));
             strView.setUint8(0, 7);
             strView.setUint16(1, utf8Bytes.byteLength, false);
@@ -21252,15 +21252,15 @@ var init_HeaderMarshaller2 = __esm({
           case "timestamp":
             const tsBytes = new Uint8Array(9);
             tsBytes[0] = 8;
-            tsBytes.set(Int642.fromNumber(header2.value.valueOf()).bytes, 1);
+            tsBytes.set(Int642.fromNumber(header3.value.valueOf()).bytes, 1);
             return tsBytes;
           case "uuid":
-            if (!UUID_PATTERN2.test(header2.value)) {
-              throw new Error(`Invalid UUID received: ${header2.value}`);
+            if (!UUID_PATTERN2.test(header3.value)) {
+              throw new Error(`Invalid UUID received: ${header3.value}`);
             }
             const uuidBytes = new Uint8Array(17);
             uuidBytes[0] = 9;
-            uuidBytes.set(fromHex2(header2.value.replace(/\-/g, "")), 1);
+            uuidBytes.set(fromHex2(header3.value.replace(/\-/g, "")), 1);
             return uuidBytes;
         }
       }
@@ -22455,10 +22455,10 @@ var init_HttpBindingProtocol2 = __esm({
           await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
           throw new Error("@smithy/core/protocols - HTTP Protocol error handler failed to throw.");
         }
-        for (const header2 in response.headers) {
-          const value = response.headers[header2];
-          delete response.headers[header2];
-          response.headers[header2.toLowerCase()] = value;
+        for (const header3 in response.headers) {
+          const value = response.headers[header3];
+          delete response.headers[header3];
+          response.headers[header3.toLowerCase()] = value;
         }
         const nonHttpBindingMembers = await this.deserializeHttpMessage(ns, context, response, dataObject);
         if (nonHttpBindingMembers.length) {
@@ -22533,12 +22533,12 @@ var init_HttpBindingProtocol2 = __esm({
             }
           } else if (memberTraits.httpPrefixHeaders !== void 0) {
             dataObject[memberName] = {};
-            for (const header2 in response.headers) {
-              if (header2.startsWith(memberTraits.httpPrefixHeaders)) {
-                const value = response.headers[header2];
+            for (const header3 in response.headers) {
+              if (header3.startsWith(memberTraits.httpPrefixHeaders)) {
+                const value = response.headers[header3];
                 const valueSchema = memberSchema.getValueSchema();
-                valueSchema.getMergedTraits().httpHeader = header2;
-                dataObject[memberName][header2.slice(memberTraits.httpPrefixHeaders.length)] = await deserializer.read(valueSchema, value);
+                valueSchema.getMergedTraits().httpHeader = header3;
+                dataObject[memberName][header3.slice(memberTraits.httpPrefixHeaders.length)] = await deserializer.read(valueSchema, value);
               }
             }
           } else if (memberTraits.httpResponseCode) {
@@ -22626,10 +22626,10 @@ var init_RpcProtocol2 = __esm({
           await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
           throw new Error("@smithy/core/protocols - RPC Protocol error handler failed to throw.");
         }
-        for (const header2 in response.headers) {
-          const value = response.headers[header2];
-          delete response.headers[header2];
-          response.headers[header2.toLowerCase()] = value;
+        for (const header3 in response.headers) {
+          const value = response.headers[header3];
+          delete response.headers[header3];
+          response.headers[header3.toLowerCase()] = value;
         }
         const eventStreamMember = ns.getEventStreamMember();
         if (eventStreamMember) {
@@ -23696,22 +23696,22 @@ var init_constants11 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader2(response, logger12) {
+function parseRetryAfterHeader2(response, logger14) {
   if (!HttpResponse2.isInstance(response)) {
     return;
   }
-  for (const header2 of Object.keys(response.headers)) {
-    const h5 = header2.toLowerCase();
+  for (const header3 of Object.keys(response.headers)) {
+    const h5 = header3.toLowerCase();
     if (h5 === "retry-after") {
-      const retryAfter = response.headers[header2];
+      const retryAfter = response.headers[header3];
       let retryAfterSeconds = NaN;
       if (retryAfter.endsWith("GMT")) {
         try {
           const date7 = parseRfc7231DateTime2(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger12?.trace?.("Failed to parse retry-after header");
-          logger12?.trace?.(e5);
+          logger14?.trace?.("Failed to parse retry-after header");
+          logger14?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -23725,18 +23725,18 @@ function parseRetryAfterHeader2(response, logger12) {
       }
       return new Date(Date.now() + retryAfterSeconds * 1e3);
     } else if (h5 === "x-amz-retry-after") {
-      const v = response.headers[header2];
+      const v = response.headers[header3];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger12?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger14?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
     }
   }
 }
-function getRetryAfterHint(response, logger12) {
-  return parseRetryAfterHeader2(response, logger12);
+function getRetryAfterHint(response, logger14) {
+  return parseRetryAfterHeader2(response, logger14);
 }
 var init_parseRetryAfterHeader2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js"() {
@@ -23841,12 +23841,12 @@ var init_retryMiddleware2 = __esm({
     init_util2();
     cooldown2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV22 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo2 = (error53, logger12) => {
+    getRetryErrorInfo2 = (error53, logger14) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType2(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger12);
+      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger14);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -24862,36 +24862,36 @@ var require_dist_cjs4 = __commonJS({
         }
         return out;
       }
-      formatHeaderValue(header2) {
-        switch (header2.type) {
+      formatHeaderValue(header3) {
+        switch (header3.type) {
           case "boolean":
-            return Uint8Array.from([header2.value ? 0 : 1]);
+            return Uint8Array.from([header3.value ? 0 : 1]);
           case "byte":
-            return Uint8Array.from([2, header2.value]);
+            return Uint8Array.from([2, header3.value]);
           case "short":
             const shortView = new DataView(new ArrayBuffer(3));
             shortView.setUint8(0, 3);
-            shortView.setInt16(1, header2.value, false);
+            shortView.setInt16(1, header3.value, false);
             return new Uint8Array(shortView.buffer);
           case "integer":
             const intView = new DataView(new ArrayBuffer(5));
             intView.setUint8(0, 4);
-            intView.setInt32(1, header2.value, false);
+            intView.setInt32(1, header3.value, false);
             return new Uint8Array(intView.buffer);
           case "long":
             const longBytes = new Uint8Array(9);
             longBytes[0] = 5;
-            longBytes.set(header2.value.bytes, 1);
+            longBytes.set(header3.value.bytes, 1);
             return longBytes;
           case "binary":
-            const binView = new DataView(new ArrayBuffer(3 + header2.value.byteLength));
+            const binView = new DataView(new ArrayBuffer(3 + header3.value.byteLength));
             binView.setUint8(0, 6);
-            binView.setUint16(1, header2.value.byteLength, false);
+            binView.setUint16(1, header3.value.byteLength, false);
             const binBytes = new Uint8Array(binView.buffer);
-            binBytes.set(header2.value, 3);
+            binBytes.set(header3.value, 3);
             return binBytes;
           case "string":
-            const utf8Bytes = fromUtf85(header2.value);
+            const utf8Bytes = fromUtf85(header3.value);
             const strView = new DataView(new ArrayBuffer(3 + utf8Bytes.byteLength));
             strView.setUint8(0, 7);
             strView.setUint16(1, utf8Bytes.byteLength, false);
@@ -24901,15 +24901,15 @@ var require_dist_cjs4 = __commonJS({
           case "timestamp":
             const tsBytes = new Uint8Array(9);
             tsBytes[0] = 8;
-            tsBytes.set(Int643.fromNumber(header2.value.valueOf()).bytes, 1);
+            tsBytes.set(Int643.fromNumber(header3.value.valueOf()).bytes, 1);
             return tsBytes;
           case "uuid":
-            if (!UUID_PATTERN3.test(header2.value)) {
-              throw new Error(`Invalid UUID received: ${header2.value}`);
+            if (!UUID_PATTERN3.test(header3.value)) {
+              throw new Error(`Invalid UUID received: ${header3.value}`);
             }
             const uuidBytes = new Uint8Array(17);
             uuidBytes[0] = 9;
-            uuidBytes.set(fromHex3(header2.value.replace(/\-/g, "")), 1);
+            uuidBytes.set(fromHex3(header3.value.replace(/\-/g, "")), 1);
             return uuidBytes;
         }
       }
@@ -25690,12 +25690,12 @@ var init_loggerMiddleware2 = __esm({
     loggerMiddleware2 = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger14, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger12?.info?.({
+        logger14?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25704,10 +25704,10 @@ var init_loggerMiddleware2 = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger14, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger12?.error?.({
+        logger14?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25747,11 +25747,11 @@ var init_configuration2 = __esm({
 
 // ../../node_modules/.pnpm/@aws-sdk+core@3.977.9/node_modules/@aws-sdk/core/dist-es/submodules/client/middleware-recursion-detection/recursionDetectionMiddleware.js
 function sanitizeTraceHeaders2(headers) {
-  for (const header2 of Object.keys(headers)) {
-    const lower = header2.toLowerCase();
-    if (header2 !== lower && (lower === TRACEPARENT2 || lower === TRACESTATE2 || lower === BAGGAGE2)) {
-      headers[lower] = headers[header2];
-      delete headers[header2];
+  for (const header3 of Object.keys(headers)) {
+    const lower = header3.toLowerCase();
+    if (header3 !== lower && (lower === TRACEPARENT2 || lower === TRACESTATE2 || lower === BAGGAGE2)) {
+      headers[lower] = headers[header3];
+      delete headers[header3];
     }
   }
 }
@@ -25838,11 +25838,11 @@ function resolveUserAgentConfig2(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId2(appId)) {
-        const logger12 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger14 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger12?.warn("userAgentAppId must be a string or undefined.");
+          logger14?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger12?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger14?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -26906,7 +26906,7 @@ var require_dist_cjs6 = __commonJS({
     var CMDS_IP = "169.254.170.2";
     var GREENGRASS_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1"]);
     var GREENGRASS_PROTOCOLS = /* @__PURE__ */ new Set(["http:", "https:"]);
-    var getCmdsUri = async ({ logger: logger12 }) => {
+    var getCmdsUri = async ({ logger: logger14 }) => {
       if (process.env[ENV_CMDS_RELATIVE_URI]) {
         return {
           hostname: CMDS_IP,
@@ -26918,18 +26918,18 @@ var require_dist_cjs6 = __commonJS({
         try {
           parsed = new URL(process.env[ENV_CMDS_FULL_URI]);
         } catch {
-          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger12 });
+          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger14 });
         }
         if (!parsed.hostname || !GREENGRASS_HOSTS.has(parsed.hostname)) {
           throw new CredentialsProviderError3(`${parsed.hostname} is not a valid container metadata service hostname`, {
             tryNextLink: false,
-            logger: logger12
+            logger: logger14
           });
         }
         if (!parsed.protocol || !GREENGRASS_PROTOCOLS.has(parsed.protocol)) {
           throw new CredentialsProviderError3(`${parsed.protocol} is not a valid container metadata service protocol`, {
             tryNextLink: false,
-            logger: logger12
+            logger: logger14
           });
         }
         return {
@@ -26941,7 +26941,7 @@ var require_dist_cjs6 = __commonJS({
       }
       throw new CredentialsProviderError3(`The container metadata credential provider cannot be used unless the ${ENV_CMDS_RELATIVE_URI} or ${ENV_CMDS_FULL_URI} environment variable is set`, {
         tryNextLink: false,
-        logger: logger12
+        logger: logger14
       });
     };
     var InstanceMetadataV1FallbackError = class _InstanceMetadataV1FallbackError extends CredentialsProviderError3 {
@@ -26993,10 +26993,10 @@ var require_dist_cjs6 = __commonJS({
     var STATIC_STABILITY_REFRESH_INTERVAL_SECONDS = 5 * 60;
     var STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS = 5 * 60;
     var STATIC_STABILITY_DOC_URL = "https://docs.aws.amazon.com/sdkref/latest/guide/feature-static-credentials.html";
-    var getExtendedInstanceMetadataCredentials = (credentials, logger12) => {
+    var getExtendedInstanceMetadataCredentials = (credentials, logger14) => {
       const refreshInterval = STATIC_STABILITY_REFRESH_INTERVAL_SECONDS + Math.floor(Math.random() * STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS);
       const newExpiration = new Date(Date.now() + refreshInterval * 1e3);
-      logger12.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
+      logger14.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
 For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       const originalExpiration = credentials.originalExpiration ?? credentials.expiration;
       return {
@@ -27006,19 +27006,19 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       };
     };
     var staticStabilityProvider = (provider, options = {}) => {
-      const logger12 = options?.logger || console;
+      const logger14 = options?.logger || console;
       let pastCredentials;
       return async () => {
         let credentials;
         try {
           credentials = await provider();
           if (credentials.expiration && credentials.expiration.getTime() < Date.now()) {
-            credentials = getExtendedInstanceMetadataCredentials(credentials, logger12);
+            credentials = getExtendedInstanceMetadataCredentials(credentials, logger14);
           }
         } catch (e5) {
           if (pastCredentials) {
-            logger12.warn("Credential renew failed: ", e5);
-            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger12);
+            logger14.warn("Credential renew failed: ", e5);
+            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger14);
           } else {
             throw e5;
           }
@@ -27035,7 +27035,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
     var fromInstanceMetadata = (init = {}) => staticStabilityProvider(getInstanceMetadataProvider(init), { logger: init.logger });
     var getInstanceMetadataProvider = (init = {}) => {
       let disableFetchToken = false;
-      const { logger: logger12, profile } = init;
+      const { logger: logger14, profile } = init;
       const { timeout, maxRetries } = providerConfigFromInit(init);
       const getCredentials = async (maxRetries2, options) => {
         const isImdsV1Fallback = disableFetchToken || options.headers?.[X_AWS_EC2_METADATA_TOKEN3] == null;
@@ -27099,7 +27099,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       return async () => {
         const endpoint = await getInstanceMetadataEndpoint();
         if (disableFetchToken) {
-          logger12?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
+          logger14?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
           return getCredentials(maxRetries, { ...endpoint, timeout });
         } else {
           let token;
@@ -27113,7 +27113,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
             } else if (error53.message === "TimeoutError" || [403, 404, 405].includes(error53.statusCode)) {
               disableFetchToken = true;
             }
-            logger12?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
+            logger14?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
             return getCredentials(maxRetries, { ...endpoint, timeout });
           }
           return getCredentials(maxRetries, {
@@ -27236,7 +27236,7 @@ var require_dist_cjs7 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger12) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger14) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -27249,7 +27249,7 @@ var require_dist_cjs7 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger12?.warn?.(msg);
+            logger14?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -27368,7 +27368,7 @@ var require_dist_cjs7 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger12 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger14 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -27384,7 +27384,7 @@ var require_dist_cjs7 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger12?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger14?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -27413,7 +27413,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           this.config = await this.configProvider;
         }
         const config3 = this.config;
-        const logger12 = config3.logger;
+        const logger14 = config3.logger;
         const isSSL = request.protocol === "https:";
         if (!isSSL && !this.config.httpAgent) {
           this.config.httpAgent = await this.config.httpAgentProvider();
@@ -27457,7 +27457,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             });
           }
           socketWarningTimeoutId = timing.setTimeout(() => {
-            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger12);
+            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger14);
           }, config3.socketAcquisitionWarningTimeout ?? (config3.requestTimeout ?? 2e3) + (config3.connectionTimeout ?? 1e3));
           const queryString = request.query ? buildQueryString3(request.query) : "";
           let auth = void 0;
@@ -27521,7 +27521,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           }
           const effectiveRequestTimeout = requestTimeout ?? config3.requestTimeout;
           connectionTimeoutId = setConnectionTimeout(req, reject, config3.connectionTimeout);
-          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger12 ?? console);
+          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger14 ?? console);
           socketTimeoutId = setSocketTimeout(req, reject, config3.socketTimeout);
           const httpAgent = nodeHttpsOptions.agent;
           if (typeof httpAgent === "object" && "keepAlive" in httpAgent) {
@@ -27555,7 +27555,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger12 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger14 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -27582,7 +27582,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger12
+          logger: logger14
         };
       }
     };
@@ -27995,7 +27995,7 @@ var require_dist_cjs8 = __commonJS({
     var ECS_CONTAINER_HOST = "169.254.170.2";
     var EKS_CONTAINER_HOST_IPv4 = "169.254.170.23";
     var EKS_CONTAINER_HOST_IPv6 = "[fd00:ec2::23]";
-    var checkUrl = (url3, logger12) => {
+    var checkUrl = (url3, logger14) => {
       if (url3.protocol === "https:") {
         return;
       }
@@ -28022,7 +28022,7 @@ var require_dist_cjs8 = __commonJS({
       throw new CredentialsProviderError3(`URL not accepted. It must either be HTTPS or match one of the following:
   - loopback CIDR 127.0.0.0/8 or [::1/128]
   - ECS container host 169.254.170.2
-  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger12 });
+  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger14 });
     };
     function createGetRequest(url3) {
       return new HttpRequest3({
@@ -28037,13 +28037,13 @@ var require_dist_cjs8 = __commonJS({
         fragment: url3.hash
       });
     }
-    async function getCredentials(response, logger12) {
+    async function getCredentials(response, logger14) {
       const stream4 = sdkStreamMixin5(response.body);
       const str = await stream4.transformToString();
       if (response.statusCode === 200) {
         const parsed = JSON.parse(str);
         if (typeof parsed.AccessKeyId !== "string" || typeof parsed.SecretAccessKey !== "string" || typeof parsed.Token !== "string" || typeof parsed.Expiration !== "string") {
-          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger12 });
+          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger14 });
         }
         return {
           accessKeyId: parsed.AccessKeyId,
@@ -28058,12 +28058,12 @@ var require_dist_cjs8 = __commonJS({
           parsedBody = JSON.parse(str);
         } catch (e5) {
         }
-        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger12 }), {
+        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger14 }), {
           Code: parsedBody.Code,
           Message: parsedBody.Message
         });
       }
-      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger12 });
+      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger14 });
     }
     var retryWrapper = (toRetry, maxRetries, delayMs) => {
       return async () => {
@@ -28418,36 +28418,36 @@ var require_dist_cjs9 = __commonJS({
         }
         return out;
       }
-      formatHeaderValue(header2) {
-        switch (header2.type) {
+      formatHeaderValue(header3) {
+        switch (header3.type) {
           case "boolean":
-            return Uint8Array.from([header2.value ? 0 : 1]);
+            return Uint8Array.from([header3.value ? 0 : 1]);
           case "byte":
-            return Uint8Array.from([2, header2.value]);
+            return Uint8Array.from([2, header3.value]);
           case "short":
             const shortView = new DataView(new ArrayBuffer(3));
             shortView.setUint8(0, 3);
-            shortView.setInt16(1, header2.value, false);
+            shortView.setInt16(1, header3.value, false);
             return new Uint8Array(shortView.buffer);
           case "integer":
             const intView = new DataView(new ArrayBuffer(5));
             intView.setUint8(0, 4);
-            intView.setInt32(1, header2.value, false);
+            intView.setInt32(1, header3.value, false);
             return new Uint8Array(intView.buffer);
           case "long":
             const longBytes = new Uint8Array(9);
             longBytes[0] = 5;
-            longBytes.set(header2.value.bytes, 1);
+            longBytes.set(header3.value.bytes, 1);
             return longBytes;
           case "binary":
-            const binView = new DataView(new ArrayBuffer(3 + header2.value.byteLength));
+            const binView = new DataView(new ArrayBuffer(3 + header3.value.byteLength));
             binView.setUint8(0, 6);
-            binView.setUint16(1, header2.value.byteLength, false);
+            binView.setUint16(1, header3.value.byteLength, false);
             const binBytes = new Uint8Array(binView.buffer);
-            binBytes.set(header2.value, 3);
+            binBytes.set(header3.value, 3);
             return binBytes;
           case "string":
-            const utf8Bytes = fromUtf85(header2.value);
+            const utf8Bytes = fromUtf85(header3.value);
             const strView = new DataView(new ArrayBuffer(3 + utf8Bytes.byteLength));
             strView.setUint8(0, 7);
             strView.setUint16(1, utf8Bytes.byteLength, false);
@@ -28457,15 +28457,15 @@ var require_dist_cjs9 = __commonJS({
           case "timestamp":
             const tsBytes = new Uint8Array(9);
             tsBytes[0] = 8;
-            tsBytes.set(Int643.fromNumber(header2.value.valueOf()).bytes, 1);
+            tsBytes.set(Int643.fromNumber(header3.value.valueOf()).bytes, 1);
             return tsBytes;
           case "uuid":
-            if (!UUID_PATTERN3.test(header2.value)) {
-              throw new Error(`Invalid UUID received: ${header2.value}`);
+            if (!UUID_PATTERN3.test(header3.value)) {
+              throw new Error(`Invalid UUID received: ${header3.value}`);
             }
             const uuidBytes = new Uint8Array(17);
             uuidBytes[0] = 9;
-            uuidBytes.set(fromHex3(header2.value.replace(/-/g, "")), 1);
+            uuidBytes.set(fromHex3(header3.value.replace(/-/g, "")), 1);
             return uuidBytes;
         }
       }
@@ -33610,10 +33610,10 @@ var init_AwsQueryProtocol = __esm({
           }
           await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
         }
-        for (const header2 in response.headers) {
-          const value = response.headers[header2];
-          delete response.headers[header2];
-          response.headers[header2.toLowerCase()] = value;
+        for (const header3 in response.headers) {
+          const value = response.headers[header3];
+          delete response.headers[header3];
+          response.headers[header3.toLowerCase()] = value;
         }
         const shortName = operationSchema.name.split("#")[1] ?? operationSchema.name;
         const awsQueryResultKey = ns.isStructSchema() && this.useNestedResult() ? shortName + "Result" : void 0;
@@ -35148,14 +35148,14 @@ var require_dist_cjs11 = __commonJS({
     var { getBearerTokenEnvKey: getBearerTokenEnvKey3 } = (init_httpAuthSchemes4(), __toCommonJS(httpAuthSchemes_exports2));
     var { TokenProviderError: TokenProviderError3, getSSOTokenFilepath: getSSOTokenFilepath3, parseKnownFiles: parseKnownFiles3, getProfileName: getProfileName3, loadSsoSessionData: loadSsoSessionData3, getSSOTokenFromFile: getSSOTokenFromFile3, memoize: memoize3, chain: chain3 } = (init_config2(), __toCommonJS(config_exports));
     var { promises } = require("node:fs");
-    var fromEnvSigningName = ({ logger: logger12, signingName } = {}) => async () => {
-      logger12?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
+    var fromEnvSigningName = ({ logger: logger14, signingName } = {}) => async () => {
+      logger14?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
       if (!signingName) {
-        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger12 });
+        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger14 });
       }
       const bearerTokenKey = getBearerTokenEnvKey3(signingName);
       if (!(bearerTokenKey in process.env)) {
-        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger12 });
+        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger14 });
       }
       const token = { token: process.env[bearerTokenKey] };
       setTokenFeature3(token, "BEARER_SERVICE_ENV_VARS", "3");
@@ -35269,8 +35269,8 @@ var require_dist_cjs11 = __commonJS({
         return existingToken;
       }
     };
-    var fromStatic3 = ({ token, logger: logger12 }) => async () => {
-      logger12?.debug("@aws-sdk/token-providers - fromStatic");
+    var fromStatic3 = ({ token, logger: logger14 }) => async () => {
+      logger14?.debug("@aws-sdk/token-providers - fromStatic");
       if (!token || !token.token) {
         throw new TokenProviderError3(`Please pass a valid token to fromStatic`, false);
       }
@@ -35987,7 +35987,7 @@ var require_dist_cjs12 = __commonJS({
     var { fromSso } = require_dist_cjs11();
     var isSsoProfile = (arg) => arg && (typeof arg.sso_start_url === "string" || typeof arg.sso_account_id === "string" || typeof arg.sso_session === "string" || typeof arg.sso_region === "string" || typeof arg.sso_role_name === "string");
     var SHOULD_FAIL_CREDENTIAL_CHAIN = false;
-    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger12 }) => {
+    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger14 }) => {
       let token;
       const refreshMessage = `To refresh this SSO session run aws sso login with the corresponding profile.`;
       if (ssoSession) {
@@ -35999,7 +35999,7 @@ var require_dist_cjs12 = __commonJS({
             ignoreCache,
             clientConfig,
             parentClientConfig,
-            logger: logger12
+            logger: logger14
           })({ callerClientConfig });
           token = {
             accessToken: _token.token,
@@ -36008,7 +36008,7 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(e5.message, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger12
+            logger: logger14
           });
         }
       } else {
@@ -36017,14 +36017,14 @@ var require_dist_cjs12 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(`The SSO session associated with this profile is invalid. ${refreshMessage}`, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger12
+            logger: logger14
           });
         }
       }
       if (new Date(token.expiresAt).getTime() - Date.now() <= 0) {
         throw new CredentialsProviderError3(`The SSO session associated with this profile has expired. ${refreshMessage}`, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger12
+          logger: logger14
         });
       }
       const { accessToken } = token;
@@ -36044,14 +36044,14 @@ var require_dist_cjs12 = __commonJS({
       } catch (e5) {
         throw new CredentialsProviderError3(e5, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger12
+          logger: logger14
         });
       }
       const { roleCredentials: { accessKeyId, secretAccessKey, sessionToken, expiration, credentialScope, accountId } = {} } = ssoResp;
       if (!accessKeyId || !secretAccessKey || !sessionToken || !expiration) {
         throw new CredentialsProviderError3("SSO returns an invalid temporary credential.", {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger12
+          logger: logger14
         });
       }
       const credentials = {
@@ -36069,11 +36069,11 @@ var require_dist_cjs12 = __commonJS({
       }
       return credentials;
     };
-    var validateSsoProfile = (profile, logger12) => {
+    var validateSsoProfile = (profile, logger14) => {
       const { sso_start_url, sso_account_id, sso_region, sso_role_name } = profile;
       if (!sso_start_url || !sso_account_id || !sso_region || !sso_role_name) {
         throw new CredentialsProviderError3(`Profile is configured with invalid SSO credentials. Required parameters "sso_account_id", "sso_region", "sso_role_name", "sso_start_url". Got ${Object.keys(profile).join(", ")}
-Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger12 });
+Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger14 });
       }
       return profile;
     };
@@ -37341,9 +37341,9 @@ var init_defaultStsRoleAssumers = __esm({
       return async (sourceCreds, params) => {
         closureSourceCreds = sourceCreds;
         if (!stsClient) {
-          const { logger: logger12 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger14 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger12,
+            logger: logger14,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37354,7 +37354,7 @@ var init_defaultStsRoleAssumers = __esm({
             credentialDefaultProvider: () => async () => closureSourceCreds,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger12
+            logger: logger14
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleCommand(params));
@@ -37378,9 +37378,9 @@ var init_defaultStsRoleAssumers = __esm({
       let stsClient;
       return async (params) => {
         if (!stsClient) {
-          const { logger: logger12 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger14 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger12,
+            logger: logger14,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -37390,7 +37390,7 @@ var init_defaultStsRoleAssumers = __esm({
             profile,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger12
+            logger: logger14
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleWithWebIdentityCommand(params));
@@ -38377,7 +38377,7 @@ var require_dist_cjs14 = __commonJS({
       }
       async refresh(token) {
         const { SigninClient: SigninClient2, CreateOAuth2TokenCommand: CreateOAuth2TokenCommand2 } = (init_signin(), __toCommonJS(signin_exports));
-        const { logger: logger12, userAgentAppId } = this.callerClientConfig ?? {};
+        const { logger: logger14, userAgentAppId } = this.callerClientConfig ?? {};
         const isH22 = (requestHandler2) => {
           return requestHandler2?.metadata?.handlerProtocol === "h2";
         };
@@ -38390,7 +38390,7 @@ var require_dist_cjs14 = __commonJS({
           },
           region: region2,
           requestHandler,
-          logger: logger12,
+          logger: logger14,
           userAgentAppId,
           ...this.init?.clientConfig
         });
@@ -38557,7 +38557,7 @@ var require_dist_cjs14 = __commonJS({
           }
           const x = publicDer.slice(pointStart + 1, pointStart + 33);
           const y = publicDer.slice(pointStart + 33, pointStart + 65);
-          const header2 = {
+          const header3 = {
             alg: "ES256",
             typ: "dpop+jwt",
             jwk: {
@@ -38573,7 +38573,7 @@ var require_dist_cjs14 = __commonJS({
             htu: endpoint,
             iat: Math.floor(Date.now() / 1e3)
           };
-          const headerB64 = Buffer.from(JSON.stringify(header2)).toString("base64url");
+          const headerB64 = Buffer.from(JSON.stringify(header3)).toString("base64url");
           const payloadB64 = Buffer.from(JSON.stringify(payload2)).toString("base64url");
           const message = `${headerB64}.${payloadB64}`;
           const asn1Signature = sign2("sha256", Buffer.from(message), privateKey);
@@ -38642,7 +38642,7 @@ var require_dist_cjs15 = __commonJS({
       setCredentialFeature3(credentials, "CREDENTIALS_PROCESS", "w");
       return credentials;
     };
-    var resolveProcessCredentials = async (profileName, profiles, logger12) => {
+    var resolveProcessCredentials = async (profileName, profiles, logger14) => {
       const profile = profiles[profileName];
       if (profiles[profileName]) {
         const credentialProcess = profile["credential_process"];
@@ -38658,14 +38658,14 @@ var require_dist_cjs15 = __commonJS({
             }
             return getValidatedProcessCredentials(profileName, data, profiles);
           } catch (error53) {
-            throw new CredentialsProviderError3(error53.message, { logger: logger12 });
+            throw new CredentialsProviderError3(error53.message, { logger: logger14 });
           }
         } else {
-          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger12 });
+          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger14 });
         }
       } else {
         throw new CredentialsProviderError3(`Profile ${profileName} could not be found in shared credentials file.`, {
-          logger: logger12
+          logger: logger14
         });
       }
     };
@@ -38745,21 +38745,21 @@ var require_dist_cjs17 = __commonJS({
   "../../node_modules/.pnpm/@aws-sdk+credential-provider-ini@3.973.1/node_modules/@aws-sdk/credential-provider-ini/dist-cjs/index.js"(exports2) {
     var { CredentialsProviderError: CredentialsProviderError3, chain: chain3, getProfileName: getProfileName3, parseKnownFiles: parseKnownFiles3 } = (init_config2(), __toCommonJS(config_exports));
     var { setCredentialFeature: setCredentialFeature3 } = (init_client6(), __toCommonJS(client_exports4));
-    var resolveCredentialSource = (credentialSource, profileName, logger12) => {
+    var resolveCredentialSource = (credentialSource, profileName, logger14) => {
       const sourceProvidersMap = {
         EcsContainer: async (options) => {
           const { fromHttp } = require_dist_cjs8();
           const { fromContainerMetadata } = require_dist_cjs6();
-          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
+          logger14?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
           return async () => chain3(fromHttp(options ?? {}), fromContainerMetadata(options))().then(setNamedProvider);
         },
         Ec2InstanceMetadata: async (options) => {
-          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
+          logger14?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
           const { fromInstanceMetadata } = require_dist_cjs6();
           return async () => fromInstanceMetadata(options)().then(setNamedProvider);
         },
         Environment: async (options) => {
-          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
+          logger14?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
           const { fromEnv: fromEnv3 } = require_dist_cjs5();
           return async () => fromEnv3(options)().then(setNamedProvider);
         }
@@ -38767,24 +38767,24 @@ var require_dist_cjs17 = __commonJS({
       if (credentialSource in sourceProvidersMap) {
         return sourceProvidersMap[credentialSource];
       } else {
-        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger12 });
+        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger14 });
       }
     };
     var setNamedProvider = (creds) => setCredentialFeature3(creds, "CREDENTIALS_PROFILE_NAMED_PROVIDER", "p");
-    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger12 } = {}) => {
-      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger12 }) || isCredentialSourceProfile(arg, { profile, logger: logger12 }));
+    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger14 } = {}) => {
+      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger14 }) || isCredentialSourceProfile(arg, { profile, logger: logger14 }));
     };
-    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger12 }) => {
+    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger14 }) => {
       const withSourceProfile = typeof arg.source_profile === "string" && typeof arg.credential_source === "undefined";
       if (withSourceProfile) {
-        logger12?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
+        logger14?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
       }
       return withSourceProfile;
     };
-    var isCredentialSourceProfile = (arg, { profile, logger: logger12 }) => {
+    var isCredentialSourceProfile = (arg, { profile, logger: logger14 }) => {
       const withProviderProfile = typeof arg.credential_source === "string" && typeof arg.source_profile === "undefined";
       if (withProviderProfile) {
-        logger12?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
+        logger14?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
       }
       return withProviderProfile;
     };
@@ -39164,7 +39164,7 @@ var require_dist_cjs19 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger12) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger14) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -39177,7 +39177,7 @@ var require_dist_cjs19 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger12?.warn?.(msg);
+            logger14?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -39296,7 +39296,7 @@ var require_dist_cjs19 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger12 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger14 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -39310,7 +39310,7 @@ var require_dist_cjs19 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger12?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger14?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -39474,7 +39474,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger12 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger14 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -39501,7 +39501,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger12
+          logger: logger14
         };
       }
     };
@@ -41729,10 +41729,10 @@ var init_AwsQueryProtocol2 = __esm({
           }
           await this.handleError(operationSchema, context, response, dataObject, this.deserializeMetadata(response));
         }
-        for (const header2 in response.headers) {
-          const value = response.headers[header2];
-          delete response.headers[header2];
-          response.headers[header2.toLowerCase()] = value;
+        for (const header3 in response.headers) {
+          const value = response.headers[header3];
+          delete response.headers[header3];
+          response.headers[header3.toLowerCase()] = value;
         }
         const shortName = operationSchema.name.split("#")[1] ?? operationSchema.name;
         const awsQueryResultKey = ns.isStructSchema() && this.useNestedResult() ? shortName + "Result" : void 0;
@@ -59505,14 +59505,14 @@ var require_form_data = __commonJS({
         this._error(new Error("Arrays are not supported."));
         return;
       }
-      var header2 = this._multiPartHeader(field, value, options);
+      var header3 = this._multiPartHeader(field, value, options);
       var footer = this._multiPartFooter();
-      append2(header2);
+      append2(header3);
       append2(value);
       append2(footer);
-      this._trackLength(header2, value, options);
+      this._trackLength(header3, value, options);
     };
-    FormData3.prototype._trackLength = function(header2, value, options) {
+    FormData3.prototype._trackLength = function(header3, value, options) {
       var valueLength = 0;
       if (options.knownLength != null) {
         valueLength += Number(options.knownLength);
@@ -59522,7 +59522,7 @@ var require_form_data = __commonJS({
         valueLength = Buffer.byteLength(value);
       }
       this._valueLength += valueLength;
-      this._overheadLength += Buffer.byteLength(header2) + FormData3.LINE_BREAK.length;
+      this._overheadLength += Buffer.byteLength(header3) + FormData3.LINE_BREAK.length;
       if (!value || !value.path && !(value.readable && hasOwn2(value, "httpVersion")) && !(value instanceof Stream)) {
         return;
       }
@@ -59572,18 +59572,18 @@ var require_form_data = __commonJS({
       if (typeof options.header === "object") {
         populate(headers, options.header);
       }
-      var header2;
+      var header3;
       for (var prop in headers) {
         if (hasOwn2(headers, prop)) {
-          header2 = headers[prop];
-          if (header2 == null) {
+          header3 = headers[prop];
+          if (header3 == null) {
             continue;
           }
-          if (!Array.isArray(header2)) {
-            header2 = [header2];
+          if (!Array.isArray(header3)) {
+            header3 = [header3];
           }
-          if (header2.length) {
-            contents += prop + ": " + header2.join("; ") + FormData3.LINE_BREAK;
+          if (header3.length) {
+            contents += prop + ": " + header3.join("; ") + FormData3.LINE_BREAK;
           }
         }
       }
@@ -59635,13 +59635,13 @@ var require_form_data = __commonJS({
       return "--" + this.getBoundary() + "--" + FormData3.LINE_BREAK;
     };
     FormData3.prototype.getHeaders = function(userHeaders) {
-      var header2;
+      var header3;
       var formHeaders = {
         "content-type": "multipart/form-data; boundary=" + this.getBoundary()
       };
-      for (header2 in userHeaders) {
-        if (hasOwn2(userHeaders, header2)) {
-          formHeaders[header2.toLowerCase()] = userHeaders[header2];
+      for (header3 in userHeaders) {
+        if (hasOwn2(userHeaders, header3)) {
+          formHeaders[header3.toLowerCase()] = userHeaders[header3];
         }
       }
       return formHeaders;
@@ -61468,10 +61468,10 @@ var require_follow_redirects = __commonJS({
     }
     function removeMatchingHeaders(regex, headers) {
       var lastValue;
-      for (var header2 in headers) {
-        if (regex.test(header2)) {
-          lastValue = headers[header2];
-          delete headers[header2];
+      for (var header3 in headers) {
+        if (regex.test(header3)) {
+          lastValue = headers[header3];
+          delete headers[header3];
         }
       }
       return lastValue === null || typeof lastValue === "undefined" ? void 0 : String(lastValue).trim();
@@ -63314,7 +63314,8 @@ var require_dist_cjs25 = __commonJS({
 // src/handlers/messages.ts
 var messages_exports = {};
 __export(messages_exports, {
-  handler: () => handler
+  handler: () => handler,
+  isSendMessageRequest: () => isSendMessageRequest
 });
 module.exports = __toCommonJS(messages_exports);
 
@@ -64915,18 +64916,18 @@ var Logger = class _Logger extends Utility {
    * @deprecated This method is deprecated and will be removed in the future major versions. Use {@link resetKeys()} instead.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextAfterOrOnError(logger12, _persistentAttributes, options) {
+  static injectLambdaContextAfterOrOnError(logger14, _persistentAttributes, options) {
     if (options && (options.clearState || options?.resetKeys)) {
-      logger12.resetKeys();
+      logger14.resetKeys();
     }
   }
   /**
    * @deprecated - This method is deprecated and will be removed in the next major version.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextBefore(logger12, event, context, options) {
-    logger12.addContext(context);
-    logger12.logEventIfEnabled(event, options?.logEvent);
+  static injectLambdaContextBefore(logger14, event, context, options) {
+    logger14.addContext(context);
+    logger14.logEventIfEnabled(event, options?.logEvent);
   }
   /**
    * Log the AWS Lambda event payload for the current invocation if the environment variable `POWERTOOLS_LOGGER_LOG_EVENT` is set to `true`.
@@ -69802,10 +69803,10 @@ function isValidJWT(token, algorithm = null) {
     const tokensParts = token.split(".");
     if (tokensParts.length !== 3)
       return false;
-    const [header2] = tokensParts;
-    if (!header2)
+    const [header3] = tokensParts;
+    if (!header3)
       return false;
-    const parsedHeader = JSON.parse(atob(header2));
+    const parsedHeader = JSON.parse(atob(header3));
     if ("typ" in parsedHeader && parsedHeader?.typ !== "JWT")
       return false;
     if (!parsedHeader.alg)
@@ -82298,16 +82299,16 @@ var sanitizeHeaderValue = (value) => sanitizeValue(value, INVALID_UNICODE_HEADER
 var sanitizeByteStringHeaderValue = (value) => sanitizeValue(value, INVALID_BYTE_STRING_HEADER_VALUE_CHARS);
 function toByteStringHeaderObject(headers) {
   const byteStringHeaders = /* @__PURE__ */ Object.create(null);
-  utils_default.forEach(headers.toJSON(), (value, header2) => {
-    byteStringHeaders[header2] = sanitizeByteStringHeaderValue(value);
+  utils_default.forEach(headers.toJSON(), (value, header3) => {
+    byteStringHeaders[header3] = sanitizeByteStringHeaderValue(value);
   });
   return byteStringHeaders;
 }
 
 // ../../node_modules/.pnpm/axios@1.18.1_supports-color@8.1.1/node_modules/axios/lib/core/AxiosHeaders.js
 var $internals = Symbol("internals");
-function normalizeHeader(header2) {
-  return header2 && String(header2).trim().toLowerCase();
+function normalizeHeader(header3) {
+  return header3 && String(header3).trim().toLowerCase();
 }
 function normalizeValue(value) {
   if (value === false || value == null) {
@@ -82325,12 +82326,12 @@ function parseTokens(str) {
   return tokens;
 }
 var isValidHeaderName = (str) => /^[-_a-zA-Z0-9^`|~,!#$%&'*+.]+$/.test(str.trim());
-function matchHeaderValue(context, value, header2, filter2, isHeaderNameFilter) {
+function matchHeaderValue(context, value, header3, filter2, isHeaderNameFilter) {
   if (utils_default.isFunction(filter2)) {
-    return filter2.call(this, value, header2);
+    return filter2.call(this, value, header3);
   }
   if (isHeaderNameFilter) {
-    value = header2;
+    value = header3;
   }
   if (!utils_default.isString(value))
     return;
@@ -82341,20 +82342,20 @@ function matchHeaderValue(context, value, header2, filter2, isHeaderNameFilter) 
     return filter2.test(value);
   }
 }
-function formatHeader(header2) {
-  return header2.trim().toLowerCase().replace(/([a-z\d])(\w*)/g, (w, char, str) => {
+function formatHeader(header3) {
+  return header3.trim().toLowerCase().replace(/([a-z\d])(\w*)/g, (w, char, str) => {
     return char.toUpperCase() + str;
   });
 }
-function buildAccessors(obj, header2) {
-  const accessorName = utils_default.toCamelCase(" " + header2);
+function buildAccessors(obj, header3) {
+  const accessorName = utils_default.toCamelCase(" " + header3);
   ["get", "set", "has"].forEach((methodName) => {
     Object.defineProperty(obj, methodName + accessorName, {
       // Null-proto descriptor so a polluted Object.prototype.get cannot turn
       // this data descriptor into an accessor descriptor on the way in.
       __proto__: null,
       value: function(arg1, arg2, arg3) {
-        return this[methodName].call(this, header2, arg1, arg2, arg3);
+        return this[methodName].call(this, header3, arg1, arg2, arg3);
       },
       configurable: true
     });
@@ -82364,7 +82365,7 @@ var AxiosHeaders = class {
   constructor(headers) {
     headers && this.set(headers);
   }
-  set(header2, valueOrRewrite, rewrite) {
+  set(header3, valueOrRewrite, rewrite) {
     const self2 = this;
     function setHeader(_value, _header, _rewrite) {
       const lHeader = normalizeHeader(_header);
@@ -82377,13 +82378,13 @@ var AxiosHeaders = class {
       }
     }
     const setHeaders = (headers, _rewrite) => utils_default.forEach(headers, (_value, _header) => setHeader(_value, _header, _rewrite));
-    if (utils_default.isPlainObject(header2) || header2 instanceof this.constructor) {
-      setHeaders(header2, valueOrRewrite);
-    } else if (utils_default.isString(header2) && (header2 = header2.trim()) && !isValidHeaderName(header2)) {
-      setHeaders(parseHeaders_default(header2), valueOrRewrite);
-    } else if (utils_default.isObject(header2) && utils_default.isSafeIterable(header2)) {
+    if (utils_default.isPlainObject(header3) || header3 instanceof this.constructor) {
+      setHeaders(header3, valueOrRewrite);
+    } else if (utils_default.isString(header3) && (header3 = header3.trim()) && !isValidHeaderName(header3)) {
+      setHeaders(parseHeaders_default(header3), valueOrRewrite);
+    } else if (utils_default.isObject(header3) && utils_default.isSafeIterable(header3)) {
       let obj = /* @__PURE__ */ Object.create(null), dest, key;
-      for (const entry of header2) {
+      for (const entry of header3) {
         if (!utils_default.isArray(entry)) {
           throw new TypeError("Object iterator must return a key-value pair");
         }
@@ -82397,14 +82398,14 @@ var AxiosHeaders = class {
       }
       setHeaders(obj, valueOrRewrite);
     } else {
-      header2 != null && setHeader(valueOrRewrite, header2, rewrite);
+      header3 != null && setHeader(valueOrRewrite, header3, rewrite);
     }
     return this;
   }
-  get(header2, parser) {
-    header2 = normalizeHeader(header2);
-    if (header2) {
-      const key = utils_default.findKey(this, header2);
+  get(header3, parser) {
+    header3 = normalizeHeader(header3);
+    if (header3) {
+      const key = utils_default.findKey(this, header3);
       if (key) {
         const value = this[key];
         if (!parser) {
@@ -82423,15 +82424,15 @@ var AxiosHeaders = class {
       }
     }
   }
-  has(header2, matcher) {
-    header2 = normalizeHeader(header2);
-    if (header2) {
-      const key = utils_default.findKey(this, header2);
+  has(header3, matcher) {
+    header3 = normalizeHeader(header3);
+    if (header3) {
+      const key = utils_default.findKey(this, header3);
       return !!(key && this[key] !== void 0 && (!matcher || matchHeaderValue(this, this[key], key, matcher)));
     }
     return false;
   }
-  delete(header2, matcher) {
+  delete(header3, matcher) {
     const self2 = this;
     let deleted = false;
     function deleteHeader(_header) {
@@ -82444,10 +82445,10 @@ var AxiosHeaders = class {
         }
       }
     }
-    if (utils_default.isArray(header2)) {
-      header2.forEach(deleteHeader);
+    if (utils_default.isArray(header3)) {
+      header3.forEach(deleteHeader);
     } else {
-      deleteHeader(header2);
+      deleteHeader(header3);
     }
     return deleted;
   }
@@ -82467,16 +82468,16 @@ var AxiosHeaders = class {
   normalize(format3) {
     const self2 = this;
     const headers = {};
-    utils_default.forEach(this, (value, header2) => {
-      const key = utils_default.findKey(headers, header2);
+    utils_default.forEach(this, (value, header3) => {
+      const key = utils_default.findKey(headers, header3);
       if (key) {
         self2[key] = normalizeValue(value);
-        delete self2[header2];
+        delete self2[header3];
         return;
       }
-      const normalized = format3 ? formatHeader(header2) : String(header2).trim();
-      if (normalized !== header2) {
-        delete self2[header2];
+      const normalized = format3 ? formatHeader(header3) : String(header3).trim();
+      if (normalized !== header3) {
+        delete self2[header3];
       }
       self2[normalized] = normalizeValue(value);
       headers[normalized] = true;
@@ -82488,8 +82489,8 @@ var AxiosHeaders = class {
   }
   toJSON(asStrings) {
     const obj = /* @__PURE__ */ Object.create(null);
-    utils_default.forEach(this, (value, header2) => {
-      value != null && value !== false && (obj[header2] = asStrings && utils_default.isArray(value) ? value.join(", ") : value);
+    utils_default.forEach(this, (value, header3) => {
+      value != null && value !== false && (obj[header3] = asStrings && utils_default.isArray(value) ? value.join(", ") : value);
     });
     return obj;
   }
@@ -82497,7 +82498,7 @@ var AxiosHeaders = class {
     return Object.entries(this.toJSON())[Symbol.iterator]();
   }
   toString() {
-    return Object.entries(this.toJSON()).map(([header2, value]) => header2 + ": " + value).join("\n");
+    return Object.entries(this.toJSON()).map(([header3, value]) => header3 + ": " + value).join("\n");
   }
   getSetCookie() {
     return this.get("set-cookie") || [];
@@ -82513,7 +82514,7 @@ var AxiosHeaders = class {
     targets.forEach((target) => computed.set(target));
     return computed;
   }
-  static accessor(header2) {
+  static accessor(header3) {
     const internals = this[$internals] = this[$internals] = {
       accessors: {}
     };
@@ -82526,7 +82527,7 @@ var AxiosHeaders = class {
         accessors[lHeader] = true;
       }
     }
-    utils_default.isArray(header2) ? header2.forEach(defineAccessor) : defineAccessor(header2);
+    utils_default.isArray(header3) ? header3.forEach(defineAccessor) : defineAccessor(header3);
     return this;
   }
 };
@@ -83713,10 +83714,10 @@ var ZlibHeaderTransformStream = class extends import_stream3.default.Transform {
     if (chunk.length !== 0) {
       this._transform = this.__transform;
       if (chunk[0] !== 120) {
-        const header2 = Buffer.alloc(2);
-        header2[0] = 120;
-        header2[1] = 156;
-        this.push(header2, encoding);
+        const header3 = Buffer.alloc(2);
+        header3[0] = 120;
+        header3[1] = 156;
+        this.push(header3, encoding);
       }
     }
     this.__transform(chunk, encoding, callback);
@@ -84282,9 +84283,9 @@ function stripMatchingHeaders(headers, sensitiveSet) {
   if (!headers) {
     return;
   }
-  Object.keys(headers).forEach((header2) => {
-    if (sensitiveSet.has(header2.toLowerCase())) {
-      delete headers[header2];
+  Object.keys(headers).forEach((header3) => {
+    if (sensitiveSet.has(header3.toLowerCase())) {
+      delete headers[header3];
     }
   });
 }
@@ -84445,8 +84446,8 @@ var http2Transport = {
       [HTTP2_HEADER_METHOD]: options.method,
       [HTTP2_HEADER_PATH]: options.path
     };
-    utils_default.forEach(headers, (header2, name) => {
-      name.charAt(0) !== ":" && (http2Headers[name] = header2);
+    utils_default.forEach(headers, (header3, name) => {
+      name.charAt(0) !== ":" && (http2Headers[name] = header3);
     });
     const req = session.request(http2Headers);
     req.once("response", (responseHeaders2) => {
@@ -84847,8 +84848,8 @@ var http_default = isHttpAdapterSupported && function httpAdapter(config3) {
             );
           }
           const sensitiveSet = /* @__PURE__ */ new Set();
-          for (const header2 of sensitiveHeaders) {
-            if (!utils_default.isString(header2)) {
+          for (const header3 of sensitiveHeaders) {
+            if (!utils_default.isString(header3)) {
               return reject(
                 new AxiosError_default(
                   "sensitiveHeaders must be an array of strings",
@@ -84857,7 +84858,7 @@ var http_default = isHttpAdapterSupported && function httpAdapter(config3) {
                 )
               );
             }
-            sensitiveSet.add(header2.toLowerCase());
+            sensitiveSet.add(header3.toLowerCase());
           }
           if (sensitiveSet.size) {
             options.sensitiveHeaders = Array.from(sensitiveSet);
@@ -86813,6 +86814,7 @@ var schema = external_exports.object({
   WHATSAPP_MODE: external_exports.enum(["development", "production"]).default("development"),
   WHATSAPP_TEST_RECIPIENTS: external_exports.string().default(""),
   WHATSAPP_ALLOW_SESSION_TEXT: external_exports.enum(["true", "false"]).default("true"),
+  WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: external_exports.coerce.number().int().positive().default(60),
   WHATSAPP_CONVERSATION_TABLE: external_exports.string().default(""),
   CATALOG_SERVICE_URL: external_exports.string().default(""),
   AVAILABILITY_SERVICE_URL: external_exports.string().default(""),
@@ -86884,6 +86886,7 @@ function loadConfig3(source = process.env) {
       WHATSAPP_MODE: source.WHATSAPP_MODE,
       WHATSAPP_TEST_RECIPIENTS: source.WHATSAPP_TEST_RECIPIENTS,
       WHATSAPP_ALLOW_SESSION_TEXT: source.WHATSAPP_ALLOW_SESSION_TEXT,
+      WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: source.WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS,
       WHATSAPP_CONVERSATION_TABLE: source.WHATSAPP_CONVERSATION_TABLE,
       CATALOG_SERVICE_URL: source.CATALOG_SERVICE_URL,
       AVAILABILITY_SERVICE_URL: source.AVAILABILITY_SERVICE_URL,
@@ -86924,6 +86927,7 @@ function loadConfig3(source = process.env) {
     mode: parsed.WHATSAPP_MODE,
     testRecipients: parseRecipients(parsed.WHATSAPP_TEST_RECIPIENTS),
     allowSessionText: parsed.WHATSAPP_ALLOW_SESSION_TEXT === "true",
+    templateCacheTtlSeconds: parsed.WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS,
     conversationTable: parsed.WHATSAPP_CONVERSATION_TABLE,
     catalogServiceUrl: parsed.CATALOG_SERVICE_URL,
     availabilityServiceUrl: parsed.AVAILABILITY_SERVICE_URL,
@@ -87363,6 +87367,32 @@ var MetaWhatsAppProvider = class {
       message_id: messageId
     });
   }
+  async listMessageTemplates(name) {
+    this.assertReady();
+    if (!this.config.businessAccountId.trim()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, "WhatsApp business account id is not configured", {
+        metadata: { field: "WHATSAPP_BUSINESS_ACCOUNT_ID" }
+      });
+    }
+    const fields = "id,name,status,category,language,components,parameter_format";
+    const query = new URLSearchParams({ fields, limit: "100" });
+    if (name?.trim())
+      query.set("name", name.trim());
+    let url3 = `${this.baseUrl}/${this.config.businessAccountId}/message_templates?${query.toString()}`;
+    const templates = [];
+    for (let page = 0; url3 && page < 20; page += 1) {
+      const payload2 = await this.getJson(url3, `/${this.config.apiVersion}/${this.config.businessAccountId}/message_templates`);
+      const data = Array.isArray(payload2.data) ? payload2.data : [];
+      for (const entry of data) {
+        const parsed = parseMessageTemplate(entry);
+        if (parsed)
+          templates.push(parsed);
+      }
+      const paging = payload2.paging && typeof payload2.paging === "object" && !Array.isArray(payload2.paging) ? payload2.paging : void 0;
+      url3 = typeof paging?.next === "string" && paging.next.trim() ? paging.next : void 0;
+    }
+    return templates;
+  }
   async deliver(request) {
     const body2 = {
       messaging_product: "whatsapp",
@@ -87490,16 +87520,20 @@ var MetaWhatsAppProvider = class {
           }
         });
       }
-      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, `Meta WhatsApp API failed with status ${response.status}`, {
-        retryable: retryable || rateLimited,
-        metadata: {
-          denialSource: "metaGraphApi",
-          status: response.status,
-          metaErrorCode: metaError.code,
-          metaFbtraceId: metaError.fbtraceId,
-          rateLimited
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.META_API_ERROR,
+        metaError.message ? this.redact(metaError.message) : `Meta WhatsApp API failed with status ${response.status}`,
+        {
+          retryable: retryable || rateLimited,
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+            rateLimited
+          }
         }
-      });
+      );
     }
     const payload2 = parseJsonObject(raw);
     logger6.info({
@@ -87508,6 +87542,74 @@ var MetaWhatsAppProvider = class {
       messageId: readMessageId(payload2) || void 0
     });
     return payload2;
+  }
+  async getJson(url3, graphPath) {
+    this.assertReady();
+    let response;
+    try {
+      response = await this.fetchImpl(url3, {
+        method: "GET",
+        headers: { authorization: `Bearer ${this.config.accessToken}` },
+        signal: AbortSignal.timeout(this.config.timeoutMs)
+      });
+    } catch (error53) {
+      recordMetric(WHATSAPP_METRIC.META_API_FAILED);
+      const name = error53 instanceof Error ? error53.name : "Error";
+      logger6.error({ event: "meta_api_failed", errorName: name, graphPath });
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, "Meta WhatsApp API timed out", { retryable: false });
+      }
+      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed", { retryable: true });
+    }
+    const raw = await readBody(response);
+    if (!response.ok) {
+      recordMetric(WHATSAPP_METRIC.META_API_FAILED);
+      const metaError = readMetaError(raw);
+      logger6.error({
+        event: "meta_template_list_failed",
+        status: response.status,
+        denialSource: "metaGraphApi",
+        graphPath,
+        metaErrorCode: metaError.code,
+        metaFbtraceId: metaError.fbtraceId,
+        metaErrorMessage: metaError.message ? this.redact(metaError.message) : void 0
+      });
+      if (response.status === 401 || metaError.code === 190 || metaError.code === 0) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR, "Meta WhatsApp API rejected the request", {
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId
+          }
+        });
+      }
+      if (response.status === 403 || metaError.code === 10 || metaError.code === 3) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR, "Meta WhatsApp API rejected the request", {
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId
+          }
+        });
+      }
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.META_API_ERROR,
+        metaError.message ? this.redact(metaError.message) : `Meta WhatsApp API failed with status ${response.status}`,
+        {
+          retryable: response.status === 429 || response.status >= 500,
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+            rateLimited: response.status === 429
+          }
+        }
+      );
+    }
+    return parseJsonObject(raw);
   }
   parseMessage(message) {
     const type = typeof message.type === "string" ? message.type : "unknown";
@@ -87587,6 +87689,24 @@ function isMetaAuthError(status, code) {
   if (status === 401 || status === 403)
     return true;
   return code === 0 || code === 3 || code === 10 || code === 190;
+}
+function parseMessageTemplate(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return void 0;
+  const record2 = value;
+  const name = typeof record2.name === "string" ? record2.name.trim() : "";
+  const language = typeof record2.language === "string" ? record2.language.trim() : "";
+  if (!name || !language)
+    return void 0;
+  return {
+    id: typeof record2.id === "string" ? record2.id : String(record2.id ?? ""),
+    name,
+    status: typeof record2.status === "string" ? record2.status : "UNKNOWN",
+    category: typeof record2.category === "string" ? record2.category : void 0,
+    language,
+    parameterFormat: typeof record2.parameter_format === "string" ? record2.parameter_format : void 0,
+    components: Array.isArray(record2.components) ? record2.components : []
+  };
 }
 
 // src/infra/http-client.ts
@@ -88174,6 +88294,173 @@ var logger9 = createChildLogger(createLogger({ service: "whatsapp-channel-servic
   component: "customer-channel"
 });
 
+// src/templates/direct.ts
+var LANGUAGE = /^[a-z]{2}(?:_[A-Z]{2})?$/;
+var META_TEMPLATE_NAME = /^[a-z0-9_]+$/;
+var COMPONENT_TYPES = /* @__PURE__ */ new Set(["header", "body", "button"]);
+var BUTTON_SUBTYPES = /* @__PURE__ */ new Set(["quick_reply", "url"]);
+var PARAMETER_TYPES = /* @__PURE__ */ new Set(["text", "currency", "date_time", "image", "document", "video", "payload"]);
+function isMetaTemplateName(value) {
+  return META_TEMPLATE_NAME.test(value.trim());
+}
+function isInternalNotificationKey(value) {
+  return /^[A-Z][A-Z0-9_]*$/.test(value.trim());
+}
+function assertLanguageCode(language) {
+  const code = language.trim();
+  if (!LANGUAGE.test(code)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Unsupported language ${code}`, {
+      metadata: { field: "languageCode" }
+    });
+  }
+  return code;
+}
+function assertMetaTemplateName(name) {
+  const trimmed = name.trim();
+  if (!isMetaTemplateName(trimmed)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "Template name must be a Meta template name", {
+      metadata: { field: "templateName" }
+    });
+  }
+  return trimmed;
+}
+function parseDirectComponents(value) {
+  if (value === void 0 || value === null)
+    return [];
+  if (!Array.isArray(value)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "components must be an array", {
+      metadata: { field: "components" }
+    });
+  }
+  return value.map((entry, index) => parseComponent(entry, index));
+}
+function componentsFromPositionalParameters(parameters) {
+  if (parameters === void 0 || parameters === null)
+    return [];
+  if (!Array.isArray(parameters))
+    return [];
+  if (parameters.length === 0)
+    return [];
+  const body2 = parameters.map((entry, index) => {
+    if (typeof entry !== "string" || !entry.trim()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `parameters[${index}] must be a string`, {
+        metadata: { field: "parameters" }
+      });
+    }
+    return { type: "text", text: entry };
+  });
+  return [{ type: "body", parameters: body2 }];
+}
+function countBodyParameters(components) {
+  return components.find((component) => component.type === "body")?.parameters?.length ?? 0;
+}
+function expectedBodyParameterCount(template) {
+  const body2 = template.components.find((component) => {
+    if (!component || typeof component !== "object" || Array.isArray(component))
+      return false;
+    return String(component.type).toUpperCase() === "BODY";
+  });
+  if (!body2 || typeof body2.text !== "string")
+    return 0;
+  const matches = body2.text.match(/\{\{\s*[^}]+\s*\}\}/g);
+  return matches?.length ?? 0;
+}
+function findTemplate(templates, name, language) {
+  return templates.find((template) => template.name === name && template.language === language) ?? templates.find((template) => template.name === name);
+}
+function parseComponent(value, index) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${index}] must be an object`, {
+      metadata: { field: "components" }
+    });
+  }
+  const record2 = value;
+  const type = typeof record2.type === "string" ? record2.type.trim().toLowerCase() : "";
+  if (!COMPONENT_TYPES.has(type)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${index}].type is invalid`, {
+      metadata: { field: "components" }
+    });
+  }
+  const component = { type };
+  if (type === "button") {
+    const subType = typeof record2.sub_type === "string" ? record2.sub_type.trim().toLowerCase() : "";
+    if (!BUTTON_SUBTYPES.has(subType)) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${index}].sub_type is invalid`, {
+        metadata: { field: "components" }
+      });
+    }
+    const buttonIndex = typeof record2.index === "number" ? String(record2.index) : typeof record2.index === "string" ? record2.index.trim() : "";
+    if (!/^[0-9]$/.test(buttonIndex)) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${index}].index is invalid`, {
+        metadata: { field: "components" }
+      });
+    }
+    component.sub_type = subType;
+    component.index = buttonIndex;
+  }
+  if (record2.parameters !== void 0) {
+    if (!Array.isArray(record2.parameters)) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${index}].parameters must be an array`, {
+        metadata: { field: "components" }
+      });
+    }
+    component.parameters = record2.parameters.map((parameter, parameterIndex) => parseParameter(parameter, index, parameterIndex));
+  }
+  return component;
+}
+function parseParameter(value, componentIndex, parameterIndex) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${componentIndex}].parameters[${parameterIndex}] must be an object`, {
+      metadata: { field: "components" }
+    });
+  }
+  const record2 = value;
+  const type = typeof record2.type === "string" ? record2.type.trim().toLowerCase() : "";
+  if (!PARAMETER_TYPES.has(type)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${componentIndex}].parameters[${parameterIndex}].type is invalid`, {
+      metadata: { field: "components" }
+    });
+  }
+  const parameter = { type };
+  if (typeof record2.parameter_name === "string" && record2.parameter_name.trim()) {
+    parameter.parameter_name = record2.parameter_name.trim();
+  }
+  if (type === "text") {
+    if (typeof record2.text !== "string" || !record2.text.trim()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${componentIndex}].parameters[${parameterIndex}].text is required`, {
+        metadata: { field: "components" }
+      });
+    }
+    parameter.text = record2.text;
+  }
+  if (type === "payload") {
+    if (typeof record2.payload !== "string" || !record2.payload.trim()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${componentIndex}].parameters[${parameterIndex}].payload is required`, {
+        metadata: { field: "components" }
+      });
+    }
+    parameter.payload = record2.payload;
+  }
+  if (type === "image" || type === "document" || type === "video") {
+    const media = record2[type];
+    if (!media || typeof media !== "object" || Array.isArray(media)) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${componentIndex}].parameters[${parameterIndex}].${type} is required`, {
+        metadata: { field: "components" }
+      });
+    }
+    const mediaRecord = media;
+    const link = typeof mediaRecord.link === "string" ? mediaRecord.link.trim() : "";
+    const id = typeof mediaRecord.id === "string" ? mediaRecord.id.trim() : "";
+    if (!link && !id) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `components[${componentIndex}].parameters[${parameterIndex}].${type} requires link or id`, {
+        metadata: { field: "components" }
+      });
+    }
+    parameter[type] = { ...link ? { link } : {}, ...id ? { id } : {} };
+  }
+  return parameter;
+}
+
 // src/templates/types.ts
 var PARAMETER_FORMAT = {
   POSITIONAL: "positional",
@@ -88181,10 +88468,10 @@ var PARAMETER_FORMAT = {
 };
 
 // src/templates/payload.ts
-var LANGUAGE = /^[a-z]{2}(?:_[A-Z]{2})?$/;
+var LANGUAGE2 = /^[a-z]{2}(?:_[A-Z]{2})?$/;
 function assertLanguage(definition, language) {
   const code = language.trim();
-  if (!LANGUAGE.test(code) || !definition.supportedLanguages.includes(code)) {
+  if (!LANGUAGE2.test(code) || !definition.supportedLanguages.includes(code)) {
     throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Unsupported language ${code} for template ${definition.key}`, {
       metadata: { field: "locale", templateKey: definition.key }
     });
@@ -88448,9 +88735,10 @@ function redactTemplateVariables(definition, variables) {
 
 // src/services/outbound-message.service.ts
 var OutboundMessageService = class {
-  constructor(meta3, store2) {
+  constructor(meta3, store2, catalog) {
     this.meta = meta3;
     this.store = store2;
+    this.catalog = catalog;
   }
   async sendTemplate(to, key, variables, options) {
     if (!isTemplateKey(key)) {
@@ -88496,6 +88784,35 @@ var OutboundMessageService = class {
       body2.map((parameter) => ({ type: "text", text: parameter.text ?? "" }))
     );
   }
+  async sendDirectTemplate(to, templateName, language, components, options) {
+    if (options?.purpose) {
+      if (!isMessagePurpose(options.purpose)) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "Unsupported message purpose", {
+          metadata: { field: "purpose" }
+        });
+      }
+    }
+    let category;
+    if (this.catalog) {
+      const lookup = await this.catalog.lookupForSend(templateName, language);
+      this.catalog.validateDirectSend(lookup, language, components);
+      category = lookup.template?.category;
+    }
+    const marketing = options?.purpose === MESSAGE_PURPOSE.MARKETING || category?.toUpperCase() === "MARKETING";
+    if (marketing) {
+      const optedIn = await this.store.getMarketingConsent(to);
+      if (!optedIn) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR, "Marketing consent is required", {
+          metadata: { templateName }
+        });
+      }
+    }
+    if (!this.meta.sendTemplate) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.INTERNAL_ERROR, "WhatsApp template sender is not configured");
+    }
+    const result = await this.meta.sendTemplate(to, templateName, language, components);
+    return { ...result, category, parameterCount: countBodyParameters(components) };
+  }
 };
 
 // src/services/whatsapp-message.service.ts
@@ -88536,13 +88853,28 @@ var WhatsAppMessageService = class {
           status: existing.status,
           purpose: delivery?.purpose,
           templateKey: delivery?.templateKey,
+          templateName: delivery?.templateKey,
+          sendMode: delivery?.notificationType ? "registry" : void 0,
           idempotentReplay: true
         };
       }
     }
-    const templateKey = optionalString(command5.templateKey) ?? optionalString(command5.notificationType);
-    if (templateKey) {
+    const notificationType = optionalString(command5.notificationType);
+    const templateKey = optionalString(command5.templateKey);
+    const templateName = optionalString(command5.templateName);
+    if (notificationType) {
+      return this.sendTemplate(to, notificationType, command5, correlationId, idempotencyKey);
+    }
+    if (templateKey && isTemplateKey(templateKey)) {
       return this.sendTemplate(to, templateKey, command5, correlationId, idempotencyKey);
+    }
+    if (templateName || templateKey && isMetaTemplateName(templateKey) && !isInternalNotificationKey(templateKey)) {
+      return this.sendDirect(to, templateName ?? templateKey ?? "", command5, correlationId, idempotencyKey);
+    }
+    if (templateKey) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Unknown template key: ${templateKey}`, {
+        metadata: { field: "templateKey" }
+      });
     }
     const hasMessage = typeof command5.message === "string" && command5.message.trim() !== "";
     if (!this.config.allowSessionText || this.config.mode === "production") {
@@ -88555,7 +88887,7 @@ var WhatsAppMessageService = class {
     if (!hasMessage) {
       throw new ChannelError(
         CHANNEL_ERROR_CODE.VALIDATION_ERROR,
-        "Provide templateKey (or a Meta template payload) or message text",
+        "Provide templateKey, templateName (or a Meta template payload) or message text",
         { metadata: { field: "templateKey" } }
       );
     }
@@ -88627,14 +88959,86 @@ var WhatsAppMessageService = class {
         to,
         status: DELIVERY_STATUS.SUBMITTED,
         purpose: purpose ?? definition.purpose,
-        templateKey
+        templateKey,
+        templateName: definition.metaName,
+        sendMode: "registry"
       };
     } catch (error53) {
       logger10.error({
         event: "whatsapp_send_failed",
         to: maskPhone(to),
+        sendMode: "registry",
         templateKey,
-        code: isChannelError(error53) ? error53.code : CHANNEL_ERROR_CODE.INTERNAL_ERROR
+        templateName: definition.metaName,
+        correlationId,
+        code: isChannelError(error53) ? error53.code : CHANNEL_ERROR_CODE.INTERNAL_ERROR,
+        reachedProvider: isChannelError(error53) && error53.metadata?.denialSource === "metaGraphApi"
+      });
+      throw error53;
+    }
+  }
+  async sendDirect(to, rawTemplateName, command5, correlationId, idempotencyKey) {
+    const templateName = assertMetaTemplateName(rawTemplateName);
+    const language = assertLanguageCode(optionalString(command5.languageCode) ?? optionalString(command5.locale) ?? "en_US");
+    const purpose = optionalString(command5.purpose);
+    const components = command5.components !== void 0 ? parseDirectComponents(command5.components) : Array.isArray(command5.parameters) ? componentsFromPositionalParameters(command5.parameters) : namedParametersToComponents(command5.parameters);
+    logger10.info({
+      event: "whatsapp_send_attempted",
+      sendMode: "direct",
+      to: maskPhone(to),
+      templateName,
+      language,
+      parameterCount: components.find((component) => component.type === "body")?.parameters?.length ?? 0,
+      correlationId
+    });
+    const notificationId = (0, import_node_crypto12.randomUUID)();
+    const now2 = (/* @__PURE__ */ new Date()).toISOString();
+    const expiresAt = Math.floor(Date.now() / 1e3) + DELIVERY_TTL_SECONDS;
+    try {
+      const result = await this.outbound.sendDirectTemplate(to, templateName, language, components, { purpose });
+      await this.persistSubmission({
+        notificationId,
+        messageId: result.messageId,
+        to,
+        status: DELIVERY_STATUS.SUBMITTED,
+        purpose: purpose ?? (result.category?.toLowerCase() === "marketing" ? MESSAGE_PURPOSE.MARKETING : MESSAGE_PURPOSE.UTILITY),
+        templateKey: templateName,
+        notificationType: void 0,
+        correlationId,
+        idempotencyKey,
+        now: now2,
+        expiresAt
+      });
+      logger10.info({
+        event: "whatsapp_send_submitted",
+        sendMode: "direct",
+        templateName,
+        language,
+        parameterCount: result.parameterCount,
+        messageId: result.messageId,
+        correlationId,
+        reachedProvider: true
+      });
+      return {
+        notificationId,
+        messageId: result.messageId,
+        to,
+        status: DELIVERY_STATUS.SUBMITTED,
+        purpose: purpose ?? MESSAGE_PURPOSE.UTILITY,
+        templateKey: templateName,
+        templateName,
+        sendMode: "direct"
+      };
+    } catch (error53) {
+      logger10.error({
+        event: "whatsapp_send_failed",
+        to: maskPhone(to),
+        sendMode: "direct",
+        templateName,
+        language,
+        correlationId,
+        code: isChannelError(error53) ? error53.code : CHANNEL_ERROR_CODE.INTERNAL_ERROR,
+        reachedProvider: isChannelError(error53) && error53.metadata?.denialSource === "metaGraphApi"
       });
       throw error53;
     }
@@ -88764,6 +89168,24 @@ function bindParameters(required2, values) {
   });
   return bound;
 }
+function namedParametersToComponents(value) {
+  if (value === void 0 || value === null)
+    return [];
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, "parameters must be an object or array", {
+      metadata: { field: "parameters" }
+    });
+  }
+  const parameters = Object.entries(value).map(([name, entry]) => {
+    if (typeof entry !== "string" && !(typeof entry === "number" && Number.isFinite(entry))) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `parameters.${name} must be a string`, {
+        metadata: { field: `parameters.${name}` }
+      });
+    }
+    return { type: "text", parameter_name: name, text: String(entry) };
+  });
+  return parameters.length > 0 ? [{ type: "body", parameters }] : [];
+}
 function optionalString(value) {
   if (typeof value !== "string")
     return void 0;
@@ -88806,8 +89228,78 @@ function readParameters(value) {
   return parameters;
 }
 
+// src/templates/catalog.ts
+var logger11 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+  component: "whatsapp-template-catalog"
+});
+var TemplateCatalog = class {
+  constructor(meta3, ttlMs) {
+    this.meta = meta3;
+    this.ttlMs = ttlMs;
+  }
+  cache;
+  async list(refresh = false) {
+    if (!refresh && this.cache && this.cache.expiresAt > Date.now()) {
+      return this.cache.templates;
+    }
+    const templates = await this.meta.listMessageTemplates();
+    this.cache = { templates, expiresAt: Date.now() + this.ttlMs };
+    logger11.info({ event: "whatsapp_template_inventory_refreshed", count: templates.length });
+    return templates;
+  }
+  async get(name, language, refresh = false) {
+    const templates = await this.list(refresh);
+    if (language)
+      return templates.find((template) => template.name === name && template.language === language);
+    return templates.find((template) => template.name === name);
+  }
+  async lookupForSend(name, language, refresh = false) {
+    try {
+      const templates = await this.list(refresh);
+      return { verified: true, template: findTemplate(templates, name, language) };
+    } catch (error53) {
+      if (isChannelError(error53) && (error53.code === CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR || error53.code === CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR)) {
+        throw error53;
+      }
+      const reason = isChannelError(error53) ? error53.code : error53 instanceof Error ? error53.name : "Error";
+      logger11.warn({ event: "whatsapp_template_inventory_unavailable", reason, templateName: name });
+      return { verified: false, unavailableReason: reason };
+    }
+  }
+  validateDirectSend(lookup, language, components) {
+    if (!lookup.verified)
+      return;
+    const template = lookup.template;
+    if (!template) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.NOT_FOUND, "Meta template was not found on the configured WhatsApp Business Account", {
+        metadata: { field: "templateName" }
+      });
+    }
+    if (template.status.toUpperCase() !== "APPROVED") {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Meta template is not approved: ${template.name}`, {
+        metadata: { field: "templateName", status: template.status }
+      });
+    }
+    if (template.language !== language) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Meta template language ${template.language} does not match ${language}`, {
+        metadata: { field: "languageCode", templateName: template.name }
+      });
+    }
+    const expected = expectedBodyParameterCount(template);
+    const actual = components.find((component) => component.type === "body")?.parameters?.length ?? 0;
+    if (expected !== void 0 && expected !== actual) {
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.VALIDATION_ERROR,
+        `Template ${template.name} requires ${expected} body parameters`,
+        { metadata: { field: "components", templateName: template.name, expected, actual } }
+      );
+    }
+  }
+};
+
 // src/composition.ts
 var messageServicePromise;
+var catalogPromise;
 function toMetaConfig(config3, credentials) {
   return {
     apiVersion: config3.apiVersion,
@@ -88822,8 +89314,22 @@ function toMetaConfig(config3, credentials) {
 function createWhatsAppMessageService(config3, credentials, store2) {
   const meta3 = new MetaWhatsAppProvider(toMetaConfig(config3, credentials));
   const conversationStore = store2 ?? (config3.conversationTable ? new DynamoConversationStore(config3.conversationTable) : new InMemoryConversationStore());
-  const outbound = new OutboundMessageService(meta3, conversationStore);
+  const catalog = new TemplateCatalog(meta3, config3.templateCacheTtlSeconds * 1e3);
+  const outbound = new OutboundMessageService(meta3, conversationStore, catalog);
   return new WhatsAppMessageService(meta3, outbound, conversationStore, config3);
+}
+function getTemplateCatalog() {
+  if (!catalogPromise) {
+    const config3 = loadConfig3();
+    catalogPromise = loadWhatsAppCredentials(config3).then((credentials) => new TemplateCatalog(
+      new MetaWhatsAppProvider(toMetaConfig(config3, credentials)),
+      config3.templateCacheTtlSeconds * 1e3
+    )).catch((error53) => {
+      catalogPromise = void 0;
+      throw error53;
+    });
+  }
+  return catalogPromise;
 }
 function getWhatsAppMessageService() {
   if (!messageServicePromise) {
@@ -88838,13 +89344,16 @@ function getWhatsAppMessageService() {
 
 // src/services/message-http.ts
 var import_node_crypto13 = require("node:crypto");
-var logger11 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+var logger12 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "whatsapp-messages-http"
 });
 var SEND_FAILED_MESSAGE = "Failed to send WhatsApp message";
+function isSendMessageRequest(request) {
+  return request.method === "POST" && request.path.endsWith("/whatsapp/messages");
+}
 async function handleSendMessageRequest(request, serviceFactory) {
   const correlationId = header(request.headers, "x-correlation-id") || `corr-${Date.now()}`;
-  logger11.info({
+  logger12.info({
     event: "whatsapp_send_request_received",
     correlationId,
     method: request.method,
@@ -88863,6 +89372,8 @@ async function handleSendMessageRequest(request, serviceFactory) {
         status: result.status,
         purpose: result.purpose,
         templateKey: result.templateKey,
+        templateName: result.templateName,
+        sendMode: result.sendMode,
         idempotentReplay: result.idempotentReplay === true
       },
       {
@@ -88874,7 +89385,7 @@ async function handleSendMessageRequest(request, serviceFactory) {
     ));
   } catch (error53) {
     const channel = normalizeError(error53);
-    logger11.error({
+    logger12.error({
       event: "whatsapp_send_failed",
       correlationId,
       code: channel.code,
@@ -88931,9 +89442,11 @@ function readCommand(rawBody, correlationId, idempotencyHeader) {
   const record2 = parsed;
   const metaTemplate = readMetaTemplate(record2);
   const templateKey = record2.templateKey ?? record2.notificationType ?? metaTemplate?.templateKey;
-  const locale = record2.locale ?? metaTemplate?.locale;
+  const templateName = record2.templateName ?? metaTemplate?.templateName;
+  const locale = record2.locale ?? record2.languageCode ?? metaTemplate?.locale;
   const parameters = record2.parameters ?? metaTemplate?.parameters;
-  if (isMetaTemplateIntent(record2) && !templateKey) {
+  const components = record2.components ?? metaTemplate?.components;
+  if (isMetaTemplateIntent(record2) && !templateKey && !templateName) {
     throw new ChannelError(
       CHANNEL_ERROR_CODE.VALIDATION_ERROR,
       "template.name is required for template messages (or provide templateKey)",
@@ -88946,8 +89459,11 @@ function readCommand(rawBody, correlationId, idempotencyHeader) {
     purpose: record2.purpose,
     templateKey,
     notificationType: record2.notificationType,
+    templateName,
     locale,
+    languageCode: record2.languageCode ?? locale,
     parameters,
+    components,
     context: record2.context,
     correlationId: record2.correlationId ?? correlationId,
     idempotencyKey: record2.idempotencyKey ?? idempotencyHeader
@@ -88967,7 +89483,9 @@ function readMetaTemplate(record2) {
   }
   const body2 = template;
   const name = typeof body2.name === "string" ? body2.name.trim() : "";
-  const templateKey = name ? resolveTemplateKey(name) ?? name : void 0;
+  const resolved2 = name ? resolveTemplateKey(name) : void 0;
+  const templateKey = resolved2;
+  const templateName = name && !resolved2 ? name : void 0;
   const language = body2.language;
   let locale;
   if (typeof language === "string" && language.trim()) {
@@ -88977,8 +89495,8 @@ function readMetaTemplate(record2) {
     if (typeof code === "string" && code.trim())
       locale = code.trim();
   }
-  const parameters = readMetaTemplateParameters(body2.components, templateKey);
-  return { templateKey, locale, parameters };
+  const parameters = resolved2 ? readMetaTemplateParameters(body2.components, templateKey) : void 0;
+  return { templateKey, templateName, locale, parameters, components: resolved2 ? void 0 : body2.components };
 }
 function readMetaTemplateParameters(components, templateKey) {
   if (!Array.isArray(components))
@@ -89041,7 +89559,7 @@ function normalizeError(error53) {
       }
     );
   }
-  logger11.error({
+  logger12.error({
     event: "whatsapp_send_unexpected",
     errorName: name || "Error",
     errorMessage: text || void 0
@@ -89060,6 +89578,8 @@ function toErrorResponse(error53, correlationId) {
     return ApiResponse.unauthorized(message, options, body2);
   if (mapped.statusCode === 403)
     return ApiResponse.forbidden(message, options, body2);
+  if (mapped.statusCode === 404)
+    return ApiResponse.notFound(message, options, body2);
   if (mapped.statusCode === 500)
     return ApiResponse.internalServerError(message, options, body2);
   return ApiResponse.error(mapped.statusCode, message, options, body2);
@@ -89068,6 +89588,8 @@ function publicError(error53) {
   switch (error53.code) {
     case CHANNEL_ERROR_CODE.VALIDATION_ERROR:
       return { statusCode: 400, code: CHANNEL_ERROR_CODE.VALIDATION_ERROR, message: error53.message };
+    case CHANNEL_ERROR_CODE.NOT_FOUND:
+      return { statusCode: 404, code: CHANNEL_ERROR_CODE.NOT_FOUND, message: error53.message };
     case CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING:
       return { statusCode: 500, code: CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, message: error53.message };
     case CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR:
@@ -89076,6 +89598,11 @@ function publicError(error53) {
       return { statusCode: 403, code: "WHATSAPP_AUTH_FAILED", message: error53.message.includes("consent") || error53.message.includes("allowlist") ? error53.message : SEND_FAILED_MESSAGE };
     case CHANNEL_ERROR_CODE.TIMEOUT:
       return { statusCode: 504, code: "WHATSAPP_SEND_FAILED", message: SEND_FAILED_MESSAGE };
+    case CHANNEL_ERROR_CODE.META_API_ERROR: {
+      const providerStatus = typeof error53.metadata?.status === "number" ? error53.metadata.status : 502;
+      const statusCode = error53.metadata?.rateLimited === true ? 429 : providerStatus >= 400 && providerStatus < 500 ? 400 : 502;
+      return { statusCode, code: CHANNEL_ERROR_CODE.META_API_ERROR, message: error53.message };
+    }
     default:
       return { statusCode: error53.statusCode >= 400 ? error53.statusCode : 502, code: "WHATSAPP_SEND_FAILED", message: SEND_FAILED_MESSAGE };
   }
@@ -89116,6 +89643,76 @@ function fromApi(response) {
   return { statusCode: response.statusCode, body: response.body, headers };
 }
 
+// src/services/template-http.ts
+var logger13 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+  component: "whatsapp-templates-http"
+});
+function isTemplateInventoryRequest(request) {
+  return request.method === "GET" && /\/whatsapp\/templates(?:\/|$)/.test(request.path);
+}
+async function handleTemplateInventoryRequest(request, catalogFactory) {
+  const correlationId = header2(request.headers, "x-correlation-id") || `corr-${Date.now()}`;
+  logger13.info({
+    event: "whatsapp_template_inventory_requested",
+    correlationId,
+    method: request.method,
+    path: request.path
+  });
+  try {
+    assertCallerAuthorized(request.headers);
+    const catalog = await catalogFactory();
+    const refresh = request.query.refresh === "true";
+    const name = templateNameFromRequest(request);
+    if (name) {
+      const language = request.query.language?.trim() || request.query.languageCode?.trim();
+      const template = await catalog.get(name, language, refresh);
+      if (!template) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.NOT_FOUND, "Meta template was not found on the configured WhatsApp Business Account", {
+          metadata: { field: "templateName" }
+        });
+      }
+      return fromApi(ApiResponse.ok(
+        template,
+        { title: "OK", description: "WhatsApp template details", severity: "SUCCESS" },
+        { correlationId }
+      ));
+    }
+    const templates = await catalog.list(refresh);
+    return fromApi(ApiResponse.ok(
+      { templates, count: templates.length },
+      { title: "OK", description: "WhatsApp templates available on the configured account", severity: "SUCCESS" },
+      { correlationId }
+    ));
+  } catch (error53) {
+    const channel = isChannelError(error53) ? error53 : normalizeError(error53);
+    logger13.error({
+      event: "whatsapp_template_inventory_failed",
+      correlationId,
+      code: channel.code,
+      metaErrorCode: channel.metadata?.metaErrorCode
+    });
+    return fromApi(toErrorResponse(channel, correlationId));
+  }
+}
+function templateNameFromRequest(request) {
+  const fromPath = request.pathParameters?.templateName?.trim() || request.pathParameters?.name?.trim();
+  if (fromPath)
+    return decodeURIComponent(fromPath);
+  const match = request.path.match(/\/whatsapp\/templates\/([^/]+)$/);
+  if (match?.[1])
+    return decodeURIComponent(match[1]);
+  const queryName = request.query.name?.trim() || request.query.templateName?.trim();
+  return queryName || void 0;
+}
+function header2(headers, name) {
+  const target = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === target)
+      return value;
+  }
+  return void 0;
+}
+
 // src/services/webhook-http.ts
 function fromApiGatewayEvent(event) {
   const headers = Object.fromEntries(Object.entries(event.headers ?? {}).map(([key, value]) => [key, value ?? void 0]));
@@ -89125,7 +89722,8 @@ function fromApiGatewayEvent(event) {
     path: event.path,
     rawBody,
     headers: { ...headers, "x-correlation-id": extractCorrelationId(event) },
-    query: event.queryStringParameters ?? {}
+    query: event.queryStringParameters ?? {},
+    pathParameters: event.pathParameters ?? {}
   };
 }
 
@@ -89133,10 +89731,7 @@ function fromApiGatewayEvent(event) {
 async function handler(event) {
   return runWithCorsContext(event, async () => {
     const request = fromApiGatewayEvent(event);
-    const response = await handleSendMessageRequest(
-      request,
-      () => getWhatsAppMessageService()
-    );
+    const response = isTemplateInventoryRequest(request) ? await handleTemplateInventoryRequest(request, () => getTemplateCatalog()) : await handleSendMessageRequest(request, () => getWhatsAppMessageService());
     return {
       statusCode: response.statusCode,
       body: response.body,
@@ -89146,7 +89741,8 @@ async function handler(event) {
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  handler
+  handler,
+  isSendMessageRequest
 });
 /*! Bundled license information:
 

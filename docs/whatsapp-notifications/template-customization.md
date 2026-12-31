@@ -44,6 +44,28 @@ No change is required in Booking, Vendor, Availability, EventBridge publishers, 
 
 If a future template needs a field that is not in the context yet, enrich `buildCanonicalContext` in Notification Service. Do not put Meta template names in owner services.
 
+## Direct Meta template sending
+
+Authorized callers can send an approved Meta template without registering it as a business notification:
+
+```json
+{
+  "to": "<test_recipient>",
+  "templateName": "carish_refund_completed",
+  "languageCode": "en_US",
+  "components": [
+    {
+      "type": "body",
+      "parameters": [
+        { "type": "text", "text": "Arun" }
+      ]
+    }
+  ]
+}
+```
+
+Use `GET /whatsapp/templates/{templateName}` to read the approved body and parameter order before sending. Direct send does not enable automated business delivery.
+
 ## Enabling a currently pending use case
 
 1. Confirm the approved template body matches the business meaning. Do not reuse grocery or connectivity samples.

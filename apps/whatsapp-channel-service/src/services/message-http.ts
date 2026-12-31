@@ -43,6 +43,8 @@ export async function handleSendMessageRequest(
         status: result.status,
         purpose: result.purpose,
         templateKey: result.templateKey,
+        templateName: result.templateName,
+        sendMode: result.sendMode,
         idempotentReplay: result.idempotentReplay === true,
       },
       {
@@ -68,7 +70,7 @@ export async function handleSendMessageRequest(
   }
 }
 
-function assertCallerAuthorized(headers: Record<string, string | undefined>): void {
+export function assertCallerAuthorized(headers: Record<string, string | undefined>): void {
   let expected: string | undefined;
   try {
     expected = loadConfig().serviceAuthToken || process.env.INTERNAL_SERVICE_TOKEN?.trim() || undefined;
@@ -118,10 +120,12 @@ function readCommand(
   const record = parsed as Record<string, unknown>;
   const metaTemplate = readMetaTemplate(record);
   const templateKey = record.templateKey ?? record.notificationType ?? metaTemplate?.templateKey;
-  const locale = record.locale ?? metaTemplate?.locale;
+  const templateName = record.templateName ?? metaTemplate?.templateName;
+  const locale = record.locale ?? record.languageCode ?? metaTemplate?.locale;
   const parameters = record.parameters ?? metaTemplate?.parameters;
+  const components = record.components ?? metaTemplate?.components;
 
-  if (isMetaTemplateIntent(record) && !templateKey) {
+  if (isMetaTemplateIntent(record) && !templateKey && !templateName) {
     throw new ChannelError(
       CHANNEL_ERROR_CODE.VALIDATION_ERROR,
       'template.name is required for template messages (or provide templateKey)',
@@ -135,8 +139,11 @@ function readCommand(
     purpose: record.purpose,
     templateKey,
     notificationType: record.notificationType,
+    templateName,
     locale,
+    languageCode: record.languageCode ?? locale,
     parameters,
+    components,
     context: record.context,
     correlationId: record.correlationId ?? correlationId,
     idempotencyKey: record.idempotencyKey ?? idempotencyHeader,
@@ -150,8 +157,10 @@ function isMetaTemplateIntent(record: Record<string, unknown>): boolean {
 
 function readMetaTemplate(record: Record<string, unknown>): {
   templateKey?: string;
+  templateName?: string;
   locale?: string;
   parameters?: Record<string, string>;
+  components?: unknown;
 } | undefined {
   if (!isMetaTemplateIntent(record)) return undefined;
   const template = record.template;
@@ -160,7 +169,9 @@ function readMetaTemplate(record: Record<string, unknown>): {
   }
   const body = template as Record<string, unknown>;
   const name = typeof body.name === 'string' ? body.name.trim() : '';
-  const templateKey = name ? (resolveTemplateKey(name) ?? name) : undefined;
+  const resolved = name ? resolveTemplateKey(name) : undefined;
+  const templateKey = resolved;
+  const templateName = name && !resolved ? name : undefined;
   const language = body.language;
   let locale: string | undefined;
   if (typeof language === 'string' && language.trim()) {
@@ -169,8 +180,8 @@ function readMetaTemplate(record: Record<string, unknown>): {
     const code = (language as Record<string, unknown>).code;
     if (typeof code === 'string' && code.trim()) locale = code.trim();
   }
-  const parameters = readMetaTemplateParameters(body.components, templateKey);
-  return { templateKey, locale, parameters };
+  const parameters = resolved ? readMetaTemplateParameters(body.components, templateKey) : undefined;
+  return { templateKey, templateName, locale, parameters, components: resolved ? undefined : body.components };
 }
 
 function readMetaTemplateParameters(
@@ -208,7 +219,7 @@ function readMetaTemplateParameters(
   return Object.keys(parameters).length > 0 ? parameters : undefined;
 }
 
-function normalizeError(error: unknown): ChannelError {
+export function normalizeError(error: unknown): ChannelError {
   if (isChannelError(error)) return error;
   const name = error instanceof Error ? error.name : '';
   const text = error instanceof Error ? error.message : '';
@@ -256,7 +267,7 @@ function normalizeError(error: unknown): ChannelError {
   return new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_SEND_FAILED, SEND_FAILED_MESSAGE);
 }
 
-function toErrorResponse(error: ChannelError, correlationId: string): APIGatewayProxyResult {
+export function toErrorResponse(error: ChannelError, correlationId: string): APIGatewayProxyResult {
   const field = typeof error.metadata?.field === 'string' ? error.metadata.field : undefined;
   const mapped = publicError(error);
   const message = { title: 'Error', description: mapped.message, severity: 'ERROR' as const };
@@ -265,6 +276,7 @@ function toErrorResponse(error: ChannelError, correlationId: string): APIGateway
   if (mapped.statusCode === 400) return ApiResponse.badRequest(message, options, body);
   if (mapped.statusCode === 401) return ApiResponse.unauthorized(message, options, body);
   if (mapped.statusCode === 403) return ApiResponse.forbidden(message, options, body);
+  if (mapped.statusCode === 404) return ApiResponse.notFound(message, options, body);
   if (mapped.statusCode === 500) return ApiResponse.internalServerError(message, options, body);
   return ApiResponse.error(mapped.statusCode, message, options, body);
 }
@@ -273,6 +285,8 @@ function publicError(error: ChannelError): { statusCode: number; code: string; m
   switch (error.code) {
     case CHANNEL_ERROR_CODE.VALIDATION_ERROR:
       return { statusCode: 400, code: CHANNEL_ERROR_CODE.VALIDATION_ERROR, message: error.message };
+    case CHANNEL_ERROR_CODE.NOT_FOUND:
+      return { statusCode: 404, code: CHANNEL_ERROR_CODE.NOT_FOUND, message: error.message };
     case CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING:
       return { statusCode: 500, code: CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, message: error.message };
     case CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR:
@@ -281,6 +295,11 @@ function publicError(error: ChannelError): { statusCode: number; code: string; m
       return { statusCode: 403, code: 'WHATSAPP_AUTH_FAILED', message: error.message.includes('consent') || error.message.includes('allowlist') ? error.message : SEND_FAILED_MESSAGE };
     case CHANNEL_ERROR_CODE.TIMEOUT:
       return { statusCode: 504, code: 'WHATSAPP_SEND_FAILED', message: SEND_FAILED_MESSAGE };
+    case CHANNEL_ERROR_CODE.META_API_ERROR: {
+      const providerStatus = typeof error.metadata?.status === 'number' ? error.metadata.status : 502;
+      const statusCode = error.metadata?.rateLimited === true ? 429 : providerStatus >= 400 && providerStatus < 500 ? 400 : 502;
+      return { statusCode, code: CHANNEL_ERROR_CODE.META_API_ERROR, message: error.message };
+    }
     default:
       return { statusCode: error.statusCode >= 400 ? error.statusCode : 502, code: 'WHATSAPP_SEND_FAILED', message: SEND_FAILED_MESSAGE };
   }
@@ -314,7 +333,7 @@ function header(headers: Record<string, string | undefined>, name: string): stri
   return undefined;
 }
 
-function fromApi(response: APIGatewayProxyResult): HttpResponse {
+export function fromApi(response: APIGatewayProxyResult): HttpResponse {
   const headers: Record<string, string> = {};
   for (const [key, value] of Object.entries(response.headers ?? {})) {
     if (value !== undefined && value !== false) headers[key] = String(value);

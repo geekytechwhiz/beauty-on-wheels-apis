@@ -21,11 +21,13 @@ import { WhatsAppChannelService } from './services/channel.service';
 import { CustomerChannelService } from './services/customer-channel.service';
 import { OutboundMessageService } from './services/outbound-message.service';
 import { WhatsAppMessageService } from './services/whatsapp-message.service';
+import { TemplateCatalog } from './templates/catalog';
 import { WebhookRuntime } from './services/webhook-http';
 import { InboundEnvelope } from './types/whatsapp';
 
 let runtime: WebhookRuntime | undefined;
 let messageServicePromise: Promise<WhatsAppMessageService> | undefined;
+let catalogPromise: Promise<TemplateCatalog> | undefined;
 
 function toMetaConfig(config: ChannelConfig, credentials: WhatsAppCredentials): MetaClientConfig {
   return {
@@ -136,8 +138,25 @@ export function createWhatsAppMessageService(
       ? new DynamoConversationStore(config.conversationTable)
       : new InMemoryConversationStore()
   );
-  const outbound = new OutboundMessageService(meta, conversationStore);
+  const catalog = new TemplateCatalog(meta, config.templateCacheTtlSeconds * 1000);
+  const outbound = new OutboundMessageService(meta, conversationStore, catalog);
   return new WhatsAppMessageService(meta, outbound, conversationStore, config);
+}
+
+export function getTemplateCatalog(): Promise<TemplateCatalog> {
+  if (!catalogPromise) {
+    const config = loadConfig();
+    catalogPromise = loadWhatsAppCredentials(config)
+      .then((credentials) => new TemplateCatalog(
+        new MetaWhatsAppProvider(toMetaConfig(config, credentials)),
+        config.templateCacheTtlSeconds * 1000,
+      ))
+      .catch((error: unknown) => {
+        catalogPromise = undefined;
+        throw error;
+      });
+  }
+  return catalogPromise;
 }
 
 export function getWhatsAppMessageService(): Promise<WhatsAppMessageService> {
@@ -156,4 +175,5 @@ export function getWhatsAppMessageService(): Promise<WhatsAppMessageService> {
 export function resetRuntimeForTests(): void {
   runtime = undefined;
   messageServicePromise = undefined;
+  catalogPromise = undefined;
 }

@@ -5,7 +5,9 @@ import { InMemoryConversationStore } from '../repositories/conversation.reposito
 import { TEMPLATE_KEY } from '../templates/registry';
 import { handleSendMessageRequest } from './message-http';
 import { OutboundMessageService } from './outbound-message.service';
+import { handleTemplateInventoryRequest } from './template-http';
 import { WhatsAppMessageService } from './whatsapp-message.service';
+import { TemplateCatalog } from '../templates/catalog';
 
 const ACCESS_TOKEN = 'test-access-token-value';
 const PHONE_NUMBER_ID = '1431657753354506';
@@ -40,12 +42,14 @@ function harness(
     testRecipients?: string[];
     allowSessionText?: boolean;
     store?: InMemoryConversationStore;
+    withCatalog?: boolean;
   } = {},
 ) {
   const config = options.config ?? metaConfig();
   const store = options.store ?? new InMemoryConversationStore();
   const meta = new MetaWhatsAppProvider(config, fetchImpl as unknown as typeof fetch);
-  const outbound = new OutboundMessageService(meta, store);
+  const catalog = options.withCatalog ? new TemplateCatalog(meta, 60_000) : undefined;
+  const outbound = new OutboundMessageService(meta, store, catalog);
   const service = new WhatsAppMessageService(meta, outbound, store, {
     mode: options.mode ?? 'development',
     testRecipients: options.testRecipients ?? [],
@@ -53,6 +57,7 @@ function harness(
   });
   return {
     store,
+    catalog,
     postMessage(body: unknown, headers: Record<string, string> = {}) {
       const rawBody = typeof body === 'string' ? body : JSON.stringify(body);
       return handleSendMessageRequest({
@@ -62,6 +67,15 @@ function harness(
         headers: { 'x-correlation-id': 'corr-test', ...headers },
         query: {},
       }, async () => service);
+    },
+    getTemplates(path = '/dev/whatsapp/templates', query: Record<string, string> = {}, headers: Record<string, string> = {}) {
+      return handleTemplateInventoryRequest({
+        method: 'GET',
+        path,
+        rawBody: '',
+        headers: { 'x-correlation-id': 'corr-test', ...headers },
+        query,
+      }, async () => catalog ?? new TemplateCatalog(meta, 60_000));
     },
   };
 }
@@ -228,6 +242,179 @@ describe('POST /whatsapp/messages', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it('sends an unregistered Meta template without a local registry entry', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      messages: [{ id: 'wamid.direct' }],
+    }));
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      templateName: 'jaspers_market_plain_text_v1',
+      languageCode: 'en_US',
+    });
+    const payload = JSON.parse(response.body) as { data: { messageId: string; sendMode: string; templateName: string } };
+    expect(response.statusCode).toBe(200);
+    expect(payload.data).toMatchObject({
+      messageId: 'wamid.direct',
+      sendMode: 'direct',
+      templateName: 'jaspers_market_plain_text_v1',
+    });
+    expect(JSON.parse((fetchImpl.mock.calls[0] as [string, { body: string }])[1].body)).toEqual({
+      messaging_product: 'whatsapp',
+      recipient_type: 'individual',
+      to: RECIPIENT,
+      type: 'template',
+      template: {
+        name: 'jaspers_market_plain_text_v1',
+        language: { code: 'en_US' },
+      },
+    });
+  });
+
+  it('sends a Meta-style payload for a template that is not in the business registry', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      messages: [{ id: 'wamid.meta' }],
+    }));
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      type: 'template',
+      template: {
+        name: 'carish_refund_completed',
+        language: { code: 'en_US' },
+        components: [{
+          type: 'body',
+          parameters: [
+            { type: 'text', text: 'Arun' },
+            { type: 'text', text: '299' },
+            { type: 'text', text: '05 January 2027' },
+            { type: 'text', text: 'REF10245' },
+          ],
+        }],
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse((fetchImpl.mock.calls[0] as [string, { body: string }])[1].body).template.name).toBe('carish_refund_completed');
+  });
+
+  it('treats an unregistered lowercase templateKey as a direct Meta template name', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      messages: [{ id: 'wamid.key' }],
+    }));
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      templateKey: 'carish_wash_reminder',
+      locale: 'en_US',
+      parameters: ['Arun', '02 January 2027'],
+    });
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse((fetchImpl.mock.calls[0] as [string, { body: string }])[1].body).template).toMatchObject({
+      name: 'carish_wash_reminder',
+      language: { code: 'en_US' },
+    });
+  });
+
+  it.each([
+    'carish_wash_reminder',
+    'carish_package_activated',
+    'carish_wash_completed',
+    'carish_wash_cancelled',
+    'carish_wash_rescheduled',
+    'carish_wash_delayed',
+    'carish_customer_action_required',
+    'carish_renewal_reminder',
+    'carish_payment_failed',
+    'carish_refund_completed',
+  ])('sends approved Meta template %s through the generic sender', async (templateName) => {
+    const fetchImpl = jest.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes('/message_templates')) {
+        return graphResponse(200, {
+          data: [{
+            id: templateName,
+            name: templateName,
+            status: 'APPROVED',
+            language: 'en_US',
+            category: 'UTILITY',
+            components: [{ type: 'BODY', text: 'Hello {{1}}' }],
+          }],
+        });
+      }
+      return graphResponse(200, { messages: [{ id: `wamid.${templateName}` }] });
+    });
+    const response = await harness(fetchImpl, { withCatalog: true }).postMessage({
+      to: RECIPIENT,
+      templateName,
+      languageCode: 'en_US',
+      components: [{ type: 'body', parameters: [{ type: 'text', text: 'Arun' }] }],
+    });
+    expect(response.statusCode).toBe(200);
+    const sendCall = fetchImpl.mock.calls.find((call) => String(call[0]).includes('/messages')) as [string, { body: string }];
+    expect(JSON.parse(sendCall[1].body).template.name).toBe(templateName);
+  });
+
+  it('rejects an unknown internal notification key', async () => {
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      notificationType: 'NOT_A_REAL_NOTIFICATION',
+      context: { customerName: 'Arun' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body).error.message).toBe('Unknown template key: NOT_A_REAL_NOTIFICATION');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('rejects a Meta template that is absent from the WABA inventory', async () => {
+    const fetchImpl = jest.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes('/message_templates')) {
+        return graphResponse(200, { data: [{ id: '1', name: 'hello_world', status: 'APPROVED', language: 'en_US', components: [] }] });
+      }
+      return graphResponse(200, { messages: [{ id: 'wamid.should-not-send' }] });
+    });
+    const response = await harness(fetchImpl, { withCatalog: true }).postMessage({
+      to: RECIPIENT,
+      templateName: 'does_not_exist',
+      languageCode: 'en_US',
+    });
+    expect(response.statusCode).toBe(404);
+    expect(JSON.parse(response.body).error.code).toBe('NOT_FOUND');
+    expect(fetchImpl.mock.calls.every((call) => String(call[0]).includes('/message_templates'))).toBe(true);
+  });
+
+  it('rejects an unapproved Meta template before send', async () => {
+    const fetchImpl = jest.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes('/message_templates')) {
+        return graphResponse(200, {
+          data: [{
+            id: '2',
+            name: 'appointment_confirmation_v1',
+            status: 'PENDING',
+            language: 'en_US',
+            components: [{ type: 'BODY', text: 'Hello {{1}}' }],
+          }],
+        });
+      }
+      return graphResponse(200, { messages: [{ id: 'wamid.should-not-send' }] });
+    });
+    const response = await harness(fetchImpl, { withCatalog: true }).postMessage({
+      to: RECIPIENT,
+      templateName: 'appointment_confirmation_v1',
+      languageCode: 'en_US',
+      parameters: ['Arun'],
+    });
+    expect(response.statusCode).toBe(400);
+    expect(JSON.parse(response.body).error.message).toContain('not approved');
+  });
+
+  it('lists templates from Meta for an authorized caller', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(graphResponse(200, {
+      data: [{ id: '1', name: 'hello_world', status: 'APPROVED', language: 'en_US', category: 'UTILITY', components: [] }],
+    }));
+    const response = await harness(fetchImpl, { withCatalog: true }).getTemplates();
+    const payload = JSON.parse(response.body) as { data: { count: number; templates: Array<{ name: string }> } };
+    expect(response.statusCode).toBe(200);
+    expect(payload.data.count).toBe(1);
+    expect(payload.data.templates[0].name).toBe('hello_world');
+  });
+
   it('rejects a disabled business template before calling Meta', async () => {
     const fetchImpl = jest.fn();
     const response = await harness(fetchImpl).postMessage({
@@ -286,6 +473,18 @@ describe('POST /whatsapp/messages', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it('rejects an unauthorized send request', async () => {
+    process.env.INTERNAL_SERVICE_TOKEN = 'expected-service-token';
+    resetConfigForTests();
+    const fetchImpl = jest.fn();
+    const response = await harness(fetchImpl).postMessage({
+      to: RECIPIENT,
+      templateKey: TEMPLATE_KEY.HELLO_WORLD,
+    });
+    expect(response.statusCode).toBe(401);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('rejects recipients outside the development allowlist', async () => {
     const fetchImpl = jest.fn();
     const response = await harness(fetchImpl, { testRecipients: ['911111111111'] }).postMessage({
@@ -324,7 +523,7 @@ describe('POST /whatsapp/messages', () => {
     const payload = JSON.parse(response.body) as { error: { code: string; message: string } };
     expect(response.statusCode).toBe(400);
     expect(payload.error.code).toBe('VALIDATION_ERROR');
-    expect(payload.error.message).toBe('Provide templateKey (or a Meta template payload) or message text');
+    expect(payload.error.message).toBe('Provide templateKey, templateName (or a Meta template payload) or message text');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -407,11 +606,11 @@ describe('POST /whatsapp/messages', () => {
     }));
     const response = await harness(fetchImpl).postMessage({ to: RECIPIENT, message: 'Hello' });
     const payload = JSON.parse(response.body) as { success: boolean; error: { code: string; message: string } };
-    expect(response.statusCode).toBe(502);
+    expect(response.statusCode).toBe(400);
     expect(payload.success).toBe(false);
     expect(payload.error).toMatchObject({
-      code: 'WHATSAPP_SEND_FAILED',
-      message: 'Failed to send WhatsApp message',
+      code: 'META_API_ERROR',
+      message: 'Invalid parameter [REDACTED]',
     });
     expect(JSON.stringify(payload)).not.toContain(ACCESS_TOKEN);
   });
@@ -454,8 +653,8 @@ describe('POST /whatsapp/messages', () => {
     const response = await harness(fetchImpl).postMessage({ to: RECIPIENT, message: 'Hello' });
     const payload = JSON.parse(response.body) as { error: { code: string; message: string } };
     expect(response.statusCode).toBe(502);
-    expect(payload.error.code).toBe('WHATSAPP_SEND_FAILED');
-    expect(payload.error.message).toBe('Failed to send WhatsApp message');
+    expect(payload.error.code).toBe('META_API_ERROR');
+    expect(payload.error.message).toBe('Meta WhatsApp API request failed');
   });
 
   it('does not write the access token or authorization header to logs', async () => {

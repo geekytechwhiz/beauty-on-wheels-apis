@@ -1877,9 +1877,9 @@ var init_command = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger12 } = configuration;
+        const { logger: logger13 } = configuration;
         const handlerExecutionContext = {
-          logger: logger12,
+          logger: logger13,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -3595,19 +3595,19 @@ var init_ProviderError = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger12;
+        let logger13;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger12 = void 0;
+          logger13 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger12 = options.logger;
+          logger13 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger12?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger13?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -4180,8 +4180,8 @@ var init_configLoader = __esm({
     init_fromSharedConfigFiles();
     init_fromStatic();
     loadConfig = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger12 } = configuration;
-      const envOptions = { signingName, logger: logger12 };
+      const { signingName, logger: logger13 } = configuration;
+      const envOptions = { signingName, logger: logger13 };
       return memoize(chain(fromEnv(environmentVariableSelector, envOptions), fromSharedConfigFiles(configFileSelector, configuration), fromStatic(defaultValue)));
     };
   }
@@ -5881,7 +5881,7 @@ var init_resolveEndpoint = __esm({
     init_types2();
     init_utils();
     resolveEndpoint = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger12 } = options;
+      const { endpointParams, logger: logger13 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId} Initial EndpointParams: ${toDebugString(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -5897,7 +5897,7 @@ var init_resolveEndpoint = __esm({
           throw new EndpointError(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules(rules, { endpointParams, logger: logger12, referenceRecord: {} });
+      const endpoint = evaluateRules(rules, { endpointParams, logger: logger13, referenceRecord: {} });
       options.logger?.debug?.(`${debugId} Resolved endpoint: ${toDebugString(endpoint)}`);
       return endpoint;
     };
@@ -6282,7 +6282,7 @@ var init_ByteArrayCollector = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream(upstream, size, logger12) {
+function createBufferedReadableStream(upstream, size, logger13) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -6320,7 +6320,7 @@ function createBufferedReadableStream(upstream, size, logger12) {
         const newSize = merge(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger13?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush(buffers, mode));
@@ -6379,9 +6379,9 @@ var init_createBufferedReadable_browser = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable(upstream, size, logger12) {
+function createBufferedReadable(upstream, size, logger13) {
   if (isReadableStream(upstream)) {
-    return createBufferedReadableStream(upstream, size, logger12);
+    return createBufferedReadableStream(upstream, size, logger13);
   }
   const downstream = new import_node_stream3.Readable({ read() {
   } });
@@ -6414,7 +6414,7 @@ function createBufferedReadable(upstream, size, logger12) {
       const newSize = merge(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger13?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush(buffers, mode));
@@ -9641,7 +9641,7 @@ var init_constants5 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.33.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader(response, logger12) {
+function parseRetryAfterHeader(response, logger13) {
   if (!HttpResponse.isInstance(response)) {
     return;
   }
@@ -9657,8 +9657,8 @@ function parseRetryAfterHeader(response, logger12) {
           const date7 = parseRfc7231DateTime(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger12?.trace?.("Failed to parse retry-after header");
-          logger12?.trace?.(e5);
+          logger13?.trace?.("Failed to parse retry-after header");
+          logger13?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -9675,7 +9675,7 @@ function parseRetryAfterHeader(response, logger12) {
       const v = response.headers[header];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger12?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger13?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
@@ -9786,12 +9786,12 @@ var init_retryMiddleware = __esm({
     init_util();
     cooldown = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV2 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo = (error53, logger12) => {
+    getRetryErrorInfo = (error53, logger13) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger12);
+      const retryAfterHint = parseRetryAfterHeader(error53.$response, logger13);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -10327,12 +10327,12 @@ var init_loggerMiddleware = __esm({
     loggerMiddleware = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger13, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger12?.info?.({
+        logger13?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10341,10 +10341,10 @@ var init_loggerMiddleware = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger13, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger12?.error?.({
+        logger13?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -10905,11 +10905,11 @@ function resolveUserAgentConfig(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId(appId)) {
-        const logger12 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger13 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger12?.warn("userAgentAppId must be a string or undefined.");
+          logger13?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger12?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger13?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -12709,12 +12709,12 @@ var require_dist_cjs2 = __commonJS({
           const { input } = args;
           const resolvedEndpoint = context.endpointV2;
           if (!endpoint && input.QueueUrl && resolvedEndpoint && useQueueUrlAsEndpoint) {
-            const logger12 = context.logger instanceof NoOpLogger3 || !context.logger?.warn ? console : context.logger;
+            const logger13 = context.logger instanceof NoOpLogger3 || !context.logger?.warn ? console : context.logger;
             try {
               const queueUrl = new URL(input.QueueUrl);
               const queueUrlOrigin = new URL(queueUrl.origin);
               if (resolvedEndpoint.url.origin !== queueUrlOrigin.origin) {
-                logger12.warn(`QueueUrl=${input.QueueUrl} differs from SQSClient resolved endpoint=${resolvedEndpoint.url.toString()}, using QueueUrl host as endpoint.
+                logger13.warn(`QueueUrl=${input.QueueUrl} differs from SQSClient resolved endpoint=${resolvedEndpoint.url.toString()}, using QueueUrl host as endpoint.
 Set [endpoint=string] or [useQueueUrlAsEndpoint=false] on the SQSClient.`);
                 context.endpointV2 = {
                   ...resolvedEndpoint,
@@ -12722,7 +12722,7 @@ Set [endpoint=string] or [useQueueUrlAsEndpoint=false] on the SQSClient.`);
                 };
               }
             } catch (e5) {
-              logger12.warn(e5);
+              logger13.warn(e5);
             }
           }
           return next(args);
@@ -14233,19 +14233,19 @@ var init_ProviderError2 = __esm({
       name = "ProviderError";
       tryNextLink;
       constructor(message, options = true) {
-        let logger12;
+        let logger13;
         let tryNextLink = true;
         if (typeof options === "boolean") {
-          logger12 = void 0;
+          logger13 = void 0;
           tryNextLink = options;
         } else if (options != null && typeof options === "object") {
-          logger12 = options.logger;
+          logger13 = options.logger;
           tryNextLink = options.tryNextLink ?? true;
         }
         super(message);
         this.tryNextLink = tryNextLink;
         Object.setPrototypeOf(this, _ProviderError.prototype);
-        logger12?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
+        logger13?.debug?.(`@smithy/property-provider ${tryNextLink ? "->" : "(!)"} ${message}`);
       }
       static from(error53, options = true) {
         return Object.assign(new this(error53.message, options), error53);
@@ -14818,8 +14818,8 @@ var init_configLoader2 = __esm({
     init_fromSharedConfigFiles2();
     init_fromStatic2();
     loadConfig2 = ({ environmentVariableSelector, configFileSelector, default: defaultValue }, configuration = {}) => {
-      const { signingName, logger: logger12 } = configuration;
-      const envOptions = { signingName, logger: logger12 };
+      const { signingName, logger: logger13 } = configuration;
+      const envOptions = { signingName, logger: logger13 };
       return memoize2(chain2(fromEnv2(environmentVariableSelector, envOptions), fromSharedConfigFiles2(configFileSelector, configuration), fromStatic2(defaultValue)));
     };
   }
@@ -16318,9 +16318,9 @@ var init_command2 = __esm({
           this.middlewareStack.use(mw);
         }
         const stack = clientStack.concat(this.middlewareStack);
-        const { logger: logger12 } = configuration;
+        const { logger: logger13 } = configuration;
         const handlerExecutionContext = {
-          logger: logger12,
+          logger: logger13,
           clientName,
           commandName,
           inputFilterSensitiveLog,
@@ -18628,7 +18628,7 @@ var init_resolveEndpoint3 = __esm({
     init_types4();
     init_utils3();
     resolveEndpoint2 = (ruleSetObject, options) => {
-      const { endpointParams, logger: logger12 } = options;
+      const { endpointParams, logger: logger13 } = options;
       const { parameters, rules } = ruleSetObject;
       options.logger?.debug?.(`${debugId2} Initial EndpointParams: ${toDebugString2(endpointParams)}`);
       for (const paramKey in parameters) {
@@ -18642,7 +18642,7 @@ var init_resolveEndpoint3 = __esm({
           throw new EndpointError2(`Missing required parameter: '${paramKey}'`);
         }
       }
-      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger12, referenceRecord: {} });
+      const endpoint = evaluateRules2(rules, { endpointParams, logger: logger13, referenceRecord: {} });
       options.logger?.debug?.(`${debugId2} Resolved endpoint: ${toDebugString2(endpoint)}`);
       return endpoint;
     };
@@ -19056,7 +19056,7 @@ var init_ByteArrayCollector2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.browser.js
-function createBufferedReadableStream2(upstream, size, logger12) {
+function createBufferedReadableStream2(upstream, size, logger13) {
   const reader = upstream.getReader();
   let streamBufferingLoggedWarning = false;
   let bytesSeen = 0;
@@ -19094,7 +19094,7 @@ function createBufferedReadableStream2(upstream, size, logger12) {
         const newSize = merge2(buffers, mode, chunk);
         if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
           streamBufferingLoggedWarning = true;
-          logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+          logger13?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
         }
         if (newSize >= size) {
           controller.enqueue(flush2(buffers, mode));
@@ -19153,9 +19153,9 @@ var init_createBufferedReadable_browser2 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/serde/util-stream/createBufferedReadable.js
-function createBufferedReadable2(upstream, size, logger12) {
+function createBufferedReadable2(upstream, size, logger13) {
   if (isReadableStream2(upstream)) {
-    return createBufferedReadableStream2(upstream, size, logger12);
+    return createBufferedReadableStream2(upstream, size, logger13);
   }
   const downstream = new import_node_stream11.Readable({ read() {
   } });
@@ -19188,7 +19188,7 @@ function createBufferedReadable2(upstream, size, logger12) {
       const newSize = merge2(buffers, mode, chunk);
       if (!streamBufferingLoggedWarning && bytesSeen > size * 2) {
         streamBufferingLoggedWarning = true;
-        logger12?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
+        logger13?.warn(`@smithy/util-stream - stream chunk size ${chunkSize} is below threshold of ${size}, automatically buffering.`);
       }
       if (newSize >= size) {
         downstream.push(flush2(buffers, mode));
@@ -23068,7 +23068,7 @@ var init_constants11 = __esm({
 });
 
 // ../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js
-function parseRetryAfterHeader2(response, logger12) {
+function parseRetryAfterHeader2(response, logger13) {
   if (!HttpResponse2.isInstance(response)) {
     return;
   }
@@ -23082,8 +23082,8 @@ function parseRetryAfterHeader2(response, logger12) {
           const date7 = parseRfc7231DateTime2(retryAfter);
           retryAfterSeconds = (date7.getTime() - Date.now()) / 1e3;
         } catch (e5) {
-          logger12?.trace?.("Failed to parse retry-after header");
-          logger12?.trace?.(e5);
+          logger13?.trace?.("Failed to parse retry-after header");
+          logger13?.trace?.(e5);
         }
       } else if (retryAfter.match(/ GMT, ((\d+)|(\d+\.\d+))$/)) {
         retryAfterSeconds = Number(retryAfter.match(/ GMT, ([\d.]+)$/)?.[1]);
@@ -23100,15 +23100,15 @@ function parseRetryAfterHeader2(response, logger12) {
       const v = response.headers[header];
       const backoffMilliseconds = Number(v);
       if (isNaN(backoffMilliseconds)) {
-        logger12?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
+        logger13?.trace?.(`Failed to parse x-amz-retry-after=${v}`);
         return;
       }
       return new Date(Date.now() + backoffMilliseconds);
     }
   }
 }
-function getRetryAfterHint(response, logger12) {
-  return parseRetryAfterHeader2(response, logger12);
+function getRetryAfterHint(response, logger13) {
+  return parseRetryAfterHeader2(response, logger13);
 }
 var init_parseRetryAfterHeader2 = __esm({
   "../../node_modules/.pnpm/@smithy+core@3.29.3/node_modules/@smithy/core/dist-es/submodules/retry/middleware-retry/parseRetryAfterHeader.js"() {
@@ -23213,12 +23213,12 @@ var init_retryMiddleware2 = __esm({
     init_util2();
     cooldown2 = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     isRetryStrategyV22 = (retryStrategy) => typeof retryStrategy.acquireInitialRetryToken !== "undefined" && typeof retryStrategy.refreshRetryTokenForRetry !== "undefined" && typeof retryStrategy.recordSuccess !== "undefined";
-    getRetryErrorInfo2 = (error53, logger12) => {
+    getRetryErrorInfo2 = (error53, logger13) => {
       const errorInfo = {
         error: error53,
         errorType: getRetryErrorType2(error53)
       };
-      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger12);
+      const retryAfterHint = parseRetryAfterHeader2(error53.$response, logger13);
       if (retryAfterHint) {
         errorInfo.retryAfterHint = retryAfterHint;
       }
@@ -25062,12 +25062,12 @@ var init_loggerMiddleware2 = __esm({
     loggerMiddleware2 = () => (next, context) => async (args) => {
       try {
         const response = await next(args);
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger13, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog, overrideOutputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
         const outputFilterSensitiveLog = overrideOutputFilterSensitiveLog ?? context.outputFilterSensitiveLog;
         const { $metadata, ...outputWithoutMetadata } = response.output;
-        logger12?.info?.({
+        logger13?.info?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25076,10 +25076,10 @@ var init_loggerMiddleware2 = __esm({
         });
         return response;
       } catch (error53) {
-        const { clientName, commandName, logger: logger12, dynamoDbDocumentClientOptions = {} } = context;
+        const { clientName, commandName, logger: logger13, dynamoDbDocumentClientOptions = {} } = context;
         const { overrideInputFilterSensitiveLog } = dynamoDbDocumentClientOptions;
         const inputFilterSensitiveLog = overrideInputFilterSensitiveLog ?? context.inputFilterSensitiveLog;
-        logger12?.error?.({
+        logger13?.error?.({
           clientName,
           commandName,
           input: inputFilterSensitiveLog(args.input),
@@ -25210,11 +25210,11 @@ function resolveUserAgentConfig2(input) {
     userAgentAppId: async () => {
       const appId = await normalizedAppIdProvider();
       if (!isValidUserAgentAppId2(appId)) {
-        const logger12 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
+        const logger13 = input.logger?.constructor?.name === "NoOpLogger" || !input.logger ? console : input.logger;
         if (typeof appId !== "string") {
-          logger12?.warn("userAgentAppId must be a string or undefined.");
+          logger13?.warn("userAgentAppId must be a string or undefined.");
         } else if (appId.length > 50) {
-          logger12?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
+          logger13?.warn("The provided userAgentAppId exceeds the maximum length of 50 characters.");
         }
       }
       return appId;
@@ -26278,7 +26278,7 @@ var require_dist_cjs5 = __commonJS({
     var CMDS_IP = "169.254.170.2";
     var GREENGRASS_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1"]);
     var GREENGRASS_PROTOCOLS = /* @__PURE__ */ new Set(["http:", "https:"]);
-    var getCmdsUri = async ({ logger: logger12 }) => {
+    var getCmdsUri = async ({ logger: logger13 }) => {
       if (process.env[ENV_CMDS_RELATIVE_URI]) {
         return {
           hostname: CMDS_IP,
@@ -26290,18 +26290,18 @@ var require_dist_cjs5 = __commonJS({
         try {
           parsed = new URL(process.env[ENV_CMDS_FULL_URI]);
         } catch {
-          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger12 });
+          throw new CredentialsProviderError3(`${process.env[ENV_CMDS_FULL_URI]} is not a valid container metadata service URL`, { tryNextLink: false, logger: logger13 });
         }
         if (!parsed.hostname || !GREENGRASS_HOSTS.has(parsed.hostname)) {
           throw new CredentialsProviderError3(`${parsed.hostname} is not a valid container metadata service hostname`, {
             tryNextLink: false,
-            logger: logger12
+            logger: logger13
           });
         }
         if (!parsed.protocol || !GREENGRASS_PROTOCOLS.has(parsed.protocol)) {
           throw new CredentialsProviderError3(`${parsed.protocol} is not a valid container metadata service protocol`, {
             tryNextLink: false,
-            logger: logger12
+            logger: logger13
           });
         }
         return {
@@ -26313,7 +26313,7 @@ var require_dist_cjs5 = __commonJS({
       }
       throw new CredentialsProviderError3(`The container metadata credential provider cannot be used unless the ${ENV_CMDS_RELATIVE_URI} or ${ENV_CMDS_FULL_URI} environment variable is set`, {
         tryNextLink: false,
-        logger: logger12
+        logger: logger13
       });
     };
     var InstanceMetadataV1FallbackError = class _InstanceMetadataV1FallbackError extends CredentialsProviderError3 {
@@ -26365,10 +26365,10 @@ var require_dist_cjs5 = __commonJS({
     var STATIC_STABILITY_REFRESH_INTERVAL_SECONDS = 5 * 60;
     var STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS = 5 * 60;
     var STATIC_STABILITY_DOC_URL = "https://docs.aws.amazon.com/sdkref/latest/guide/feature-static-credentials.html";
-    var getExtendedInstanceMetadataCredentials = (credentials, logger12) => {
+    var getExtendedInstanceMetadataCredentials = (credentials, logger13) => {
       const refreshInterval = STATIC_STABILITY_REFRESH_INTERVAL_SECONDS + Math.floor(Math.random() * STATIC_STABILITY_REFRESH_INTERVAL_JITTER_WINDOW_SECONDS);
       const newExpiration = new Date(Date.now() + refreshInterval * 1e3);
-      logger12.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
+      logger13.warn(`Attempting credential expiration extension due to a credential service availability issue. A refresh of these credentials will be attempted after ${new Date(newExpiration)}.
 For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       const originalExpiration = credentials.originalExpiration ?? credentials.expiration;
       return {
@@ -26378,19 +26378,19 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       };
     };
     var staticStabilityProvider = (provider, options = {}) => {
-      const logger12 = options?.logger || console;
+      const logger13 = options?.logger || console;
       let pastCredentials;
       return async () => {
         let credentials;
         try {
           credentials = await provider();
           if (credentials.expiration && credentials.expiration.getTime() < Date.now()) {
-            credentials = getExtendedInstanceMetadataCredentials(credentials, logger12);
+            credentials = getExtendedInstanceMetadataCredentials(credentials, logger13);
           }
         } catch (e5) {
           if (pastCredentials) {
-            logger12.warn("Credential renew failed: ", e5);
-            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger12);
+            logger13.warn("Credential renew failed: ", e5);
+            credentials = getExtendedInstanceMetadataCredentials(pastCredentials, logger13);
           } else {
             throw e5;
           }
@@ -26407,7 +26407,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
     var fromInstanceMetadata = (init = {}) => staticStabilityProvider(getInstanceMetadataProvider(init), { logger: init.logger });
     var getInstanceMetadataProvider = (init = {}) => {
       let disableFetchToken = false;
-      const { logger: logger12, profile } = init;
+      const { logger: logger13, profile } = init;
       const { timeout, maxRetries } = providerConfigFromInit(init);
       const getCredentials = async (maxRetries2, options) => {
         const isImdsV1Fallback = disableFetchToken || options.headers?.[X_AWS_EC2_METADATA_TOKEN3] == null;
@@ -26471,7 +26471,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
       return async () => {
         const endpoint = await getInstanceMetadataEndpoint();
         if (disableFetchToken) {
-          logger12?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
+          logger13?.debug("AWS SDK Instance Metadata", "using v1 fallback (no token fetch)");
           return getCredentials(maxRetries, { ...endpoint, timeout });
         } else {
           let token;
@@ -26485,7 +26485,7 @@ For more information, please visit: ` + STATIC_STABILITY_DOC_URL);
             } else if (error53.message === "TimeoutError" || [403, 404, 405].includes(error53.statusCode)) {
               disableFetchToken = true;
             }
-            logger12?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
+            logger13?.debug("AWS SDK Instance Metadata", "using v1 fallback (initial)");
             return getCredentials(maxRetries, { ...endpoint, timeout });
           }
           return getCredentials(maxRetries, {
@@ -26608,7 +26608,7 @@ var require_dist_cjs6 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger12) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger13) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -26621,7 +26621,7 @@ var require_dist_cjs6 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger12?.warn?.(msg);
+            logger13?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -26740,7 +26740,7 @@ var require_dist_cjs6 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger12 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger13 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -26756,7 +26756,7 @@ var require_dist_cjs6 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger12?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger13?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -26785,7 +26785,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           this.config = await this.configProvider;
         }
         const config3 = this.config;
-        const logger12 = config3.logger;
+        const logger13 = config3.logger;
         const isSSL = request.protocol === "https:";
         if (!isSSL && !this.config.httpAgent) {
           this.config.httpAgent = await this.config.httpAgentProvider();
@@ -26829,7 +26829,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             });
           }
           socketWarningTimeoutId = timing.setTimeout(() => {
-            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger12);
+            this.socketWarningTimestamp = _NodeHttpHandler.checkSocketUsage(agent, this.socketWarningTimestamp, logger13);
           }, config3.socketAcquisitionWarningTimeout ?? (config3.requestTimeout ?? 2e3) + (config3.connectionTimeout ?? 1e3));
           const queryString = request.query ? buildQueryString3(request.query) : "";
           let auth = void 0;
@@ -26893,7 +26893,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
           }
           const effectiveRequestTimeout = requestTimeout ?? config3.requestTimeout;
           connectionTimeoutId = setConnectionTimeout(req, reject, config3.connectionTimeout);
-          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger12 ?? console);
+          requestTimeoutId = setRequestTimeout(req, reject, effectiveRequestTimeout, config3.throwOnRequestTimeout, logger13 ?? console);
           socketTimeoutId = setSocketTimeout(req, reject, config3.socketTimeout);
           const httpAgent = nodeHttpsOptions.agent;
           if (typeof httpAgent === "object" && "keepAlive" in httpAgent) {
@@ -26927,7 +26927,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger12 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger13 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -26954,7 +26954,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger12
+          logger: logger13
         };
       }
     };
@@ -27367,7 +27367,7 @@ var require_dist_cjs7 = __commonJS({
     var ECS_CONTAINER_HOST = "169.254.170.2";
     var EKS_CONTAINER_HOST_IPv4 = "169.254.170.23";
     var EKS_CONTAINER_HOST_IPv6 = "[fd00:ec2::23]";
-    var checkUrl = (url3, logger12) => {
+    var checkUrl = (url3, logger13) => {
       if (url3.protocol === "https:") {
         return;
       }
@@ -27394,7 +27394,7 @@ var require_dist_cjs7 = __commonJS({
       throw new CredentialsProviderError3(`URL not accepted. It must either be HTTPS or match one of the following:
   - loopback CIDR 127.0.0.0/8 or [::1/128]
   - ECS container host 169.254.170.2
-  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger12 });
+  - EKS container host 169.254.170.23 or [fd00:ec2::23]`, { logger: logger13 });
     };
     function createGetRequest(url3) {
       return new HttpRequest3({
@@ -27409,13 +27409,13 @@ var require_dist_cjs7 = __commonJS({
         fragment: url3.hash
       });
     }
-    async function getCredentials(response, logger12) {
+    async function getCredentials(response, logger13) {
       const stream4 = sdkStreamMixin5(response.body);
       const str = await stream4.transformToString();
       if (response.statusCode === 200) {
         const parsed = JSON.parse(str);
         if (typeof parsed.AccessKeyId !== "string" || typeof parsed.SecretAccessKey !== "string" || typeof parsed.Token !== "string" || typeof parsed.Expiration !== "string") {
-          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger12 });
+          throw new CredentialsProviderError3("HTTP credential provider response not of the required format, an object matching: { AccessKeyId: string, SecretAccessKey: string, Token: string, Expiration: string(rfc3339) }", { logger: logger13 });
         }
         return {
           accessKeyId: parsed.AccessKeyId,
@@ -27430,12 +27430,12 @@ var require_dist_cjs7 = __commonJS({
           parsedBody = JSON.parse(str);
         } catch (e5) {
         }
-        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger12 }), {
+        throw Object.assign(new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger13 }), {
           Code: parsedBody.Code,
           Message: parsedBody.Message
         });
       }
-      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger12 });
+      throw new CredentialsProviderError3(`Server responded with status: ${response.statusCode}`, { logger: logger13 });
     }
     var retryWrapper = (toRetry, maxRetries, delayMs) => {
       return async () => {
@@ -34520,14 +34520,14 @@ var require_dist_cjs10 = __commonJS({
     var { getBearerTokenEnvKey: getBearerTokenEnvKey3 } = (init_httpAuthSchemes4(), __toCommonJS(httpAuthSchemes_exports2));
     var { TokenProviderError: TokenProviderError3, getSSOTokenFilepath: getSSOTokenFilepath3, parseKnownFiles: parseKnownFiles3, getProfileName: getProfileName3, loadSsoSessionData: loadSsoSessionData3, getSSOTokenFromFile: getSSOTokenFromFile3, memoize: memoize3, chain: chain3 } = (init_config2(), __toCommonJS(config_exports));
     var { promises } = require("node:fs");
-    var fromEnvSigningName = ({ logger: logger12, signingName } = {}) => async () => {
-      logger12?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
+    var fromEnvSigningName = ({ logger: logger13, signingName } = {}) => async () => {
+      logger13?.debug?.("@aws-sdk/token-providers - fromEnvSigningName");
       if (!signingName) {
-        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger12 });
+        throw new TokenProviderError3("Please pass 'signingName' to compute environment variable key", { logger: logger13 });
       }
       const bearerTokenKey = getBearerTokenEnvKey3(signingName);
       if (!(bearerTokenKey in process.env)) {
-        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger12 });
+        throw new TokenProviderError3(`Token not present in '${bearerTokenKey}' environment variable`, { logger: logger13 });
       }
       const token = { token: process.env[bearerTokenKey] };
       setTokenFeature3(token, "BEARER_SERVICE_ENV_VARS", "3");
@@ -34641,8 +34641,8 @@ var require_dist_cjs10 = __commonJS({
         return existingToken;
       }
     };
-    var fromStatic3 = ({ token, logger: logger12 }) => async () => {
-      logger12?.debug("@aws-sdk/token-providers - fromStatic");
+    var fromStatic3 = ({ token, logger: logger13 }) => async () => {
+      logger13?.debug("@aws-sdk/token-providers - fromStatic");
       if (!token || !token.token) {
         throw new TokenProviderError3(`Please pass a valid token to fromStatic`, false);
       }
@@ -35359,7 +35359,7 @@ var require_dist_cjs11 = __commonJS({
     var { fromSso } = require_dist_cjs10();
     var isSsoProfile = (arg) => arg && (typeof arg.sso_start_url === "string" || typeof arg.sso_account_id === "string" || typeof arg.sso_session === "string" || typeof arg.sso_region === "string" || typeof arg.sso_role_name === "string");
     var SHOULD_FAIL_CREDENTIAL_CHAIN = false;
-    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger12 }) => {
+    var resolveSSOCredentials = async ({ ssoStartUrl, ssoSession, ssoAccountId, ssoRegion, ssoRoleName, ssoClient, clientConfig, parentClientConfig, callerClientConfig, profile, filepath, configFilepath, ignoreCache, logger: logger13 }) => {
       let token;
       const refreshMessage = `To refresh this SSO session run aws sso login with the corresponding profile.`;
       if (ssoSession) {
@@ -35371,7 +35371,7 @@ var require_dist_cjs11 = __commonJS({
             ignoreCache,
             clientConfig,
             parentClientConfig,
-            logger: logger12
+            logger: logger13
           })({ callerClientConfig });
           token = {
             accessToken: _token.token,
@@ -35380,7 +35380,7 @@ var require_dist_cjs11 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(e5.message, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger12
+            logger: logger13
           });
         }
       } else {
@@ -35389,14 +35389,14 @@ var require_dist_cjs11 = __commonJS({
         } catch (e5) {
           throw new CredentialsProviderError3(`The SSO session associated with this profile is invalid. ${refreshMessage}`, {
             tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-            logger: logger12
+            logger: logger13
           });
         }
       }
       if (new Date(token.expiresAt).getTime() - Date.now() <= 0) {
         throw new CredentialsProviderError3(`The SSO session associated with this profile has expired. ${refreshMessage}`, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger12
+          logger: logger13
         });
       }
       const { accessToken } = token;
@@ -35416,14 +35416,14 @@ var require_dist_cjs11 = __commonJS({
       } catch (e5) {
         throw new CredentialsProviderError3(e5, {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger12
+          logger: logger13
         });
       }
       const { roleCredentials: { accessKeyId, secretAccessKey, sessionToken, expiration, credentialScope, accountId } = {} } = ssoResp;
       if (!accessKeyId || !secretAccessKey || !sessionToken || !expiration) {
         throw new CredentialsProviderError3("SSO returns an invalid temporary credential.", {
           tryNextLink: SHOULD_FAIL_CREDENTIAL_CHAIN,
-          logger: logger12
+          logger: logger13
         });
       }
       const credentials = {
@@ -35441,11 +35441,11 @@ var require_dist_cjs11 = __commonJS({
       }
       return credentials;
     };
-    var validateSsoProfile = (profile, logger12) => {
+    var validateSsoProfile = (profile, logger13) => {
       const { sso_start_url, sso_account_id, sso_region, sso_role_name } = profile;
       if (!sso_start_url || !sso_account_id || !sso_region || !sso_role_name) {
         throw new CredentialsProviderError3(`Profile is configured with invalid SSO credentials. Required parameters "sso_account_id", "sso_region", "sso_role_name", "sso_start_url". Got ${Object.keys(profile).join(", ")}
-Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger12 });
+Reference: https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html`, { tryNextLink: false, logger: logger13 });
       }
       return profile;
     };
@@ -36713,9 +36713,9 @@ var init_defaultStsRoleAssumers = __esm({
       return async (sourceCreds, params) => {
         closureSourceCreds = sourceCreds;
         if (!stsClient) {
-          const { logger: logger12 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger13 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger12,
+            logger: logger13,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -36726,7 +36726,7 @@ var init_defaultStsRoleAssumers = __esm({
             credentialDefaultProvider: () => async () => closureSourceCreds,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger12
+            logger: logger13
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleCommand(params));
@@ -36750,9 +36750,9 @@ var init_defaultStsRoleAssumers = __esm({
       let stsClient;
       return async (params) => {
         if (!stsClient) {
-          const { logger: logger12 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
+          const { logger: logger13 = stsOptions?.parentClientConfig?.logger, profile = stsOptions?.parentClientConfig?.profile, region: region2, requestHandler = stsOptions?.parentClientConfig?.requestHandler, credentialProviderLogger, userAgentAppId = stsOptions?.parentClientConfig?.userAgentAppId } = stsOptions;
           const resolvedRegion = await resolveRegion(region2, stsOptions?.parentClientConfig?.region, credentialProviderLogger, {
-            logger: logger12,
+            logger: logger13,
             profile
           });
           const isCompatibleRequestHandler = !isH2(requestHandler);
@@ -36762,7 +36762,7 @@ var init_defaultStsRoleAssumers = __esm({
             profile,
             region: resolvedRegion,
             requestHandler: isCompatibleRequestHandler ? requestHandler : void 0,
-            logger: logger12
+            logger: logger13
           });
         }
         const { Credentials, AssumedRoleUser } = await stsClient.send(new AssumeRoleWithWebIdentityCommand(params));
@@ -37749,7 +37749,7 @@ var require_dist_cjs13 = __commonJS({
       }
       async refresh(token) {
         const { SigninClient: SigninClient2, CreateOAuth2TokenCommand: CreateOAuth2TokenCommand2 } = (init_signin(), __toCommonJS(signin_exports));
-        const { logger: logger12, userAgentAppId } = this.callerClientConfig ?? {};
+        const { logger: logger13, userAgentAppId } = this.callerClientConfig ?? {};
         const isH22 = (requestHandler2) => {
           return requestHandler2?.metadata?.handlerProtocol === "h2";
         };
@@ -37762,7 +37762,7 @@ var require_dist_cjs13 = __commonJS({
           },
           region: region2,
           requestHandler,
-          logger: logger12,
+          logger: logger13,
           userAgentAppId,
           ...this.init?.clientConfig
         });
@@ -38014,7 +38014,7 @@ var require_dist_cjs14 = __commonJS({
       setCredentialFeature3(credentials, "CREDENTIALS_PROCESS", "w");
       return credentials;
     };
-    var resolveProcessCredentials = async (profileName, profiles, logger12) => {
+    var resolveProcessCredentials = async (profileName, profiles, logger13) => {
       const profile = profiles[profileName];
       if (profiles[profileName]) {
         const credentialProcess = profile["credential_process"];
@@ -38030,14 +38030,14 @@ var require_dist_cjs14 = __commonJS({
             }
             return getValidatedProcessCredentials(profileName, data, profiles);
           } catch (error53) {
-            throw new CredentialsProviderError3(error53.message, { logger: logger12 });
+            throw new CredentialsProviderError3(error53.message, { logger: logger13 });
           }
         } else {
-          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger12 });
+          throw new CredentialsProviderError3(`Profile ${profileName} did not contain credential_process.`, { logger: logger13 });
         }
       } else {
         throw new CredentialsProviderError3(`Profile ${profileName} could not be found in shared credentials file.`, {
-          logger: logger12
+          logger: logger13
         });
       }
     };
@@ -38117,21 +38117,21 @@ var require_dist_cjs16 = __commonJS({
   "../../node_modules/.pnpm/@aws-sdk+credential-provider-ini@3.973.1/node_modules/@aws-sdk/credential-provider-ini/dist-cjs/index.js"(exports2) {
     var { CredentialsProviderError: CredentialsProviderError3, chain: chain3, getProfileName: getProfileName3, parseKnownFiles: parseKnownFiles3 } = (init_config2(), __toCommonJS(config_exports));
     var { setCredentialFeature: setCredentialFeature3 } = (init_client6(), __toCommonJS(client_exports4));
-    var resolveCredentialSource = (credentialSource, profileName, logger12) => {
+    var resolveCredentialSource = (credentialSource, profileName, logger13) => {
       const sourceProvidersMap = {
         EcsContainer: async (options) => {
           const { fromHttp } = require_dist_cjs7();
           const { fromContainerMetadata } = require_dist_cjs5();
-          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
+          logger13?.debug("@aws-sdk/credential-provider-ini - credential_source is EcsContainer");
           return async () => chain3(fromHttp(options ?? {}), fromContainerMetadata(options))().then(setNamedProvider);
         },
         Ec2InstanceMetadata: async (options) => {
-          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
+          logger13?.debug("@aws-sdk/credential-provider-ini - credential_source is Ec2InstanceMetadata");
           const { fromInstanceMetadata } = require_dist_cjs5();
           return async () => fromInstanceMetadata(options)().then(setNamedProvider);
         },
         Environment: async (options) => {
-          logger12?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
+          logger13?.debug("@aws-sdk/credential-provider-ini - credential_source is Environment");
           const { fromEnv: fromEnv3 } = require_dist_cjs4();
           return async () => fromEnv3(options)().then(setNamedProvider);
         }
@@ -38139,24 +38139,24 @@ var require_dist_cjs16 = __commonJS({
       if (credentialSource in sourceProvidersMap) {
         return sourceProvidersMap[credentialSource];
       } else {
-        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger12 });
+        throw new CredentialsProviderError3(`Unsupported credential source in profile ${profileName}. Got ${credentialSource}, expected EcsContainer or Ec2InstanceMetadata or Environment.`, { logger: logger13 });
       }
     };
     var setNamedProvider = (creds) => setCredentialFeature3(creds, "CREDENTIALS_PROFILE_NAMED_PROVIDER", "p");
-    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger12 } = {}) => {
-      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger12 }) || isCredentialSourceProfile(arg, { profile, logger: logger12 }));
+    var isAssumeRoleProfile = (arg, { profile = "default", logger: logger13 } = {}) => {
+      return Boolean(arg) && typeof arg === "object" && typeof arg.role_arn === "string" && ["undefined", "string"].indexOf(typeof arg.role_session_name) > -1 && ["undefined", "string"].indexOf(typeof arg.external_id) > -1 && ["undefined", "string"].indexOf(typeof arg.mfa_serial) > -1 && (isAssumeRoleWithSourceProfile(arg, { profile, logger: logger13 }) || isCredentialSourceProfile(arg, { profile, logger: logger13 }));
     };
-    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger12 }) => {
+    var isAssumeRoleWithSourceProfile = (arg, { profile, logger: logger13 }) => {
       const withSourceProfile = typeof arg.source_profile === "string" && typeof arg.credential_source === "undefined";
       if (withSourceProfile) {
-        logger12?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
+        logger13?.debug?.(`    ${profile} isAssumeRoleWithSourceProfile source_profile=${arg.source_profile}`);
       }
       return withSourceProfile;
     };
-    var isCredentialSourceProfile = (arg, { profile, logger: logger12 }) => {
+    var isCredentialSourceProfile = (arg, { profile, logger: logger13 }) => {
       const withProviderProfile = typeof arg.credential_source === "string" && typeof arg.source_profile === "undefined";
       if (withProviderProfile) {
-        logger12?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
+        logger13?.debug?.(`    ${profile} isCredentialSourceProfile credential_source=${arg.credential_source}`);
       }
       return withProviderProfile;
     };
@@ -38536,7 +38536,7 @@ var require_dist_cjs18 = __commonJS({
       }
       return timing.setTimeout(registerTimeout.bind(null, DEFER_EVENT_LISTENER_TIME$2), DEFER_EVENT_LISTENER_TIME$2);
     };
-    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger12) => {
+    var setRequestTimeout = (req, reject, timeoutInMs = 0, throwOnRequestTimeout, logger13) => {
       if (timeoutInMs) {
         return timing.setTimeout(() => {
           let msg = `@smithy/node-http-handler - [${throwOnRequestTimeout ? "ERROR" : "WARN"}] a request has exceeded the configured ${timeoutInMs} ms requestTimeout.`;
@@ -38549,7 +38549,7 @@ var require_dist_cjs18 = __commonJS({
             reject(error53);
           } else {
             msg += ` Init client requestHandler with throwOnRequestTimeout=true to turn this into an error.`;
-            logger12?.warn?.(msg);
+            logger13?.warn?.(msg);
           }
         }, timeoutInMs);
       }
@@ -38668,7 +38668,7 @@ var require_dist_cjs18 = __commonJS({
         }
         return new _NodeHttpHandler(instanceOrOptions);
       }
-      static checkSocketUsage(agent, socketWarningTimestamp, logger12 = console) {
+      static checkSocketUsage(agent, socketWarningTimestamp, logger13 = console) {
         const { sockets, requests, maxSockets } = agent;
         if (typeof maxSockets !== "number" || maxSockets === Infinity) {
           return socketWarningTimestamp;
@@ -38682,7 +38682,7 @@ var require_dist_cjs18 = __commonJS({
             const socketsInUse = sockets[origin2]?.length ?? 0;
             const requestsEnqueued = requests[origin2]?.length ?? 0;
             if (socketsInUse >= maxSockets && requestsEnqueued >= 2 * maxSockets) {
-              logger12?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
+              logger13?.warn?.(`@smithy/node-http-handler:WARN - socket usage at capacity=${socketsInUse} and ${requestsEnqueued} additional requests are enqueued.
 See https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/node-configuring-maxsockets.html
 or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler config.`);
               return Date.now();
@@ -38846,7 +38846,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
         return this.config ?? {};
       }
       resolveDefaultConfig(options) {
-        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger12 } = options || {};
+        const { requestTimeout, connectionTimeout, socketTimeout, socketAcquisitionWarningTimeout, httpAgent, httpsAgent, throwOnRequestTimeout, logger: logger13 } = options || {};
         const keepAlive = true;
         const maxSockets = 50;
         return {
@@ -38873,7 +38873,7 @@ or increase socketAcquisitionWarningTimeout=(millis) in the NodeHttpHandler conf
             }
             return new node_https.Agent({ keepAlive, maxSockets, ...httpsAgent });
           })(),
-          logger: logger12
+          logger: logger13
         };
       }
     };
@@ -87305,6 +87305,7 @@ var schema = external_exports.object({
   WHATSAPP_MODE: external_exports.enum(["development", "production"]).default("development"),
   WHATSAPP_TEST_RECIPIENTS: external_exports.string().default(""),
   WHATSAPP_ALLOW_SESSION_TEXT: external_exports.enum(["true", "false"]).default("true"),
+  WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: external_exports.coerce.number().int().positive().default(60),
   WHATSAPP_CONVERSATION_TABLE: external_exports.string().default(""),
   CATALOG_SERVICE_URL: external_exports.string().default(""),
   AVAILABILITY_SERVICE_URL: external_exports.string().default(""),
@@ -87376,6 +87377,7 @@ function loadConfig3(source = process.env) {
       WHATSAPP_MODE: source.WHATSAPP_MODE,
       WHATSAPP_TEST_RECIPIENTS: source.WHATSAPP_TEST_RECIPIENTS,
       WHATSAPP_ALLOW_SESSION_TEXT: source.WHATSAPP_ALLOW_SESSION_TEXT,
+      WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: source.WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS,
       WHATSAPP_CONVERSATION_TABLE: source.WHATSAPP_CONVERSATION_TABLE,
       CATALOG_SERVICE_URL: source.CATALOG_SERVICE_URL,
       AVAILABILITY_SERVICE_URL: source.AVAILABILITY_SERVICE_URL,
@@ -87416,6 +87418,7 @@ function loadConfig3(source = process.env) {
     mode: parsed.WHATSAPP_MODE,
     testRecipients: parseRecipients(parsed.WHATSAPP_TEST_RECIPIENTS),
     allowSessionText: parsed.WHATSAPP_ALLOW_SESSION_TEXT === "true",
+    templateCacheTtlSeconds: parsed.WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS,
     conversationTable: parsed.WHATSAPP_CONVERSATION_TABLE,
     catalogServiceUrl: parsed.CATALOG_SERVICE_URL,
     availabilityServiceUrl: parsed.AVAILABILITY_SERVICE_URL,
@@ -88715,18 +88718,18 @@ var Logger = class _Logger extends Utility {
    * @deprecated This method is deprecated and will be removed in the future major versions. Use {@link resetKeys()} instead.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextAfterOrOnError(logger12, _persistentAttributes, options) {
+  static injectLambdaContextAfterOrOnError(logger13, _persistentAttributes, options) {
     if (options && (options.clearState || options?.resetKeys)) {
-      logger12.resetKeys();
+      logger13.resetKeys();
     }
   }
   /**
    * @deprecated - This method is deprecated and will be removed in the next major version.
    */
   /* v8 ignore next -- @preserve */
-  static injectLambdaContextBefore(logger12, event, context, options) {
-    logger12.addContext(context);
-    logger12.logEventIfEnabled(event, options?.logEvent);
+  static injectLambdaContextBefore(logger13, event, context, options) {
+    logger13.addContext(context);
+    logger13.logEventIfEnabled(event, options?.logEvent);
   }
   /**
    * Log the AWS Lambda event payload for the current invocation if the environment variable `POWERTOOLS_LOGGER_LOG_EVENT` is set to `true`.
@@ -97356,6 +97359,32 @@ var MetaWhatsAppProvider = class {
       message_id: messageId
     });
   }
+  async listMessageTemplates(name) {
+    this.assertReady();
+    if (!this.config.businessAccountId.trim()) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, "WhatsApp business account id is not configured", {
+        metadata: { field: "WHATSAPP_BUSINESS_ACCOUNT_ID" }
+      });
+    }
+    const fields = "id,name,status,category,language,components,parameter_format";
+    const query = new URLSearchParams({ fields, limit: "100" });
+    if (name?.trim())
+      query.set("name", name.trim());
+    let url3 = `${this.baseUrl}/${this.config.businessAccountId}/message_templates?${query.toString()}`;
+    const templates = [];
+    for (let page = 0; url3 && page < 20; page += 1) {
+      const payload2 = await this.getJson(url3, `/${this.config.apiVersion}/${this.config.businessAccountId}/message_templates`);
+      const data = Array.isArray(payload2.data) ? payload2.data : [];
+      for (const entry of data) {
+        const parsed = parseMessageTemplate(entry);
+        if (parsed)
+          templates.push(parsed);
+      }
+      const paging = payload2.paging && typeof payload2.paging === "object" && !Array.isArray(payload2.paging) ? payload2.paging : void 0;
+      url3 = typeof paging?.next === "string" && paging.next.trim() ? paging.next : void 0;
+    }
+    return templates;
+  }
   async deliver(request) {
     const body2 = {
       messaging_product: "whatsapp",
@@ -97483,16 +97512,20 @@ var MetaWhatsAppProvider = class {
           }
         });
       }
-      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, `Meta WhatsApp API failed with status ${response.status}`, {
-        retryable: retryable || rateLimited,
-        metadata: {
-          denialSource: "metaGraphApi",
-          status: response.status,
-          metaErrorCode: metaError.code,
-          metaFbtraceId: metaError.fbtraceId,
-          rateLimited
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.META_API_ERROR,
+        metaError.message ? this.redact(metaError.message) : `Meta WhatsApp API failed with status ${response.status}`,
+        {
+          retryable: retryable || rateLimited,
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+            rateLimited
+          }
         }
-      });
+      );
     }
     const payload2 = parseJsonObject(raw);
     logger6.info({
@@ -97501,6 +97534,74 @@ var MetaWhatsAppProvider = class {
       messageId: readMessageId(payload2) || void 0
     });
     return payload2;
+  }
+  async getJson(url3, graphPath) {
+    this.assertReady();
+    let response;
+    try {
+      response = await this.fetchImpl(url3, {
+        method: "GET",
+        headers: { authorization: `Bearer ${this.config.accessToken}` },
+        signal: AbortSignal.timeout(this.config.timeoutMs)
+      });
+    } catch (error53) {
+      recordMetric(WHATSAPP_METRIC.META_API_FAILED);
+      const name = error53 instanceof Error ? error53.name : "Error";
+      logger6.error({ event: "meta_api_failed", errorName: name, graphPath });
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new ChannelError(CHANNEL_ERROR_CODE.TIMEOUT, "Meta WhatsApp API timed out", { retryable: false });
+      }
+      throw new ChannelError(CHANNEL_ERROR_CODE.META_API_ERROR, "Meta WhatsApp API request failed", { retryable: true });
+    }
+    const raw = await readBody(response);
+    if (!response.ok) {
+      recordMetric(WHATSAPP_METRIC.META_API_FAILED);
+      const metaError = readMetaError(raw);
+      logger6.error({
+        event: "meta_template_list_failed",
+        status: response.status,
+        denialSource: "metaGraphApi",
+        graphPath,
+        metaErrorCode: metaError.code,
+        metaFbtraceId: metaError.fbtraceId,
+        metaErrorMessage: metaError.message ? this.redact(metaError.message) : void 0
+      });
+      if (response.status === 401 || metaError.code === 190 || metaError.code === 0) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR, "Meta WhatsApp API rejected the request", {
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId
+          }
+        });
+      }
+      if (response.status === 403 || metaError.code === 10 || metaError.code === 3) {
+        throw new ChannelError(CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR, "Meta WhatsApp API rejected the request", {
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId
+          }
+        });
+      }
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.META_API_ERROR,
+        metaError.message ? this.redact(metaError.message) : `Meta WhatsApp API failed with status ${response.status}`,
+        {
+          retryable: response.status === 429 || response.status >= 500,
+          metadata: {
+            denialSource: "metaGraphApi",
+            status: response.status,
+            metaErrorCode: metaError.code,
+            metaFbtraceId: metaError.fbtraceId,
+            rateLimited: response.status === 429
+          }
+        }
+      );
+    }
+    return parseJsonObject(raw);
   }
   parseMessage(message) {
     const type = typeof message.type === "string" ? message.type : "unknown";
@@ -97580,6 +97681,24 @@ function isMetaAuthError(status, code) {
   if (status === 401 || status === 403)
     return true;
   return code === 0 || code === 3 || code === 10 || code === 190;
+}
+function parseMessageTemplate(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value))
+    return void 0;
+  const record2 = value;
+  const name = typeof record2.name === "string" ? record2.name.trim() : "";
+  const language = typeof record2.language === "string" ? record2.language.trim() : "";
+  if (!name || !language)
+    return void 0;
+  return {
+    id: typeof record2.id === "string" ? record2.id : String(record2.id ?? ""),
+    name,
+    status: typeof record2.status === "string" ? record2.status : "UNKNOWN",
+    category: typeof record2.category === "string" ? record2.category : void 0,
+    language,
+    parameterFormat: typeof record2.parameter_format === "string" ? record2.parameter_format : void 0,
+    components: Array.isArray(record2.components) ? record2.components : []
+  };
 }
 
 // src/infra/http-client.ts
@@ -98739,6 +98858,11 @@ var logger10 = createChildLogger(createLogger({ service: "whatsapp-channel-servi
 var DELIVERY_TTL_SECONDS = 30 * 24 * 60 * 60;
 var IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
 
+// src/templates/catalog.ts
+var logger11 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+  component: "whatsapp-template-catalog"
+});
+
 // src/composition.ts
 var runtime;
 function toMetaConfig(config3, credentials) {
@@ -98830,7 +98954,7 @@ function getWebhookRuntime() {
 }
 
 // src/services/inbound-batch.ts
-var logger11 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
+var logger12 = createChildLogger(createLogger({ service: "whatsapp-channel-service", redactPII: true }), {
   component: "inbound-batch"
 });
 async function acceptInboundBatch(event, runtime2) {
@@ -98841,7 +98965,7 @@ async function acceptInboundBatch(event, runtime2) {
       const envelope = JSON.parse(record2.body);
       await runtime2.processWebhook(envelope.payload, envelope.correlationId || record2.messageId);
     } catch (error53) {
-      logger11.error({ event: "inbound_message_failed", messageId: record2.messageId, err: error53 });
+      logger12.error({ event: "inbound_message_failed", messageId: record2.messageId, err: error53 });
       batchItemFailures.push({ itemIdentifier: record2.messageId });
     }
   }));

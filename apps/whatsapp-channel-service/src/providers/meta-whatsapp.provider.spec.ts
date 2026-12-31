@@ -119,6 +119,32 @@ describe('MetaWhatsAppProvider', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('lists message templates from the WABA and follows pagination', async () => {
+    const fetchImpl = jest.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          data: [{ id: '1', name: 'hello_world', status: 'APPROVED', language: 'en_US', category: 'UTILITY', components: [] }],
+          paging: { next: 'https://graph.facebook.com/v25.0/waba-1/message_templates?after=2' },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          data: [{ id: '2', name: 'appointment_confirmed', status: 'APPROVED', language: 'en_US', components: [] }],
+        }),
+      });
+    const listing = new MetaWhatsAppProvider(config, fetchImpl as unknown as typeof fetch);
+    await expect(listing.listMessageTemplates()).resolves.toEqual([
+      expect.objectContaining({ name: 'hello_world', status: 'APPROVED', language: 'en_US' }),
+      expect.objectContaining({ name: 'appointment_confirmed', status: 'APPROVED' }),
+    ]);
+    expect(fetchImpl.mock.calls[0][0]).toContain('/waba-1/message_templates');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('does not include the access token in Meta API errors', async () => {
     const fetchImpl = jest.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'token=secret' });
     const failing = new MetaWhatsAppProvider(config, fetchImpl as unknown as typeof fetch);

@@ -1,6 +1,6 @@
 # WhatsApp business notifications
 
-Reusable WhatsApp delivery for Carish, using approved Meta templates already on the configured WhatsApp Business Account. Custom Carish templates are not created in this phase.
+Reusable WhatsApp delivery for Carish. Business notifications use the internal registry. Authorized callers can also send any approved Meta template by name.
 
 ## Architecture
 
@@ -12,18 +12,22 @@ Business Service → EventBridge → SQS → Notification Service → WhatsApp C
 
 Push and WhatsApp are independent. A WhatsApp failure does not stop inbox or push.
 
+## Sending modes
+
+**Mode A — registry.** `notificationType` or a registered `templateKey` such as `WASH_SCHEDULE_CONFIRMED` or `hello_world`. Unknown internal keys are rejected.
+
+**Mode B — direct Meta template.** `templateName`, a Meta-style `template.name`, or an unregistered lowercase `templateKey`. The name is sent to Meta without a local business-registry entry. Newly approved templates can be sent after they appear in the WABA inventory.
+
 ## What is enabled today
 
-The live WABA inventory (retrieved with `GET /{WABA_ID}/message_templates`) contains seven templates. Only these are suitable for Carish traffic:
+The live WABA inventory is retrieved with `GET /{WABA_ID}/message_templates`. Registry-based automated delivery remains enabled only for templates that are approved and mapped:
 
 | Template | Status | Use |
 |---|---|---|
 | `hello_world` | APPROVED | Connectivity test |
 | `appointment_confirmed` | APPROVED | Initial wash schedule confirmed (`WASH_SCHEDULE_CONFIRMED`) |
 
-Grocery sample templates (`jaspers_market_*`) are unrelated and are not used. `appointment_confirmation_v1` is still `PENDING` and is not sent.
-
-Every other Phase 1 use case is wired through the existing notification rules, with WhatsApp delivery left **disabled** until a suitable approved template exists.
+The ten `carish_*` templates were not present on the configured WABA when this was verified. Direct send of those names returns `NOT_FOUND` until they exist and are approved. Automated delay and refund notifications stay disabled because those business events are still missing.
 
 ## Runtime switches
 
@@ -37,7 +41,7 @@ All of these default to off or empty:
 
 ## Developer tests
 
-Authenticated `POST /whatsapp/messages` (service token). Do not expose this as a public send API.
+Authenticated `POST /whatsapp/messages` and `GET /whatsapp/templates` (service token). Do not expose these as public APIs.
 
 **A — connectivity**
 
@@ -45,7 +49,7 @@ Authenticated `POST /whatsapp/messages` (service token). Do not expose this as a
 { "to": "<test_recipient>", "templateKey": "hello_world" }
 ```
 
-**B — dynamic template**
+**B — registered parameterized template**
 
 ```json
 {
@@ -70,10 +74,33 @@ Authenticated `POST /whatsapp/messages` (service token). Do not expose this as a
 }
 ```
 
-**D — template replacement**
+**D — direct Meta template**
 
-Change only the registry entry for `WASH_SCHEDULE_CONFIRMED`: `metaName`, `language`, `requiredVariables` and `bodyParameters`. Business publishers, scheduling, orchestration and the sender stay the same.
+```json
+{
+  "to": "<test_recipient>",
+  "templateName": "carish_refund_completed",
+  "languageCode": "en_US",
+  "components": [
+    {
+      "type": "body",
+      "parameters": [
+        { "type": "text", "text": "Arun" },
+        { "type": "text", "text": "299" },
+        { "type": "text", "text": "05 January 2027" },
+        { "type": "text", "text": "REF10245" }
+      ]
+    }
+  ]
+}
+```
 
-Import [Carish-WhatsApp.postman_collection.json](./Carish-WhatsApp.postman_collection.json) for tests A–C. Set `serviceToken` and `testRecipient`. Do not put Meta access tokens in that collection.
+Replace the body parameters with the approved template definition from `GET /whatsapp/templates/{templateName}`.
+
+**E — template replacement**
+
+Change only the registry entry for a notification type: `metaName`, `language`, `requiredVariables` and `bodyParameters`. Business publishers, scheduling, orchestration and the sender stay the same.
+
+Import [Carish-WhatsApp.postman_collection.json](./Carish-WhatsApp.postman_collection.json). Set `serviceToken`, `testRecipient`, `templateName` and `languageCode`. Do not put Meta access tokens in that collection.
 
 See [implementation-report.md](./implementation-report.md) and [template-customization.md](./template-customization.md).

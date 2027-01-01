@@ -15,11 +15,6 @@ export const handleListsettlementstatements = withVendorApiHandler(
   async (request: LambdaRequest) => service().listForVendor(request),
 );
 
-export const handleGetsettlementstatement = withVendorApiHandler(
-  { operation: 'getsettlementstatement' },
-  async (request: LambdaRequest) => service().getForVendor(request),
-);
-
 export const handleOpslistsettlementstatements = withVendorApiHandler(
   { operation: 'opslistsettlementstatements' },
   async (request: LambdaRequest) => service().opsList(request),

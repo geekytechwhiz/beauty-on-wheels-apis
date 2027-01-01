@@ -14,8 +14,6 @@ export class StaffController {
 
     ) {}
 
-
-
     async handleListvendorstaff(
         request: LambdaRequest
     ) {
@@ -26,25 +24,11 @@ export class StaffController {
 
     }
 
-
-
     async handleCreatevendorstaff(
         request: LambdaRequest
     ) {
 
         return this.service.createvendorstaff(
-            request
-        );
-
-    }
-
-
-
-    async handleGetvendorstaff(
-        request: LambdaRequest
-    ) {
-
-        return this.service.getvendorstaff(
             request
         );
 
@@ -70,14 +54,6 @@ export class StaffController {
             request
         );
 
-    }
-
-
-
-    async handleReactivatevendorstaff(
-        request: LambdaRequest
-    ) {
-        return this.service.reactivatevendorstaff(request);
     }
 
     async handleDeactivatevendorstaff(

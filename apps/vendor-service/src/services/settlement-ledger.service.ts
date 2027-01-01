@@ -158,16 +158,6 @@ export class SettlementLedgerService {
     return { items: items.map((item) => toStatementResponse(item, account)) };
   }
 
-  async getForVendor(request: LambdaRequest): Promise<SettlementStatementResponse> {
-    const vendorId = getVendorId(request);
-    const vendor = await this.vendors.getVendorById(vendorId);
-    if (!vendor) throw new NotFoundError('Vendor not found');
-    assertVendorManager(request, vendor);
-    const statement = await this.ledger.getStatement(vendorId, getPathParam(request, 'statementId'));
-    if (!statement) throw new NotFoundError('Settlement statement not found');
-    return toStatementResponse(statement, await this.payoutAccount(vendorId));
-  }
-
   async opsList(request: LambdaRequest): Promise<{ items: SettlementStatementResponse[] }> {
     assertAdminAccess(request);
     const raw = (request.params?.status ?? request.query?.status) as string | undefined;

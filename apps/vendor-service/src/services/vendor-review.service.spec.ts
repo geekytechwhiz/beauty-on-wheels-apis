@@ -3,7 +3,6 @@ import { ConditionalWriteConflictError, ConflictError, ForbiddenError, LambdaReq
 import { RESTRICTED_FUNCTION, assertFunctionNotRestricted } from '../domain/vendor-restriction';
 import { DocumentsMapper } from '../mappers/documents.mapper';
 import { VendorsMapper } from '../mappers/vendors.mapper';
-import type { CommunitiesRepository } from '../repositories/communities.repository';
 import type { VendorsRepository } from '../repositories/vendors.repository';
 import { validateRequestVendorChangesRequest, validateSetVendorRestrictionRequest } from '../schemas/vendor-review.schema';
 import type { VendorBankDdbItem, VendorChildDdbItem, VendorDdbItem, VendorDocumentDdbItem } from '../types/repository.types';
@@ -116,11 +115,12 @@ describe('VendorReviewService.requestChanges (L05)', () => {
   it('shows the vendor what is left, survives a save, and clears when submitted again', async () => {
     const { review, items, repository } = submitted();
     await review.requestChanges(admin(corrections));
-    const onboarding = new OnboardingService(repository, {} as CommunitiesRepository, () => ({ current: null, enforcement: 'advisory' }));
+    const onboarding = new OnboardingService(repository, () => ({ current: null, enforcement: 'advisory' }));
 
     await expect(onboarding.submitvendorforreview(owner())).rejects.toThrow(/DOCUMENTS/);
 
-    const saved = await onboarding.updatevendoronboarding(owner({ revision: 5, sections: { BANK_DETAILS: { accountHolderName: 'Test Car Care' } } }));
+    items.set('BANK', { ...bank, accountHolderName: 'Test Car Care', updatedAt: LATER });
+    const saved = await onboarding.getvendoronboarding(owner());
     expect(saved.status).toBe('CHANGES_REQUESTED');
     expect(saved.changeRequest?.issues.map((issue) => issue.status)).toEqual(['open', 'updated']);
     expect(saved.sections.DOCUMENTS?.[0]).toMatchObject({ status: 'REJECTED', reviewComment: corrections.issues[0].message });

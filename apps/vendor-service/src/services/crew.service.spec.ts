@@ -160,27 +160,12 @@ describe('CrewService', () => {
     expect(workforce.saveTeam).not.toHaveBeenCalled();
   });
 
-  it('lists and reads only crews in the requested vendor', async () => {
+  it('lists only crews in the requested vendor', async () => {
     repository.listCrews.mockResolvedValue({ items: [crewItem()] });
-    repository.getCrew.mockResolvedValue(crewItem());
 
     const list = await service.listvendorcrews(authRequest());
     expect(list.data).toHaveLength(1);
     expect(list.data?.[0].members[0]).toEqual(expect.objectContaining({ staffId: 'staff-1', name: 'Rahul', status: 'ACTIVE' }));
-
-    const detail = await service.getvendorcrew(authRequest({
-      pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
-      params: { vendorId: 'vendor-1', crewId: 'crew-1' },
-    }));
-    expect(detail.crewId).toBe('crew-1');
-  });
-
-  it('returns 404 for a crew that is not in this vendor partition', async () => {
-    repository.getCrew.mockResolvedValue(null);
-    await expect(service.getvendorcrew(authRequest({
-      pathParameters: { vendorId: 'vendor-1', crewId: 'other' },
-      params: { vendorId: 'vendor-1', crewId: 'other' },
-    }))).rejects.toThrow(NotFoundError);
   });
 
   it('updates membership and rejects a stale revision', async () => {
@@ -220,18 +205,6 @@ describe('CrewService', () => {
       staffIds: ['staff-1', 'staff-2'],
       revision: 2,
     });
-  });
-
-  it('returns a persisted planning visit limit from crew reads', async () => {
-    jest.spyOn(service as never, 'requireAction').mockResolvedValue(vendorItem());
-    repository.getCrew.mockResolvedValue(crewItem({ planningVisitLimit: 8 }));
-
-    const detail = await service.getvendorcrew(authRequest({
-      pathParameters: { vendorId: 'vendor-1', crewId: 'crew-1' },
-      params: { vendorId: 'vendor-1', crewId: 'crew-1' },
-    }));
-
-    expect(detail.planningVisitLimit).toBe(8);
   });
 
   it('refuses to save over a team that changed after it was read', async () => {

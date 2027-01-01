@@ -317,24 +317,6 @@ export interface VendorBranch {
   updatedAt: string;
 }
 
-export interface CreateBranchRequest {
-  name: string;
-  phoneNumber?: string;
-  email?: string;
-  address?: Address;
-  geoLocation?: GeoLocation;
-  isPrimary?: boolean;
-}
-
-export interface UpdateBranchRequest {
-  name?: string;
-  phoneNumber?: string;
-  email?: string;
-  address?: Address;
-  geoLocation?: GeoLocation;
-  isPrimary?: boolean;
-}
-
 export interface VendorDocument {
   documentId: string;
   vendorId: string;
@@ -358,10 +340,6 @@ export interface CreateDocumentRequest {
   fileName: string;
   contentType: string;
   fileSize: number;
-}
-
-export interface UpdateDocumentRequest {
-  fileName: string;
 }
 
 export interface OnboardingState {
@@ -569,16 +547,6 @@ export interface CreateServiceAreaRequest {
   active?: boolean;
 }
 
-export interface UpdateServiceAreaRequest {
-  name?: string;
-  city?: string;
-  state?: string;
-  postalCodes?: string[];
-  center?: GeoLocation;
-  radiusKm?: number;
-  active?: boolean;
-}
-
 export type ServiceArea = CreateServiceAreaRequest & ({
   serviceAreaId: string;
   vendorId: string;
@@ -760,10 +728,6 @@ export interface CommunityCoverageApprovalRequest {
 
 export interface ReplaceVendorCommunitiesRequest {
   communityIds: string[];
-}
-
-export interface AddVendorCommunityRequest {
-  communityId: string;
 }
 
 export interface Pagination {

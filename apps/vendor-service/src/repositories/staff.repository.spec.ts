@@ -119,33 +119,4 @@ describe('StaffRepository', () => {
     };
     expect(input.FilterExpression).toContain('userId');
   });
-
-  it('Phase 8.4 G-10 reactivates with phone and one-active-membership locks in a fixed order', async () => {
-    ddbMock.on(TransactWriteCommand).resolves({});
-    const result = await repository.reactivateStaff({ ...item, status: 'INACTIVE', userId: 'user-9' });
-    const input = ddbMock.call(0).args[0].input as { TransactItems: Array<Record<string, any>> };
-    expect(result.status).toBe('ACTIVE');
-    expect(input.TransactItems).toHaveLength(4);
-    expect(input.TransactItems[0].Put).toMatchObject({
-      Item: { SK: 'STAFF#staff-1', status: 'ACTIVE' },
-      ConditionExpression: 'attribute_exists(PK) AND #status = :inactive',
-    });
-    expect(input.TransactItems[1].Put).toMatchObject({
-      Item: { SK: 'STAFF_PHONE#+919900112233', staffId: 'staff-1' },
-      ConditionExpression: 'attribute_not_exists(PK) OR staffId = :staffId',
-    });
-    expect(input.TransactItems[2].Put.Item).toMatchObject({ PK: 'STAFF_USER#user-9', status: 'ACTIVE' });
-    expect(input.TransactItems[3].Put).toMatchObject({
-      Item: { PK: 'STAFF_ACTIVE_USER#user-9', staffId: 'staff-1' },
-      ConditionExpression: 'attribute_not_exists(PK) OR staffId = :staffId',
-    });
-  });
-
-  it('Phase 8.4 G-10 resets provisioning for an unprovisioned member and skips membership locks', async () => {
-    ddbMock.on(TransactWriteCommand).resolves({});
-    const result = await repository.reactivateStaff({ ...item, status: 'INACTIVE', provisioningStatus: 'FAILED' });
-    const input = ddbMock.call(0).args[0].input as { TransactItems: Array<Record<string, any>> };
-    expect(result.provisioningStatus).toBe('PENDING');
-    expect(input.TransactItems).toHaveLength(2);
-  });
 });

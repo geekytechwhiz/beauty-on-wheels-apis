@@ -3,7 +3,6 @@ import { EventSchemaError } from '@api-hub/middleware';
 
 import {
   validateCreateDocumentRequest,
-  validateUpdateDocumentRequest,
 } from './documents.schema';
 
 function request(body: unknown): LambdaRequest {
@@ -50,14 +49,6 @@ describe('document request schemas', () => {
     expect(() =>
       validateCreateDocumentRequest(
         request({ ...validBody, fileSize: 10 * 1024 * 1024 + 1 }),
-      ),
-    ).toThrow(EventSchemaError);
-  });
-
-  it('rejects an object key on document replacement', () => {
-    expect(() =>
-      validateUpdateDocumentRequest(
-        request({ fileName: 'gst.pdf', objectKey: 'evil/key.pdf' }),
       ),
     ).toThrow(EventSchemaError);
   });

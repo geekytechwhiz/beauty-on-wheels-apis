@@ -14,24 +14,12 @@ export class DocumentsController {
     return this.service.listvendordocuments(request);
   }
 
-  async handleCreatevendordocument(request: LambdaRequest) {
-    return this.service.createvendordocument(request);
-  }
-
   async handleCreatevendordocumentuploadurl(request: LambdaRequest) {
     return this.service.createvendordocumentuploadurl(request);
   }
 
   async handleCompletevendordocumentupload(request: LambdaRequest) {
     return this.service.completevendordocumentupload(request);
-  }
-
-  async handleGetvendordocument(request: LambdaRequest) {
-    return this.service.getvendordocument(request);
-  }
-
-  async handleUpdatevendordocument(request: LambdaRequest) {
-    return this.service.updatevendordocument(request);
   }
 
   async handleDeletevendordocument(request: LambdaRequest) {

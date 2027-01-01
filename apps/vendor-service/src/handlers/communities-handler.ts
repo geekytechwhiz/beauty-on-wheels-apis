@@ -2,7 +2,6 @@ import { LambdaRequest } from '@api-hub/utils';
 
 import { getCommunitiesController } from '../controllers/communities.controller';
 import {
-  validateAddVendorCommunityRequest,
   validateCommunityCoverageApprovalRequest,
   validateReplacePartnerCommunityCoverageRequest,
   validateReplaceVendorCommunitiesRequest,
@@ -18,12 +17,6 @@ export const handleListvendorcommunities = withApiHandler(
     controller.handleListvendorcommunities(request),
 );
 
-export const handleListcommunities = withApiHandler(
-  { operation: 'listcommunities' },
-  async (request: LambdaRequest) =>
-    controller.handleListcommunities(request),
-);
-
 export const handleReplacevendorcommunities = withApiHandler(
   {
     operation: 'replacevendorcommunities',
@@ -33,22 +26,6 @@ export const handleReplacevendorcommunities = withApiHandler(
   },
   async (request: LambdaRequest) =>
     controller.handleReplacevendorcommunities(request),
-);
-
-export const handleAddvendorcommunity = withApiHandler(
-  {
-    operation: 'addvendorcommunity',
-    validator: (request: LambdaRequest) => {
-      validateAddVendorCommunityRequest(request);
-    },
-  },
-  async (request: LambdaRequest) => controller.handleAddvendorcommunity(request),
-);
-
-export const handleRemovevendorcommunity = withApiHandler(
-  { operation: 'removevendorcommunity' },
-  async (request: LambdaRequest) =>
-    controller.handleRemovevendorcommunity(request),
 );
 
 export const handleListPartnerCommunityDirectory = withApiHandler(

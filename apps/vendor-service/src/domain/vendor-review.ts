@@ -36,23 +36,6 @@ export function isReviewableDocument(document: Pick<VendorDocumentDdbItem, 'stat
   return document.status === DOCUMENT_STATUS.UPLOADED || document.status === DOCUMENT_STATUS.VERIFIED;
 }
 
-/** Records that these sections were saved after the correction was asked for. */
-export function markSectionsUpdated(
-  profile: VendorDdbItem,
-  sections: readonly string[],
-  updatedAt: string,
-): VendorDdbItem {
-  if (profile.onboardingStatus !== ONBOARDING_STATUS.CHANGES_REQUESTED || !profile.changeRequest) return profile;
-  return {
-    ...profile,
-    changeRequest: {
-      ...profile.changeRequest,
-      issues: profile.changeRequest.issues.map((issue) =>
-        !issue.documentId && sections.includes(issue.section) ? { ...issue, updatedAt } : issue),
-    },
-  };
-}
-
 export function withoutChangeRequest(profile: VendorDdbItem): VendorDdbItem {
   const next = { ...profile };
   delete next.changeRequest;

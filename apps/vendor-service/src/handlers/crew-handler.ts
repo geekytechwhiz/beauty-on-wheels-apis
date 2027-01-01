@@ -22,11 +22,6 @@ export const handleCreatevendorcrew = withVendorApiHandler(
   async (request: LambdaRequest) => controller.handleCreatevendorcrew(request),
 );
 
-export const handleGetvendorcrew = withVendorApiHandler(
-  { operation: 'getvendorcrew' },
-  async (request: LambdaRequest) => controller.handleGetvendorcrew(request),
-);
-
 export const handleUpdatevendorcrew = withVendorApiHandler(
   {
     operation: 'updatevendorcrew',

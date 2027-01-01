@@ -13,10 +13,6 @@ export class CrewController {
     return this.service.createvendorcrew(request);
   }
 
-  handleGetvendorcrew(request: LambdaRequest) {
-    return this.service.getvendorcrew(request);
-  }
-
   handleUpdatevendorcrew(request: LambdaRequest) {
     return this.service.updatevendorcrew(request);
   }

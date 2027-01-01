@@ -4,7 +4,6 @@ import { evaluateOperationalRequirements } from './operational-requirements';
 import { PLATFORM_TERMS_ENFORCEMENT, PlatformTermsConfig } from './platform-terms';
 import { OnboardingService } from '../services/onboarding.service';
 import { VendorsRepository } from '../repositories/vendors.repository';
-import { CommunitiesRepository } from '../repositories/communities.repository';
 import { VendorCommunityDdbItem, VendorDdbItem } from '../types/repository.types';
 
 const NO_TERMS: PlatformTermsConfig = { current: null, enforcement: PLATFORM_TERMS_ENFORCEMENT.ADVISORY };
@@ -113,7 +112,7 @@ describe('Phase 8.4 G-15 operational requirements', () => {
       getVendorById: jest.fn().mockResolvedValue(profile()),
       queryVendorItems: jest.fn().mockResolvedValue(items),
     } as unknown as VendorsRepository;
-    const service = new OnboardingService(vendors, {} as CommunitiesRepository, () => NO_TERMS);
+    const service = new OnboardingService(vendors, () => NO_TERMS);
     const result = await service.getvendoronboarding({
       pathParameters: { vendorId: 'vendor-1' },
       params: { vendorId: 'vendor-1' },

@@ -499,30 +499,9 @@ describe('CapacityProposalsService: crew-minute commitments', () => {
       recordedBy: 'admin-1',
       recordedAt: '2026-11-01T00:00:00.000Z',
     };
-    const get = (version: string, user: User = 'owner') =>
-      service.getcapacitycommitmentrevision(request({ user, params: { commitmentId: 'cmt_1', commitmentVersion: version } }));
 
     beforeEach(() => {
       repository.getCommitmentById.mockResolvedValue(crewCommitment('cmt_1', ['a']));
-      repository.getCommitmentRevision.mockResolvedValue(revision);
-    });
-
-    it('returns the stored immutable revision without table keys', async () => {
-      const result = await get('2');
-
-      expect(repository.getCommitmentRevision).toHaveBeenCalledWith('vendor-1', 'cmt_1', 2);
-      expect(result.data).toMatchObject({ commitmentId: 'cmt_1', commitmentVersion: 2, changeKinds: ['validityExtended'] });
-      expect(result.data).not.toHaveProperty('PK');
-    });
-
-    it('validates the version, 404s missing or legacy revisions, and authorizes the vendor', async () => {
-      await expect(get('0')).rejects.toBeInstanceOf(ValidationError);
-      await expect(get('abc')).rejects.toBeInstanceOf(ValidationError);
-      repository.getCommitmentRevision.mockResolvedValueOnce(null);
-      await expect(get('9')).rejects.toBeInstanceOf(NotFoundError);
-      await expect(get('2', 'stranger')).rejects.toBeInstanceOf(ForbiddenError);
-      repository.getCommitmentById.mockResolvedValue({ ...crewCommitment('cmt_1', ['a']), schemaVersion: undefined });
-      await expect(get('1')).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('lists revisions for crew-minute commitments and none for legacy ones', async () => {

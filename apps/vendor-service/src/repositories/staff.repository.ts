@@ -171,31 +171,6 @@ export class StaffRepository extends BaseRepository {
     ] });
   }
 
-  /**
-   * Reactivates the same staff record. Transaction item order is relied on by callers:
-   * 0 staff (must be INACTIVE), 1 phone lock (absent or held by this staff),
-   * 2 membership, 3 active-user lock (one active vendor membership per user).
-   * Crew membership is never restored.
-   */
-  async reactivateStaff(item: StaffDdbItem): Promise<StaffDdbItem> {
-    const active: StaffDdbItem = {
-      ...item,
-      status: 'ACTIVE',
-      ...(item.userId ? {} : { provisioningStatus: 'PENDING' as const }),
-      updatedAt: new Date().toISOString(),
-    };
-    const membership = this.membershipItem(active);
-    await this.transactWrite({ TransactItems: [
-      { Put: { TableName: this.getTableName(), Item: active, ConditionExpression: 'attribute_exists(PK) AND #status = :inactive', ExpressionAttributeNames: { '#status': 'status' }, ExpressionAttributeValues: { ':inactive': 'INACTIVE' } } },
-      { Put: { TableName: this.getTableName(), Item: this.phoneItem(active), ConditionExpression: 'attribute_not_exists(PK) OR staffId = :staffId', ExpressionAttributeValues: { ':staffId': item.staffId } } },
-      ...(membership ? [
-        { Put: { TableName: this.getTableName(), Item: membership } },
-        { Put: { TableName: this.getTableName(), Item: { PK: `STAFF_ACTIVE_USER#${membership.userId}`, SK: 'MEMBERSHIP', userId: membership.userId, vendorId: item.vendorId, staffId: item.staffId, entityType: 'ActiveStaffMembership' }, ConditionExpression: 'attribute_not_exists(PK) OR staffId = :staffId', ExpressionAttributeValues: { ':staffId': item.staffId } } },
-      ] : []),
-    ] });
-    return active;
-  }
-
   async listAllStaff(vendorId: string): Promise<StaffDdbItem[]> {
     return this.queryAll<StaffDdbItem>({
       TableName: this.getTableName(),

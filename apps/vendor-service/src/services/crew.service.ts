@@ -112,14 +112,6 @@ export class CrewService {
     return this.present(vendorId, saved);
   }
 
-  async getvendorcrew(request: LambdaRequest): Promise<Crew> {
-    const vendorId = getVendorId(request);
-    const crewId = getPathParam(request, 'crewId');
-    await this.requireAction(request, vendorId, VENDOR_CAPABILITY.CREW_VIEW);
-    const item = await this.requireCrew(vendorId, crewId);
-    return this.present(vendorId, item);
-  }
-
   async updatevendorcrew(request: LambdaRequest): Promise<Crew> {
     const vendorId = getVendorId(request);
     const crewId = getPathParam(request, 'crewId');

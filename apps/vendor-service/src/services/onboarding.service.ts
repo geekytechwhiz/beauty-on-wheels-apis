@@ -1,35 +1,25 @@
 import { ConditionalWriteConflictError, ConflictError, LambdaRequest, NotFoundError, ValidationError } from '@api-hub/utils';
 import { randomUUID } from 'crypto';
 
-import { resolveCoverageApprovalStatus, uniqueCommunities } from '../domain/community';
-import { ONBOARDING_SECTION_ORDER, ONBOARDING_STATUS, preservedOnboardingStatus } from '../domain/onboarding';
-import { markSectionsUpdated, toChangeRequestView, withoutChangeRequest } from '../domain/vendor-review';
+import { resolveCoverageApprovalStatus } from '../domain/community';
+import { ONBOARDING_SECTION_ORDER, ONBOARDING_STATUS } from '../domain/onboarding';
+import { toChangeRequestView, withoutChangeRequest } from '../domain/vendor-review';
 import { computeStateFromAggregate, toVendorAggregate, VendorAggregate } from '../domain/vendor-aggregate';
 import { evaluateOperationalRequirements } from '../domain/operational-requirements';
 import { PlatformTermsConfig, platformTermsConfigFromEnv } from '../domain/platform-terms';
 import { CapabilitiesMapper } from '../mappers/capabilities.mapper';
 import { BankDetailsMapper } from '../mappers/bank-and-branches.mapper';
-import { CommunitiesMapper } from '../mappers/communities.mapper';
 import { DocumentsMapper } from '../mappers/documents.mapper';
 import { OwnerMapper } from '../mappers/owner.mapper';
-import { CommunitiesRepository, getCommunitiesRepository } from '../repositories/communities.repository';
 import { getVendorsRepository, VendorsRepository } from '../repositories/vendors.repository';
-import { UpdateOnboardingRequest } from '../schemas/onboarding.schema';
 import { OnboardingResponse } from '../types/api-types';
-import { VendorBankDdbItem, VendorBaselineCapacityDdbItem, VendorDdbItem } from '../types/repository.types';
-import { VendorKeyBuilder } from '../utils/constants/vendor-key-builder';
+import { VendorDdbItem } from '../types/repository.types';
 import { assertVendorAccess, getVendorId } from '../utils/helpers';
-import { MAX_VENDOR_COMMUNITIES, isCommunityId, normalizeCommunityId } from '../domain/community';
 import { generateVendorEmailVerificationOtp, hashVendorEmailVerificationToken, hasValidRegisteredEmail, VENDOR_EMAIL_VERIFICATION_EXPIRY_MINUTES } from '../domain/email-verification';
-
-type ProfilePatch = NonNullable<UpdateOnboardingRequest['sections']['BUSINESS_INFO']>;
-type BankPatch = NonNullable<UpdateOnboardingRequest['sections']['BANK_DETAILS']>;
-type BaselineCapacityPatch = NonNullable<UpdateOnboardingRequest['sections']['BASELINE_CAPACITY']>;
 
 export class OnboardingService {
   constructor(
     private readonly vendors: VendorsRepository = getVendorsRepository(),
-    private readonly communities: CommunitiesRepository = getCommunitiesRepository(),
     private readonly platformTermsConfig: () => PlatformTermsConfig = () => platformTermsConfigFromEnv(),
   ) {}
 
@@ -132,156 +122,6 @@ export class OnboardingService {
   private assertDraftMutable(profile: VendorDdbItem): void {
     if (profile.onboardingStatus === ONBOARDING_STATUS.DRAFT || profile.onboardingStatus === ONBOARDING_STATUS.IN_PROGRESS || profile.onboardingStatus === ONBOARDING_STATUS.CHANGES_REQUESTED) return;
     throw new ConflictError(`Onboarding cannot be changed while status is ${profile.onboardingStatus}`);
-  }
-
-  async updatevendoronboarding(request: LambdaRequest): Promise<OnboardingResponse> {
-    const profile = await this.requireAccessibleVendor(request);
-    this.assertDraftMutable(profile);
-    const body = request.body as UpdateOnboardingRequest;
-    const actualRevision = profile.revision ?? 0;
-    if (body.revision !== actualRevision) throw new ConflictError('Onboarding has changed; reload before saving');
-
-    const aggregate = await this.aggregate(profile.vendorId);
-    aggregate.profile = profile;
-    const puts: Array<Record<string, unknown>> = [];
-    const deletes: Array<{ PK: string; SK: string }> = [];
-    if (body.sections.BUSINESS_INFO) aggregate.profile = this.applyBusinessInfo(profile, body.sections.BUSINESS_INFO);
-    if (body.sections.BANK_DETAILS) {
-      const bank = this.applyBank(profile.vendorId, aggregate.bank, body.sections.BANK_DETAILS);
-      aggregate.bank = bank;
-      puts.push(bank as unknown as Record<string, unknown>);
-    }
-    if (body.sections.COMMUNITIES) {
-      const replacement = await this.replaceCommunities(aggregate, body.sections.COMMUNITIES.communityIds, request);
-      puts.push(...replacement.puts);
-      deletes.push(...replacement.deletes);
-    }
-    // Optional planning estimates only. Ops may collect these manually when omitted.
-    // This path never creates capacity proposals, commitments, or customer availability.
-    if (body.sections.BASELINE_CAPACITY) {
-      const replacement = this.replaceBaselineCapacity(
-        profile.vendorId,
-        aggregate.baselineCapacity,
-        body.sections.BASELINE_CAPACITY,
-      );
-      puts.push(...replacement.puts);
-      deletes.push(...replacement.deletes);
-      aggregate.baselineCapacity = replacement.next;
-    }
-
-    const computed = computeStateFromAggregate(aggregate);
-    const updatedAt = new Date().toISOString();
-    const next: VendorDdbItem = {
-      ...markSectionsUpdated(aggregate.profile!, Object.keys(body.sections), updatedAt),
-      onboardingStatus: preservedOnboardingStatus(profile.onboardingStatus, computed.status),
-      currentSection: computed.currentSection,
-      completedSections: computed.completedSections,
-      lastVisitedStep: body.lastVisitedStep ?? profile.lastVisitedStep,
-      revision: actualRevision + 1,
-      updatedAt,
-    };
-    aggregate.profile = next;
-    try {
-      await this.vendors.transactVendorProfile({ profile: next, expectedRevision: actualRevision, puts: puts.map((item) => ({ item })), deletes });
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) throw new ConflictError('Onboarding has changed; reload before saving');
-      throw error;
-    }
-    return this.response(aggregate);
-  }
-
-  private applyBusinessInfo(profile: VendorDdbItem, patch: ProfilePatch): VendorDdbItem {
-    const nullable = <T>(key: keyof ProfilePatch, old: T | undefined): T | undefined =>
-      Object.prototype.hasOwnProperty.call(patch, key) ? (patch[key] as T | null | undefined) ?? undefined : old;
-    return {
-      ...profile,
-      businessType: patch.businessType ?? profile.businessType,
-      businessName: patch.businessName ?? profile.businessName,
-      contactName: patch.contactName ?? profile.contactName,
-      phoneNumber: patch.phoneNumber ?? profile.phoneNumber,
-      email: nullable('email', profile.email),
-      description: nullable('description', profile.description),
-      gstNumber: nullable('gstNumber', profile.gstNumber),
-      panNumber: nullable('panNumber', profile.panNumber),
-      profileImageUrl: nullable('profileImageUrl', profile.profileImageUrl),
-    };
-  }
-
-  private applyBank(vendorId: string, existing: VendorBankDdbItem | undefined, patch: BankPatch): VendorBankDdbItem {
-    const set = <T>(key: keyof BankPatch, old: T | undefined): T | undefined =>
-      Object.prototype.hasOwnProperty.call(patch, key) ? (patch[key] as T | null | undefined) ?? undefined : old;
-    const timestamp = new Date().toISOString();
-    return {
-      PK: existing?.PK ?? `VENDOR#${vendorId}`, SK: existing?.SK ?? 'BANK', vendorId,
-      accountHolderName: set('accountHolderName', existing?.accountHolderName),
-      accountNumber: set('accountNumber', existing?.accountNumber), ifscCode: set('ifscCode', existing?.ifscCode),
-      bankName: set('bankName', existing?.bankName), branchName: set('branchName', existing?.branchName),
-      accountType: set('accountType', existing?.accountType), createdAt: existing?.createdAt ?? timestamp,
-      updatedAt: timestamp, entityType: 'VendorBank',
-    };
-  }
-
-  private replaceBaselineCapacity(
-    vendorId: string,
-    current: VendorBaselineCapacityDdbItem[],
-    patch: BaselineCapacityPatch,
-  ) {
-    const requested = patch.communities;
-    if (requested.some((entry) => !isCommunityId(entry.communityId))) {
-      throw new ValidationError('Invalid communityId');
-    }
-    const byCommunity = new Map(requested.map((entry) => [normalizeCommunityId(entry.communityId), entry]));
-    const desiredIds = new Set(byCommunity.keys());
-    const now = new Date().toISOString();
-    const deletes = current
-      .filter((item) => !desiredIds.has(item.communityId))
-      .map((item) => ({ PK: item.PK, SK: item.SK }));
-    const puts: Array<Record<string, unknown>> = [];
-    const next: VendorBaselineCapacityDdbItem[] = [];
-    for (const communityId of desiredIds) {
-      const entry = byCommunity.get(communityId)!;
-      const existing = current.find((item) => item.communityId === communityId);
-      const row: VendorBaselineCapacityDdbItem = {
-        PK: `VENDOR#${vendorId}`,
-        SK: VendorKeyBuilder.baselineCapacitySk(communityId),
-        vendorId,
-        communityId,
-        estimatedCrews: entry.estimatedCrews,
-        estimatedVisitsPerDay: entry.estimatedVisitsPerDay,
-        serviceWindowNotes: entry.serviceWindowNotes,
-        notes: entry.notes,
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-        entityType: 'VendorBaselineCapacity',
-      };
-      next.push(row);
-      puts.push(row as unknown as Record<string, unknown>);
-    }
-    return { puts, deletes, next };
-  }
-
-  private async replaceCommunities(aggregate: VendorAggregate, requested: string[], request: LambdaRequest) {
-    const communities = uniqueCommunities(requested.map((communityId) => ({ communityId, communityName: aggregate.communities.find((item) => item.communityId === communityId)?.communityName ?? "" })));
-    if (communities.some((community) => !isCommunityId(community.communityId)))
-      throw new ValidationError('Invalid communityId');
-    if (communities.length > MAX_VENDOR_COMMUNITIES)
-      throw new ValidationError(
-        `A vendor can belong to at most ${MAX_VENDOR_COMMUNITIES} communities`,
-      );
-    for (const community of communities) {
-      if (!(await this.communities.getActiveCommunity(community.communityId)))
-        throw new ValidationError(`Community ${community.communityId} is unavailable`);
-    }
-    const current = await this.communities.listByVendor(aggregate.profile!.vendorId);
-    const desired = new Set(communities.map((community) => community.communityId));
-    const currentIds = new Set(current.map((item) => item.communityId));
-    const now = new Date().toISOString();
-    const actor = String(request.context.userContext?.userId ?? aggregate.profile!.ownerUserId);
-    aggregate.profile = { ...aggregate.profile!, communityIds: communities.map((community) => community.communityId) };
-    return {
-      puts: communities.filter((community) => !currentIds.has(community.communityId)).map((community) => CommunitiesMapper.toItem({ vendor: aggregate.profile!, communityId: community.communityId, communityName: community.communityName, assignedBy: actor, assignedAt: now }) as unknown as Record<string, unknown>),
-      deletes: current.filter((item) => !desired.has(item.communityId)).map((item) => ({ PK: item.PK, SK: item.SK })),
-    };
   }
 
   async submitvendorforreview(request: LambdaRequest): Promise<OnboardingResponse> {

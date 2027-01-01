@@ -283,14 +283,6 @@ describe('partner community directory and coverage', () => {
     expect(JSON.stringify(saved.data)).not.toMatch(/assignedBy/);
   });
 
-  it('keeps the customer community list on its existing repository response', async () => {
-    const page = { items: [directory('com-1')], lastEvaluatedKey: undefined };
-    communitiesRepository.listCommunities.mockResolvedValue(page);
-    const result = await service.listcommunities({ query: { search: 'Kochi' } } as unknown as LambdaRequest);
-    expect(result.data).toBe(page);
-    expect(vendorsRepository.getVendorById).not.toHaveBeenCalled();
-  });
-
   it('keeps approved communities that stay, starts new ones as REQUESTED, and deletes removed ones', async () => {
     communitiesRepository.getDirectoryCommunity.mockImplementation(async (id: string) => directory(id));
     communitiesRepository.listByVendor

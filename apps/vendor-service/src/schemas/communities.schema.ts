@@ -15,12 +15,6 @@ export const ReplaceVendorCommunitiesRequestSchema = z
   })
   .strict();
 
-export const AddVendorCommunityRequestSchema = z
-  .object({
-    communityId,
-  })
-  .strict();
-
 /** Vendor coverage replace. The caller must send the profile updatedAt loaded with the current set. */
 export const ReplacePartnerCommunityCoverageRequestSchema = z
   .object({
@@ -48,15 +42,6 @@ export const validateCommunityCoverageApprovalRequest = (req: LambdaRequest) => 
 
 export const validateReplaceVendorCommunitiesRequest = (req: LambdaRequest) => {
   const result = ReplaceVendorCommunitiesRequestSchema.safeParse(req.body);
-  if (!result.success) {
-    throw new EventSchemaError('Request validation failed', result.error);
-  }
-  req.body = result.data;
-  return result.data;
-};
-
-export const validateAddVendorCommunityRequest = (req: LambdaRequest) => {
-  const result = AddVendorCommunityRequestSchema.safeParse(req.body);
   if (!result.success) {
     throw new EventSchemaError('Request validation failed', result.error);
   }

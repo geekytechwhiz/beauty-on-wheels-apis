@@ -673,25 +673,6 @@ export class CapacityProposalsService {
     };
   }
 
-  /** GET /capacity-commitments/{commitmentId}/revisions/{commitmentVersion}. Immutable. */
-  async getcapacitycommitmentrevision(
-    request: LambdaRequest,
-  ): Promise<{ data: CapacityCommitmentRevisionDto }> {
-    const raw = getPathParam(request, 'commitmentVersion');
-    const version = Number(raw);
-    if (!/^\d{1,6}$/.test(raw) || !Number.isInteger(version) || version < 1) {
-      throw new ValidationError('commitmentVersion must be a positive integer');
-    }
-    const commitment = await this.requireReadableCommitment(request);
-    const revision = isCrewMinuteCommitment(commitment)
-      ? await this.repository.getCommitmentRevision(commitment.vendorId, commitment.commitmentId, version)
-      : null;
-    if (!revision) {
-      throw new NotFoundError('Capacity commitment revision not found');
-    }
-    return { data: toRevisionDto(revision) };
-  }
-
   private async requireReadableCommitment(request: LambdaRequest): Promise<CapacityCommitmentDdbItem> {
     const commitment = await this.repository.getCommitmentById(getPathParam(request, 'commitmentId'));
     if (!commitment) {

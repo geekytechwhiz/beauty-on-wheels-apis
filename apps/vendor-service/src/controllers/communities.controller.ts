@@ -18,19 +18,8 @@ export class CommunitiesController {
     return this.service.replacevendorcommunities(request);
   }
 
-  async handleAddvendorcommunity(request: LambdaRequest) {
-    return this.service.addvendorcommunity(request);
-  }
-
   async handleUpdatecommunitycoverageapproval(request: LambdaRequest) {
     return this.service.updatecommunitycoverageapproval(request);
-  }
-
-  async handleRemovevendorcommunity(request: LambdaRequest) {
-    return this.service.removevendorcommunity(request);
-  }
-  async handleListcommunities(request: LambdaRequest) {
-    return this.service.listcommunities(request);
   }
 
   handleListPartnerCommunityDirectory(request: LambdaRequest) {

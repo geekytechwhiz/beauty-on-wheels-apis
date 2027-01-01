@@ -42,40 +42,6 @@ describe('ServiceAreasRepository', () => {
     repository = new ServiceAreasRepository();
   });
 
-  it('creates a service area under the vendor partition with a vendor existence check', async () => {
-    ddbMock.on(TransactWriteCommand).resolves({});
-
-    await repository.createServiceArea(item);
-
-    const call = ddbMock.call(0);
-    const input = call.args[0].input as {
-      TransactItems: Array<Record<string, any>>;
-    };
-    expect(input.TransactItems).toHaveLength(2);
-    expect(input.TransactItems[0].ConditionCheck.Key).toEqual({
-      PK: 'VENDOR#vendor-1',
-      SK: 'PROFILE',
-    });
-    expect(input.TransactItems[1].Put.Item.SK).toBe('SERVICE_AREA#area-1');
-    expect(input.TransactItems[1].Put.Item.GSI1PK).toBeUndefined();
-    expect(input.TransactItems[1].Put.Item.GSI2PK).toBeUndefined();
-  });
-
-  it('gets a service area by vendor-owned primary key', async () => {
-    ddbMock.on(GetCommand).resolves({ Item: item });
-
-    const result = await repository.getServiceArea('vendor-1', 'area-1');
-
-    expect(result?.serviceAreaId).toBe('area-1');
-    const input = ddbMock.call(0).args[0].input as {
-      Key: { PK: string; SK: string };
-    };
-    expect(input.Key).toEqual({
-      PK: 'VENDOR#vendor-1',
-      SK: 'SERVICE_AREA#area-1',
-    });
-  });
-
   it('lists service areas with a begins_with query on the vendor partition', async () => {
     ddbMock.on(QueryCommand).resolves({ Items: [item] });
 
@@ -91,30 +57,5 @@ describe('ServiceAreasRepository', () => {
     expect(input.KeyConditionExpression).toContain('begins_with(SK, :skPrefix)');
     expect(input.ExpressionAttributeValues[':pk']).toBe('VENDOR#vendor-1');
     expect(input.ExpressionAttributeValues[':skPrefix']).toBe('SERVICE_AREA#');
-  });
-
-  it('deletes a service area by vendor-owned key', async () => {
-    ddbMock.on(TransactWriteCommand).resolves({});
-
-    await repository.deleteServiceArea('vendor-1', 'area-1');
-
-    const input = ddbMock.call(0).args[0].input as {
-      TransactItems: Array<Record<string, any>>;
-    };
-    expect(input.TransactItems[0].Delete.Key).toEqual({
-      PK: 'VENDOR#vendor-1',
-      SK: 'SERVICE_AREA#area-1',
-    });
-  });
-
-  it('maps conditional write failures', async () => {
-    const err = new Error('ConditionalCheckFailed');
-    err.name = 'TransactionCanceledException';
-    (err as any).CancellationReasons = [{ Code: 'ConditionalCheckFailed' }];
-    ddbMock.on(TransactWriteCommand).rejects(err);
-
-    await expect(repository.createServiceArea(item)).rejects.toThrow(
-      ConditionalWriteConflictError,
-    );
   });
 });

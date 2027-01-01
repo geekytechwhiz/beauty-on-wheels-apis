@@ -124,60 +124,6 @@
             "description": "404 response"
           }
         }
-      },
-      "patch": {
-        "summary": "Patch vendor onboarding",
-        "description": "Atomically saves one or more onboarding sections with optimistic concurrency. Omitted fields are preserved.",
-        "tags": [
-          "Onboarding"
-        ],
-        "operationId": "updatevendoronboarding.patch./vendors/{vendorId}/onboarding",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/UpdateOnboardingRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Onboarding updated",
-            "schema": {
-              "$ref": "#/definitions/OnboardingResponse"
-            }
-          },
-          "400": {
-            "description": "Invalid onboarding update payload"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "403": {
-            "description": "403 response"
-          },
-          "404": {
-            "description": "404 response"
-          },
-          "409": {
-            "description": "Onboarding has changed or is not editable"
-          }
-        }
       }
     },
     "/vendors/email-verification/verify": {
@@ -917,163 +863,6 @@
         "responses": {
           "200": {
             "description": "Communities replaced"
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "403": {
-            "description": "403 response"
-          },
-          "404": {
-            "description": "404 response"
-          },
-          "409": {
-            "description": "409 response"
-          }
-        }
-      },
-      "post": {
-        "summary": "Add vendor community",
-        "description": "Admin assignment of one community. Adding an existing assignment is idempotent.",
-        "tags": [
-          "Communities"
-        ],
-        "operationId": "addvendorcommunity.post./vendors/{vendorId}/communities",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/AddVendorCommunityRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Community assigned"
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "403": {
-            "description": "403 response"
-          },
-          "404": {
-            "description": "404 response"
-          },
-          "409": {
-            "description": "409 response"
-          }
-        }
-      }
-    },
-    "/communities": {
-      "get": {
-        "summary": "listCommunities",
-        "description": "",
-        "operationId": "listCommunities.get./communities",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "query",
-            "name": "cityId",
-            "type": "string",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "localityId",
-            "type": "string",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "postalCode",
-            "type": "string",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "search",
-            "type": "string",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "type": "string",
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "lastEvaluatedKey",
-            "type": "string",
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "200 response"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/communities/{communityId}": {
-      "delete": {
-        "summary": "Remove vendor community",
-        "description": "Admin removal of one community assignment. Removing a missing assignment is idempotent.",
-        "tags": [
-          "Communities"
-        ],
-        "operationId": "removevendorcommunity.delete./vendors/{vendorId}/communities/{communityId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "communityId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Community removed"
           },
           "400": {
             "description": "400 response"
@@ -1911,56 +1700,6 @@
         }
       }
     },
-    "/capacity-commitments/{commitmentId}/revisions/{commitmentVersion}": {
-      "get": {
-        "summary": "Get capacity commitment revision",
-        "description": "Admin, or a principal of the owning vendor. Returns the immutable supply terms of one commitment version.",
-        "tags": [
-          "Capacity"
-        ],
-        "operationId": "getcapacitycommitmentrevision.get./capacity-commitments/{commitmentId}/revisions/{commitmentVersion}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "commitmentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "commitmentVersion",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Get capacity commitment revision",
-            "schema": {
-              "$ref": "#/definitions/CapacityCommitmentRevisionResponse"
-            }
-          },
-          "400": {
-            "description": "Invalid request"
-          },
-          "401": {
-            "description": "Authentication is required"
-          },
-          "403": {
-            "description": "Caller is not allowed"
-          },
-          "404": {
-            "description": "Not found"
-          }
-        }
-      }
-    },
     "/vendors/{vendorId}/capacity-proposals": {
       "get": {
         "summary": "List vendor capacity proposals",
@@ -2271,190 +2010,6 @@
         }
       }
     },
-    "/vendors/{vendorId}/service-areas": {
-      "post": {
-        "summary": "Add vendor service area",
-        "description": "",
-        "tags": [
-          "Service Areas"
-        ],
-        "operationId": "addvendorservicearea.post./vendors/{vendorId}/service-areas",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/CreateServiceAreaRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Service area created successfully"
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          },
-          "409": {
-            "description": "409 response"
-          },
-          "500": {
-            "description": "500 response"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/service-areas/{serviceAreaId}": {
-      "get": {
-        "summary": "Get vendor service area",
-        "description": "",
-        "tags": [
-          "Service Areas"
-        ],
-        "operationId": "getvendorservicearea.get./vendors/{vendorId}/service-areas/{serviceAreaId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "serviceAreaId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Service area retrieved successfully"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      },
-      "patch": {
-        "summary": "Update vendor service area",
-        "description": "",
-        "tags": [
-          "Service Areas"
-        ],
-        "operationId": "updatevendorservicearea.patch./vendors/{vendorId}/service-areas/{serviceAreaId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/UpdateServiceAreaRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "serviceAreaId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Service area updated successfully"
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      },
-      "delete": {
-        "summary": "Remove vendor service area",
-        "description": "",
-        "tags": [
-          "Service Areas"
-        ],
-        "operationId": "deletevendorservicearea.delete./vendors/{vendorId}/service-areas/{serviceAreaId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "serviceAreaId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Service area removed successfully"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      }
-    },
     "/vendors/{vendorId}/operating-hours": {
       "put": {
         "summary": "Replace vendor service windows",
@@ -2592,48 +2147,6 @@
       }
     },
     "/vendors/{vendorId}/staff/{staffId}": {
-      "get": {
-        "summary": "Get vendor staff member",
-        "description": "",
-        "tags": [
-          "Staff"
-        ],
-        "operationId": "getvendorstaff.get./vendors/{vendorId}/staff/{staffId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "staffId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Staff member retrieved successfully",
-            "schema": {
-              "$ref": "#/definitions/StaffResponse"
-            }
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      },
       "patch": {
         "summary": "Update vendor staff member",
         "description": "",
@@ -2641,60 +2154,6 @@
           "Staff"
         ],
         "operationId": "updatevendorstaff.patch./vendors/{vendorId}/staff/{staffId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/UpdateStaffRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "staffId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Staff member updated successfully",
-            "schema": {
-              "$ref": "#/definitions/StaffResponse"
-            }
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      },
-      "put": {
-        "summary": "Replace vendor staff member",
-        "description": "",
-        "tags": [
-          "Staff"
-        ],
-        "operationId": "updatevendorstaff.put./vendors/{vendorId}/staff/{staffId}",
         "consumes": [
           "application/json"
         ],
@@ -2781,41 +2240,6 @@
           },
           "409": {
             "description": "Staff member still belongs to an active crew"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/staff/{staffId}/reactivate": {
-      "post": {
-        "summary": "Reactivate vendor staff member",
-        "description": "Phase 8.4. Sets an INACTIVE staff member back to ACTIVE on the same record (phone and history kept). Crew membership is never restored. Idempotent for ACTIVE staff.",
-        "tags": [
-          "Staff"
-        ],
-        "operationId": "deactivatevendorstaff.post./vendors/{vendorId}/staff/{staffId}/reactivate",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "staffId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "200 response"
           }
         }
       }
@@ -3551,51 +2975,6 @@
       }
     },
     "/vendors/{vendorId}/crews/{crewId}": {
-      "get": {
-        "summary": "Get vendor crew",
-        "description": "Returns the crew when it belongs to the path vendor and the caller can read crews.",
-        "tags": [
-          "Crews"
-        ],
-        "operationId": "getvendorcrew.get./vendors/{vendorId}/crews/{crewId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "crewId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Crew retrieved successfully",
-            "schema": {
-              "$ref": "#/definitions/CrewResponse"
-            }
-          },
-          "401": {
-            "description": "Authentication is required"
-          },
-          "403": {
-            "description": "Caller cannot read crews for this vendor"
-          },
-          "404": {
-            "description": "Crew not found"
-          }
-        }
-      },
       "patch": {
         "summary": "Update vendor crew",
         "description": "Updates name, van label, members, or status. The final crew must still be valid. Send revision to detect a concurrent update.",
@@ -3813,184 +3192,6 @@
         }
       }
     },
-    "/vendors/{vendorId}/branches": {
-      "post": {
-        "summary": "Create vendor branch",
-        "description": "",
-        "tags": [
-          "Branches"
-        ],
-        "operationId": "createvendorbranch.post./vendors/{vendorId}/branches",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/CreateBranchRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Branch created successfully"
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/branches/{branchId}": {
-      "get": {
-        "summary": "Get vendor branch",
-        "description": "",
-        "tags": [
-          "Branches"
-        ],
-        "operationId": "getvendorbranch.get./vendors/{vendorId}/branches/{branchId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "branchId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Branch retrieved successfully"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      },
-      "put": {
-        "summary": "Update vendor branch",
-        "description": "",
-        "tags": [
-          "Branches"
-        ],
-        "operationId": "updatevendorbranch.put./vendors/{vendorId}/branches/{branchId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/UpdateBranchRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "branchId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Branch updated successfully"
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      },
-      "delete": {
-        "summary": "Delete vendor branch",
-        "description": "",
-        "tags": [
-          "Branches"
-        ],
-        "operationId": "deletevendorbranch.delete./vendors/{vendorId}/branches/{branchId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "branchId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Branch deleted successfully"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      }
-    },
     "/vendors/{vendorId}/documents": {
       "get": {
         "summary": "List vendor documents",
@@ -4028,60 +3229,6 @@
           },
           "404": {
             "description": "404 response"
-          }
-        }
-      },
-      "post": {
-        "summary": "Create vendor document metadata and upload URL",
-        "description": "Same behavior as POST /vendors/{vendorId}/documents/upload-url. One active document is kept per document type. A retry refreshes the presigned URL instead of creating a duplicate.",
-        "tags": [
-          "Documents"
-        ],
-        "operationId": "createvendordocument.post./vendors/{vendorId}/documents",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/CreateDocumentRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Upload URL issued and metadata stored with status PENDING_UPLOAD",
-            "schema": {
-              "$ref": "#/definitions/VendorDocument"
-            }
-          },
-          "400": {
-            "description": "Invalid document type, content type, file name, or file size"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "403": {
-            "description": "403 response"
-          },
-          "404": {
-            "description": "404 response"
-          },
-          "409": {
-            "description": "Onboarding is not editable"
           }
         }
       }
@@ -4179,158 +3326,6 @@
         }
       }
     },
-    "/vendors/{vendorId}/documents/{documentId}": {
-      "get": {
-        "summary": "Get vendor document",
-        "description": "Returns document metadata. An UPLOADED document includes a short-lived presigned GET URL. A PENDING_UPLOAD document includes a fresh presigned PUT URL. The S3 object stays private.",
-        "tags": [
-          "Documents"
-        ],
-        "operationId": "getvendordocument.get./vendors/{vendorId}/documents/{documentId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "documentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Document retrieved successfully",
-            "schema": {
-              "$ref": "#/definitions/VendorDocument"
-            }
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "403": {
-            "description": "403 response"
-          },
-          "404": {
-            "description": "404 response"
-          }
-        }
-      },
-      "put": {
-        "summary": "Update vendor document metadata",
-        "description": "Updates the display file name of an existing document while onboarding is editable. The stored object, content type, and status are unchanged. Upload URLs stay on POST /documents and POST /documents/upload-url. Completion stays on POST /documents/{documentId}/complete.",
-        "tags": [
-          "Documents"
-        ],
-        "operationId": "updatevendordocument.put./vendors/{vendorId}/documents/{documentId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/UpdateDocumentRequest"
-            }
-          },
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "documentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Document metadata updated",
-            "schema": {
-              "$ref": "#/definitions/VendorDocument"
-            }
-          },
-          "400": {
-            "description": "400 response"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "403": {
-            "description": "403 response"
-          },
-          "404": {
-            "description": "404 response"
-          },
-          "409": {
-            "description": "Onboarding status does not allow document changes"
-          }
-        }
-      },
-      "delete": {
-        "summary": "Delete vendor document",
-        "description": "Deletes document metadata and the private S3 object while onboarding is DRAFT or IN_PROGRESS. Documents are kept after the application is submitted for review.",
-        "tags": [
-          "Documents"
-        ],
-        "operationId": "deletevendordocument.delete./vendors/{vendorId}/documents/{documentId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "documentId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Document deleted successfully"
-          },
-          "401": {
-            "description": "401 response"
-          },
-          "403": {
-            "description": "403 response"
-          },
-          "404": {
-            "description": "404 response"
-          },
-          "409": {
-            "description": "Onboarding status does not allow document deletion"
-          }
-        }
-      }
-    },
     "/vendors/{vendorId}/documents/{documentId}/complete": {
       "post": {
         "summary": "Confirm a document upload",
@@ -4380,6 +3375,53 @@
           },
           "409": {
             "description": "Document or onboarding state does not allow confirmation"
+          }
+        }
+      }
+    },
+    "/vendors/{vendorId}/documents/{documentId}": {
+      "delete": {
+        "summary": "Delete vendor document",
+        "description": "Deletes document metadata and the private S3 object while onboarding is DRAFT or IN_PROGRESS. Documents are kept after the application is submitted for review.",
+        "tags": [
+          "Documents"
+        ],
+        "operationId": "deletevendordocument.delete./vendors/{vendorId}/documents/{documentId}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "documentId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Document deleted successfully"
+          },
+          "401": {
+            "description": "401 response"
+          },
+          "403": {
+            "description": "403 response"
+          },
+          "404": {
+            "description": "404 response"
+          },
+          "409": {
+            "description": "Onboarding status does not allow document deletion"
           }
         }
       }
@@ -4466,50 +3508,6 @@
           },
           "404": {
             "description": "404 response"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/communities/{communityId}/schedule": {
-      "put": {
-        "summary": "Configure a community service schedule",
-        "description": "Stores recurring provider configuration only. Availability owns generated slots, holds, capacity, and date exceptions.",
-        "tags": [
-          "Communities"
-        ],
-        "operationId": "putvendorcommunityschedule.put./vendors/{vendorId}/communities/{communityId}/schedule",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "communityId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Community schedule saved"
-          },
-          "400": {
-            "description": "Invalid timezone or overlapping windows"
-          },
-          "403": {
-            "description": "Vendor is not approved"
-          },
-          "404": {
-            "description": "Community is not assigned to vendor"
           }
         }
       }
@@ -4880,50 +3878,6 @@
         "parameters": [
           {
             "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "401": {
-            "description": "Authentication is required"
-          },
-          "403": {
-            "description": "Caller is not allowed"
-          },
-          "404": {
-            "description": "Not found"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/settlement-statements/{statementId}": {
-      "get": {
-        "summary": "Get a settlement statement",
-        "description": "Vendor owner or manager only. Returns ledger entries, status history, and the transfer reference once paid. The payout account is masked.",
-        "tags": [
-          "Settlement"
-        ],
-        "operationId": "getsettlementstatement.get./vendors/{vendorId}/settlement-statements/{statementId}",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          },
-          {
-            "name": "statementId",
             "in": "path",
             "required": true,
             "type": "string"
@@ -6498,71 +5452,6 @@
       "title": "VendorBranch",
       "type": "object"
     },
-    "CreateBranchRequest": {
-      "properties": {
-        "name": {
-          "title": "CreateBranchRequest.name",
-          "type": "string"
-        },
-        "phoneNumber": {
-          "title": "CreateBranchRequest.phoneNumber",
-          "type": "string"
-        },
-        "email": {
-          "title": "CreateBranchRequest.email",
-          "type": "string"
-        },
-        "address": {
-          "$ref": "#/definitions/Address",
-          "title": "CreateBranchRequest.address"
-        },
-        "geoLocation": {
-          "$ref": "#/definitions/GeoLocation",
-          "title": "CreateBranchRequest.geoLocation"
-        },
-        "isPrimary": {
-          "title": "CreateBranchRequest.isPrimary",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "additionalProperties": false,
-      "title": "CreateBranchRequest",
-      "type": "object"
-    },
-    "UpdateBranchRequest": {
-      "properties": {
-        "name": {
-          "title": "UpdateBranchRequest.name",
-          "type": "string"
-        },
-        "phoneNumber": {
-          "title": "UpdateBranchRequest.phoneNumber",
-          "type": "string"
-        },
-        "email": {
-          "title": "UpdateBranchRequest.email",
-          "type": "string"
-        },
-        "address": {
-          "$ref": "#/definitions/Address",
-          "title": "UpdateBranchRequest.address"
-        },
-        "geoLocation": {
-          "$ref": "#/definitions/GeoLocation",
-          "title": "UpdateBranchRequest.geoLocation"
-        },
-        "isPrimary": {
-          "title": "UpdateBranchRequest.isPrimary",
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false,
-      "title": "UpdateBranchRequest",
-      "type": "object"
-    },
     "VendorDocument": {
       "properties": {
         "documentId": {
@@ -6665,20 +5554,6 @@
       ],
       "additionalProperties": false,
       "title": "CreateDocumentRequest",
-      "type": "object"
-    },
-    "UpdateDocumentRequest": {
-      "properties": {
-        "fileName": {
-          "title": "UpdateDocumentRequest.fileName",
-          "type": "string"
-        }
-      },
-      "required": [
-        "fileName"
-      ],
-      "additionalProperties": false,
-      "title": "UpdateDocumentRequest",
       "type": "object"
     },
     "OnboardingState": {
@@ -7609,45 +6484,6 @@
       "title": "CreateServiceAreaRequest",
       "type": "object"
     },
-    "UpdateServiceAreaRequest": {
-      "properties": {
-        "name": {
-          "title": "UpdateServiceAreaRequest.name",
-          "type": "string"
-        },
-        "city": {
-          "title": "UpdateServiceAreaRequest.city",
-          "type": "string"
-        },
-        "state": {
-          "title": "UpdateServiceAreaRequest.state",
-          "type": "string"
-        },
-        "postalCodes": {
-          "items": {
-            "title": "UpdateServiceAreaRequest.postalCodes.[]",
-            "type": "string"
-          },
-          "title": "UpdateServiceAreaRequest.postalCodes",
-          "type": "array"
-        },
-        "center": {
-          "$ref": "#/definitions/GeoLocation",
-          "title": "UpdateServiceAreaRequest.center"
-        },
-        "radiusKm": {
-          "title": "UpdateServiceAreaRequest.radiusKm",
-          "type": "number"
-        },
-        "active": {
-          "title": "UpdateServiceAreaRequest.active",
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false,
-      "title": "UpdateServiceAreaRequest",
-      "type": "object"
-    },
     "ServiceArea": {
       "allOf": [
         {
@@ -8461,20 +7297,6 @@
       ],
       "additionalProperties": false,
       "title": "ReplaceVendorCommunitiesRequest",
-      "type": "object"
-    },
-    "AddVendorCommunityRequest": {
-      "properties": {
-        "communityId": {
-          "title": "AddVendorCommunityRequest.communityId",
-          "type": "string"
-        }
-      },
-      "required": [
-        "communityId"
-      ],
-      "additionalProperties": false,
-      "title": "AddVendorCommunityRequest",
       "type": "object"
     },
     "Pagination": {

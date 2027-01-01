@@ -18,10 +18,7 @@ import {
 } from '../repositories/vendors.repository';
 import { DocumentsMapper } from '../mappers/documents.mapper';
 import { VendorsMapper } from '../mappers/vendors.mapper';
-import {
-  UpdateDocumentRequest,
-  VendorDocument,
-} from '../types/api-types';
+import { VendorDocument } from '../types/api-types';
 import { VendorDocumentDdbItem } from '../types/repository.types';
 import {
   computeStateFromAggregate,
@@ -35,7 +32,6 @@ import {
   documentBelongsToVendor,
   normalizeContentType,
   parseDocumentUploadRequest,
-  sanitizeFileName,
 } from '../domain/document-upload';
 import {
   DOCUMENT_STATUS,
@@ -285,24 +281,10 @@ export class DocumentsService {
     return { data };
   }
 
-  async createvendordocument(request: LambdaRequest): Promise<VendorDocument> {
-    return this.issueUploadUrl(request);
-  }
-
   async createvendordocumentuploadurl(
     request: LambdaRequest,
   ): Promise<VendorDocument> {
     return this.issueUploadUrl(request);
-  }
-
-  async getvendordocument(request: LambdaRequest): Promise<VendorDocument> {
-    const vendor = await this.requireAccessibleVendor(request);
-    const documentId = getPathParam(request, 'documentId');
-    const item = await this.repository.getDocument(vendor.vendorId, documentId);
-    if (!item) {
-      throw new NotFoundError('Document not found');
-    }
-    return this.withUrls(item, true);
   }
 
   async completevendordocumentupload(
@@ -358,42 +340,6 @@ export class DocumentsService {
       documentId,
     });
     return this.withUrls(updated);
-  }
-
-  async updatevendordocument(request: LambdaRequest): Promise<VendorDocument> {
-    const vendor = await this.requireAccessibleVendor(request);
-    assertDocumentsMutable(vendor.onboardingStatus);
-    const documentId = getPathParam(request, 'documentId');
-    const body = request.body as UpdateDocumentRequest;
-    const existing = await this.repository.getDocument(
-      vendor.vendorId,
-      documentId,
-    );
-    if (!existing) {
-      throw new NotFoundError('Document not found');
-    }
-
-    const fileName = sanitizeFileName(body.fileName);
-    if (fileName === existing.fileName) {
-      return this.withUrls(existing, false);
-    }
-
-    const updated: VendorDocumentDdbItem = {
-      ...existing,
-      fileName,
-      updatedAt: new Date().toISOString(),
-    };
-
-    try {
-      await this.repository.updateDocument(updated);
-    } catch (err) {
-      if (err instanceof ConditionalWriteConflictError) {
-        throw new ConflictError('Document update conflict');
-      }
-      throw err;
-    }
-
-    return this.withUrls(updated, false);
   }
 
   async deletevendordocument(request: LambdaRequest): Promise<void> {

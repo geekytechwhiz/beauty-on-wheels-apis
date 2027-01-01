@@ -30,7 +30,6 @@ describe('Phase 8.4 Vendor contract (G-09, G-10, G-11, G-15)', () => {
   it('publishes the new routes in OpenAPI', () => {
     expect(openapi.paths['/vendors/{vendorId}/platform-terms']?.get).toBeDefined();
     expect(openapi.paths['/vendors/{vendorId}/platform-terms/acceptance']?.post).toBeDefined();
-    expect(openapi.paths['/vendors/{vendorId}/staff/{staffId}/reactivate']?.post).toBeDefined();
   });
 
   it('documents platform terms enums exactly as the runtime emits them', () => {
@@ -58,7 +57,6 @@ describe('Phase 8.4 Vendor contract (G-09, G-10, G-11, G-15)', () => {
     expect(confirmations).toContain('path: /vendors/{vendorId}/platform-terms/acceptance');
     const lifecycle = functionBlock('deactivatevendorstaff');
     expect(lifecycle).toContain('handler: src/handlers/staff-handler.handleStaffLifecycle');
-    expect(lifecycle).toContain('path: /vendors/{vendorId}/staff/{staffId}/reactivate');
     for (const block of [confirmations, lifecycle]) {
       const events = block.split('- http:').length - 1;
       const secured = block.split('authorizer: ${self:custom.securedAuthorizer}').length - 1;

@@ -32,26 +32,10 @@ export const CreateDocumentRequestSchema = z
   })
   .strict();
 
-/** Display name only. File bytes stay on the upload and complete routes. */
-export const UpdateDocumentRequestSchema = z
-  .object({
-    fileName: fileNameSchema,
-  })
-  .strict();
-
 export const validateCreateDocumentRequest = (req: LambdaRequest) => {
   const result = CreateDocumentRequestSchema.safeParse(req.body);
   if (!result.success) {
     throw new EventSchemaError('Request validation failed', result.error);
   }
-  return result.data;
-};
-
-export const validateUpdateDocumentRequest = (req: LambdaRequest) => {
-  const result = UpdateDocumentRequestSchema.safeParse(req.body);
-  if (!result.success) {
-    throw new EventSchemaError('Request validation failed', result.error);
-  }
-  req.body = result.data;
   return result.data;
 };

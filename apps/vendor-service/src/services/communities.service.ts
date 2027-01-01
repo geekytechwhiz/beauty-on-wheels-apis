@@ -38,7 +38,6 @@ import {
   getVendorsRepository,
 } from '../repositories/vendors.repository';
 import {
-  AddVendorCommunityRequest,
   CommunityCoverageApprovalRequest,
   CommunityCoverageApprovalStatus,
   ReplaceVendorCommunitiesRequest,
@@ -95,21 +94,6 @@ export class CommunitiesService {
     const items = await this.communitiesRepository.listByVendor(vendorId);
     return { data: items.map((item) => CommunitiesMapper.toDomain(item)) };
   }
-  async listcommunities(
-    request: LambdaRequest,
-  ): Promise<{ data: CommunityDirectoryPageResult }> {
-    const params = {
-      cityId: request.query?.cityId as string,
-      localityId: request.query?.localityId as string,
-      postalCode: request.query?.postalCode as string,
-      search: request.query?.search as string,
-      limit: request.query?.limit as number,
-      lastEvaluatedKey: request.query?.lastEvaluatedKey as Record<string, unknown>,
-    } as ListCommunitiesParams;
-
-    const items = await this.communitiesRepository.listCommunities(params);
-    return { data: items };
-  }
 
   async replacevendorcommunities(
     request: LambdaRequest,
@@ -121,30 +105,6 @@ export class CommunitiesService {
       (body.communityIds ?? []).map((id) => ({ communityId: id, communityName: '' })),
     );
     return this.writeAssignments(vendorId, userId, communities, 'replace');
-  }
-
-  async addvendorcommunity(
-    request: LambdaRequest,
-  ): Promise<{ data: VendorCommunityAssignment[] }> {
-    const userId = request.context.userContext?.userId as string;
-    const vendorId = getVendorId(request);
-    const body = request.body as AddVendorCommunityRequest;
-    const communityId = this.parseCommunityId(body.communityId);
-    const existing = await this.communitiesRepository.listByVendor(vendorId);
-    if (existing.some((item) => item.communityId === communityId)) {
-      return { data: existing.map((item) => CommunitiesMapper.toDomain(item)) };
-    }
-    const communities = [
-      ...existing.map((item) => ({ communityId: item.communityId, communityName: item.communityName ?? '' })),
-      { communityId, communityName: '' },
-    ];
-    const uniqueCommunityObjects = uniqueCommunities(communities);
-    return this.writeAssignments(
-      vendorId,
-      userId,
-      uniqueCommunityObjects,
-      'add',
-    );
   }
 
   /**
@@ -325,28 +285,6 @@ export class CommunitiesService {
     communityId: string,
   ): Promise<VendorCommunityDdbItem> {
     return this.communitiesRepository.assertApprovedCoverage(vendorId, communityId);
-  }
-
-  async removevendorcommunity(
-    request: LambdaRequest,
-  ): Promise<{ data: VendorCommunityAssignment[] }> {
-    const userId = assertAdminAccess(request);
-    const vendorId = getVendorId(request);
-    const communityId = this.parseCommunityId(
-      getPathParam(request, 'communityId'),
-    );
-    const existing = await this.communitiesRepository.listByVendor(vendorId);
-    if (!existing.some((item) => item.communityId === communityId)) {
-      const vendor = await this.vendorsRepository.getVendorById(vendorId);
-      if (!vendor) {
-        throw new NotFoundError('Vendor not found');
-      }
-      return { data: existing.map((item) => CommunitiesMapper.toDomain(item)) };
-    }
-    const communityIds = existing
-      .map((item) => item.communityId)
-      .filter((id) => id !== communityId).map((id) => ({communityId: id, communityName: existing.find((item) => item.communityId === id)?.communityName ?? ''}));
-    return this.writeAssignments(vendorId, userId, communityIds, 'remove');
   }
 
   private async writeAssignments(

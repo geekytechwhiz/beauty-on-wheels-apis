@@ -9,7 +9,6 @@ export * from "./service-areas-handler";
 export * from "./staff-handler";
 export * from "./vendorsHandler";
 export * from "./communities-handler";
-export * from './community-schedules-handler';
 export * from "./internal";
 export * from './internal-http';
 export { handler as vendorEmailVerificationStreamHandler } from "./vendor-email-verification-stream";

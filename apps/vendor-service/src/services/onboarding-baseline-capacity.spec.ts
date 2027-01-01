@@ -50,43 +50,7 @@ describe('OnboardingService baseline capacity', () => {
       listByVendor: jest.fn().mockResolvedValue([]),
       getActiveCommunity: jest.fn(),
     } as unknown as jest.Mocked<CommunitiesRepository>;
-    service = new OnboardingService(vendorsRepository, communitiesRepository);
-  });
-
-  it('persists optional baseline capacity estimates without touching capacity APIs', async () => {
-    const response = await service.updatevendoronboarding(authRequest({
-      revision: 2,
-      sections: {
-        BASELINE_CAPACITY: {
-          communities: [{
-            communityId: 'comm-a',
-            estimatedCrews: 2,
-            estimatedVisitsPerDay: 12,
-            serviceWindowNotes: 'Weekday mornings',
-          }],
-        },
-      },
-    }));
-
-    expect(response.sections.BASELINE_CAPACITY).toEqual([{
-      communityId: 'comm-a',
-      estimatedCrews: 2,
-      estimatedVisitsPerDay: 12,
-      serviceWindowNotes: 'Weekday mornings',
-    }]);
-    expect(vendorsRepository.transactVendorProfile).toHaveBeenCalledWith(
-      expect.objectContaining({
-        puts: expect.arrayContaining([
-          expect.objectContaining({
-            item: expect.objectContaining({
-              entityType: 'VendorBaselineCapacity',
-              communityId: 'comm-a',
-            }),
-          }),
-        ]),
-      }),
-    );
-    expect(communitiesRepository.getActiveCommunity).not.toHaveBeenCalled();
+    service = new OnboardingService(vendorsRepository);
   });
 
   it('returns saved baseline capacity on GET onboarding', async () => {

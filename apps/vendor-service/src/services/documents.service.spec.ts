@@ -209,7 +209,7 @@ describe('DocumentsService', () => {
   it('reuses the same document when the upload URL is requested again', async () => {
     repository.findByDocumentType.mockResolvedValue(documentItem());
 
-    const result = await service.createvendordocument(
+    const result = await service.createvendordocumentuploadurl(
       authRequest({ body: uploadBody }),
     );
 
@@ -318,41 +318,6 @@ describe('DocumentsService', () => {
     expect(documentStorage.headObject).not.toHaveBeenCalled();
   });
 
-  it('returns a download URL for the owner and for an admin', async () => {
-    repository.getDocument.mockResolvedValue(
-      documentItem({ status: 'UPLOADED' }),
-    );
-
-    const owned = await service.getvendordocument(
-      authRequest({ pathParameters: { documentId: 'doc-1' } }),
-    );
-    expect(owned.downloadUrl).toBe('https://s3.example/download');
-    expect(owned.uploadUrl).toBeUndefined();
-
-    vendorsRepository.getVendorById.mockResolvedValue(
-      vendorItem({ ownerUserId: 'other-user' }),
-    );
-    const reviewed = await service.getvendordocument(
-      authRequest({
-        pathParameters: { documentId: 'doc-1' },
-        context: { userContext: { userId: 'admin-1', roles: ['admin'] } },
-      }),
-    );
-    expect(reviewed.documentId).toBe('doc-1');
-  });
-
-  it('does not return another vendor document to the owner', async () => {
-    vendorsRepository.getVendorById.mockResolvedValue(
-      vendorItem({ ownerUserId: 'other-user' }),
-    );
-
-    await expect(
-      service.getvendordocument(
-        authRequest({ pathParameters: { documentId: 'doc-1' } }),
-      ),
-    ).rejects.toThrow(ForbiddenError);
-  });
-
   it('deletes an editable document and its stored object', async () => {
     repository.getDocument.mockResolvedValue(documentItem());
 
@@ -382,29 +347,6 @@ describe('DocumentsService', () => {
     ).rejects.toThrow(ConflictError);
     expect(documentStorage.deleteObject).not.toHaveBeenCalled();
     expect(repository.deleteDocument).not.toHaveBeenCalled();
-  });
-
-  it('updates the display name without issuing an upload URL', async () => {
-    repository.getDocument.mockResolvedValue(
-      documentItem({ status: 'UPLOADED' }),
-    );
-
-    const result = await service.updatevendordocument(
-      authRequest({
-        pathParameters: { documentId: 'doc-1' },
-        body: { fileName: 'gst-certificate-v2.pdf' },
-      }),
-    );
-
-    expect(result.fileName).toBe('gst-certificate-v2.pdf');
-    expect(result.status).toBe('UPLOADED');
-    expect(result.uploadUrl).toBeUndefined();
-    expect(result.objectKey).toBe('vendors/vendor-1/documents/doc-1.pdf');
-    expect(documentStorage.createUploadUrl).not.toHaveBeenCalled();
-    const saved = repository.updateDocument.mock.calls[0][0];
-    expect(saved.documentId).toBe('doc-1');
-    expect(saved.contentType).toBe('application/pdf');
-    expect(saved.status).toBe('UPLOADED');
   });
 
   it('lists metadata and a download URL only for uploaded documents', async () => {

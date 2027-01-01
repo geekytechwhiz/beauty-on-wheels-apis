@@ -254,51 +254,6 @@ describe('StaffService', () => {
     });
   });
 
-  describe('getvendorstaff', () => {
-    it('returns a staff member owned by the vendor', async () => {
-      repository.getStaff.mockResolvedValue(staffItem());
-
-      const result = await service.getvendorstaff(
-        authRequest({
-          pathParameters: { vendorId: 'vendor-1', staffId: 'staff-1' },
-          params: { vendorId: 'vendor-1', staffId: 'staff-1' },
-        }),
-      );
-
-      expect(result.staffId).toBe('staff-1');
-      expect(repository.getStaff).toHaveBeenCalledWith('vendor-1', 'staff-1');
-    });
-
-    it('returns 404 when staff is missing', async () => {
-      repository.getStaff.mockResolvedValue(null);
-
-      await expect(
-        service.getvendorstaff(
-          authRequest({
-            pathParameters: { vendorId: 'vendor-1', staffId: 'missing' },
-            params: { vendorId: 'vendor-1', staffId: 'missing' },
-          }),
-        ),
-      ).rejects.toThrow(NotFoundError);
-    });
-
-    it('forbids access when the caller does not own the vendor', async () => {
-      vendorsRepository.getVendorById.mockResolvedValue({
-        ...vendorItem(),
-        ownerUserId: 'someone-else',
-      });
-
-      await expect(
-        service.getvendorstaff(
-          authRequest({
-            pathParameters: { vendorId: 'vendor-1', staffId: 'staff-1' },
-            params: { vendorId: 'vendor-1', staffId: 'staff-1' },
-          }),
-        ),
-      ).rejects.toThrow(ForbiddenError);
-    });
-  });
-
   describe('updatevendorstaff', () => {
     it('updates the staff display name only', async () => {
       repository.getStaff.mockResolvedValue(staffItem({ role: 'BUDDY' }));
@@ -398,66 +353,11 @@ describe('StaffService', () => {
         params: { vendorId: 'vendor-1', staffId: 'staff-1' },
       });
 
-      await expect(service.getvendorstaff(reader)).resolves.toMatchObject({ staffId: 'staff-1' });
+      repository.listStaff.mockResolvedValue({ items: [staffItem()] });
+      await expect(service.listvendorstaff(reader)).resolves.toMatchObject({ data: [{ staffId: 'staff-1' }] });
       await expect(
         service.deactivatevendorstaff(reader),
       ).rejects.toThrow(ForbiddenError);
-    });
-  });
-
-  describe('Phase 8.4 G-10 reactivatevendorstaff', () => {
-    const request = (overrides: Record<string, unknown> = {}) => authRequest({
-      pathParameters: { vendorId: 'vendor-1', staffId: 'staff-1' },
-      params: { vendorId: 'vendor-1', staffId: 'staff-1' },
-      ...overrides,
-    });
-    const conflictAt = (index: number) => new ConditionalWriteConflictError(new Error('x'), { failedTransactItemIndexes: [index] });
-
-    it('reactivates the same record without restoring crews', async () => {
-      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE', userId: 'staff-user-1' }));
-      const result = await service.reactivatevendorstaff(request());
-      expect(result).toMatchObject({ staffId: 'staff-1', status: 'ACTIVE', crewMembershipRestored: false });
-      expect(repository.reactivateStaff).toHaveBeenCalledWith(expect.objectContaining({ staffId: 'staff-1', status: 'INACTIVE' }));
-      expect(workforce.loadState).not.toHaveBeenCalled();
-      expect(publishProvisioning).not.toHaveBeenCalled();
-    });
-
-    it('is idempotent for an already active member', async () => {
-      repository.getStaff.mockResolvedValue(staffItem());
-      await expect(service.reactivatevendorstaff(request())).resolves.toMatchObject({ status: 'ACTIVE' });
-      expect(repository.reactivateStaff).not.toHaveBeenCalled();
-    });
-
-    it('re-sends account provisioning for a member who was never provisioned', async () => {
-      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE', provisioningStatus: 'FAILED' }));
-      await service.reactivatevendorstaff(request());
-      expect(publishProvisioning).toHaveBeenCalledWith(
-        expect.objectContaining({ vendorId: 'vendor-1', staffId: 'staff-1', phoneNumber: '+919900112233' }),
-        expect.any(String),
-      );
-    });
-
-    it('refuses when the person is active at another vendor or the phone moved', async () => {
-      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE', userId: 'staff-user-1' }));
-      repository.reactivateStaff.mockRejectedValueOnce(conflictAt(3));
-      await expect(service.reactivatevendorstaff(request())).rejects.toMatchObject({ statusCode: 409, code: 'STAFF_ACTIVE_ELSEWHERE' });
-      repository.reactivateStaff.mockRejectedValueOnce(conflictAt(1));
-      await expect(service.reactivatevendorstaff(request())).rejects.toMatchObject({ statusCode: 409, code: 'STAFF_PHONE_IN_USE' });
-    });
-
-    it('treats a concurrent reactivation as success', async () => {
-      repository.getStaff
-        .mockResolvedValueOnce(staffItem({ status: 'INACTIVE' }))
-        .mockResolvedValueOnce(staffItem({ status: 'ACTIVE' }));
-      repository.reactivateStaff.mockRejectedValueOnce(conflictAt(0));
-      await expect(service.reactivatevendorstaff(request())).resolves.toMatchObject({ status: 'ACTIVE' });
-    });
-
-    it('requires staff:manage', async () => {
-      repository.getStaff.mockResolvedValue(staffItem({ status: 'INACTIVE' }));
-      vendorsRepository.getVendorById.mockResolvedValue({ ...vendorItem(), ownerUserId: 'someone-else' });
-      await expect(service.reactivatevendorstaff(request())).rejects.toThrow(ForbiddenError);
-      expect(repository.reactivateStaff).not.toHaveBeenCalled();
     });
   });
 

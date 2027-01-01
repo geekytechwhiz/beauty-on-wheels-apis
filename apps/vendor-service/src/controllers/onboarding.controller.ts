@@ -14,10 +14,6 @@ export class OnboardingController {
     return this.service.getvendoronboarding(request);
   }
 
-  async handleUpdatevendoronboarding(request: LambdaRequest) {
-    return this.service.updatevendoronboarding(request);
-  }
-
   async handleSubmitvendorforreview(request: LambdaRequest) {
     return this.service.submitvendorforreview(request);
   }

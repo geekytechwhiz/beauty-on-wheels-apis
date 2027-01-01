@@ -487,44 +487,6 @@ functions:
                 responseModels:
                   application/json: ErrorResponse
             security: []
-  postregister:
-    handler: src/handlers/registration.handler
-    events:
-      - http:
-          path: /auth/register
-          method: post
-          cors: ${self:custom.httpCors}
-          summary: "Register a new user"
-          description: "Public. HTTP 200 platform envelope. The created identity is in data (id, email, phone, status, roles). This call does not return tokens."
-          swaggerTags:
-            - Registration
-          bodyType: RegisterRequest
-          responseData:
-            200:
-              description: "User created"
-              bodyType: User
-          documentation:
-            summary: Register a new user
-            description: Public. HTTP 200 platform envelope. The created identity is in data (id, email, phone, status, roles). This call does not return tokens.
-            tags:
-              - Registration
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: User created
-                responseModels:
-                  application/json: User
-              - statusCode: "400"
-                responseBody:
-                  description: Request failed
-                responseModels:
-                  application/json: ErrorResponse
-            requestBody:
-              description: Public. HTTP 200 platform envelope. The created identity is in data (id, email, phone, status, roles). This call does not return tokens.
-              required: true
-            requestModels:
-              application/json: RegisterRequest
-            security: []
   postlogin:
     handler: src/handlers/authentication.login
     events:
@@ -627,40 +589,6 @@ functions:
                   description: Request failed
                 responseModels:
                   application/json: ErrorResponse
-  postchangepassword:
-    handler: src/handlers/authentication.changePassword
-    events:
-      - http:
-          path: /auth/change-password
-          method: post
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          summary: "Change password"
-          swaggerTags:
-            - Authentication
-          bodyType: ChangePasswordRequest
-          responseData:
-            204:
-              description: "Password changed"
-          documentation:
-            summary: Change password
-            description: Change password
-            tags:
-              - Authentication
-            methodResponses:
-              - statusCode: "204"
-                responseBody:
-                  description: Password changed
-              - statusCode: "400"
-                responseBody:
-                  description: Request failed
-                responseModels:
-                  application/json: ErrorResponse
-            requestBody:
-              description: Change password
-              required: true
-            requestModels:
-              application/json: ChangePasswordRequest
   postsend:
     handler: src/handlers/otpHandler.handlePostsend
     events:
@@ -914,36 +842,6 @@ functions:
                   description: Roles list
                 responseModels:
                   application/json: RoleList
-              - statusCode: "400"
-                responseBody:
-                  description: Request failed
-                responseModels:
-                  application/json: ErrorResponse
-  getpermissions:
-    handler: src/handlers/permissions.handleGetpermissions
-    events:
-      - http:
-          path: /permissions
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          summary: "List permissions"
-          swaggerTags:
-            - Permissions
-          responseData:
-            200:
-              description: "Permissions list"
-          documentation:
-            summary: List permissions
-            description: List permissions
-            tags:
-              - Permissions
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: Permissions list
-                responseModels:
-                  application/json: PermissionList
               - statusCode: "400"
                 responseBody:
                   description: Request failed

@@ -13,9 +13,8 @@ import {
     identityRepositoryInstance
 } from "../repositories/identity.repository";
 import { Session, User, InvalidRefreshTokenException } from "../types/repository.types";
-import { LoginRequest, RefreshTokenRequest, ChangePasswordRequest } from "../schemas/authentication.schema";
+import { LoginRequest, RefreshTokenRequest } from "../schemas/authentication.schema";
 import type { TokenResponse } from "../types/api-types";
-import { hashPassword } from "./registration.service";
 import { USER_STATUS } from "../constants/identity-index.constant";
 
 const baseLogger = createLogger({
@@ -189,41 +188,6 @@ export class AuthenticationService {
 
         await this.repository.deleteAllSessions(userId);
         this.logger.info({ event: 'Logout Successful', userId });
-    }
-
-    async postchangepassword(
-        request: LambdaRequest
-    ) {
-        this.logger.info({
-            event: "postchangepassword",
-        });
-
-        const userId = request.context.userContext?.userId;
-        if (!userId) {
-            throw new BaseError("Unauthorized", 401, "UNAUTHORIZED");
-        }
-
-        const body = request.body as ChangePasswordRequest;
-
-        const user = await this.repository.getUser(userId);
-        if (!user) {
-            throw new BaseError("User not found", 404, "USER_NOT_FOUND");
-        }
-
-        const isOldPasswordValid = verifyPassword(body.oldPassword, user.passwordHash);
-        if (!isOldPasswordValid) {
-            throw new BaseError("Invalid old password", 400, "INVALID_PASSWORD");
-        }
-
-        const newPasswordHash = hashPassword(body.newPassword);
-        await this.repository.changePassword(userId, newPasswordHash, user.version);
-        await this.repository.deleteAllSessions(userId);
-
-        if (user.cognitoUsername) {
-            await this.cognito.signOut(user.cognitoUsername);
-        }
-
-        this.logger.info({ event: 'Password Changed', userId });
     }
 
     /**

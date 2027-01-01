@@ -3,11 +3,7 @@ import { QueryCommandInput, TransactWriteCommandInput } from '@aws-sdk/lib-dynam
 
 import { env } from '../configs/env.config';
 import { CommunityStatus } from '../domain/constants';
-import {
-  CommunityMembershipRecord,
-  CommunityRecord,
-  MembershipReplacement,
-} from '../types/records';
+import { CommunityRecord } from '../types/records';
 import { GSI1_INDEX, UserKeyBuilder, withoutUndefined } from '../utils';
 
 type TransactItems = NonNullable<TransactWriteCommandInput['TransactItems']>;
@@ -165,61 +161,6 @@ export class CommunitiesRepository extends BaseRepository {
     }
 
     return this.queryPage<CommunityRecord>(params);
-  }
-
-  async listMemberships(userId: string): Promise<CommunityMembershipRecord[]> {
-    return this.queryAll<CommunityMembershipRecord>({
-      TableName: this.getTableName(),
-      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
-      ExpressionAttributeValues: {
-        ':pk': UserKeyBuilder.userPk(userId),
-        ':sk': UserKeyBuilder.membershipSkPrefix(),
-      },
-    });
-  }
-
-  async replaceMemberships(change: MembershipReplacement): Promise<void> {
-    const transactItems: TransactItems = [
-      {
-        Update: {
-          TableName: this.getTableName(),
-          Key: {
-            PK: UserKeyBuilder.userPk(change.userId),
-            SK: UserKeyBuilder.profileSk(),
-          },
-          UpdateExpression:
-            'SET communityIds = :communityIds, updatedAt = :updatedAt',
-          ConditionExpression: 'attribute_exists(PK) AND attribute_exists(SK)',
-          ExpressionAttributeValues: {
-            ':communityIds': change.communityIds,
-            ':updatedAt': change.updatedAt,
-          },
-        },
-      },
-    ];
-
-    for (const membership of change.toPut) {
-      transactItems.push({
-        Put: {
-          TableName: this.getTableName(),
-          Item: membership,
-        },
-      });
-    }
-
-    for (const communityId of change.toDelete) {
-      transactItems.push({
-        Delete: {
-          TableName: this.getTableName(),
-          Key: {
-            PK: UserKeyBuilder.userPk(change.userId),
-            SK: UserKeyBuilder.membershipSk(communityId),
-          },
-        },
-      });
-    }
-
-    await this.transactWrite({ TransactItems: transactItems });
   }
 }
 

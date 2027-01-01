@@ -8,39 +8,20 @@ import {
 } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
-import { COMMUNITY_STATUS, ENTITY_TYPE, MAX_COMMUNITY_MEMBERSHIPS } from '../domain/constants';
-import {
-  toCommunity,
-  toCommunityDirectoryItem,
-  toMembershipRecord,
-} from '../mappers/communities.mapper';
+import { COMMUNITY_STATUS, ENTITY_TYPE } from '../domain/constants';
+import { toCommunity, toCommunityDirectoryItem } from '../mappers/communities.mapper';
 import {
   CommunitiesRepository,
   getCommunitiesRepository,
 } from '../repositories/communities.repository';
-import {
-  CustomersRepository,
-  getCustomersRepository,
-} from '../repositories/customers.repository';
-import {
-  Community,
-  CommunityCreate,
-  CommunityListResponse,
-  CommunityUpdate,
-  CustomerCommunities,
-  CustomerCommunitiesUpdate,
-} from '../types/api-types';
+import { Community, CommunityCreate, CommunityListResponse, CommunityUpdate } from '../types/api-types';
 import { CommunityRecord } from '../types/records';
 import {
-  assertAdminAccess, 
-  assertOwnerAdminOrService,
+  assertAdminAccess,
   decodeCursor,
   encodeCursor,
-  getAuthenticatedUserId,
   getPathParam,
   getQueryParam,
-  getUserId,
-  hasCallerIdentity,
   isAdminCaller,
   parseLimit,
   UserKeyBuilder,
@@ -58,7 +39,6 @@ export class CommunitiesService {
 
   constructor(
     private readonly communities: CommunitiesRepository = getCommunitiesRepository(),
-    private readonly customers: CustomersRepository = getCustomersRepository(),
   ) {}
 
   async createCommunity(request: LambdaRequest): Promise<Community> {
@@ -248,72 +228,6 @@ export class CommunitiesService {
     });
 
     return toCommunity(record);
-  }
-
-  async getMembership(request: LambdaRequest): Promise<CustomerCommunities> {
-    const userId = getUserId(request);
-    assertOwnerAdminOrService(request, userId);
-    const profile = await this.customers.getProfile(userId);
-    if (!profile) {
-      throw new NotFoundError('Customer profile not found');
-    }
-
-    return {
-      userId,
-      communityIds: profile.communityIds ?? [],
-    };
-  }
-
-  async putMembership(request: LambdaRequest): Promise<CustomerCommunities> {
-    const userId = getUserId(request);
-    assertOwnerAdminOrService(request, userId);
-    const profile = await this.customers.getProfile(userId);
-    if (!profile) {
-      throw new NotFoundError('Customer profile not found');
-    }
-
-    const body = request.body as CustomerCommunitiesUpdate;
-    const communityIds = [...new Set(body.communityIds)];
-    if (communityIds.length > MAX_COMMUNITY_MEMBERSHIPS) {
-      throw new ValidationError(
-        `A customer can belong to at most ${MAX_COMMUNITY_MEMBERSHIPS} communities`,
-      );
-    }
-
-    for (const communityId of communityIds) {
-      const community = await this.communities.getCommunity(communityId);
-      if (!community) {
-        throw new NotFoundError('Community not found');
-      }
-      if (community.status !== COMMUNITY_STATUS.ACTIVE) {
-        throw new ValidationError('Community is not active');
-      }
-    }
-
-    const existing = await this.communities.listMemberships(userId);
-    const existingIds = new Set(existing.map((item) => item.communityId));
-    const desired = new Set(communityIds);
-    const now = new Date().toISOString();
-
-    await this.communities.replaceMemberships({
-      userId,
-      communityIds,
-      updatedAt: now,
-      toPut: communityIds
-        .filter((communityId) => !existingIds.has(communityId))
-        .map((communityId) =>
-          toMembershipRecord({ userId, communityId, createdAt: now }),
-        ),
-      toDelete: [...existingIds].filter((communityId) => !desired.has(communityId)),
-    });
-
-    this.logger.info({
-      event: 'put_membership_success',
-      userId,
-      communityCount: communityIds.length,
-    });
-
-    return { userId, communityIds };
   }
 
   private async requireCommunity(communityId: string): Promise<CommunityRecord> {

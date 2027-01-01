@@ -17,10 +17,6 @@ export class SupportTicketsController {
   async list(request: LambdaRequest) {
     return this.service.list(request);
   }
-
-  async get(request: LambdaRequest) {
-    return this.service.get(request);
-  }
 }
 
 let controller: SupportTicketsController;

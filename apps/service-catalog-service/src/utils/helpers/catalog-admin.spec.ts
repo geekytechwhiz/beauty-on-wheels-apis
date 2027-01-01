@@ -1,6 +1,6 @@
 import { ForbiddenError, LambdaRequest, UnauthorizedError } from '@api-hub/utils';
 
-import { assertCatalogAdmin, assertOfferingApprovalAdmin } from './catalog-admin';
+import { assertCatalogAdmin } from './catalog-admin';
 
 function request(partial: Record<string, unknown>): LambdaRequest {
   return {
@@ -64,39 +64,6 @@ describe('assertCatalogAdmin', () => {
           authContext: {
             identityId: 'root-1',
             roles: ['ROOT'],
-            permissions: [],
-            claims: {},
-          },
-        }),
-      ),
-    ).not.toThrow();
-  });
-});
-
-describe('assertOfferingApprovalAdmin', () => {
-  it('rejects a vendor who is not an admin', () => {
-    expect(() => assertOfferingApprovalAdmin(request({}))).toThrow(UnauthorizedError);
-    expect(() =>
-      assertOfferingApprovalAdmin(
-        request({
-          authContext: {
-            identityId: 'vendor-1',
-            roles: ['VENDOR'],
-            permissions: [],
-            claims: {},
-          },
-        }),
-      ),
-    ).toThrow(ForbiddenError);
-  });
-
-  it('allows an admin role', () => {
-    expect(() =>
-      assertOfferingApprovalAdmin(
-        request({
-          authContext: {
-            identityId: 'admin-1',
-            roles: ['ADMIN'],
             permissions: [],
             claims: {},
           },

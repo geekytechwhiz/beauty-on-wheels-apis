@@ -184,31 +184,6 @@
           }
         }
       }
-    },
-    "/vehicle-types": {
-      "get": {
-        "summary": "List supported vehicle types",
-        "description": "Requires a bearer access token. Canonical success body is the platform envelope. data.items is the vehicle type array. Clients must not expect a bare JSON array.",
-        "tags": [
-          "Vehicles"
-        ],
-        "operationId": "getvehicletypes.get./vehicle-types",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Vehicle types in data.items",
-            "schema": {
-              "$ref": "#/definitions/VehicleTypeList"
-            }
-          }
-        }
-      }
     }
   },
   "definitions": {

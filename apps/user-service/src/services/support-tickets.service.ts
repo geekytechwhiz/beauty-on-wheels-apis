@@ -18,7 +18,7 @@ import {
 } from '../repositories/support-tickets.repository';
 import { SupportTicket, SupportTicketCreate } from '../types/api-types';
 import { SupportTicketRecord } from '../types/records';
-import { getAuthenticatedUserId, getPathParam, getUserId } from '../utils';
+import { getAuthenticatedUserId, getUserId } from '../utils';
 
 const baseLogger = createLogger({
   service: 'support-tickets-service',
@@ -142,16 +142,6 @@ export class SupportTicketsService {
       .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))
       .map(toSupportTicket);
     return { items };
-  }
-
-  async get(request: LambdaRequest): Promise<SupportTicket> {
-    const userId = this.assertOwner(request);
-    const ticketId = getPathParam(request, 'ticketId');
-    const record = await this.tickets.getTicket(userId, ticketId);
-    if (!record || record.userId !== userId) {
-      throw new NotFoundError('Support ticket not found');
-    }
-    return toSupportTicket(record);
   }
 
   private async replay(

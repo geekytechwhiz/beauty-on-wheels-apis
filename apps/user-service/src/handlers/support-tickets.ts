@@ -35,8 +35,3 @@ export const handleListSupportTickets = withApiHandler(
   { operation: 'listSupportTickets' },
   async (request: LambdaRequest) => controller.list(request),
 );
-
-export const handleGetSupportTicket = withApiHandler(
-  { operation: 'getSupportTicket' },
-  async (request: LambdaRequest) => controller.get(request),
-);

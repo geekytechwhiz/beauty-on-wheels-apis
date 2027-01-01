@@ -1,7 +1,5 @@
-import { ENTITY_TYPE } from '../domain/constants';
 import { Community, CommunityDirectoryItem } from '../types/api-types';
-import { CommunityMembershipRecord, CommunityRecord } from '../types/records';
-import { UserKeyBuilder } from '../utils';
+import { CommunityRecord } from '../types/records';
 
 export function toCommunity(record: CommunityRecord): Community {
   return {
@@ -43,20 +41,5 @@ export function toCommunityDirectoryItem(record: CommunityRecord): CommunityDire
     ...(record.localityId ? { localityId: record.localityId } : {}),
     ...(record.postalCode ? { postalCode: record.postalCode } : {}),
     ...(record.accessType ? { accessType: record.accessType } : {}),
-  };
-}
-
-export function toMembershipRecord(input: {
-  userId: string;
-  communityId: string;
-  createdAt: string;
-}): CommunityMembershipRecord {
-  return {
-    PK: UserKeyBuilder.userPk(input.userId),
-    SK: UserKeyBuilder.membershipSk(input.communityId),
-    entityType: ENTITY_TYPE.COMMUNITY_MEMBERSHIP,
-    userId: input.userId,
-    communityId: input.communityId,
-    createdAt: input.createdAt,
   };
 }

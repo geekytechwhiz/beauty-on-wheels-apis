@@ -3,13 +3,7 @@ import { EventSchemaError } from '@api-hub/middleware';
 import { LambdaRequest } from '@api-hub/utils';
 
 import { COMMUNITY_STATUS } from '../domain/constants';
-import {
-  CommunityAccessType,
-  CommunityCreate,
-  CommunityLeadSource,
-  CommunityUpdate,
-  CustomerCommunitiesUpdate,
-} from '../types/api-types';
+import { CommunityAccessType, CommunityCreate, CommunityLeadSource, CommunityUpdate } from '../types/api-types';
 
 const communityCode = z
   .string()
@@ -94,12 +88,6 @@ export const CommunityUpdateSchema = z
   })
   .strict();
 
-export const CustomerCommunitiesUpdateSchema = z
-  .object({
-    communityIds: z.array(z.string().trim().min(1).max(80)).max(20),
-  })
-  .strict();
-
 export const validateCommunityCreate = (req: LambdaRequest): CommunityCreate => {
   const result = CommunityCreateSchema.safeParse(req.body ?? {});
   if (!result.success) {
@@ -111,17 +99,6 @@ export const validateCommunityCreate = (req: LambdaRequest): CommunityCreate => 
 
 export const validateCommunityUpdate = (req: LambdaRequest): CommunityUpdate => {
   const result = CommunityUpdateSchema.safeParse(req.body ?? {});
-  if (!result.success) {
-    throw new EventSchemaError('Request validation failed', result.error);
-  }
-  req.body = result.data;
-  return result.data;
-};
-
-export const validateCustomerCommunitiesUpdate = (
-  req: LambdaRequest,
-): CustomerCommunitiesUpdate => {
-  const result = CustomerCommunitiesUpdateSchema.safeParse(req.body ?? {});
   if (!result.success) {
     throw new EventSchemaError('Request validation failed', result.error);
   }

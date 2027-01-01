@@ -353,12 +353,6 @@ describe('IdentityRepository', () => {
       await repository.deleteRefreshToken('hash-abc');
     });
 
-    it('changes password with history storage', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: mockUser });
-      ddbMock.on(TransactWriteCommand).resolves({});
-      await repository.changePassword('u-123', 'new-hash', 1);
-    });
-
     it('stores password history row', async () => {
       ddbMock.on(PutCommand).resolves({});
       await repository.storePasswordHistory('u-123', 'old-hash');
@@ -610,12 +604,6 @@ describe('IdentityRepository', () => {
       ddbMock.on(QueryCommand).resolves({ Items: [mockPermission] });
       const perms = await repository.getRolePermissions('admin');
       expect(perms[0]?.permissionId).toBe('write:users');
-    });
-
-    it('checks hasPermission', async () => {
-      ddbMock.on(GetCommand).resolves({ Item: mockPermission });
-      const check = await repository.hasPermission('admin', 'write:users');
-      expect(check).toBe(true);
     });
 
     it('lists permissions', async () => {

@@ -112,15 +112,6 @@ export interface CommunityRecord {
   updatedAt: string;
 }
 
-export interface CommunityMembershipRecord {
-  PK: string;
-  SK: string;
-  entityType: EntityType;
-  userId: string;
-  communityId: string;
-  createdAt: string;
-}
-
 export interface ProfilePhoneChange {
   previousPhone?: string;
 }
@@ -135,14 +126,6 @@ export interface AddressWrite {
     defaultAddressId: string | null;
     updatedAt: string;
   };
-}
-
-export interface MembershipReplacement {
-  userId: string;
-  communityIds: string[];
-  updatedAt: string;
-  toPut: CommunityMembershipRecord[];
-  toDelete: string[];
 }
 
 export type SupportTicketCategory = 'BOOKING' | 'PAYMENT' | 'ACCOUNT';

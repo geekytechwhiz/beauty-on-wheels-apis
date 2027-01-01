@@ -33,10 +33,6 @@ export class VehiclesController {
   async handlePutdefault(request: LambdaRequest) {
     return this.service.putdefault(request);
   }
-
-  async handleGetvehicletypes(request: LambdaRequest) {
-    return this.service.getvehicletypes(request);
-  }
 }
 
 let controller: VehiclesController;

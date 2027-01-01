@@ -2,7 +2,6 @@ import { ForbiddenError, LambdaRequest, ValidationError } from '@api-hub/utils';
 
 import { CommunitiesService } from './communities.service';
 import { CommunitiesRepository } from '../repositories/communities.repository';
-import { CustomersRepository } from '../repositories/customers.repository';
 import { CommunityRecord, CustomerProfileRecord } from '../types/records';
 
 function request(overrides: Record<string, unknown> = {}): LambdaRequest {
@@ -46,7 +45,6 @@ describe('CommunitiesService', () => {
       | 'replaceMemberships'
     >
   >;
-  let customers: jest.Mocked<Pick<CustomersRepository, 'getProfile'>>;
   let service: CommunitiesService;
 
   beforeEach(() => {
@@ -67,15 +65,8 @@ describe('CommunitiesService', () => {
       ]),
       replaceMemberships: jest.fn().mockResolvedValue(undefined),
     };
-    customers = {
-      getProfile: jest.fn().mockResolvedValue({
-        userId: 'user-1',
-        communityIds: ['community-1'],
-      } as CustomerProfileRecord),
-    };
     service = new CommunitiesService(
       communities as unknown as CommunitiesRepository,
-      customers as unknown as CustomersRepository,
     );
   });
 
@@ -123,38 +114,5 @@ describe('CommunitiesService', () => {
       localityId: 'KAKKANAD',
       estimatedVehicleCount: 156,
     }));
-  });
-
-  it('replaces membership and drops communities that were removed', async () => {
-    communities.getCommunity.mockImplementation(async (communityId: string) => {
-      if (communityId === 'community-2') {
-        return { ...community(), communityId: 'community-2', PK: 'COMMUNITY#community-2' };
-      }
-      return community();
-    });
-
-    const result = await service.putMembership(
-      request({ body: { communityIds: ['community-2'] } }),
-    );
-
-    expect(result.communityIds).toEqual(['community-2']);
-    expect(communities.replaceMemberships).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: 'user-1',
-        communityIds: ['community-2'],
-        toDelete: ['community-1'],
-      }),
-    );
-  });
-
-  it('rejects membership in an inactive community', async () => {
-    communities.getCommunity.mockResolvedValue(community('inactive'));
-
-    await expect(
-      service.putMembership(
-        request({ body: { communityIds: ['community-1'] } }),
-      ),
-    ).rejects.toBeInstanceOf(ValidationError);
-    expect(communities.replaceMemberships).not.toHaveBeenCalled();
   });
 });

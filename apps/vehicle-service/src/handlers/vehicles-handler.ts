@@ -67,12 +67,3 @@ export const handlePutdefault =
         async (request: LambdaRequest) =>
             controller.handlePutdefault(request)
     );
-
-export const handleGetvehicletypes =
-    withApiHandler(
-        {
-            operation: "getvehicletypes",
-        },
-        async (request: LambdaRequest) =>
-            controller.handleGetvehicletypes(request)
-    );

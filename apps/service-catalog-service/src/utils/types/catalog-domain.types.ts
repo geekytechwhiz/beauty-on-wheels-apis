@@ -124,22 +124,6 @@ export interface ServiceEntity extends CatalogBaseEntity {
     requiresVendorEquipment?: boolean;
 }
 
-export interface AddonEntity extends CatalogBaseEntity {
-    entityType: 'ADDON';
-    vendorId: string;
-    categoryId: string;
-    serviceId: string;
-    addonId: string;
-    name: string;
-    description?: string;
-    price: number;
-    durationMinutes: number;
-    /** Server-owned catalog input version for add-on price and active state. */
-    version?: number;
-    displayOrder: number;
-    active: boolean;
-}
-
 export interface PackageEntity extends CatalogBaseEntity {
     entityType: 'PACKAGE';
     vendorId: string;
@@ -233,16 +217,6 @@ export interface OfferingEntity extends CatalogBaseEntity {
     displayOrder: number;
 }
 
-export interface OfferingLookupEntity extends CatalogBaseEntity {
-    entityType: 'OFFERING_LOOKUP';
-    offeringId: string;
-    vendorId: string;
-    categoryId: string;
-    offeringType: 'PACKAGE' | 'SERVICE';
-    status: 'draft' | 'published' | 'paused' | 'archived';
-    active: boolean;
-}
-
 export const OFFERING_COMMUNITY_STATUS = {
     ACTIVE: 'active',
     INACTIVE: 'inactive',
@@ -308,15 +282,6 @@ export interface ServiceVehicleEntity extends CatalogBaseEntity {
     categoryId: string;
     serviceId: string;
     vehicleType: string;
-    active: boolean;
-}
-
-export interface AddonLookupEntity extends CatalogBaseEntity {
-    entityType: 'ADDON_LOOKUP';
-    vendorId: string;
-    categoryId: string;
-    serviceId: string;
-    addonId: string;
     active: boolean;
 }
 

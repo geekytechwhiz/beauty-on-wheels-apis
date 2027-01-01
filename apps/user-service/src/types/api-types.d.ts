@@ -210,15 +210,6 @@ export interface CommunityListResponse {
   };
 }
 
-export interface CustomerCommunitiesUpdate {
-  communityIds: string[];
-}
-
-export interface CustomerCommunities {
-  userId: string;
-  communityIds: string[];
-}
-
 export interface SupportTicketCreate {
   category: 'BOOKING' | 'PAYMENT' | 'ACCOUNT';
   bookingId?: string;

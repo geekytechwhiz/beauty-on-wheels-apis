@@ -448,38 +448,6 @@ functions:
                   type: string
 
 
-  getvehicletypes:
-    handler: src/handlers/vehicles-handler.handleGetvehicletypes
-    events:
-      - http:
-          path: /vehicle-types
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          summary: "List supported vehicle types"
-          description: "Requires a bearer access token. Canonical success body is the platform envelope. data.items is the vehicle type array. Clients must not expect a bare JSON array."
-          swaggerTags:
-            - Vehicles
-          responseData:
-            200:
-              description: "Vehicle types in data.items"
-              bodyType: VehicleTypeList
-          documentation:
-            summary: List supported vehicle types
-            description: Requires a bearer access token. Canonical success body is the platform envelope. data.items is the vehicle type array. Clients must not expect a bare JSON array.
-            tags:
-              - Vehicles
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: Vehicle types in data.items
-                responseModels:
-                  application/json: VehicleTypeList
-              - statusCode: "400"
-                responseBody:
-                  description: Request failed
-                responseModels:
-                  application/json: ErrorResponse
 # Deleted legacy root-level iamRoleStatements
 
 resources:

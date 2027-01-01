@@ -1,9 +1,4 @@
-import {
-  ConditionalWriteConflictError,
-  ConflictError,
-  NotFoundError,
-  ValidationError,
-} from '@api-hub/utils';
+import { ConditionalWriteConflictError, ConflictError, ValidationError } from '@api-hub/utils';
 
 import {
   assertActiveDirectoryCommunities,
@@ -15,8 +10,6 @@ import {
   initialApprovalStatus,
   legacyApprovalPut,
   legacyPendingMapping,
-  nextApproval,
-  nextMappingStatus,
   nextServiceActive,
   normalizeCommunityIds,
   OfferingCommunityView,
@@ -46,13 +39,10 @@ import {
   CatalogOfferingsRepository,
 } from '../repositories/catalog-offerings.repository';
 import { offeringAsServiceProjection } from '../domain/offering-as-service';
-import { assertVendorOwner } from '../domain/vendor-scope';
 import {
   OFFERING_COMMUNITY_APPROVAL,
   OFFERING_COMMUNITY_STATUS,
-  OfferingCommunityApprovalStatus,
   OfferingCommunityEntity,
-  OfferingCommunityStatus,
   ServiceEntity,
 } from '../utils/types/catalog-domain.types';
 
@@ -167,129 +157,6 @@ export class OfferingCommunitiesService {
     return existing
       ? { serviceId: existing.serviceId, categoryId: existing.categoryId }
       : undefined;
-  }
-
-  async addCommunities(service: ServiceEntity, communityIds: readonly string[]): Promise<OfferingCommunityView[]> {
-    const ids = normalizeCommunityIds(communityIds);
-    if (ids.length === 0) {
-      throw new ValidationError('communityIds is required');
-    }
-    const active = await this.directory.activeCommunityIds(ids);
-    assertActiveDirectoryCommunities(ids, active);
-    const existing = await this.communities.listByService(service.serviceId, true);
-    const known = new Set(existing.map((mapping) => mapping.communityId));
-    const missing = ids.filter((communityId) => !known.has(communityId));
-    if (existing.length + missing.length > 25) {
-      throw new ValidationError('A service can be offered in at most 25 communities');
-    }
-    if (missing.length > 0) {
-      const timestamp = this.now();
-      const approvalStatus = initialApprovalStatus();
-      const puts = missing.map((communityId) => ({
-        item: buildOfferingCommunity({
-          service,
-          communityId,
-          status: OFFERING_COMMUNITY_STATUS.ACTIVE,
-          approvalStatus,
-          now: timestamp,
-        }) as unknown as Record<string, unknown>,
-        condition: 'absent' as const,
-      }));
-      try {
-        await this.communities.commitWrites(puts);
-      } catch (error) {
-        if (!(error instanceof ConditionalWriteConflictError)) {
-          throw error;
-        }
-      }
-    }
-    return this.listViews(service.serviceId, true);
-  }
-
-  async setStatus(
-    service: ServiceEntity,
-    communityId: string,
-    status: OfferingCommunityStatus,
-    expectedVersion: number,
-  ): Promise<OfferingCommunityView> {
-    const id = normalizeCommunityIds([communityId])[0];
-    const current = await this.communities.getMapping(service.serviceId, id, true);
-    if (!current || current.vendorId !== service.vendorId) {
-      throw new NotFoundError(`Community mapping not found: ${id}`);
-    }
-    if (current.version !== expectedVersion) {
-      throw new ConflictError('Community mapping was modified concurrently. Please retry.');
-    }
-    const next = nextMappingStatus(
-      { ...current, serviceActive: service.active },
-      status,
-      this.now(),
-    );
-    try {
-      await this.communities.commitWrites([versionedPut(next)]);
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) {
-        throw new ConflictError('Community mapping was modified concurrently. Please retry.');
-      }
-      throw error;
-    }
-    return toCommunityView(next);
-  }
-
-  async remove(service: ServiceEntity, communityId: string): Promise<{ deleted: true; communityId: string }> {
-    const id = normalizeCommunityIds([communityId])[0];
-    const current = await this.communities.getMapping(service.serviceId, id, true);
-    if (!current) {
-      return { deleted: true, communityId: id };
-    }
-    if (current.vendorId !== service.vendorId) {
-      throw new NotFoundError(`Community mapping not found: ${id}`);
-    }
-    try {
-      await this.communities.commitWrites([{ kind: 'delete', PK: current.PK, SK: current.SK }]);
-    } catch (error) {
-      if (!(error instanceof ConditionalWriteConflictError)) {
-        throw error;
-      }
-    }
-    return { deleted: true, communityId: id };
-  }
-
-  /**
-   * Admin decision. Operational status is left as the vendor set it.
-   * A rejected mapping stays rejected until this method records a new decision.
-   */
-  async setApproval(
-    serviceId: string,
-    communityId: string,
-    approvalStatus: OfferingCommunityApprovalStatus,
-    expectedVersion: number,
-    actor: string,
-  ): Promise<OfferingCommunityView> {
-    const id = normalizeCommunityIds([communityId])[0];
-    const service = await this.resolveOfferingOrService(serviceId);
-    const current = await this.communities.getMapping(service.serviceId, id, true);
-    if (!current || current.vendorId !== service.vendorId) {
-      throw new NotFoundError(`Community mapping not found: ${id}`);
-    }
-    if (current.version !== expectedVersion) {
-      throw new ConflictError('Community mapping was modified concurrently. Please retry.');
-    }
-    const next = nextApproval(
-      { ...current, serviceActive: service.active },
-      approvalStatus,
-      actor,
-      this.now(),
-    );
-    try {
-      await this.communities.commitWrites([versionedPut(next)]);
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) {
-        throw new ConflictError('Community mapping was modified concurrently. Please retry.');
-      }
-      throw error;
-    }
-    return toCommunityView(next);
   }
 
   /**
@@ -503,58 +370,12 @@ export class OfferingCommunitiesService {
     }
     return { missing, marked };
   }
-
-  async requireOwnedService(
-    serviceId: string,
-    vendorId: string,
-  ): Promise<ServiceEntity> {
-    const service = await this.resolveOfferingOrService(serviceId);
-    assertVendorOwner(service.vendorId, vendorId, 'Service', serviceId);
-    return service;
-  }
-
-  /**
-   * Modern PACKAGE offerings live under OFFERING#…; legacy one-time services
-   * still use SERVICE_LOOKUP. Community APIs accept either id.
-   */
-  private async resolveOfferingOrService(id: string): Promise<ServiceEntity> {
-    const offering = await this.offerings.findById(id, true);
-    if (offering) {
-      return offeringAsServiceProjection(offering);
-    }
-    const service = await this.services.findByServiceId(id, true);
-    if (!service) {
-      throw new NotFoundError(`Service not found: ${id}`);
-    }
-    return service;
-  }
 }
 
 function hasStoredApproval(mapping: OfferingCommunityEntity): boolean {
   return mapping.approvalStatus === OFFERING_COMMUNITY_APPROVAL.PENDING
     || mapping.approvalStatus === OFFERING_COMMUNITY_APPROVAL.APPROVED
     || mapping.approvalStatus === OFFERING_COMMUNITY_APPROVAL.REJECTED;
-}
-
-export function assertMappingStatus(value: unknown): OfferingCommunityStatus {
-  if (value === OFFERING_COMMUNITY_STATUS.ACTIVE || value === OFFERING_COMMUNITY_STATUS.INACTIVE) {
-    return value;
-  }
-  throw new ValidationError('status must be active or inactive');
-}
-
-export function assertApprovalStatus(value: unknown): OfferingCommunityApprovalStatus {
-  if (value === OFFERING_COMMUNITY_APPROVAL.APPROVED || value === OFFERING_COMMUNITY_APPROVAL.REJECTED) {
-    return value;
-  }
-  throw new ValidationError('approvalStatus must be approved or rejected');
-}
-
-export function assertMappingVersion(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    throw new ValidationError('version must be a positive integer');
-  }
-  return value;
 }
 
 let service: OfferingCommunitiesService | undefined;

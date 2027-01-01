@@ -1,5 +1,4 @@
-import { EntityIdGenerator, LambdaRequest } from '@api-hub/utils';
-import { createLogger, createChildLogger } from '@api-hub/observability';
+import { EntityIdGenerator } from '@api-hub/utils';
 import { APPLICATION_ROLE } from '@api-hub/authentication-core';
 import crypto from 'crypto';
 
@@ -8,13 +7,7 @@ import {
   IdentityRepository,
   identityRepositoryInstance,
 } from '../repositories/identity.repository';
-import { User, Profile, UserAlreadyExistsException, UserType } from '../types/repository.types';
-import { RegisterRequest } from '../schemas/registration.schema';
-
-const baseLogger = createLogger({
-  service: 'registration-service',
-  redactPII: true,
-});
+import { User, Profile, UserType } from '../types/repository.types';
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -41,69 +34,10 @@ export type CreateIdentityInput = {
 };
 
 export class RegistrationService {
-  private readonly logger = createChildLogger(baseLogger, {
-    service: 'RegistrationService',
-  });
 
   constructor(
     private readonly repository: IdentityRepository = identityRepositoryInstance,
   ) {}
-
-  async register(request: LambdaRequest) {
-    this.logger.info({
-      event: 'register',
-    });
-
-    const body = request.body as RegisterRequest;
-    const email = body.email;
-    const username = body.email; // Defaulting username to email
-    const phone = body.phone;
-
-    // Check email uniqueness
-    const existingEmail = await this.repository.getUserByEmail(email);
-    if (existingEmail) {
-      throw new UserAlreadyExistsException(`User with email ${email} already exists`);
-    }
-
-    // Check username uniqueness
-    const existingUsername = await this.repository.getUserByUsername(username);
-    if (existingUsername) {
-      throw new UserAlreadyExistsException(`User with username ${username} already exists`);
-    }
-
-    // Check phone uniqueness
-    if (phone) {
-      const existingPhone = await this.repository.getUserByPhone(phone);
-      if (existingPhone) {
-        throw new UserAlreadyExistsException(`User with phone ${phone} already exists`);
-      }
-    }
-
-    const newUser = await this.createIdentity({
-      email,
-      phoneNumber: phone,
-      password: body.password,
-      firstName: body.firstName,
-      lastName: body.lastName,
-    });
-
-    this.logger.info({
-      event: 'User Registered',
-      userId: newUser.userId,
-      email: newUser.email,
-    });
-
-    // TODO: Publish UserRegistered event
-    // eventBus.publish(new UserRegisteredEvent(newUser));
-
-    return {
-      id: newUser.userId,
-      email: newUser.email,
-      phone: newUser.phoneNumber,
-      status: newUser.status,
-      roles: [APPLICATION_ROLE.CUSTOMER],
-    };
-  }
 
   /**
    * Shared identity persistence used by email/password registration and OTP verify.
@@ -169,17 +103,4 @@ export class RegistrationService {
     });
     return newUser;
   }
-
-  async postregister(request: LambdaRequest) {
-    return this.register(request);
-  }
-}
-
-let service: RegistrationService;
-
-export function getRegistrationService() {
-  if (!service) {
-    service = new RegistrationService();
-  }
-  return service;
 }

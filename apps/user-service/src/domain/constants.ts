@@ -48,5 +48,3 @@ export const DEFAULT_OPERATIONAL_PREFERENCES = {
   email: true,
   push: true,
 } as const;
-
-export const MAX_COMMUNITY_MEMBERSHIPS = 20;

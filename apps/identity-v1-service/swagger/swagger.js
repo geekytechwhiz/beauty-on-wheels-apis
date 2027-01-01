@@ -25,41 +25,6 @@
         }
       }
     },
-    "/auth/register": {
-      "post": {
-        "summary": "Register a new user",
-        "description": "Public. HTTP 200 platform envelope. The created identity is in data (id, email, phone, status, roles). This call does not return tokens.",
-        "tags": [
-          "Registration"
-        ],
-        "operationId": "postregister.post./auth/register",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/RegisterRequest"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "User created",
-            "schema": {
-              "$ref": "#/definitions/User"
-            }
-          }
-        }
-      }
-    },
     "/auth/login": {
       "post": {
         "summary": "Login",
@@ -148,38 +113,6 @@
         "responses": {
           "204": {
             "description": "Logged out"
-          }
-        }
-      }
-    },
-    "/auth/change-password": {
-      "post": {
-        "summary": "Change password",
-        "description": "",
-        "tags": [
-          "Authentication"
-        ],
-        "operationId": "postchangepassword.post./auth/change-password",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "in": "body",
-            "name": "body",
-            "description": "Body required in the request",
-            "required": true,
-            "schema": {
-              "$ref": "#/definitions/ChangePasswordRequest"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Password changed"
           }
         }
       }
@@ -387,28 +320,6 @@
         "responses": {
           "200": {
             "description": "Roles list"
-          }
-        }
-      }
-    },
-    "/permissions": {
-      "get": {
-        "summary": "List permissions",
-        "description": "",
-        "tags": [
-          "Permissions"
-        ],
-        "operationId": "getpermissions.get./permissions",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Permissions list"
           }
         }
       }

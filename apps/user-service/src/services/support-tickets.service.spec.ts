@@ -134,19 +134,6 @@ describe('SupportTicketsService', () => {
       await expect(service.list(request({ pathUserId: 'user-2' }))).rejects.toMatchObject({ statusCode: 403 });
       expect(tickets.listTickets).not.toHaveBeenCalled();
     });
-
-    it('returns a ticket to its owner and 404 otherwise', async () => {
-      tickets.getTicket.mockResolvedValue(record());
-      await expect(service.get(request({ ticketId: 't1' }))).resolves.toMatchObject({ ticketId: 't1', userId: 'user-1' });
-
-      tickets.getTicket.mockResolvedValue(null);
-      await expect(service.get(request({ ticketId: 'missing' }))).rejects.toMatchObject({ statusCode: 404 });
-    });
-
-    it('refuses to read another user ticket', async () => {
-      await expect(service.get(request({ pathUserId: 'user-2', ticketId: 't1' }))).rejects.toMatchObject({ statusCode: 403 });
-      expect(tickets.getTicket).not.toHaveBeenCalled();
-    });
   });
 });
 

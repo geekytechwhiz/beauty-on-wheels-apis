@@ -18,30 +18,8 @@ export class OfferingsController {
     return this.discovery.listOfferings(readOfferingsQuery(request));
   }
 
-  async handleCreateOffering(request: LambdaRequest): Promise<OfferingApiResponse> {
-    return this.catalog.create(request);
-  }
-
   async handleGetOffering(request: LambdaRequest): Promise<OfferingApiResponse> {
     return this.catalog.getById(request);
-  }
-
-  async handlePatchOffering(request: LambdaRequest): Promise<OfferingApiResponse> {
-    return this.catalog.patch(request);
-  }
-
-  async handleDeleteOffering(
-    request: LambdaRequest,
-  ): Promise<{ offeringId: string; status: string }> {
-    return this.catalog.archive(request);
-  }
-
-  async handleListMyOfferings(request: LambdaRequest): Promise<{
-    items: OfferingApiResponse[];
-    nextToken?: string;
-    total: number;
-  }> {
-    return this.catalog.listMine(request);
   }
 }
 

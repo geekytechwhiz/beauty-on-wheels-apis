@@ -201,20 +201,4 @@ describe('VehiclesService', () => {
       ),
     ).rejects.toBeInstanceOf(UnauthorizedError);
   });
-
-  it('requires an authenticated caller for vehicle types', async () => {
-    await expect(
-      service.getvehicletypes(request({ context: { userContext: {} } })),
-    ).rejects.toBeInstanceOf(UnauthorizedError);
-  });
-
-  it('returns the canonical vehicle type list', async () => {
-    const result = await service.getvehicletypes(request());
-
-    expect(result).toEqual({ items: [...VEHICLE_TYPE_VALUES] });
-    expect(Array.isArray(result.items)).toBe(true);
-    expect(result.items).toEqual(
-      expect.arrayContaining(['HATCHBACK', 'SEDAN', 'SUV', 'MUV', 'LUXURY', 'BIKE']),
-    );
-  });
 });

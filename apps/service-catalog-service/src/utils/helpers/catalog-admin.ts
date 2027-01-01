@@ -22,17 +22,6 @@ export function assertCatalogAdmin(request: LambdaRequest): void {
   }
 }
 
-/**
- * Offering approval is an admin decision. ROOT or ADMIN only.
- */
-export function assertOfferingApprovalAdmin(request: LambdaRequest): void {
-  const caller = access(request);
-  assertAuthenticated(caller);
-  if (!isPlatformAdminRole(caller.roles)) {
-    throw new ForbiddenError('Administrator access is required to approve offerings');
-  }
-}
-
 function values(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value
@@ -193,8 +182,6 @@ export function decodeDiscoveryCursor(
     throw new Error('Invalid discovery cursor');
   }
 }
-
-
 
 export function mapDiscoveryEntityToResponse(
   entity: ServiceDiscoveryResult,

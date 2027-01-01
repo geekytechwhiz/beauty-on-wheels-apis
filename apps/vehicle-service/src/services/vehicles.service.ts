@@ -435,15 +435,6 @@ export class VehiclesService {
       throw error;
     }
   }
-
-  async getvehicletypes(request: LambdaRequest): Promise<{ items: string[] }> {
-    const userId = this.getAuthenticatedUserId(request);
-    this.logger.info({
-      event: 'getvehicletypes',
-      userId,
-    });
-    return { items: [...VALID_VEHICLE_TYPES] };
-  }
 }
 
 let service: VehiclesService;

@@ -289,19 +289,6 @@ export function toCommunityView(mapping: OfferingCommunityEntity): OfferingCommu
   };
 }
 
-export function nextMappingStatus(
-  current: OfferingCommunityEntity,
-  status: OfferingCommunityStatus,
-  now: string,
-): OfferingCommunityEntity {
-  return withCommunityIndex({
-    ...current,
-    status,
-    version: current.version + 1,
-    updatedAt: now,
-  });
-}
-
 export function nextServiceActive(
   current: OfferingCommunityEntity,
   serviceActive: boolean,
@@ -310,22 +297,6 @@ export function nextServiceActive(
   return withCommunityIndex({
     ...current,
     serviceActive,
-    version: current.version + 1,
-    updatedAt: now,
-  });
-}
-
-export function nextApproval(
-  current: OfferingCommunityEntity,
-  approvalStatus: OfferingCommunityApprovalStatus,
-  actor: string,
-  now: string,
-): OfferingCommunityEntity {
-  return withCommunityIndex({
-    ...current,
-    approvalStatus,
-    approvalUpdatedBy: actor,
-    approvalUpdatedAt: now,
     version: current.version + 1,
     updatedAt: now,
   });

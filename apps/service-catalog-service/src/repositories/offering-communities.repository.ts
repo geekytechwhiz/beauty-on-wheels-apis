@@ -43,18 +43,6 @@ export class OfferingCommunitiesRepository extends BaseRepository {
     return item?.entityType === 'ServiceCreateIdempotency' ? item : null;
   }
 
-  async getMapping(
-    serviceId: string,
-    communityId: string,
-    consistent = false,
-  ): Promise<OfferingCommunityEntity | null> {
-    const item = await this.get<OfferingCommunityEntity>(this.getTableName(), {
-      PK: CatalogKeyBuilder.serviceLookupPk(serviceId),
-      SK: CatalogKeyBuilder.offeringCommunitySk(communityId),
-    }, { consistent });
-    return item?.entityType === 'OfferingCommunity' ? item : null;
-  }
-
   async listByService(serviceId: string, consistent = false): Promise<OfferingCommunityEntity[]> {
     const items = await this.query<OfferingCommunityEntity>({
       TableName: this.getTableName(),

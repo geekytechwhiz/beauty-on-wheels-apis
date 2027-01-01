@@ -9,7 +9,6 @@ import {
   communityIsIndexed,
   communityOfferingAutoApproveEnabled,
   itemKey,
-  nextMappingStatus,
   nextServiceActive,
   toTransactPuts,
 } from './offering-community';
@@ -129,12 +128,6 @@ describe('offering community records', () => {
     expect(pausedAgain.approvalStatus).toBe('approved');
     const reactivated = nextServiceActive(pausedAgain, true, '2026-10-03T00:00:00.000Z');
     expect(reactivated.GSI3PK).toBe('COMMUNITY#community-1');
-    const enabled = nextMappingStatus(paused, OFFERING_COMMUNITY_STATUS.ACTIVE, '2026-10-03T00:00:00.000Z');
-    expect(enabled.approvalStatus).toBe('approved');
-    expect(enabled.GSI3PK).toBe('COMMUNITY#community-1');
-    const stillPending = nextMappingStatus(pending, OFFERING_COMMUNITY_STATUS.ACTIVE, '2026-10-03T00:00:00.000Z');
-    expect(stillPending.approvalStatus).toBe('pending');
-    expect(stillPending.GSI3PK).toBeUndefined();
   });
 
   it('defaults automatic approval to false unless the flag is exactly true', () => {
@@ -272,77 +265,17 @@ describe('OfferingCommunitiesService', () => {
     return { table, serviceLayer, services, coverage, offerings };
   }
 
-  it('adds a missing community and leaves an existing inactive mapping inactive', async () => {
-    const { serviceLayer, table } = harness();
-    const created = service();
-    await serviceLayer.addCommunities(created, ['community-1']);
-    const paused = nextMappingStatus(
-      table.get(itemKey('SERVICE#svc-1', 'COMMUNITY#community-1')) as never,
-      OFFERING_COMMUNITY_STATUS.INACTIVE,
-      '2026-10-02T00:00:00.000Z',
-    );
-    table.set(itemKey(paused.PK, paused.SK), paused as unknown as Record<string, unknown>);
-    const views = await serviceLayer.addCommunities(created, ['community-1', 'community-2']);
-    expect(views.find((item) => item.communityId === 'community-1')?.status).toBe('inactive');
-    expect(views.find((item) => item.communityId === 'community-1')?.approvalStatus).toBe('pending');
-    expect(views.find((item) => item.communityId === 'community-2')?.status).toBe('active');
-    expect(views.find((item) => item.communityId === 'community-2')?.approvalStatus).toBe('pending');
-    expect(table.get(itemKey('SERVICE#svc-1', 'COMMUNITY#community-2'))).not.toHaveProperty('GSI3PK');
-  });
-
-  it('rejects a concurrent status update without changing approval', async () => {
-    const { serviceLayer, table } = harness();
-    const created = service();
-    await serviceLayer.addCommunities(created, ['community-1']);
-    const current = table.get(itemKey('SERVICE#svc-1', 'COMMUNITY#community-1')) as {
-      version: number;
-      approvalStatus: string;
-    };
-    await serviceLayer.setStatus(created, 'community-1', 'inactive', current.version);
-    await expect(serviceLayer.setStatus(created, 'community-1', 'active', current.version))
-      .rejects.toThrow('concurrently');
-    const activated = await serviceLayer.setStatus(created, 'community-1', 'active', current.version + 1);
-    expect(activated.approvalStatus).toBe('pending');
-    expect(activated.status).toBe('active');
-    const stored = table.get(itemKey('SERVICE#svc-1', 'COMMUNITY#community-1')) as { GSI3PK?: string };
-    expect(stored.GSI3PK).toBeUndefined();
-  });
-
-  it('approves and rejects through the admin decision and keeps a rejected mapping rejected', async () => {
-    const previous = process.env.COMMUNITY_OFFERING_AUTO_APPROVE;
-    process.env.COMMUNITY_OFFERING_AUTO_APPROVE = 'true';
-    const { serviceLayer, table } = harness();
-    const created = service();
-    await serviceLayer.addCommunities(created, ['community-1']);
-    const key = itemKey('SERVICE#svc-1', 'COMMUNITY#community-1');
-    expect((table.get(key) as { approvalStatus: string; GSI3PK?: string }).approvalStatus).toBe('approved');
-    expect((table.get(key) as { GSI3PK?: string }).GSI3PK).toBe('COMMUNITY#community-1');
-    const rejected = await serviceLayer.setApproval('svc-1', 'community-1', 'rejected', 1, 'admin-1');
-    expect(rejected.approvalStatus).toBe('rejected');
-    expect(rejected.approvalUpdatedBy).toBe('admin-1');
-    expect(rejected.status).toBe('active');
-    expect((table.get(key) as { GSI3PK?: string }).GSI3PK).toBeUndefined();
-    await expect(serviceLayer.setApproval('svc-1', 'community-1', 'approved', 1, 'admin-1'))
-      .rejects.toThrow('concurrently');
-    process.env.COMMUNITY_OFFERING_AUTO_APPROVE = 'true';
-    const again = await serviceLayer.addCommunities(created, ['community-1']);
-    expect(again[0]?.approvalStatus).toBe('rejected');
-    const approved = await serviceLayer.setApproval('svc-1', 'community-1', 'approved', rejected.version, 'admin-2');
-    expect(approved.approvalStatus).toBe('approved');
-    expect(approved.approvalUpdatedBy).toBe('admin-2');
-    expect((table.get(key) as { GSI3PK?: string }).GSI3PK).toBe('COMMUNITY#community-1');
-    if (previous === undefined) {
-      delete process.env.COMMUNITY_OFFERING_AUTO_APPROVE;
-    } else {
-      process.env.COMMUNITY_OFFERING_AUTO_APPROVE = previous;
-    }
-  });
-
   it('drops and restores GSI3 when the service is deactivated and reactivated', async () => {
-    process.env.COMMUNITY_OFFERING_AUTO_APPROVE = 'true';
     const { serviceLayer, table } = harness();
     const created = service();
-    await serviceLayer.addCommunities(created, ['community-1']);
+    const mapping = buildOfferingCommunity({
+      service: created,
+      communityId: 'community-1',
+      status: OFFERING_COMMUNITY_STATUS.ACTIVE,
+      approvalStatus: OFFERING_COMMUNITY_APPROVAL.APPROVED,
+      now: created.createdAt,
+    });
+    table.set(itemKey(mapping.PK, mapping.SK), { ...mapping });
     await serviceLayer.syncServiceActive({ ...created, active: false });
     const paused = table.get(itemKey('SERVICE#svc-1', 'COMMUNITY#community-1')) as {
       approvalStatus: string;
@@ -355,7 +288,6 @@ describe('OfferingCommunitiesService', () => {
     await serviceLayer.syncServiceActive(created);
     expect((table.get(itemKey('SERVICE#svc-1', 'COMMUNITY#community-1')) as { GSI3PK?: string }).GSI3PK)
       .toBe('COMMUNITY#community-1');
-    delete process.env.COMMUNITY_OFFERING_AUTO_APPROVE;
   });
 
   it('backfill does not reset a mapping that was later paused', async () => {
@@ -369,12 +301,7 @@ describe('OfferingCommunitiesService', () => {
     const first = await serviceLayer.backfillVendor('vendor-1', false);
     expect(first.mappingsCreated).toBe(2);
     const pausedKey = itemKey('SERVICE#svc-1', 'COMMUNITY#community-1');
-    const paused = nextMappingStatus(
-      table.get(pausedKey) as never,
-      OFFERING_COMMUNITY_STATUS.INACTIVE,
-      '2026-10-09T00:00:00.000Z',
-    );
-    table.set(pausedKey, { ...paused });
+    table.set(pausedKey, { ...table.get(pausedKey), status: OFFERING_COMMUNITY_STATUS.INACTIVE });
     const second = await serviceLayer.backfillVendor('vendor-1', false);
     expect(second.mappingsCreated).toBe(0);
     expect(second.mappingsSkipped).toBe(2);

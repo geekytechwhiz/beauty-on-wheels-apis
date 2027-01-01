@@ -41,61 +41,6 @@ export interface VendorCapacityReadiness {
   truncated: boolean;
 }
 
-export interface CapacityFigures {
-  productiveMinutes: number;
-  bufferMinutes: number;
-  sellableMinutes: number;
-  heldMinutes: number;
-  soldMinutes: number;
-  renewalReservedMinutes: number;
-  availableMinutes: number;
-  blockedMinutes: number;
-  deficitMinutes: number;
-  utilizationPercent: number | null;
-}
-
-export interface VendorCapacityOverview {
-  vendorId: string;
-  communityId?: string;
-  fromDate: string;
-  toDate: string;
-  totals: CapacityFigures;
-  dates: Array<CapacityFigures & { date: string; state: string; workers: number }>;
-  pools: Array<{
-    capacityPoolId: string;
-    communityId: string;
-    generationStatus: string;
-    workforceBased: boolean;
-    teamIds: string[];
-    totals: CapacityFigures;
-    openShortages: number;
-    openConflicts: number;
-    commitments: Array<{
-      commitmentId: string;
-      status: string;
-      salesBlocked: boolean;
-      offeringIds: string[];
-      effectiveFrom: string;
-      effectiveTo: string | null;
-      maxVisitsPerDay: number | null;
-      usedVisits: number;
-    }>;
-  }>;
-  truncated: boolean;
-  issues: Array<{
-    conflictId: string;
-    capacityPoolId: string;
-    communityId: string;
-    kind: string;
-    status: string;
-    date?: string;
-    commitmentId?: string;
-    details: Record<string, string | number | boolean>;
-    detectedAt: string;
-  }>;
-  issuesTruncated: boolean;
-}
-
 export type StaffDayStatus = 'available' | 'unavailable' | 'notConfirmed';
 
 export interface VendorStaffAvailability {
@@ -121,7 +66,6 @@ export interface VendorStaffAvailability {
 }
 
 export interface AvailabilityInternalClient {
-  getVendorCapacityOverview(query: { vendorId: string; fromDate?: string; toDate?: string; communityId?: string }): Promise<VendorCapacityOverview>;
   getVendorCapacityReadiness(query: { vendorId: string; fromDate?: string; toDate?: string; communityId?: string }): Promise<VendorCapacityReadiness>;
   getVendorStaffAvailability(query: { vendorId: string; fromDate: string; toDate: string }): Promise<VendorStaffAvailability>;
 }
@@ -130,10 +74,9 @@ export interface AvailabilityInternalClient {
 export class LambdaAvailabilityInternalClient implements AvailabilityInternalClient {
   constructor(
     private readonly lambda: LambdaClient = new LambdaClient({}),
-    private readonly functions: { readiness: string; staffAvailability: string; overview: string } = {
+    private readonly functions: { readiness: string; staffAvailability: string } = {
       readiness: process.env.AVAILABILITY_CAPACITY_READINESS_FUNCTION ?? '',
       staffAvailability: process.env.AVAILABILITY_STAFF_AVAILABILITY_FUNCTION ?? '',
-      overview: process.env.AVAILABILITY_CAPACITY_OVERVIEW_FUNCTION ?? '',
     },
     private readonly timeoutMs: number = Number(process.env.AVAILABILITY_INTERNAL_TIMEOUT_MS) || 4000,
   ) {}
@@ -142,14 +85,6 @@ export class LambdaAvailabilityInternalClient implements AvailabilityInternalCli
     const data = await this.invoke(this.functions.readiness, query) as VendorCapacityReadiness;
     if (data?.vendorId !== query.vendorId || !Array.isArray(data.pools) || typeof data.status !== 'string') {
       throw unavailable('Availability Service returned invalid readiness');
-    }
-    return data;
-  }
-
-  async getVendorCapacityOverview(query: { vendorId: string; fromDate?: string; toDate?: string; communityId?: string }): Promise<VendorCapacityOverview> {
-    const data = await this.invoke(this.functions.overview, query) as VendorCapacityOverview;
-    if (data?.vendorId !== query.vendorId || !Array.isArray(data.pools) || !Array.isArray(data.dates) || !Array.isArray(data.issues)) {
-      throw unavailable('Availability Service returned an invalid capacity overview');
     }
     return data;
   }

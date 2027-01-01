@@ -182,10 +182,3 @@ export class InvalidRefreshTokenException extends BaseError {
     this.name = 'InvalidRefreshTokenException';
   }
 }
-
-export class RoleNotFoundException extends BaseError {
-  constructor(message: string) {
-    super(message, 404, 'ROLE_NOT_FOUND');
-    this.name = 'RoleNotFoundException';
-  }
-}

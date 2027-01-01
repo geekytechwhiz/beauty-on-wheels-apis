@@ -44,25 +44,3 @@ export const validateRefreshTokenRequest = (req: LambdaRequest): RefreshTokenReq
     }
     return result.data;
 };
-
-/**
- * ---------------------------------------------------------
- * ChangePasswordRequest
- * ---------------------------------------------------------
- */
-
-export const ChangePasswordRequestSchema = z.object({
-oldPassword: z.string(),
-newPassword: z.string()
-}).strict();
-
-export type ChangePasswordRequest =
-    z.infer<typeof ChangePasswordRequestSchema>;
-
-export const validateChangePasswordRequest = (req: LambdaRequest): ChangePasswordRequest => {
-    const result = ChangePasswordRequestSchema.safeParse(req.body);
-    if (!result.success) {
-        throw new EventSchemaError("Request validation failed", result.error);
-    }
-    return result.data;
-};

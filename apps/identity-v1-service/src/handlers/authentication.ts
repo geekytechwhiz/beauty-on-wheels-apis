@@ -3,11 +3,7 @@ import { LambdaRequest } from '@api-hub/utils';
 
 import { getAuthenticationController } from '../controllers/authentication.controller';
 
-import {
-  validateLoginRequest,
-  validateRefreshTokenRequest,
-  validateChangePasswordRequest,
-} from '../schemas/authentication.schema';
+import { validateLoginRequest, validateRefreshTokenRequest } from '../schemas/authentication.schema';
 
 const controller = getAuthenticationController();
 
@@ -37,15 +33,4 @@ export const logout = withApiHandler(
     validator: () => undefined,
   },
   async (request: LambdaRequest) => controller.handlePostlogout(request),
-);
-
-export const changePassword = withApiHandler(
-  {
-    operation: 'postchangepassword',
-    validator: (request: LambdaRequest) => {
-      validateChangePasswordRequest(request);
-    },
-  },
-  async (request: LambdaRequest) =>
-    controller.handlePostchangepassword(request),
 );

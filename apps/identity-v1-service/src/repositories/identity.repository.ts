@@ -803,69 +803,6 @@ export class IdentityRepository extends BaseRepository {
     await this.transactWrite({ TransactItems: transactItems });
   }
 
-  async changePassword(
-    userId: string,
-    newPasswordHash: string,
-    expectedVersion: number,
-  ): Promise<void> {
-    const log = createChildLogger(this.repoLogger, {
-      operation: 'changePassword',
-      userId,
-    });
-    log.info({ event: 'repository_start' });
-
-    const user = await this.getUser(userId);
-    if (!user)
-      throw new UserAlreadyExistsException(`User ${userId} not found.`);
-
-    const timestamp = new Date().toISOString();
-    const userKeys = IdentityKeyBuilder.userMeta(userId);
-    const passHistoryKeys = IdentityKeyBuilder.passwordHistory(
-      userId,
-      timestamp,
-    );
-
-    const transactItems: any[] = [
-      {
-        Update: {
-          TableName: TABLE_NAME,
-          Key: userKeys,
-          UpdateExpression:
-            'SET passwordHash = :passwordHash, version = :nextVersion, updatedAt = :updatedAt',
-          ExpressionAttributeValues: {
-            ':passwordHash': newPasswordHash,
-            ':nextVersion': expectedVersion + 1,
-            ':expectedVersion': expectedVersion,
-            ':updatedAt': timestamp,
-          },
-          ConditionExpression: 'version = :expectedVersion',
-        },
-      },
-      {
-        Put: {
-          TableName: TABLE_NAME,
-          Item: {
-            PK: passHistoryKeys.PK,
-            SK: passHistoryKeys.SK,
-            entityType: ENTITY_TYPES.PASSWORD_HISTORY,
-            userId,
-            passwordHash: user.passwordHash,
-            createdAt: timestamp,
-            updatedAt: timestamp,
-          },
-        },
-      },
-    ];
-
-    try {
-      await this.transactWrite({ TransactItems: transactItems });
-      log.info({ event: 'repository_success' });
-    } catch (err: any) {
-      log.warn({ event: 'repository_failure', error: err.message });
-      throw new ConditionalWriteConflictError(err);
-    }
-  }
-
   async storePasswordHistory(
     userId: string,
     passwordHash: string,
@@ -1336,12 +1273,6 @@ export class IdentityRepository extends BaseRepository {
     };
     const items = await this.query<PermissionDdbItem>(params);
     return items.map((item) => IdentityMapper.toPermissionDomain(item));
-  }
-
-  async hasPermission(roleId: string, permissionId: string): Promise<boolean> {
-    const keys = IdentityKeyBuilder.permission(roleId, permissionId);
-    const item = await this.get<PermissionDdbItem>(TABLE_NAME, keys);
-    return item !== null;
   }
 
   async listPermissions(roleId: string): Promise<Permission[]> {

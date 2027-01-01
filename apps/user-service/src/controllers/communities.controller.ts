@@ -29,14 +29,6 @@ export class CommunitiesController {
   async deleteCommunity(request: LambdaRequest) {
     return this.service.deleteCommunity(request);
   }
-
-  async getMembership(request: LambdaRequest) {
-    return this.service.getMembership(request);
-  }
-
-  async putMembership(request: LambdaRequest) {
-    return this.service.putMembership(request);
-  }
 }
 
 let controller: CommunitiesController;

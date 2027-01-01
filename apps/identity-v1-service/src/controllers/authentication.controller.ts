@@ -14,8 +14,6 @@ export class AuthenticationController {
 
     ) {}
 
-
-
     async handlePostlogin(
         request: LambdaRequest
     ) {
@@ -25,8 +23,6 @@ export class AuthenticationController {
         );
 
     }
-
-
 
     async handlePostrefreshtoken(
         request: LambdaRequest
@@ -38,25 +34,11 @@ export class AuthenticationController {
 
     }
 
-
-
     async handlePostlogout(
         request: LambdaRequest
     ) {
 
         return this.service.postlogout(
-            request
-        );
-
-    }
-
-
-
-    async handlePostchangepassword(
-        request: LambdaRequest
-    ) {
-
-        return this.service.postchangepassword(
             request
         );
 

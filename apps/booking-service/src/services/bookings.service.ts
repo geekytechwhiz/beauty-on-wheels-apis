@@ -15,7 +15,6 @@ import {
 } from "@api-hub/utils";
 import { authorizationHeader, headerValue, requireCustomerId } from "../auth/access";
 import { assertAdmin, callerUserId, isAdminRequest } from "../auth/admin";
-import { actorDetails } from "../auth/vendor-operations";
 import { isUnpaidOnlineBookingEnabled } from '../configs/env.config';
 import {
     ReservationSnapshot,
@@ -159,90 +158,6 @@ export class BookingsService {
             });
             throw error;
         }
-    }
-
-    /** Vendor owner or platform admin: bookings for the path vendor. */
-    async getvendorbookings(request: LambdaRequest) {
-        const correlationId = (request.context as any)?.correlationId || "unknown";
-        const vendorId = (
-            request.pathParameters?.vendorId ?? request.params?.vendorId
-        )?.trim();
-        if (!vendorId) {
-            throw new ValidationError("vendorId is required");
-        }
-
-        await actorDetails(request, vendorId, this.operationalAccess);
-
-        this.logger.info({
-            event: "getvendorbookings_start",
-            vendorId,
-            correlationId,
-        });
-
-        const bookings = await this.repository.getVendorBookings(vendorId);
-
-        this.logger.info({
-            event: "getvendorbookings_success",
-            vendorId,
-            count: bookings.length,
-            correlationId,
-        });
-
-        return bookings;
-    }
-
-    /**
-     * Community booking list. Platform admin sees all bookings for the community.
-     * Vendor owners see only their own bookings in that community.
-     */
-    async getcommunitybookings(request: LambdaRequest) {
-        const correlationId = (request.context as any)?.correlationId || "unknown";
-        const communityId = (
-            request.pathParameters?.communityId ?? request.params?.communityId
-        )?.trim();
-        if (!communityId) {
-            throw new ValidationError("communityId is required");
-        }
-
-        this.logger.info({
-            event: "getcommunitybookings_start",
-            communityId,
-            correlationId,
-        });
-
-        const scoped = await this.repository.getCommunityBookings(communityId);
-        // const scoped = await this.scopeCommunityBookings(request, bookings);
-
-        this.logger.info({
-            event: "getcommunitybookings_success",
-            communityId,
-            count: scoped.length,
-            correlationId,
-        });
-
-        return scoped;
-    }
-
-    /** Platform admin: all bookings via GSI1 BOOKING_LIST. */
-    async getadminbookings(request: LambdaRequest) {
-        const correlationId = (request.context as any)?.correlationId || "unknown";
-        const adminId = assertAdmin(request);
-
-        this.logger.info({
-            event: "getadminbookings_start",
-            adminId,
-            correlationId,
-        });
-
-        const bookings = await this.repository.listAllBookings();
-
-        this.logger.info({
-            event: "getadminbookings_success",
-            count: bookings.length,
-            correlationId,
-        });
-
-        return bookings;
     }
 
     async postbookings(request: LambdaRequest) {

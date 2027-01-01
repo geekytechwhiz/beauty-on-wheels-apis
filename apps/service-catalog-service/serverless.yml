@@ -26,10 +26,7 @@ provider:
     REGION: ${self:provider.region}
     DEFAULT_REGION: ${self:provider.region}
     DYNAMODB_TABLE_NAME:  service-catalog-${self:provider.stage}
-    # IAM invoke of the vendor pricing-configuration function. Catalog does not call the owner HTTP API.
-    VENDOR_PRICING_CONFIGURATION_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-getPricingConfiguration
     VENDOR_DISCOVERY_FACTS_FUNCTION: aps1dev-carish-vendor-${self:provider.stage}-getDiscoveryFacts
-    AVAILABILITY_BOOKABLE_FUNCTION: aps1dev-availability-api-${self:provider.stage}-findBookableOfferings
     EVENT_BUS_NAME:
       Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
     VENDOR_BASE_URL: https://flxnnhk0be.execute-api.ap-south-1.amazonaws.com/dev
@@ -71,9 +68,7 @@ provider:
           Action:
             - lambda:InvokeFunction
           Resource:
-            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_PRICING_CONFIGURATION_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_DISCOVERY_FACTS_FUNCTION}
-            - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.AVAILABILITY_BOOKABLE_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.COMMUNITY_DIRECTORY_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.VENDOR_CAPACITY_COMMITMENT_FUNCTION}
             - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:provider.environment.PACKAGE_AVAILABILITY_FUNCTION}
@@ -90,7 +85,6 @@ provider:
             - sqs:SendMessage
           Resource:
             - !GetAtt DiscoveryVendorLifecycleDlq.Arn
-            - !GetAtt DiscoveryVendorFactsDlq.Arn
             - !GetAtt ServiceVisitStreamDlq.Arn
         - Effect: Allow
           Action:
@@ -2299,124 +2293,6 @@ functions:
                 schema:
                   type: string
 
-  getOfferings:
-    handler: src/handlers/offerings-handler.getOfferings
-    description: Customer marketplace list of bookable service offerings
-    timeout: 15
-    memorySize: 512
-    events:
-      - http:
-          path: /offerings
-          method: get
-          cors: true
-          authorizer: ${self:custom.securedAuthorizer}
-          summary: Discover marketplace offerings
-          swaggerTags:
-            - Offerings
-          responseData:
-            200:
-              description: OK
-          documentation:
-            summary: Discover marketplace offerings
-            description: >
-              Customer marketplace list of bookable offerings for one community.
-              communityId is required. Discovery queries the community mapping
-              index (GSI3) and does not fall back to global DISCOVERY#ALL.
-              Optional filters: search, category, vehicle, price, rating, geo,
-              availability, sort, and pagination.
-            tags:
-              - Offerings
-            queryParams:
-              - name: communityId
-                description: Required. Customer community used for marketplace discovery.
-                required: true
-                schema:
-                  type: string
-              - name: search
-                required: false
-                schema:
-                  type: string
-              - name: categoryId
-                required: false
-                schema:
-                  type: string
-              - name: vehicleType
-                required: false
-                schema:
-                  type: string
-              - name: vendorId
-                required: false
-                schema:
-                  type: string
-              - name: branchId
-                required: false
-                schema:
-                  type: string
-              - name: latitude
-                required: false
-                schema:
-                  type: number
-              - name: longitude
-                required: false
-                schema:
-                  type: number
-              - name: radiusKm
-                required: false
-                schema:
-                  type: number
-              - name: minPrice
-                required: false
-                schema:
-                  type: number
-              - name: maxPrice
-                required: false
-                schema:
-                  type: number
-              - name: minRating
-                required: false
-                schema:
-                  type: number
-              - name: status
-                required: false
-                schema:
-                  type: string
-                  enum:
-                    - active
-              - name: availableOn
-                required: false
-                schema:
-                  type: string
-              - name: startTime
-                required: false
-                schema:
-                  type: string
-              - name: sort
-                required: false
-                schema:
-                  type: string
-              - name: limit
-                required: false
-                schema:
-                  type: integer
-              - name: cursor
-                required: false
-                schema:
-                  type: string
-              - name: filter
-                required: false
-                schema:
-                  type: string
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: OK
-                responseModels:
-                  application/json: MarketplaceOfferingsPage
-              - statusCode: "400"
-                responseBody:
-                  description: Missing or invalid communityId, or other validation failure
-                responseModels:
-                  application/json: ErrorResponse
 
 
   getOfferingById:
@@ -2547,13 +2423,6 @@ functions:
     environment:
       DLQ_QUEUE_URL: !Ref DiscoveryVendorLifecycleDlq
 
-  onDiscoveryVendorFacts:
-    handler: src/handlers/discovery-vendor-facts-handler.handler
-    description: Reloads branch, coverage, and pricing facts into discovery projections.
-    timeout: 60
-    memorySize: 512
-    environment:
-      DLQ_QUEUE_URL: !Ref DiscoveryVendorFactsDlq
 
 
 
@@ -2975,31 +2844,6 @@ functions:
                 responseBody: { description: Package not found or unavailable }
                 responseModels: { application/json: ErrorResponse }
 
-  onServiceVisitChanged:
-    handler: src/handlers/service-visit-stream.handler
-    timeout: 60
-    events:
-      - stream:
-          type: dynamodb
-          arn: !GetAtt ServiceCatalogTable.StreamArn
-          filterPatterns:
-            - eventName:
-                - INSERT
-                - MODIFY
-              dynamodb:
-                NewImage:
-                  entityType:
-                    S:
-                      - ServiceVisitConfiguration
-          batchSize: 10
-          startingPosition: LATEST
-          bisectBatchOnFunctionError: true
-          maximumRetryAttempts: 3
-          functionResponseType: ReportBatchItemFailures
-          destinations:
-            onFailure:
-              arn: !GetAtt ServiceVisitStreamDlq.Arn
-              type: sqs
 
   # One consumer on the existing table stream; SERVICE index rows are excluded.
   onVendorServiceChanged:
@@ -3098,62 +2942,6 @@ resources:
         Action: lambda:InvokeFunction
         Principal: events.amazonaws.com
         SourceArn: !GetAtt DiscoveryVendorLifecycleRule.Arn
-
-    DiscoveryVendorFactsDlq:
-      Type: AWS::SQS::Queue
-      Properties:
-        QueueName: ${self:service}-${self:provider.stage}-discovery-facts-dlq
-        MessageRetentionPeriod: 1209600
-        SqsManagedSseEnabled: true
-
-    DiscoveryVendorFactsDlqPolicy:
-      Type: AWS::SQS::QueuePolicy
-      Properties:
-        Queues:
-          - !Ref DiscoveryVendorFactsDlq
-        PolicyDocument:
-          Version: "2012-10-17"
-          Statement:
-            - Sid: AllowEventBridgeSendToDiscoveryFactsDlq
-              Effect: Allow
-              Principal:
-                Service: events.amazonaws.com
-              Action: sqs:SendMessage
-              Resource: !GetAtt DiscoveryVendorFactsDlq.Arn
-              Condition:
-                StringEquals:
-                  aws:SourceAccount: !Ref AWS::AccountId
-
-    DiscoveryVendorFactsRule:
-      Type: AWS::Events::Rule
-      DependsOn:
-        - DiscoveryVendorFactsDlqPolicy
-      Properties:
-        Name: ${self:service}-${self:provider.stage}-discovery-facts
-        Description: Updates marketplace discovery when branch, coverage, pricing, or operations change
-        EventBusName:
-          Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
-        EventPattern:
-          source:
-            - vendor-service
-          detail-type:
-            - VendorDiscoveryChanged
-        State: ENABLED
-        Targets:
-          - Id: CatalogDiscoveryFacts
-            Arn: !GetAtt OnDiscoveryVendorFactsLambdaFunction.Arn
-            DeadLetterConfig:
-              Arn: !GetAtt DiscoveryVendorFactsDlq.Arn
-            RetryPolicy:
-              MaximumRetryAttempts: 3
-
-    DiscoveryVendorFactsPermission:
-      Type: AWS::Lambda::Permission
-      Properties:
-        FunctionName: !GetAtt OnDiscoveryVendorFactsLambdaFunction.Arn
-        Action: lambda:InvokeFunction
-        Principal: events.amazonaws.com
-        SourceArn: !GetAtt DiscoveryVendorFactsRule.Arn
 
     ServiceCatalogTable:
       Type: AWS::DynamoDB::Table

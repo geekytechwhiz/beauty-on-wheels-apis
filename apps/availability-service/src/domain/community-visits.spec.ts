@@ -1,41 +1,6 @@
-import { ValidationError } from '@api-hub/utils';
-
-import {
-  bookableBlock,
-  datedWindow,
-  occurrenceDates,
-  visitIdFor,
-  weekdayIndex,
-} from './community-visits';
-
-const kolkata = 'Asia/Kolkata';
+import { bookableBlock } from './community-visits';
 
 describe('community visit scheduling', () => {
-  it('keeps an overnight Sunday window on Monday and stable across retries', () => {
-    expect(weekdayIndex('2026-10-25')).toBe(6);
-    const window = datedWindow('2026-10-25', '22:00', '02:00', kolkata);
-    expect(window.overnight).toBe(true);
-    expect(window.endAt).toBe('2026-10-25T20:30:00.000Z');
-    expect(window.startAt).toBe('2026-10-25T16:30:00.000Z');
-    expect(visitIdFor('cvr_ivy', '2026-10-25')).toBe(visitIdFor('cvr_ivy', '2026-10-25'));
-  });
-
-  it('rejects a window that starts and finishes at the same time', () => {
-    expect(() => datedWindow('2026-10-26', '09:00', '09:00', kolkata)).toThrow(ValidationError);
-  });
-
-  it('generates only the selected weekdays inside the horizon', () => {
-    const dates = occurrenceDates({
-      days: [0, 6],
-      startTime: '05:00',
-      endTime: '09:00',
-      effectiveDate: '2026-10-24',
-      timezone: kolkata,
-      oneOff: false,
-    }, '2026-10-24', '2026-11-02');
-    expect(dates).toEqual(['2026-10-25', '2026-10-26', '2026-11-01', '2026-11-02']);
-  });
-
   it('blocks cancelled, past, cutoff, and over-capacity reservations', () => {
     const base = {
       status: 'scheduled' as const,

@@ -14,18 +14,6 @@ export class RolesController {
 
     ) {}
 
-
-
-    async handleGetroles(
-        request: LambdaRequest
-    ) {
-
-        return this.service.getroles(
-            request
-        );
-
-    }
-
     async handleAssignAdminRole(request: LambdaRequest) {
         return this.service.assignAdminRole(request);
     }

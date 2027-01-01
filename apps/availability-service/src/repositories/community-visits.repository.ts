@@ -84,17 +84,12 @@ export interface CommunityVisitHoldRecord {
 }
 
 export interface CommunityVisitStore {
-  listSchedules(vendorId: string): Promise<CommunityVisitScheduleRecord[]>;
-  listVisits(vendorId: string, options?: { fromDate?: string; toDate?: string }): Promise<DatedCommunityVisitRecord[]>;
   listVisitsByCommunity(communityId: string, options: {
     fromDate: string;
     toDate: string;
     vendorId?: string;
   }): Promise<DatedCommunityVisitRecord[]>;
   getVisit(vendorId: string, visitId: string): Promise<DatedCommunityVisitRecord | null>;
-  saveVisit(record: DatedCommunityVisitRecord): Promise<'created' | 'exists'>;
-  replaceVisit(record: DatedCommunityVisitRecord, expectedVersion: number): Promise<void>;
-  listReservations(vendorId: string, visitId: string): Promise<VisitReservationRecord[]>;
   createHold(input: {
     visit: DatedCommunityVisitRecord;
     hold: CommunityVisitHoldRecord;
@@ -116,24 +111,10 @@ export interface CommunityVisitStore {
 }
 
 export class MemoryCommunityVisitStore implements CommunityVisitStore {
-  readonly schedules = new Map<string, CommunityVisitScheduleRecord>();
   readonly visits = new Map<string, DatedCommunityVisitRecord>();
   readonly reservations = new Map<string, VisitReservationRecord>();
   readonly holds = new Map<string, CommunityVisitHoldRecord>();
   readonly holdIdempotency = new Map<string, string>();
-
-  async listSchedules(vendorId: string) {
-    return [...this.schedules.values()].filter((item) => item.vendorId === vendorId).map(withActive);
-  }
-
-  async listVisits(vendorId: string, options: { fromDate?: string; toDate?: string } = {}) {
-    return [...this?.visits?.values()].filter((item) => {
-      if (item.vendorId !== vendorId) return false;
-      if (options.fromDate && item.date < options.fromDate) return false;
-      if (options.toDate && item.date > options.toDate) return false;
-      return true;
-    });
-  }
 
   async listVisitsByCommunity(communityId: string, options: {
     fromDate: string;
@@ -150,25 +131,6 @@ export class MemoryCommunityVisitStore implements CommunityVisitStore {
 
   async getVisit(vendorId: string, visitId: string) {
     return this?.visits?.get(this.key(vendorId, visitId)) ?? null;
-  }
-
-  async saveVisit(record: DatedCommunityVisitRecord) {
-    const key = this.key(record.vendorId, record.visitId);
-    if (this?.visits?.has(key)) return 'exists' as const;
-    this?.visits?.set(key, { ...record, assignedStaffIds: [...record.assignedStaffIds] });
-    return 'created' as const;
-  }
-
-  async replaceVisit(record: DatedCommunityVisitRecord, expectedVersion: number) {
-    const current = await this.getVisit(record.vendorId, record.visitId);
-    if (!current || current.version !== expectedVersion) {
-      throw new ConflictError('This visit was updated. Refresh and try again.');
-    }
-    this?.visits?.set(this.key(record.vendorId, record.visitId), { ...record, assignedStaffIds: [...record.assignedStaffIds] });
-  }
-
-  async listReservations(vendorId: string, visitId: string) {
-    return [...this.reservations.values()].filter((item) => item.vendorId === vendorId && item.visitId === visitId);
   }
 
   async createHold(input: {
@@ -291,14 +253,6 @@ export class MemoryCommunityVisitStore implements CommunityVisitStore {
     return `${customerId}#${key}`;
   }
 }
-
-type ScheduleItem = CommunityVisitScheduleRecord & {
-  PK: string;
-  SK: string;
-  entityType: 'CommunityVisitSchedule';
-  GSI1PK?: string;
-  GSI1SK?: string;
-};
 type VisitItem = DatedCommunityVisitRecord & {
   PK: string;
   SK: string;
@@ -339,41 +293,6 @@ export class DynamoCommunityVisitStore extends BaseRepository implements Communi
     return env.DYNAMODB_TABLE_NAME;
   }
 
-  async listSchedules(vendorId: string) {
-    const items = await this.queryAll<ScheduleItem>({
-      TableName: this.getTableName(),
-      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
-      ExpressionAttributeValues: { ':pk': this.pk(vendorId), ':prefix': 'CVISIT_SCHEDULE#' },
-    });
-    return items.map((item) => withActive(strip(item)));
-  }
-
-  async listVisits(vendorId: string, options: { fromDate?: string; toDate?: string } = {}) {
-    const values: Record<string, string> = { ':pk': this.pk(vendorId) };
-    let keyCondition = 'PK = :pk AND begins_with(SK, :prefix)';
-    if (options.fromDate && options.toDate) {
-      keyCondition = 'PK = :pk AND SK BETWEEN :from AND :to';
-      values[':from'] = AvailabilityKeyBuilder.vendorCommunityVisitSkFrom(options.fromDate);
-      values[':to'] = `${AvailabilityKeyBuilder.vendorCommunityVisitSkFrom(options.toDate)}\uffff`;
-    } else {
-      values[':prefix'] = 'CVISIT#';
-    }
-    const items = await this.queryAll<VisitItem>({
-      TableName: this.getTableName(),
-      KeyConditionExpression: keyCondition,
-      ExpressionAttributeValues: values,
-    });
-    return items
-      .map((item) => strip(item))
-      .filter((item) => {
-        // SK prefix CVISIT# also matches nothing else with '#', but keep date filters authoritative.
-        if (!item.visitId || !item.date) return false;
-        if (options.fromDate && item.date < options.fromDate) return false;
-        if (options.toDate && item.date > options.toDate) return false;
-        return true;
-      });
-  }
-
   async listVisitsByCommunity(communityId: string, options: {
     fromDate: string;
     toDate: string;
@@ -406,38 +325,6 @@ export class DynamoCommunityVisitStore extends BaseRepository implements Communi
       ExpressionAttributeValues: { ':pk': this.pk(vendorId), ':prefix': 'CVISIT#', ':visitId': visitId },
     });
     return items[0] ? strip(items[0]) : null;
-  }
-
-  async saveVisit(record: DatedCommunityVisitRecord) {
-    try {
-      await this.put(this.getTableName(), this.visitItem(record), 'attribute_not_exists(PK)');
-      return 'created' as const;
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) return 'exists' as const;
-      throw error;
-    }
-  }
-
-  async replaceVisit(record: DatedCommunityVisitRecord, expectedVersion: number) {
-    await this.transactWrite({
-      TransactItems: [{
-        Put: {
-          TableName: this.getTableName(),
-          Item: this.visitItem(record),
-          ConditionExpression: 'attribute_exists(PK) AND version = :expected',
-          ExpressionAttributeValues: { ':expected': expectedVersion },
-        },
-      }],
-    });
-  }
-
-  async listReservations(vendorId: string, visitId: string) {
-    const items = await this.queryAll<ReservationItem>({
-      TableName: this.getTableName(),
-      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
-      ExpressionAttributeValues: { ':pk': this.pk(vendorId), ':prefix': `CVISIT_RESERVATION#${visitId}#` },
-    });
-    return items.map(strip);
   }
 
   async createHold(input: {
@@ -744,10 +631,6 @@ export class DynamoCommunityVisitStore extends BaseRepository implements Communi
       createdAt: record.createdAt,
     };
   }
-}
-
-function withActive(record: CommunityVisitScheduleRecord): CommunityVisitScheduleRecord {
-  return { ...record, active: record.active !== false };
 }
 
 function stripHold<T extends { PK?: string; SK?: string; entityType?: string; GSI1PK?: string; GSI1SK?: string; canonicalPk?: string; canonicalSk?: string; ttl?: number }>(

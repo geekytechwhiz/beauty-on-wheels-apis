@@ -703,28 +703,6 @@
         }
       }
     },
-    "/offerings": {
-      "get": {
-        "summary": "Discover marketplace offerings",
-        "description": "",
-        "tags": [
-          "Offerings"
-        ],
-        "operationId": "getOfferings.get./offerings",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/offerings/{offeringId}": {
       "get": {
         "summary": "Get offering",

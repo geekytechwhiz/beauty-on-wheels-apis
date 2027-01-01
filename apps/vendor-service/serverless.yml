@@ -5744,47 +5744,6 @@ functions:
     handler: src/handlers/booking-readiness-backfill.handler
     timeout: 300
 
-  getBookingReadiness:
-    handler: src/handlers/booking-readiness-handler.handleGetBookingReadiness
-    events:
-      - http:
-          path: /vendors/{vendorId}/booking-readiness
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          summary: "Get booking readiness"
-          description: "Reads the local booking-readiness projection. Does not call catalog, availability, or pricing."
-          swaggerTags:
-            - Vendors
-          documentation:
-            summary: Get booking readiness
-            description: Owner or admin. Reads the local booking-readiness projection; it does not call Catalog, Availability or pricing, so it can lag those services.
-            tags:
-              - Vendors
-            pathParams:
-              - name: vendorId
-                description: vendorId
-                schema:
-                  type: string
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: Booking readiness projection
-              - statusCode: "401"
-                responseBody:
-                  description: Unauthenticated
-                responseModels:
-                  application/json: ErrorResponse
-              - statusCode: "403"
-                responseBody:
-                  description: Not allowed for this vendor
-                responseModels:
-                  application/json: ErrorResponse
-              - statusCode: "404"
-                responseBody:
-                  description: Not found
-                responseModels:
-                  application/json: ErrorResponse
 
   listvendors:
     handler: src/handlers/vendorsHandler.handleListvendors
@@ -10696,9 +10655,6 @@ functions:
     handler: src/handlers/internal.listSchedulingCrews
     description: Internal IAM invoke. Returns crew ids, van labels, and current staff status for one vendor. No phone or email. No HTTP route.
 
-  partnerManagerRead:
-    handler: src/handlers/internal.partnerManagerRead
-    description: Legacy IAM invoke for Partner BFF crews, commitments, and community labels. Prefer the HTTP internal route.
 
   partnerManagerReadHttp:
     handler: src/handlers/internal-http.handlePartnerManagerRead
@@ -10751,13 +10707,7 @@ functions:
     handler: src/handlers/internal.getCapacityCommitmentSupply
     description: Internal IAM invoke. Committed crew-minute supply by commitmentId (+commitmentVersion), capacityPoolId or vendorId. No HTTP route.
 
-  getPricingConfiguration:
-    handler: src/handlers/internal.getPricingConfiguration
-    description: Internal IAM invoke for vendor pricing configuration and versions. No HTTP route.
 
-  reserveSoldCapacity:
-    handler: src/handlers/internal.reserveSoldCapacity
-    description: Internal IAM invoke. Claims period eligibility (plan lifetime demand vs quantity×serviceDays) for a paid plan. No HTTP route.
 
   holdSoldCapacity:
     handler: src/handlers/internal.holdSoldCapacity
@@ -11649,7 +11599,7 @@ functions:
 
 resources:
   Resources:
-    # Partner BFF invokes getOperationalAccess and partnerManagerRead through its
+    # Partner BFF invokes getOperationalAccess through its
     # same-account execution-role policy. Do not add a resource permission whose
     # principal is that role ARN: Lambda rejects it while the role does not exist
     # yet, and the whole stack update rolls back.
@@ -11999,13 +11949,6 @@ resources:
       Type: AWS::Lambda::Permission
       Properties:
         FunctionName: !Ref GetCheckoutEligibilityLambdaFunction
-        Action: lambda:InvokeFunction
-        Principal: !Ref AWS::AccountId
-
-    PricingConfigurationInvokePermission:
-      Type: AWS::Lambda::Permission
-      Properties:
-        FunctionName: !Ref GetPricingConfigurationLambdaFunction
         Action: lambda:InvokeFunction
         Principal: !Ref AWS::AccountId
 

@@ -14,8 +14,6 @@ export class ProfileController {
 
     ) {}
 
-
-
     async handleGetme(
         request: LambdaRequest
     ) {
@@ -24,12 +22,6 @@ export class ProfileController {
             request
         );
 
-    }
-
-    async handleGetProvisioningStatus(
-        request: LambdaRequest
-    ) {
-        return this.service.getProvisioningStatus(request);
     }
 
 }

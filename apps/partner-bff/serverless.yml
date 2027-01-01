@@ -327,42 +327,6 @@ custom:
                 meta: { type: object }
 
 functions:
-  vendorHome:
-    handler: src/main.handleVendorHome
-    timeout: 20
-    events:
-      - http:
-          path: /partner/{vendorId}/home
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          documentation:
-            summary: Get vendor home dashboard
-            description: Returns the vendor home dashboard.
-            tags: [Vendor Home]
-            pathParams:
-              - name: vendorId
-                description: Target vendor selector.
-                schema: { type: string }
-            methodResponses:
-              - statusCode: '200'
-                responseBody: { description: Vendor home dashboard response }
-                responseModels: { application/json: VendorHomeResponse }
-              - statusCode: '400'
-                responseBody: { description: Invalid vendorId }
-                responseModels: { application/json: ErrorResponse }
-              - statusCode: '401'
-                responseBody: { description: Missing or invalid application authentication }
-                responseModels: { application/json: ErrorResponse }
-              - statusCode: '403'
-                responseBody: { description: Caller lacks vendor membership or owner access for home-summary }
-                responseModels: { application/json: ErrorResponse }
-              - statusCode: '404'
-                responseBody: { description: Vendor not found }
-                responseModels: { application/json: ErrorResponse }
-              - statusCode: '502'
-                responseBody: { description: Core dependency failure (vendor context or home summary) }
-                responseModels: { application/json: ErrorResponse }
   managerHome:
     handler: src/main.handleManagerHome
     timeout: 20

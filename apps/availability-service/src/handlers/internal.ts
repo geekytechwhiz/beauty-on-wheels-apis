@@ -1,7 +1,6 @@
 import { publishAvailabilityBookingReadiness } from '../events/publish-booking-readiness';
 import { getAllocationsService } from '../services/allocations.service';
 import { getHoldsService } from '../services/holds.service';
-import { getSlotsService } from '../services/slots.service';
 
 export const expireHolds = async (): Promise<{ expired: number; failed: number }> => {
   return getHoldsService().expireDue();
@@ -24,11 +23,6 @@ export const releaseAllocation = async (event: {
 /** Same-account entry point used only after Booking validates the checkout request. */
 export const reserveBooking = async (event: Parameters<ReturnType<typeof getAllocationsService>['reserveBooking']>[0]): Promise<unknown> => {
   return getAllocationsService().reserveBooking(event ?? {});
-};
-
-/** Same-account entry point. Catalog marketplace availability filter. */
-export const findBookableOfferings = async (event: unknown): Promise<{ keys: string[] }> => {
-  return getSlotsService().findBookableOfferings(event ?? {});
 };
 
 /** Reconciliation entry point. Commits and publishes the visit-schedule summary. */

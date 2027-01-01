@@ -129,7 +129,6 @@
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}getOperationalAccess
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}listSchedulingCrews
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}getCapacityCommitmentSupply
-              - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}reserveSoldCapacity
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}holdSoldCapacity
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}confirmSoldCapacity
               - !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${self:custom.vendorFunctionPrefix}releaseSoldCapacity
@@ -2044,11 +2043,7 @@
                     type: string
 
 
-    confirmPaidBooking:
-      handler: src/handlers/internal.confirmPaidBooking
 
-    failPaymentBooking:
-      handler: src/handlers/internal.failPaymentBooking
 
     partnerManagerReadHttp:
       handler: src/handlers/internal-http.handlePartnerManagerRead
@@ -2262,113 +2257,10 @@
                     type: string
 
 
-    getvendorbookings:
-      handler: src/handlers/bookingsHandler.handleGetvendorbookings
-      events:
-        - http:
-            path: /vendors/{vendorId}/bookings
-            method: get
-            cors: ${self:custom.httpCors}
-            authorizer: ${self:custom.securedAuthorizer}
-            summary: "Vendor bookings"
-            description: "Lists bookings for the path vendor. Vendor owners may list their own vendor; platform admins may list any vendor."
-            swaggerTags:
-              - Bookings
-            responseData:
-              200:
-                description: "Vendor bookings"
-            documentation:
-              summary: Vendor bookings
-              description: Lists bookings for the path vendor via GSI1 VENDOR#{vendorId}. Owner or platform admin only.
-              tags:
-                - Bookings
-              methodResponses:
-                - statusCode: "200"
-                  responseBody:
-                    description: Vendor bookings
-                  responseModels:
-                    application/json: BookingPage
-                - statusCode: "400"
-                  responseBody:
-                    description: Request failed
-                  responseModels:
-                    application/json: ErrorResponse
-              pathParams:
-                - name: vendorId
-                  description: vendorId
-                  schema:
-                    type: string
 
 
-    getcommunitybookings:
-      handler: src/handlers/bookingsHandler.handleGetcommunitybookings
-      events:
-        - http:
-            path: /communities/{communityId}/bookings
-            method: get
-            cors: ${self:custom.httpCors}
-            authorizer: ${self:custom.securedAuthorizer}
-            summary: "Community bookings"
-            description: "Lists community-fulfilled bookings for the path community. Platform admins see all; vendor owners see only their own bookings in that community."
-            swaggerTags:
-              - Bookings
-            responseData:
-              200:
-                description: "Community bookings"
-            documentation:
-              summary: Community bookings
-              description: Lists community bookings via GSI1 COMMUNITY#{communityId}. Admin sees all; vendor owners are filtered to their vendorId.
-              tags:
-                - Bookings
-              methodResponses:
-                - statusCode: "200"
-                  responseBody:
-                    description: Community bookings
-                  responseModels:
-                    application/json: BookingPage
-                - statusCode: "400"
-                  responseBody:
-                    description: Request failed
-                  responseModels:
-                    application/json: ErrorResponse
-              pathParams:
-                - name: communityId
-                  description: communityId
-                  schema:
-                    type: string
 
 
-    getadminbookings:
-      handler: src/handlers/bookingsHandler.handleGetadminbookings
-      events:
-        - http:
-            path: /admin/bookings
-            method: get
-            cors: ${self:custom.httpCors}
-            authorizer: ${self:custom.securedAuthorizer}
-            summary: "Admin list all bookings"
-            description: "Platform admin only. Lists all bookings via GSI1 BOOKING_LIST."
-            swaggerTags:
-              - Bookings
-            responseData:
-              200:
-                description: "All bookings"
-            documentation:
-              summary: Admin list all bookings
-              description: Platform admin only. Queries GSI1 BOOKING_LIST for the global booking index.
-              tags:
-                - Bookings
-              methodResponses:
-                - statusCode: "200"
-                  responseBody:
-                    description: All bookings
-                  responseModels:
-                    application/json: BookingPage
-                - statusCode: "403"
-                  responseBody:
-                    description: Administrator access required
-                  responseModels:
-                    application/json: ErrorResponse
 
     getadmincustomerplans:
       handler: src/handlers/customer-plans.handleListAdminCustomerPlans
@@ -3654,81 +3546,6 @@
                   schema:
                     type: string
 
-    summarizevendoroperations:
-      handler: src/handlers/vendor-operations-summary.handleSummarizeVendorOperations
-      events:
-        - http:
-            path: /vendors/{vendorId}/operations/summary
-            method: get
-            cors: ${self:custom.httpCors}
-            authorizer: ${self:custom.securedAuthorizer}
-            summary: "Summarize vendor operations"
-            description: "Read-only owner/admin summary of package visits and one-time bookings for Manager Home. Both fromDate and toDate are required."
-            swaggerTags:
-              - Customer Plans
-            queryStringParameters:
-              fromDate:
-                required: true
-                type: string
-                description: Inclusive start date YYYY-MM-DD
-              toDate:
-                required: true
-                type: string
-                description: Inclusive end date YYYY-MM-DD
-            responseData:
-              200:
-                description: "Operations summary"
-                bodyType: VendorOperationsSummaryResponse
-              400:
-                description: "Invalid or reversed date range"
-              403:
-                description: "Forbidden"
-              409:
-                description: "Timezone unresolved/ambiguous or range too large"
-            documentation:
-              summary: Summarize vendor operations
-              description: Read-only owner/admin summary of package visits and one-time bookings for Manager Home. Both fromDate and toDate are required.
-              tags:
-                - Customer Plans
-              queryParams:
-                - name: fromDate
-                  required: true
-                  description: Inclusive start date YYYY-MM-DD
-                  schema:
-                    type: string
-                    format: date
-                - name: toDate
-                  required: true
-                  description: Inclusive end date YYYY-MM-DD
-                  schema:
-                    type: string
-                    format: date
-              methodResponses:
-                - statusCode: "200"
-                  responseBody:
-                    description: Operations summary
-                  responseModels:
-                    application/json: VendorOperationsSummaryResponse
-                - statusCode: "400"
-                  responseBody:
-                    description: Invalid or reversed date range
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "403"
-                  responseBody:
-                    description: Forbidden
-                  responseModels:
-                    application/json: ErrorResponse
-                - statusCode: "409"
-                  responseBody:
-                    description: Timezone unresolved/ambiguous or range too large
-                  responseModels:
-                    application/json: ErrorResponse
-              pathParams:
-                - name: vendorId
-                  description: Vendor id. Must match the caller's owner membership, or the caller must be a platform admin.
-                  schema:
-                    type: string
 
     listvendorpackagevisitassignments:
       handler: src/handlers/crew-assignments.handleListCrewAssignments

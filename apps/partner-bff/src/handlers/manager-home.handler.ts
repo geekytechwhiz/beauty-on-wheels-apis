@@ -27,14 +27,3 @@ export const handleManagerHome = withApiHandler(
     return service.get(actor, query);
   },
 );
-
-/** Alias of getVendorHome at GET /partner/{vendorId}/home. */
-export const handleVendorHome = withApiHandler(
-  { operation: 'getVendorHome' },
-  async (request: LambdaRequest) => {
-    assertVendorId(request.pathParameters?.vendorId);
-    const actor = await resolvePartnerActor(request, client);
-    const query = parseVendorHomeQuery(request.params as Record<string, unknown>);
-    return service.get(actor, query);
-  },
-);

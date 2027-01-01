@@ -5,7 +5,6 @@ import {
 
 import {
   applyReadinessFact,
-  pendingBookingReadiness,
   PROJECTION_STATE,
   projectBookingReadiness,
 } from './booking-readiness';
@@ -112,12 +111,6 @@ describe('booking readiness projection', () => {
     expect(duplicate.result).toBe('duplicate');
     expect(stale.result).toBe('stale');
     expect(duplicate.record?.projectionRevision).toBe(1);
-  });
-
-  it('keeps an unapproved vendor blocked after configuration is complete', () => {
-    const pending = pendingBookingReadiness('vendor-1', 'PENDING_VERIFICATION', now);
-    expect(pending.canAcceptBookings).toBe(false);
-    expect(pending.approvalStatus).toBe('PENDING_VERIFICATION');
   });
 
   it('blocks suspended and offline vendors', () => {

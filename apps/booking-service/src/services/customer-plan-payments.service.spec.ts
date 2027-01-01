@@ -117,14 +117,6 @@ describe('CustomerPlanPaymentsService', () => {
         periodSupply: 10,
       }),
       releasePlanCapacity: jest.fn().mockResolvedValue(undefined),
-      reservePlanCapacity: jest.fn().mockResolvedValue({
-        commitmentId: 'cmt_1',
-        quantity: 10,
-        reservedSoldQuantity: 3,
-        remainingSoldCapacity: 7,
-        claimedPeriodQuantity: 3,
-        periodSupply: 10,
-      }),
       reserveVisitCapacity: jest.fn(),
       releaseVisitCapacity: jest.fn(),
     } as unknown as jest.Mocked<VendorGateway>;

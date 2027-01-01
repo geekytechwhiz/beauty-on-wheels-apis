@@ -14,20 +14,11 @@ Platform categories and provider offerings for Beauty on Wheels.
 
 ### Offerings
 
-- `GET /offerings` — customer marketplace discovery (**requires** `communityId`; filters: `search`, `categoryId`, `vehicleType`, `minPrice`, `maxPrice`, `minRating`, `status`, `sort`, `limit`, pagination, geo, availability)
-- `POST /offerings` — authenticated provider creates a `PACKAGE` offering
 - `GET /offerings/{offeringId}` — offering details
-- `PATCH /offerings/{offeringId}` — provider updates their offering
-- `DELETE /offerings/{offeringId}` — provider archives their offering (`status: archived`)
-- `GET /vendors/me/offerings` — authenticated provider lists their offerings
-
-Provider identity is resolved from Vendor Service `GET /vendors/me`. Client-supplied `vendorId` is not trusted for ownership.
-
-Optional community coverage routes remain under `/offerings/{offeringId}/communities` for mapping and admin approval.
 
 ## Offering model
 
-Create packages directly as offerings. There is no separate `/services` or `/packages` HTTP API.
+Existing offerings keep this shape. They can be read through `GET /offerings/{offeringId}`, and no HTTP route creates or changes them.
 
 - `offeringType`: `PACKAGE` (supported). `SERVICE` is reserved for a future shape on the same resource.
 - `vendorId` / `categoryId`: required on create. `vendorId` must match the authenticated caller from `/vendors/me`. Top-level `categoryId` must exist and be active; it is persisted on the offering.
@@ -90,13 +81,9 @@ Example create body:
 
 ## Marketplace discovery
 
-`GET /offerings` requires `communityId` and lists active, approved community mappings on GSI3 (`COMMUNITY#<communityId>` / `SERVICE#…`). There is no fallback to global GSI2 (`DISCOVERY#ALL` / `DISCOVERY#CATEGORY#…`) when the community query returns no rows. Missing or invalid `communityId` returns `400`. Only **published** offerings with an indexed community mapping (`active` + `approved` + `serviceActive`) are returned. Creating an offering that is visible under `GET /vendors/me/offerings` does **not** imply community marketplace visibility — assign communities (and approve them in stg/prd) after publish.
-
-Carish platform packages use a separate path: `GET /packages?communityId=` reads sparse GSI3 `PLATFORM_PACKAGE#…` sales-control rows. Admin must `PUT /admin/packages/{packageId}/sales-controls/{communityId}` with `enabled=true` (plus coverage and capacity commitments). Publish alone does not open community sales.
+Carish platform packages: `GET /packages?communityId=` reads sparse GSI3 `PLATFORM_PACKAGE#…` sales-control rows. Admin must `PUT /admin/packages/{packageId}/sales-controls/{communityId}` with `enabled=true` (plus coverage and capacity commitments). Publish alone does not open community sales.
 
 `GET /packages?communityId=…&includeComingSoon=true` also returns `comingSoon`: packages with enabled, supplied sales whose start date (sales control or package `effectiveFrom`, whichever is later) is still ahead. Items carry `salesStatus: "comingSoon"`, `purchasable: false`, `salesOpenAt` (ISO instant) and `salesOpenOn` (Asia/Kolkata day). Without the parameter the response is unchanged, and `GET /packages/{packageId}` and checkout keep refusing these packages until sales open.
-
-The offerings list response is a discovery page (`items`, `hasMore`, optional `nextCursor`) — not the full PACKAGE detail. Use `GET /offerings/{id}` for `includedServices`, `visitWindows`, vehicle-specific pricing, billing period, currency, publication/active state, and `communities` eligibility. Package detail does not require `branchId`. Community marketplace listing prefers an operational branch when one exists, but does not hide a valid community offering solely because `branchId` is absent or `branchOperational` is false.
 
 ## Removed HTTP surfaces
 
@@ -105,9 +92,11 @@ These routes and their handlers are no longer part of the public catalog API:
 - `/services`, `/packages`, `/addons`
 - `POST /pricing/calculate`
 - `/vendors/{vendorId}/service-visits`
-- `GET /catalog/discover` (use `GET /offerings`)
+- `GET /catalog/discover`
+- `GET /offerings`, `POST /offerings`, `PATCH /offerings/{offeringId}`, `DELETE /offerings/{offeringId}`, `GET /vendors/me/offerings`
+- `/offerings/{offeringId}/communities` and the community approval route
 
-Internal DynamoDB stream handlers for legacy `SERVICE` and `ServiceVisitConfiguration` rows, discovery EventBridge consumers, booking-readiness facts, and offering-community backfill remain so existing projections and integrations keep working. Existing DynamoDB data is not deleted or rewritten by this change.
+The internal DynamoDB stream handler for legacy `SERVICE` rows, the vendor lifecycle EventBridge consumer, booking-readiness facts, and offering-community backfill remain so existing projections and integrations keep working. Existing DynamoDB data is not deleted or rewritten by this change.
 
 ## Compatibility
 

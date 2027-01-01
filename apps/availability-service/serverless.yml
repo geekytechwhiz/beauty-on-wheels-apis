@@ -902,40 +902,6 @@ functions:
     timeout: 15
     events:
       - http:
-          path: /staff/me/availability
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          documentation:
-            summary: "List my availability for a date range"
-            tags:
-              - Availability
-            queryParams:
-              - name: fromDate
-                description: "Inclusive start (YYYY-MM-DD). Defaults to today (Asia/Kolkata)."
-                schema:
-                  type: string
-              - name: toDate
-                description: "Inclusive end (YYYY-MM-DD). Range at most 31 days."
-                schema:
-                  type: string
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: "Days in range; undeclared days are notConfirmed"
-                responseModels:
-                  application/json: StaffAvailabilityRange
-              - statusCode: "403"
-                responseBody:
-                  description: "STAFF_ACCESS_REQUIRED or STAFF_INACTIVE"
-                responseModels:
-                  application/json: ErrorResponse
-              - statusCode: "503"
-                responseBody:
-                  description: "VENDOR_MEMBERSHIP_UNAVAILABLE; fails closed"
-                responseModels:
-                  application/json: ErrorResponse
-      - http:
           path: /staff/me/availability/{date}
           method: get
           cors: ${self:custom.httpCors}
@@ -1284,11 +1250,6 @@ functions:
     handler: src/handlers/internal.releaseAllocation
     description: "Internal invoke. Booking cancellation releases a confirmed allocation and restores capacity."
 
-  findBookableOfferings:
-    handler: src/handlers/internal.findBookableOfferings
-    description: "Internal invoke. Reports which offerings have a bookable slot on one date. No public route."
-    timeout: 15
-    memorySize: 512
 
   getBookingReadinessFacts:
     handler: src/handlers/internal.getBookingReadinessFacts
@@ -1325,9 +1286,6 @@ functions:
               type: sqs
 
 
-  onServiceVisitProjection:
-    handler: src/handlers/service-visit-projection.handler
-    description: "Applies ServiceVisit lifecycle events onto the availability read model."
 
   onVendorCapacityCommitment:
     handler: src/capacity-inventory/handlers/capacity-commitment-events.handler
@@ -1565,11 +1523,6 @@ functions:
                 schema:
                   type: string
 
-  getVendorCapacityOverview:
-    handler: src/capacity-inventory/handlers/capacity-internal.getVendorCapacityOverview
-    description: "Internal IAM invoke (Partner BFF). Capacity, commitments and open issues of one vendor. Read-only. No HTTP route."
-    timeout: 15
-    memorySize: 1024
 
   getVendorCapacityReadiness:
     handler: src/capacity-inventory/handlers/capacity-internal.getVendorCapacityReadiness
@@ -1870,14 +1823,6 @@ functions:
 
 
 
-  listVisits:
-    handler: src/handlers/community-visits.handleListCommunityVisits
-    events:
-      - http:
-          path: /vendors/{vendorId}/community-visits
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
 
 
 
@@ -1888,65 +1833,6 @@ functions:
 
 resources:
   Resources:
-    ServiceVisitProjectionDlq:
-      Type: AWS::SQS::Queue
-      Properties:
-        QueueName: ${self:service}-${self:provider.stage}-service-visit-dlq
-        MessageRetentionPeriod: 1209600
-        SqsManagedSseEnabled: true
-
-    ServiceVisitProjectionDlqPolicy:
-      Type: AWS::SQS::QueuePolicy
-      Properties:
-        Queues:
-          - !Ref ServiceVisitProjectionDlq
-        PolicyDocument:
-          Version: "2012-10-17"
-          Statement:
-            - Effect: Allow
-              Principal:
-                Service: events.amazonaws.com
-              Action: sqs:SendMessage
-              Resource: !GetAtt ServiceVisitProjectionDlq.Arn
-              Condition:
-                StringEquals:
-                  aws:SourceAccount: !Ref AWS::AccountId
-
-    ServiceVisitProjectionRule:
-      Type: AWS::Events::Rule
-      DependsOn:
-        - ServiceVisitProjectionDlqPolicy
-      Properties:
-        Name: ${self:service}-${self:provider.stage}-service-visit
-        Description: Projects service visit configurations for slot calculation
-        EventBusName:
-          Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
-        EventPattern:
-          source:
-            - service-catalog-service
-          detail-type:
-            - ServiceVisit.Created
-            - ServiceVisit.Updated
-            - ServiceVisit.Activated
-            - ServiceVisit.Paused
-            - ServiceVisit.Archived
-        State: ENABLED
-        Targets:
-          - Id: AvailabilityServiceVisitProjection
-            Arn: !GetAtt OnServiceVisitProjectionLambdaFunction.Arn
-            DeadLetterConfig:
-              Arn: !GetAtt ServiceVisitProjectionDlq.Arn
-            RetryPolicy:
-              MaximumRetryAttempts: 3
-
-    ServiceVisitProjectionPermission:
-      Type: AWS::Lambda::Permission
-      Properties:
-        FunctionName: !GetAtt OnServiceVisitProjectionLambdaFunction.Arn
-        Action: lambda:InvokeFunction
-        Principal: events.amazonaws.com
-        SourceArn: !GetAtt ServiceVisitProjectionRule.Arn
-
     CapacityCommitmentEventsDlq:
       Type: AWS::SQS::Queue
       Properties:

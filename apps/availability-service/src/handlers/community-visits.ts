@@ -6,16 +6,6 @@ import { parseLimit, pathParam, queryValue } from '../utils/request';
 
 const service = getCommunityVisitsService();
 
-export const handleListCommunityVisits = withApiHandler({ operation: 'listcommunityvisits' }, async (request: LambdaRequest) => (
-  service.listVisits(request, pathParam(request, 'vendorId'), {
-    fromDate: queryValue(request, 'fromDate') ?? queryValue(request, 'from'),
-    toDate: queryValue(request, 'toDate') ?? queryValue(request, 'to'),
-    communityId: queryValue(request, 'communityId'),
-    limit: parseLimit(queryValue(request, 'limit') ?? '20'),
-    cursor: queryValue(request, 'cursor') ?? queryValue(request, 'nextToken'),
-  })
-));
-
 /** Canonical customer availability: bookable community visit occurrences. */
 export const handleListCommunityAvailability = withApiHandler({ operation: 'listcommunityavailability' }, async (request: LambdaRequest) => {
   const fromDate = queryValue(request, 'fromDate') ?? queryValue(request, 'date');

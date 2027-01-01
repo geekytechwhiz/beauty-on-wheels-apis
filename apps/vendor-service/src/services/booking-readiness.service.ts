@@ -3,25 +3,20 @@ import {
   BookingReadinessFactUpdatedPayloadSchema,
   type BookingReadinessFactPayload,
 } from '@api-hub/event-platform';
-import { BaseError, ConditionalWriteConflictError, ForbiddenError, LambdaRequest, NotFoundError } from '@api-hub/utils';
+import { BaseError, ConditionalWriteConflictError, NotFoundError } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { env } from '../configs/env.config';
 import {
   applyReadinessFact,
-  pendingBookingReadiness,
   PROJECTION_STATE,
   projectBookingReadiness,
   slotFor,
   type BookingReadiness,
-  type BookingReadinessRecord,
 } from '../domain/booking-readiness';
 import { publishVendorBookingReadiness } from '../events/publish-vendor-booking-readiness';
 import { getBookingReadinessRepository, type BookingReadinessRepository } from '../repositories/booking-readiness.repository';
-import { getStaffRepository, type StaffRepository } from '../repositories/staff.repository';
 import { getVendorsRepository, type VendorsRepository } from '../repositories/vendors.repository';
-import { assertActiveVendorRoute, isAdminCaller, isVendorOwner } from '../utils/helpers/authorization';
-import { getAuthenticatedUserId } from '../utils/helpers/vendor-request';
 
 const logger = createChildLogger(createLogger({ service: 'vendor-service', redactPII: true }), { service: 'BookingReadinessService' });
 const MAX_WRITE_ATTEMPTS = 5;
@@ -29,7 +24,6 @@ const MAX_WRITE_ATTEMPTS = 5;
 export interface BookingReadinessDeps {
   readiness?: BookingReadinessRepository;
   vendors?: VendorsRepository;
-  staff?: StaffRepository;
   lambda?: LambdaClient;
   publishVendor?: (vendorId: string, correlationId: string) => Promise<BookingReadinessFactPayload | null>;
   now?: () => string;
@@ -38,7 +32,6 @@ export interface BookingReadinessDeps {
 export class BookingReadinessService {
   private readonly readiness: BookingReadinessRepository;
   private readonly vendors: VendorsRepository;
-  private readonly staff: StaffRepository;
   private readonly lambda: LambdaClient;
   private readonly publishVendor: (vendorId: string, correlationId: string) => Promise<BookingReadinessFactPayload | null>;
   private readonly now: () => string;
@@ -46,23 +39,9 @@ export class BookingReadinessService {
   constructor(deps: BookingReadinessDeps = {}) {
     this.readiness = deps.readiness ?? getBookingReadinessRepository();
     this.vendors = deps.vendors ?? getVendorsRepository();
-    this.staff = deps.staff ?? getStaffRepository();
     this.lambda = deps.lambda ?? new LambdaClient({});
     this.publishVendor = deps.publishVendor ?? publishVendorBookingReadiness;
     this.now = deps.now ?? (() => new Date().toISOString());
-  }
-
-  /** Steady state is one readiness GetItem. Profile and staff reads are only for missing ACL data. */
-  async get(request: LambdaRequest, vendorId: string): Promise<BookingReadiness> {
-    const record = await this.readiness.find(vendorId);
-    if (!record) {
-      const vendor = await this.vendors.getVendorById(vendorId);
-      if (!vendor) throw new NotFoundError('Vendor not found');
-      await this.authorize(request, vendorId, null, vendor.ownerUserId);
-      return pendingBookingReadiness(vendorId, vendor.status, this.now());
-    }
-    await this.authorize(request, vendorId, record, record.vendor?.ownerUserId);
-    return projectBookingReadiness(record);
   }
 
   async apply(input: unknown): Promise<'applied' | 'duplicate' | 'stale'> {
@@ -186,22 +165,6 @@ export class BookingReadinessService {
     const decoded = output.Payload ? JSON.parse(Buffer.from(output.Payload).toString('utf8')) as { data?: unknown; error?: { message?: string } } : {};
     if (decoded.error || !decoded.data) throw new Error(decoded.error?.message || 'Booking readiness fact unavailable');
     return BookingReadinessFactUpdatedPayloadSchema.parse(decoded.data);
-  }
-
-  private async authorize(
-    request: LambdaRequest,
-    vendorId: string,
-    record: BookingReadinessRecord | null,
-    ownerUserId?: string,
-  ): Promise<void> {
-    assertActiveVendorRoute(request);
-    if (isAdminCaller(request)) return;
-    const userId = getAuthenticatedUserId(request);
-    if (ownerUserId && isVendorOwner({ ownerUserId }, userId)) return;
-    if (record?.vendor?.staffUserIds.includes(userId)) return;
-    const staff = await this.staff.findStaffByUserId(vendorId, userId);
-    if (staff?.status === 'ACTIVE') return;
-    throw new ForbiddenError('Not authorized to access this vendor');
   }
 }
 

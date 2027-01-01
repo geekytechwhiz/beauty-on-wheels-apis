@@ -275,38 +275,6 @@ export class BookingsRepository extends BaseRepository {
   }
 
   /**
-   * Vendor work list via GSI1.
-   *
-   * Package visits (canonical vendor demand) use GSI1SK = VISIT#{date|UNSCHEDULED}#...
-   * One-time VendorBooking lookups use GSI1SK = BOOKING#{date}#...
-   * Both share GSI1PK = VENDOR#{vendorId}; this list returns both prefixes so
-   * GET /vendors/{vendorId}/bookings matches what operators see in the console.
-   * First-job Bookings with planId are excluded from the BOOKING# branch —
-   * PackageVisit projections are the operational source of truth.
-   */
-  async getVendorBookings(vendorId: string): Promise<Booking[]> {
-    const gsi1pk = `VENDOR#${vendorId}`;
-    const [visitItems, bookingItems] = await Promise.all([
-      this.queryVendorGsi1Prefix<Record<string, unknown>>(gsi1pk, 'VISIT#'),
-      this.queryVendorGsi1Prefix<BookingLookupDdbItem>(gsi1pk, 'BOOKING#'),
-    ]);
-
-    const fromVisits = visitItems.map((item) =>
-      BookingsMapper.packageVisitToBookingProjection(item),
-    );
-    const fromBookings = bookingItems
-      .filter((item) => !item.planId?.trim())
-      .map((item) => BookingsMapper.toDomain(item));
-
-    // Newest-first: prefer updatedAt/createdAt when present.
-    return [...fromVisits, ...fromBookings].sort((a, b) => {
-      const aAt = a.updatedAt || a.createdAt || '';
-      const bAt = b.updatedAt || b.createdAt || '';
-      return bAt.localeCompare(aAt);
-    });
-  }
-
-  /**
    * Raw vendor work on GSI1 (VENDOR#id): package visits keep their capacity
    * engine and status; one-time bookings are mapped to the domain shape.
    */
@@ -354,76 +322,6 @@ export class BookingsRepository extends BaseRepository {
       ScanIndexForward: false,
     };
     const items = await this.queryAll<BookingLookupDdbItem>(params);
-    return items.map((item) => BookingsMapper.toDomain(item));
-  }
-
-  /**
-   * Inclusive civil-date range on vendor booking lookups for operational dashboards.
-   * GSI1SK is BOOKING#{serviceDate}#{id} for one-time work.
-   * Package-linked rows (planId) are excluded: PackageVisit on GSI3 is canonical,
-   * and first-job projections stay on BOOKING#UNSCHEDULED even after bookingDate
-   * is synced to the earliest confirmed service civil date.
-   */
-  async listVendorBookingsForDateRange(
-    vendorId: string,
-    fromDate: string,
-    toDate: string,
-  ): Promise<Booking[]> {
-    const params: QueryCommandInput = {
-      TableName: this.getTableName(),
-      IndexName: 'GSI1',
-      KeyConditionExpression: 'GSI1PK = :gsi1pk AND GSI1SK BETWEEN :from AND :to',
-      FilterExpression: 'attribute_not_exists(planId)',
-      ExpressionAttributeValues: {
-        ':gsi1pk': `VENDOR#${vendorId}`,
-        ':from': `BOOKING#${fromDate}`,
-        ':to': `BOOKING#${toDate}#\uffff`,
-      },
-      ScanIndexForward: true,
-    };
-    const items = await this.queryAll<BookingLookupDdbItem>(params);
-    return items.map((item) => BookingsMapper.toDomain(item));
-  }
-
-  /**
-   * One schedule timezone sample for timezone resolution when the requested
-   * range has no rows. Newest first. Limit 1.
-   */
-  async sampleVendorBookingTimezone(vendorId: string): Promise<string | undefined> {
-    const params: QueryCommandInput = {
-      TableName: this.getTableName(),
-      IndexName: 'GSI1',
-      KeyConditionExpression:
-        'GSI1PK = :gsi1pk AND begins_with(GSI1SK, :prefix)',
-      ExpressionAttributeValues: {
-        ':gsi1pk': `VENDOR#${vendorId}`,
-        ':prefix': 'BOOKING#',
-      },
-      ScanIndexForward: false,
-      Limit: 25,
-    };
-    const page = await this.queryPage<BookingLookupDdbItem>(params);
-    for (const item of page.items) {
-      const timezone = item.schedule?.timezone?.trim();
-      if (timezone) return timezone;
-    }
-    return undefined;
-  }
-
-  /** Access pattern: global booking list via GSI1 (GSI1PK = BOOKING_LIST). */
-  async listAllBookings(): Promise<Booking[]> {
-    const params: QueryCommandInput = {
-      TableName: this.getTableName(),
-      IndexName: 'GSI1',
-      KeyConditionExpression:
-        'GSI1PK = :gsi1pk AND begins_with(GSI1SK, :gsi1skPrefix)',
-      ExpressionAttributeValues: {
-        ':gsi1pk': 'BOOKING_LIST',
-        ':gsi1skPrefix': 'BOOKING#',
-      },
-      ScanIndexForward: false,
-    };
-    const items = await this.queryAll<BookingDdbItem>(params);
     return items.map((item) => BookingsMapper.toDomain(item));
   }
 

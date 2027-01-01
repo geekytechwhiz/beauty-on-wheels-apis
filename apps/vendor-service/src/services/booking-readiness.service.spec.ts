@@ -55,11 +55,9 @@ const vendorPayload = {
 describe('BookingReadinessService', () => {
   const store = new MemoryReadiness();
   const vendors = { getVendorById: jest.fn(), listVendors: jest.fn() };
-  const staff = { findStaffByUserId: jest.fn() };
   const service = new BookingReadinessService({
     readiness: store as never,
     vendors: vendors as never,
-    staff: staff as never,
     now: () => '2026-10-26T08:00:00.000Z',
     publishVendor: jest.fn(),
   });
@@ -69,23 +67,6 @@ describe('BookingReadinessService', () => {
     store.saves = 0;
     store.failOnce = false;
     vendors.getVendorById.mockReset();
-    staff.findStaffByUserId.mockReset();
-  });
-
-  it('reads one stored projection for the vendor owner', async () => {
-    await service.apply(vendorPayload);
-    vendors.getVendorById.mockRejectedValue(new Error('profile should not be read'));
-    const view = await service.get(request('owner-1'), 'vendor-1');
-    expect(vendors.getVendorById).not.toHaveBeenCalled();
-    expect(view.canAcceptBookings).toBe(false);
-    expect(view.requirements.pricing.applicableCount).toBe(1);
-  });
-
-  it('allows projected staff and rejects customers', async () => {
-    await service.apply(vendorPayload);
-    await expect(service.get(request('staff-1'), 'vendor-1')).resolves.toMatchObject({ vendorId: 'vendor-1' });
-    staff.findStaffByUserId.mockResolvedValue(null);
-    await expect(service.get(request('customer-1'), 'vendor-1')).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('ignores duplicate and stale facts', async () => {
@@ -102,13 +83,6 @@ describe('BookingReadinessService', () => {
     expect(store.record?.vendor?.aggregateVersion).toBe(2);
   });
 
-  it('rejects an active staff member of another vendor and allows an admin', async () => {
-    await service.apply(vendorPayload);
-    staff.findStaffByUserId.mockResolvedValue(null);
-    await expect(service.get(request('other-vendor-staff', ['BUDDY']), 'vendor-1')).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(service.get(request('admin-1', ['ADMIN']), 'vendor-1')).resolves.toMatchObject({ vendorId: 'vendor-1' });
-  });
-
   it('fails with an explicit dependency error instead of invoking an empty function name', async () => {
     const lambda = { send: jest.fn() };
     const previous = {
@@ -121,8 +95,7 @@ describe('BookingReadinessService', () => {
       const reconciler = new BookingReadinessService({
         readiness: store as never,
         vendors: vendors as never,
-        staff: staff as never,
-        lambda: lambda as never,
+            lambda: lambda as never,
         publishVendor: jest.fn().mockResolvedValue(null),
       });
       await expect(reconciler.reconcile('vendor-1')).rejects.toMatchObject({

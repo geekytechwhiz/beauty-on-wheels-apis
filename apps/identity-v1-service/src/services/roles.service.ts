@@ -35,17 +35,6 @@ export class RolesService {
         private readonly repository: RolesRepository = getRolesRepository()
     ) {}
 
-    async getroles(
-        request: LambdaRequest
-    ) {
-        this.logger.info({
-            event: "getroles",
-        });
-
-        const roles = await this.repository.listRoles();
-        return roles;
-    }
-
     async assignAdminRole(request: LambdaRequest): Promise<{
         userId: string;
         roles: string[];

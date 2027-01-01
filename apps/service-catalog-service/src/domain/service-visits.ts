@@ -277,28 +277,6 @@ export function weeklySpans(windows: ServiceVisitWindow[]): MinuteSpan[] {
   });
 }
 
-export function transitionChange(
-  previous: VisitStatus | undefined,
-  next: VisitStatus,
-): 'created' | 'updated' | 'activated' | 'paused' | 'archived' {
-  if (!previous) {
-    return next === VISIT_STATUS.ACTIVE ? 'activated' : 'created';
-  }
-  if (previous === next) {
-    return 'updated';
-  }
-  if (next === VISIT_STATUS.ACTIVE) {
-    return 'activated';
-  }
-  if (next === VISIT_STATUS.PAUSED) {
-    return 'paused';
-  }
-  if (next === VISIT_STATUS.ARCHIVED) {
-    return 'archived';
-  }
-  return 'updated';
-}
-
 export function canTransition(from: VisitStatus, to: VisitStatus): boolean {
   if (from === to) {
     return false;

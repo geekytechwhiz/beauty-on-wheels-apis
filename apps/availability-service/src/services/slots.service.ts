@@ -3,7 +3,6 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 
 import { getAuthenticatedUserId, isScheduleManager } from '../auth/access';
 import { hasBookableCapacity } from '../domain/capacity';
-import { parseBookableOfferingsQuery } from '../domain/bookable-offerings';
 import { selectCapacityBlocks, supportsService, supportsVehicle } from '../domain/slot-coverage';
 import { isSlotStartInPast, isValidTime, weekdayOfCivilDate } from '../domain/time';
 import { toSlotView } from '../domain/view';
@@ -156,58 +155,6 @@ export class SlotsService {
       items: page.map(toSlotView),
       ...(nextCursor ? { nextCursor } : {}),
     };
-  }
-
-  /**
-   * Internal marketplace check. One query per branch-day, then the same
-   * bookable rules as the public slot list.
-   */
-  async findBookableOfferings(event: unknown): Promise<{ keys: string[] }> {
-    const request = parseBookableOfferingsQuery(event);
-    const groups = new Map<string, typeof request.offerings>();
-    for (const offering of request.offerings) {
-      const key = `${offering.vendorId}#${offering.branchId}`;
-      const group = groups.get(key) ?? [];
-      group.push(offering);
-      groups.set(key, group);
-    }
-
-    const keys = new Set<string>();
-    await mapPool([...groups.values()], 8, async (probes) => {
-      const first = probes[0];
-      const schedule = await this.schedules.getWorkingHours(first.vendorId, first.branchId);
-      const holidayDates = await this.closedDates(first.vendorId, first.branchId, [request.date]);
-      const slots = await this.slots.querySlots({
-        vendorId: first.vendorId,
-        branchId: first.branchId,
-        date: request.date,
-      });
-      for (const probe of probes) {
-        const bookable = probe.vehicles.some((vehicle) => slots.some((slot) => {
-          if (request.startTime && slot.startTime !== request.startTime) {
-            return false;
-          }
-          return this.isBookable(slot, slots, schedule, holidayDates, {
-            serviceId: probe.offeringId,
-            vehicleTypeId: vehicle.vehicleType,
-            serviceDuration: vehicle.durationMinutes,
-          });
-        }));
-        if (bookable) {
-          keys.add(`${probe.vendorId}#${probe.branchId}#${probe.offeringId}`);
-        }
-      }
-    });
-
-    this.logger.info({
-      event: 'bookable_offerings_checked',
-      date: request.date,
-      branchCount: groups.size,
-      offeringCount: request.offerings.length,
-      bookableCount: keys.size,
-    });
-
-    return { keys: [...keys] };
   }
 
   async getslotid(request: LambdaRequest): Promise<SlotView> {

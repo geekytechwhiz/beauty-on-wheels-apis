@@ -1,4 +1,4 @@
-import { getCheckoutEligibility, getPricingConfiguration, lookupActiveCommunities, partnerManagerRead } from './internal';
+import { getCheckoutEligibility, lookupActiveCommunities, partnerManagerRead } from './internal';
 
 const mockResolveOperationalAccess = jest.fn();
 const mockGetMyVendor = jest.fn();
@@ -52,17 +52,6 @@ jest.mock('../repositories/communities.repository', () => ({
   }),
 }));
 
-jest.mock('../services/pricing-configuration.service', () => ({
-  getPricingConfigurationService: () => ({
-    get: jest.fn(async (vendorId: string) => ({
-      vendorId,
-      configurationVersion: 1,
-      services: [],
-      packages: [],
-    })),
-  }),
-}));
-
 describe('vendor internal handlers', () => {
   it('returns active community ids with their directory labels', async () => {
     await expect(lookupActiveCommunities({ communityIds: ['c-1', 'c-inactive'] })).resolves.toEqual({
@@ -102,12 +91,6 @@ describe('vendor internal handlers', () => {
       branchId: 'missing',
     })).resolves.toEqual({
       error: expect.objectContaining({ code: 'VENDOR_BRANCH_MISMATCH', statusCode: 409 }),
-    });
-  });
-
-  it('requires a vendor id for pricing configuration', async () => {
-    await expect(getPricingConfiguration({ vendorId: '  ' })).resolves.toEqual({
-      error: expect.objectContaining({ code: 'VALIDATION_ERROR', statusCode: 400 }),
     });
   });
 

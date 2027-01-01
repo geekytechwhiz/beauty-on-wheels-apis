@@ -14,6 +14,5 @@ export * from './internal-http';
 export { handler as vendorEmailVerificationStreamHandler } from "./vendor-email-verification-stream";
 export { handler as vendorAccountProvisionedHandler } from './vendor-account-provisioned';
 export { handler as staffAccountProvisionedHandler } from './staff-account-provisioned';
-export * from './booking-readiness-handler';
 export { handler as bookingReadinessEventsHandler } from './booking-readiness-events';
 export * from './capacity-proposals-handler';

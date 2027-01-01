@@ -9,7 +9,6 @@ import { getCommunitiesRepository } from '../repositories/communities.repository
 import { getCapacityCommitmentLookupService } from '../services/capacity-commitment-lookup.service';
 import { getCapacityCommitmentSupplyService } from '../services/capacity-commitment-supply.service';
 import { getDiscoveryFactsService } from '../services/discovery-facts.service';
-import { getPricingConfigurationService } from '../services/pricing-configuration.service';
 import { getSoldCapacityService } from '../services/sold-capacity.service';
 import { getCommunitiesService } from '../services/communities.service';
 import { getCapacityProposalsService } from '../services/capacity-proposals.service';
@@ -114,18 +113,6 @@ export const getNotificationRecipients = async (event: { vendorId?: unknown } | 
   }
 };
 
-export const getPricingConfiguration = async (event: {
-  vendorId?: unknown;
-} | null): Promise<unknown> => {
-  try {
-    const vendorId = requireId(event?.vendorId, 'vendorId');
-    const data = await getPricingConfigurationService().get(vendorId);
-    return { data };
-  } catch (error) {
-    return failure(error);
-  }
-};
-
 /**
  * Approval, branch location, service-area coverage, and service prices.
  * No HTTP route. Contact details are not included.
@@ -143,35 +130,6 @@ export const getDiscoveryFacts = async (event: {
 };
 
 const DIRECTORY_COMMUNITY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-
-/**
- * Active platform directory ids. Inactive and unknown ids are omitted.
- * No HTTP route. The caller cannot ask this function to approve an offering.
- */
-/**
- * Confirms / reacquires durable sold capacity for a paid plan (converts hold or reserves).
- * No HTTP route. Booking invokes at payment success.
- */
-export const reserveSoldCapacity = async (event: {
-  vendorId?: unknown;
-  communityId?: unknown;
-  offeringId?: unknown;
-  demandQuantity?: unknown;
-  planId?: unknown;
-  paymentId?: unknown;
-  expiresAt?: unknown;
-  kind?: unknown;
-} | null): Promise<unknown> => {
-  try {
-    const input = parseCapacityEvent(event);
-    const data = input.kind === 'hold'
-      ? await getSoldCapacityService().holdPlanCapacity(input)
-      : await getSoldCapacityService().confirmPlanCapacity(input);
-    return { data };
-  } catch (error) {
-    return failure(error);
-  }
-};
 
 /** Temporary checkout hold. No HTTP route. Booking invokes at payment initiate. */
 export const holdSoldCapacity = async (event: {

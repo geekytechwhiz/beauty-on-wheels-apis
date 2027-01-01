@@ -12,7 +12,7 @@ Bootstrap Completed
 
 ## Access token roles
 
-`POST /auth/register` writes the application `USER#` record and a `USER#{userId}` / `ROLE#CUSTOMER` mapping. Cognito user creation stays on the existing login and OTP path. The profile `roleId` stays `user` and is not an application role.
+New accounts are created by OTP verification and by server-side staff provisioning. Both write the application `USER#` record and a `USER#{userId}` / `ROLE#CUSTOMER` mapping. Cognito user creation stays on the existing login and OTP path. The profile `roleId` stays `user` and is not an application role.
 
 `POST /auth/login`, `POST /otp/verify`, and `POST /auth/refresh-token` still return a Cognito access token (`accessToken`, `refreshToken`, `expiresIn`, `tokenType`). Before Cognito issues that token, the user pool Pre Token Generation trigger (`src/handlers/pre-token-generation.ts`) reads the application user by Cognito `sub` and adds `roles` to the **access** token. The same trigger runs for authentication and refresh (`TokenGeneration_Authentication` and `TokenGeneration_RefreshTokens`), so a newly issued token contains the latest mappings.
 

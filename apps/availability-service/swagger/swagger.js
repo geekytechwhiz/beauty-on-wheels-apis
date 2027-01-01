@@ -6,25 +6,6 @@
     "version": "1"
   },
   "paths": {
-    "/staff/me/availability": {
-      "get": {
-        "summary": "staffAvailability",
-        "description": "",
-        "operationId": "staffAvailability.get./staff/me/availability",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "200 response"
-          }
-        }
-      }
-    },
     "/staff/me/availability/{date}": {
       "get": {
         "summary": "staffAvailability",
@@ -305,32 +286,6 @@
           "application/json"
         ],
         "parameters": [],
-        "responses": {
-          "200": {
-            "description": "200 response"
-          }
-        }
-      }
-    },
-    "/vendors/{vendorId}/community-visits": {
-      "get": {
-        "summary": "listVisits",
-        "description": "",
-        "operationId": "listVisits.get./vendors/{vendorId}/community-visits",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
         "responses": {
           "200": {
             "description": "200 response"

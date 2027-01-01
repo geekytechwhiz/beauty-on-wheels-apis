@@ -152,7 +152,6 @@ describe('PackageVisitsService', () => {
       holdPlanCapacity: jest.fn(),
       confirmPlanCapacity: jest.fn(),
       releasePlanCapacity: jest.fn(),
-      reservePlanCapacity: jest.fn(),
       reserveVisitCapacity: jest.fn().mockResolvedValue({
         commitmentId: 'cmt_1',
         date: '2026-01-10',

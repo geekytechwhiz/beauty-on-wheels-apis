@@ -48,27 +48,6 @@ export function bookingCommunityId(booking: Booking): string | undefined {
   return communityId || undefined;
 }
 
-/** Map package-visit status onto the Booking status union for list projections. */
-function visitStatusToBookingStatus(
-  status: unknown,
-): Booking['bookingStatus'] {
-  switch (status) {
-    case 'IN_PROGRESS':
-      return 'IN_PROGRESS';
-    case 'COMPLETED':
-      return 'COMPLETED';
-    case 'CANCELLED':
-      return 'CANCELLED';
-    case 'SCHEDULED':
-    case 'BLOCKED':
-    case 'MISSED':
-    case 'UNSCHEDULED':
-      return 'CONFIRMED';
-    default:
-      return 'CREATED';
-  }
-}
-
 export class BookingsMapper {
   static toDomain(item: BookingDdbItem | BookingLookupDdbItem): Booking {
     return {
@@ -104,86 +83,6 @@ export class BookingsMapper {
       bookingStatus: item.bookingStatus,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,
-    };
-  }
-
-  /**
-   * Project a PackageVisit GSI1 row onto Booking so vendor list endpoints can
-   * surface VISIT# work without a second client call. Canonical visit APIs
-   * remain GET /vendors/{vendorId}/package-visits.
-   */
-  static packageVisitToBookingProjection(item: Record<string, unknown>): Booking {
-    const visitId = typeof item.visitId === 'string' ? item.visitId : undefined;
-    const rawSchedule =
-      item.schedule && typeof item.schedule === 'object'
-        ? (item.schedule as Record<string, unknown>)
-        : undefined;
-    const scheduleDate =
-      typeof rawSchedule?.date === 'string' ? rawSchedule.date : undefined;
-    const bookingDate =
-      scheduleDate ||
-      (typeof item.scheduleStartDate === 'string' ? item.scheduleStartDate : undefined);
-    const serviceId = typeof item.serviceId === 'string' ? item.serviceId : undefined;
-    const serviceName =
-      typeof item.serviceName === 'string' ? item.serviceName : undefined;
-    const durationMinutes =
-      typeof item.durationMinutes === 'number'
-        ? item.durationMinutes
-        : typeof rawSchedule?.durationMinutes === 'number'
-          ? rawSchedule.durationMinutes
-          : undefined;
-
-    return {
-      id: visitId,
-      customerId: typeof item.customerId === 'string' ? item.customerId : undefined,
-      vendorId: typeof item.vendorId === 'string' ? item.vendorId : undefined,
-      vehicleId: typeof item.vehicleId === 'string' ? item.vehicleId : undefined,
-      serviceIds: serviceId ? [serviceId] : [],
-      planId: typeof item.planId === 'string' ? item.planId : undefined,
-      ...(serviceId && serviceName && durationMinutes !== undefined
-        ? {
-            service: {
-              serviceId,
-              name: serviceName,
-              offeringId: serviceId,
-              durationMinutes,
-            },
-          }
-        : {}),
-      ...(scheduleDate &&
-      typeof rawSchedule?.startTime === 'string' &&
-      typeof rawSchedule?.timezone === 'string'
-        ? {
-            schedule: {
-              date: scheduleDate,
-              startTime: rawSchedule.startTime,
-              endTime:
-                typeof rawSchedule.endTime === 'string'
-                  ? rawSchedule.endTime
-                  : rawSchedule.startTime,
-              durationMinutes: durationMinutes ?? 0,
-              timezone: rawSchedule.timezone,
-              startAtUtc: '',
-              endAtUtc: '',
-            },
-          }
-        : {}),
-      bookingDate,
-      slotId:
-        typeof rawSchedule?.slotId === 'string' ? rawSchedule.slotId : '',
-      ...(typeof item.communityId === 'string'
-        ? {
-            location: {
-              fulfilmentType: 'community' as const,
-              communityId: item.communityId,
-            },
-          }
-        : {}),
-      bookingStatus: visitStatusToBookingStatus(item.status),
-      paymentStatus: 'PAID',
-      totalAmount: 0,
-      createdAt: typeof item.createdAt === 'string' ? item.createdAt : undefined,
-      updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : undefined,
     };
   }
 

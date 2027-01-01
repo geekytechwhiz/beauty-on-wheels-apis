@@ -701,31 +701,6 @@ functions:
                   description: Request failed
                 responseModels:
                   application/json: ErrorResponse
-  getProvisioningStatus:
-    handler: src/handlers/profile.provisioningStatus
-    events:
-      - http:
-          path: /identity/me/provisioning-status
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          summary: "Current identity provisioning status"
-          swaggerTags:
-            - Profile
-          documentation:
-            summary: Current identity provisioning status
-            description: Authenticated caller only. Reports whether the caller's identity and profile provisioning has completed. Response shape is not yet pinned by a published model; clients should treat unknown fields as optional.
-            tags:
-              - Profile
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: Provisioning status
-              - statusCode: "401"
-                responseBody:
-                  description: Unauthenticated
-                responseModels:
-                  application/json: ErrorResponse
   getsessions:
     handler: src/handlers/sessions.handleGetsessions
     events:
@@ -817,36 +792,6 @@ functions:
                 description: sessionId
                 schema:
                   type: string
-  getroles:
-    handler: src/handlers/roles.handleGetroles
-    events:
-      - http:
-          path: /roles
-          method: get
-          cors: ${self:custom.httpCors}
-          authorizer: ${self:custom.securedAuthorizer}
-          summary: "List roles"
-          swaggerTags:
-            - Roles
-          responseData:
-            200:
-              description: "Roles list"
-          documentation:
-            summary: List roles
-            description: List roles
-            tags:
-              - Roles
-            methodResponses:
-              - statusCode: "200"
-                responseBody:
-                  description: Roles list
-                responseModels:
-                  application/json: RoleList
-              - statusCode: "400"
-                responseBody:
-                  description: Request failed
-                responseModels:
-                  application/json: ErrorResponse
   # Cognito Pre Token Generation V2_0. Access-token \`roles\` requires a paid
   # Cognito feature plan (Essentials or Plus). The trigger is attached after
   # the service-owned user pool is created.

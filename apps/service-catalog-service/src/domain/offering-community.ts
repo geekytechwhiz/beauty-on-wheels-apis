@@ -12,8 +12,6 @@ import {
   ServiceLookupEntity,
   ServiceVehicleEntity,
 } from '../utils/types/catalog-domain.types';
-
-export const CATALOG_GSI3_INDEX = 'GSI3';
 export const MAX_OFFERING_COMMUNITIES = 25;
 export const MAX_TRANSACT_ITEMS = 100;
 export const ABSENT_CONDITION = 'attribute_not_exists(PK) AND attribute_not_exists(SK)';

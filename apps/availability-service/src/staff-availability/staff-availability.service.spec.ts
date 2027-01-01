@@ -117,9 +117,9 @@ describe('Phase 8.4 G-02 staff availability', () => {
     expect(day).toMatchObject({ staffId: 's1', status: 'unavailable', reason: 'leave', revision: 1, editable: true });
     await expect(service.getMyDay(request('user-s1', { path: { date: '2027-01-05' } })))
       .resolves.toMatchObject({ status: 'unavailable', revision: 1 });
-    const range = await service.listMine(request('user-s1', { query: { fromDate: TODAY, toDate: '2027-01-06' } }));
-    expect(range.days.map((entry) => entry.status)).toEqual(['notConfirmed', 'unavailable', 'notConfirmed']);
-    expect(range.days[0]).not.toHaveProperty('revision');
+    const undeclared = await service.getMyDay(request('user-s1', { path: { date: TODAY } }));
+    expect(undeclared.status).toBe('notConfirmed');
+    expect(undeclared).not.toHaveProperty('revision');
     const items = await store.dump();
     expect(items.filter((item) => String(item.PK).startsWith('STAFF_AVAILABILITY#'))).toHaveLength(2);
   });
@@ -171,8 +171,6 @@ describe('Phase 8.4 G-02 staff availability', () => {
       .rejects.toThrow('Request validation failed');
     await expect(declare('user-s1', TODAY, { status: 'notConfirmed' }))
       .rejects.toThrow('Request validation failed');
-    await expect(service.listMine(request('user-s1', { query: { fromDate: TODAY, toDate: '2027-02-10' } })))
-      .rejects.toThrow('Date range must not exceed 31 days');
     const past = await service.getMyDay(request('user-s1', { path: { date: '2027-01-01' } }));
     expect(past).toMatchObject({ status: 'notConfirmed', editable: false });
   });

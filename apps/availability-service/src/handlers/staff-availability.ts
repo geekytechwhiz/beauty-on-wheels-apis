@@ -17,7 +17,6 @@ export const handleStaffAvailability = withApiHandler(
     const service = getStaffAvailabilityService();
     const key = route(request);
     if (key.startsWith('GET ') && key.endsWith('/staff-availability')) return service.listForManager(request);
-    if (key === 'GET /staff/me/availability') return service.listMine(request);
     if (key === 'GET /staff/me/availability/{date}') return service.getMyDay(request);
     if (key === 'PUT /staff/me/availability/{date}') return service.declareMyDay(request);
     throw new NotFoundError('Route not found');

@@ -78,7 +78,6 @@ export interface VendorGateway {
   releasePlanCapacity(planId: string): Promise<void>;
 
   /** Legacy direct sold reservation. New checkouts must use hold + confirm. */
-  reservePlanCapacity(input: ReservePlanCapacityInput): Promise<ReservePlanCapacityResult>;
 
   /** Debits commitment day capacity when a package visit is scheduled. */
   reserveVisitCapacity(input: ReserveVisitCapacityInput): Promise<ReserveVisitCapacityResult>;
@@ -160,15 +159,6 @@ export class LambdaVendorGateway implements VendorGateway, OperationalAccessGate
       }
     }
     return parseCheckoutEligibility(parsed, vendorId, branchId);
-  }
-
-  async reservePlanCapacity(input: ReservePlanCapacityInput): Promise<ReservePlanCapacityResult> {
-    return parseReservePlanCapacity(await this.invokeCapacity(
-      env.VENDOR_RESERVE_CAPACITY_FUNCTION.trim(),
-      input,
-      'reserve sold capacity',
-      'VENDOR_RESERVE_CAPACITY_FUNCTION',
-    ));
   }
 
   async holdPlanCapacity(input: HoldPlanCapacityInput): Promise<ReservePlanCapacityResult> {

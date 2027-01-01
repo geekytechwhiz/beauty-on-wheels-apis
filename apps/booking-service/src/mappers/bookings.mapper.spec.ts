@@ -53,42 +53,6 @@ describe('BookingsMapper vendor lookup', () => {
   });
 });
 
-describe('BookingsMapper.packageVisitToBookingProjection', () => {
-  it('maps VISIT# GSI1 rows onto Booking list fields', () => {
-    const projected = BookingsMapper.packageVisitToBookingProjection({
-      visitId: 'vi-100',
-      planId: 'plan-1',
-      customerId: 'cu-1',
-      vendorId: 'VN-20261121-875151244252786277900782',
-      communityId: 'co-1',
-      serviceId: 'svc-wash',
-      serviceName: 'Exterior Wash',
-      status: 'SCHEDULED',
-      durationMinutes: 45,
-      schedule: {
-        date: '2026-11-28',
-        startTime: '09:00',
-        timezone: 'Asia/Kolkata',
-        durationMinutes: 45,
-        branchId: 'br-1',
-      },
-      createdAt: '2026-11-21T10:00:00.000Z',
-      updatedAt: '2026-11-27T10:00:00.000Z',
-    });
-
-    expect(projected.id).toBe('vi-100');
-    expect(projected.vendorId).toBe('VN-20261121-875151244252786277900782');
-    expect(projected.planId).toBe('plan-1');
-    expect(projected.bookingDate).toBe('2026-11-28');
-    expect(projected.bookingStatus).toBe('CONFIRMED');
-    expect(projected.serviceIds).toEqual(['svc-wash']);
-    expect(projected.location).toEqual({
-      fulfilmentType: 'community',
-      communityId: 'co-1',
-    });
-  });
-});
-
 describe('BookingsMapper community lookup', () => {
   it('indexes community-fulfilled bookings under COMMUNITY#', () => {
     const communityBooking = booking({

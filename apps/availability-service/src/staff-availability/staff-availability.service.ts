@@ -141,20 +141,6 @@ export class StaffAvailabilityService {
     return toDay(actor.staffId, date, record ?? undefined, this.now(), this.policy);
   }
 
-  async listMine(request: LambdaRequest): Promise<{ staffId: string; fromDate: string; toDate: string; days: StaffAvailabilityDay[] }> {
-    const actor = await this.resolveStaff(request);
-    const { fromDate, toDate, dates } = this.range(request);
-    const records = await this.repository.listStaffRange(actor.vendorId, actor.staffId, fromDate, toDate);
-    const byDate = new Map(records.map((record) => [record.date, record]));
-    const now = this.now();
-    return {
-      staffId: actor.staffId,
-      fromDate,
-      toDate,
-      days: dates.map((date) => toDay(actor.staffId, date, byDate.get(date), now, this.policy)),
-    };
-  }
-
   async declareMyDay(request: LambdaRequest): Promise<StaffAvailabilityDay> {
     const actor = await this.resolveStaff(request);
     const date = this.requireDate(pathParam(request, 'date'), 'date');

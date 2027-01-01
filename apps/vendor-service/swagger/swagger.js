@@ -192,35 +192,6 @@
         }
       }
     },
-    "/vendors/{vendorId}/booking-readiness": {
-      "get": {
-        "summary": "Get booking readiness",
-        "description": "Reads the local booking-readiness projection. Does not call catalog, availability, or pricing.",
-        "tags": [
-          "Vendors"
-        ],
-        "operationId": "getBookingReadiness.get./vendors/{vendorId}/booking-readiness",
-        "consumes": [
-          "application/json"
-        ],
-        "produces": [
-          "application/json"
-        ],
-        "parameters": [
-          {
-            "name": "vendorId",
-            "in": "path",
-            "required": true,
-            "type": "string"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "200 response"
-          }
-        }
-      }
-    },
     "/vendors/me": {
       "get": {
         "summary": "Get the authenticated user's vendor",

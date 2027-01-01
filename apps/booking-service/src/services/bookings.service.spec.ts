@@ -33,9 +33,7 @@ describe('BookingsService Unit Tests', () => {
             getBookingDetailsItem: jest.fn(),
             createBooking: jest.fn(),
             getCustomerBookings: jest.fn(),
-            getVendorBookings: jest.fn(),
             getCommunityBookings: jest.fn(),
-            listAllBookings: jest.fn(),
             updateBooking: jest.fn(),
             updateBookingStatus: jest.fn(),
             cancelBooking: jest.fn(),
@@ -92,90 +90,6 @@ describe('BookingsService Unit Tests', () => {
             }));
             expect(result).toEqual(mockBookings);
             expect(mockRepo.getCustomerBookings).toHaveBeenCalledWith('c2');
-        });
-    });
-
-    describe('getvendorbookings', () => {
-        it('lists bookings for a vendor owner', async () => {
-            operationalAccess.getOperationalAccess.mockResolvedValue({
-                role: 'owner',
-                vendorId: 'v1',
-                active: true,
-            });
-            const mockBookings: Booking[] = [{ id: 'b1', vendorId: 'v1' }];
-            mockRepo.getVendorBookings.mockResolvedValue(mockBookings);
-
-            const result = await service.getvendorbookings({
-                pathParameters: { vendorId: 'v1' },
-                context: { authContext: { userId: 'owner-1' } },
-            } as unknown as LambdaRequest);
-
-            expect(result).toEqual(mockBookings);
-            expect(mockRepo.getVendorBookings).toHaveBeenCalledWith('v1');
-        });
-
-        it('rejects a vendor owner for a different vendor', async () => {
-            operationalAccess.getOperationalAccess.mockResolvedValue({
-                role: 'owner',
-                vendorId: 'other',
-                active: true,
-            });
-
-            await expect(service.getvendorbookings({
-                pathParameters: { vendorId: 'v1' },
-                context: { authContext: { userId: 'owner-1' } },
-            } as unknown as LambdaRequest)).rejects.toThrow(ForbiddenError);
-            expect(mockRepo.getVendorBookings).not.toHaveBeenCalled();
-        });
-    });
-
-    describe('getcommunitybookings', () => {
-        it('returns all community bookings for admin', async () => {
-            const mockBookings: Booking[] = [
-                { id: 'b1', vendorId: 'v1' },
-                { id: 'b2', vendorId: 'v2' },
-            ];
-            mockRepo.getCommunityBookings.mockResolvedValue(mockBookings);
-
-            const result = await service.getcommunitybookings(adminRequest({
-                pathParameters: { communityId: 'co-1' },
-            }));
-            expect(result).toEqual(mockBookings);
-        });
-
-        it('filters community bookings to the vendor owner', async () => {
-            operationalAccess.getOperationalAccess.mockResolvedValue({
-                role: 'owner',
-                vendorId: 'v1',
-                active: true,
-            });
-            mockRepo.getCommunityBookings.mockResolvedValue([
-                { id: 'b1', vendorId: 'v1' },
-                { id: 'b2', vendorId: 'v2' },
-            ]);
-
-            const result = await service.getcommunitybookings({
-                pathParameters: { communityId: 'co-1' },
-                context: { authContext: { userId: 'owner-1' } },
-            } as unknown as LambdaRequest);
-
-            expect(result).toEqual([{ id: 'b1', vendorId: 'v1' }]);
-        });
-    });
-
-    describe('getadminbookings', () => {
-        it('lists all bookings for admin', async () => {
-            const mockBookings: Booking[] = [{ id: 'b1' }];
-            mockRepo.listAllBookings.mockResolvedValue(mockBookings);
-
-            const result = await service.getadminbookings(adminRequest());
-            expect(result).toEqual(mockBookings);
-            expect(mockRepo.listAllBookings).toHaveBeenCalled();
-        });
-
-        it('rejects non-admin callers', async () => {
-            await expect(service.getadminbookings(customerRequest())).rejects.toThrow(ForbiddenError);
-            expect(mockRepo.listAllBookings).not.toHaveBeenCalled();
         });
     });
 

@@ -107,16 +107,4 @@ describe('StaffRepository', () => {
     expect(input.IndexName).toBeUndefined();
     expect(input.ExpressionAttributeValues[':skPrefix']).toBe('STAFF#');
   });
-
-  it('finds staff by associated portal userId within the vendor partition', async () => {
-    ddbMock.on(QueryCommand).resolves({ Items: [{ ...item, userId: 'portal-1' }] });
-
-    const result = await repository.findStaffByUserId('vendor-1', 'portal-1');
-
-    expect(result?.userId).toBe('portal-1');
-    const input = ddbMock.call(0).args[0].input as {
-      FilterExpression?: string;
-    };
-    expect(input.FilterExpression).toContain('userId');
-  });
 });

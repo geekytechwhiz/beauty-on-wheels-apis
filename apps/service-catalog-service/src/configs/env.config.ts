@@ -13,7 +13,6 @@ export const env = {
    * Empty means pricing with vendorId fails closed. Catalog never reads
    * the vendor table and does not call the owner HTTP API.
    */
-  VENDOR_PRICING_CONFIGURATION_FUNCTION: process.env.VENDOR_PRICING_CONFIGURATION_FUNCTION || '',
   /**
    * Vendor Service Lambda that returns approval, branches, coverage, and prices.
    * Empty skips the copy. Discovery then uses facts already stored from events.
@@ -23,7 +22,6 @@ export const env = {
    * Availability Lambda that reports which offerings have a bookable slot
    * on a date. Empty rejects availableOn instead of skipping the filter.
    */
-  AVAILABILITY_BOOKABLE_FUNCTION: process.env.AVAILABILITY_BOOKABLE_FUNCTION || '',
   /** Vendor HTTP API used to verify owner membership, communities, and staff. */
   VENDOR_BASE_URL: process.env.VENDOR_BASE_URL || '',
   /**

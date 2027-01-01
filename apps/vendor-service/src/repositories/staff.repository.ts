@@ -103,24 +103,6 @@ export class StaffRepository extends BaseRepository {
     return this.queryPage<StaffDdbItem>(queryParams);
   }
 
-  async findStaffByUserId(
-    vendorId: string,
-    userId: string,
-  ): Promise<StaffDdbItem | null> {
-    const queryParams: QueryCommandInput = {
-      TableName: this.getTableName(),
-      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :skPrefix)',
-      FilterExpression: 'userId = :userId',
-      ExpressionAttributeValues: {
-        ':pk': VendorKeyBuilder.vendorPk(vendorId),
-        ':skPrefix': VendorKeyBuilder.staffSkPrefix(),
-        ':userId': userId,
-      },
-    };
-
-    return this.queryOne<StaffDdbItem>(queryParams);
-  }
-
   async updateStaff(
     item: StaffDdbItem,
     options?: { previousPhone?: string; releasePhone?: boolean },

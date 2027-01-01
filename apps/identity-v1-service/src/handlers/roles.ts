@@ -9,14 +9,6 @@ import {
 
 const controller = getRolesController();
 
-export const handleGetroles = withApiHandler(
-  {
-    operation: 'getroles',
-    validator: () => undefined,
-  },
-  async (request: LambdaRequest) => controller.handleGetroles(request),
-);
-
 export const handleAssignAdminRole = withApiHandler(
   {
     operation: 'assignAdminRole',

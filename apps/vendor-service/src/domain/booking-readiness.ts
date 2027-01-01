@@ -187,13 +187,3 @@ export function projectBookingReadiness(record: BookingReadinessRecord): Booking
     updatedAt: record.updatedAt,
   };
 }
-
-export function pendingBookingReadiness(vendorId: string, approvalStatus: string, now: string): BookingReadiness {
-  const view = projectBookingReadiness({
-    vendorId,
-    projectionRevision: 0,
-    projectionState: PROJECTION_STATE.PENDING_RECONCILIATION,
-    updatedAt: now,
-  });
-  return { ...view, approvalStatus };
-}

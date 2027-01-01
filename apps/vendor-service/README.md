@@ -52,14 +52,13 @@ after a verified mapping file).
 
 ## Checkout internals
 
-Deploy this service before Booking Service and Service Catalog Service. Two Lambda functions are invoke-only and have no HTTP route:
+Deploy this service before Booking Service and Service Catalog Service. This Lambda function is invoke-only and has no HTTP route:
 
 - `getCheckoutEligibility` returns status, operational status, onboarding status, community ids, and the branch id when that branch belongs to the vendor.
-- `getPricingConfiguration` returns enabled services and packages, price overrides, each offering's version, and `configurationVersion`.
 
-Any role in the same account and stage may invoke them when its identity policy allows `lambda:InvokeFunction` on those function ARNs. The function resource policy grants the account. Handlers do not accept an internal flag or a caller allowlist. Owner and admin HTTP routes are unchanged.
+Any role in the same account and stage may invoke it when its identity policy allows `lambda:InvokeFunction` on that function ARN. The function resource policy grants the account. The handler does not accept an internal flag or a caller allowlist. Owner and admin HTTP routes are unchanged.
 
-Versions are server-owned. The first saved configuration is version 1. A later change to `enabled` or `priceOverride` increments that offering's version and `configurationVersion`. Existing capability rows without a version are set to 1 on the next internal read, using a conditional write. No table scan is required. Do not copy a client-supplied version onto these items.
+Versions are server-owned. The first saved configuration is version 1. A later change to `enabled` or `priceOverride` increments that offering's version and `configurationVersion`. Do not copy a client-supplied version onto these items.
 # Vendor account provisioning
 
 After an authorized staff member creates a vendor, Vendor Service persists the PROFILE with `loginPhoneNumber` and `accountProvisioningStatus=PENDING`. The single vendor-table stream consumer (`*-vendor-email-verification-stream`) then:

@@ -85,33 +85,6 @@ export const handlePostconfirm =
             controller.handlePostconfirm(request)
     );
 
-export const handlePostcheckin =
-    withApiHandler(
-        {
-            operation: "postcheckin",
-        },
-        async (request: LambdaRequest) =>
-            controller.handlePostcheckin(request)
-    );
-
-export const handlePoststart =
-    withApiHandler(
-        {
-            operation: "poststart",
-        },
-        async (request: LambdaRequest) =>
-            controller.handlePoststart(request)
-    );
-
-export const handlePostcomplete =
-    withApiHandler(
-        {
-            operation: "postcomplete",
-        },
-        async (request: LambdaRequest) =>
-            controller.handlePostcomplete(request)
-    );
-
 export const handlePostcancel =
     withApiHandler(
         {

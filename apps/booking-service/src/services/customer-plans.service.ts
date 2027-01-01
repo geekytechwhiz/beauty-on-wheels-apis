@@ -26,7 +26,6 @@ import {
   assertAutoRenewAllowed,
   assertPackageSellable,
   assertStartDateAllowed,
-  billingPeriodEndIso,
   billingPeriodToCadence,
   buildPlanPricingSnapshot,
   chosenServiceDays,
@@ -638,42 +637,6 @@ export class CustomerPlansService {
     }
     const nextCursor = encodeAdminPlanListCursor(page.lastEvaluatedKey);
     return { items, hasMore: Boolean(nextCursor), ...(nextCursor ? { nextCursor } : {}) };
-  }
-
-  /**
-   * Anchors billing to the server-recorded start of the first job.
-   * Called when the linked booking transitions to IN_PROGRESS.
-   */
-  async markFirstJobStarted(planId: string, firstJobId: string, startedAt: string): Promise<CustomerPlanRecord | null> {
-    const plan = await this.plans.getPlan(planId);
-    if (!plan) return null;
-    if (plan.firstJobId && plan.firstJobId !== firstJobId) {
-      throw new BookingError(
-        'FIRST_JOB_MISMATCH',
-        'Booking is not the first job linked to this plan',
-        409,
-        'firstJobId',
-        false,
-      );
-    }
-    if (plan.status === 'ACTIVE' && plan.billingPeriodStart) {
-      return plan;
-    }
-    if (plan.paymentStatus !== 'PAID') {
-      throw new BookingError('PLAN_NOT_PAID', 'Plan must be paid before the first job can start billing', 409);
-    }
-    const next: CustomerPlanRecord = {
-      ...plan,
-      status: plan.cancellation ? plan.status : 'ACTIVE',
-      firstJobId: firstJobId,
-      billingPeriodStart: startedAt,
-      billingPeriodEnd: billingPeriodEndIso(startedAt, plan.billingPeriod),
-      updatedAt: startedAt,
-      version: plan.version + 1,
-      // autoRenew is stored as selected; V2 renewals are run by PlanRenewalsService.
-      autoRenew: plan.autoRenew === true,
-    };
-    return this.plans.savePlan(next, plan.version);
   }
 
   private async resume(record: CustomerPlanIdempotencyItem, hash: string): Promise<CustomerPlanResponse> {

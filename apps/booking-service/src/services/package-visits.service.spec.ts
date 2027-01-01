@@ -8,6 +8,7 @@ import { CustomerPlanRecord } from '../types/customer-plan.types';
 import { PackageVisitRecord } from '../types/package-visit.types';
 import { EvidenceStorage } from '../storage/evidence-storage';
 import { PackageVisitsService } from './package-visits.service';
+import { StaffVisitActionsService } from './staff-visit-actions.service';
 
 const checklist = [{ itemId: 'wash', label: 'Exterior washed', done: true }];
 const completeBody = (extra: Record<string, unknown> = {}) => ({ checklist, ...extra });
@@ -108,6 +109,7 @@ describe('PackageVisitsService', () => {
   let storage: jest.Mocked<EvidenceStorage>;
   let bookings: jest.Mocked<Pick<BookingsRepository, 'getBookingDetailsItem' | 'updateBooking'>>;
   let service: PackageVisitsService;
+  let staffActions: StaffVisitActionsService;
 
   const inProgressVisit = (): PackageVisitRecord => ({
     ...visit,
@@ -182,14 +184,13 @@ describe('PackageVisitsService', () => {
       }]),
     };
     const access = { getOperationalAccess: jest.fn().mockResolvedValue({ role: 'staff', vendorId: 'vendor-1', staffId: 'staff-1', active: true }) };
-    service = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, crews, () => access, undefined, () => ({ assign: async ({ visits }) => visits }));
+    service = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, crews, undefined, () => ({ assign: async ({ visits }) => visits }));
+    staffActions = new StaffVisitActionsService({ vendors: access, crews, plans }, service);
   });
 
-  it('lets the customer list visits but not complete', async () => {
+  it('lets the customer list visits', async () => {
     const page = await service.list(customerRequest());
     expect(page.items).toHaveLength(1);
-    // Schedule allows customer or vendor (plan ownership); complete is vendor staff only.
-    await expect(service.complete(customerRequest())).rejects.toMatchObject({ statusCode: 403 });
   });
 
   it('schedules a visit after reserving availability and day sold capacity', async () => {
@@ -392,7 +393,7 @@ describe('PackageVisitsService', () => {
     const saveWithHistory = jest.fn().mockResolvedValue(undefined);
     Object.assign(plans, { saveVisitAssignmentWithHistory: saveWithHistory });
     const assign = jest.fn(async ({ visits }) => [{ ...visits[0], assignmentStatus: 'ASSIGNED', crewAssignment: { crewId: 'crew-9', assignedAt: 'now', assignedBy: 'capacityCommitment' } }]);
-    const withDefault = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, undefined, undefined, undefined, () => ({ assign }));
+    const withDefault = new PackageVisitsService(plans, availability, vendors, issues, () => storage, bookings, undefined, undefined, () => ({ assign }));
 
     await withDefault.reschedule(vendorRequest({
       body: { date: '2026-01-11', startTime: '10:00', timezone: 'Asia/Kolkata', branchId: 'branch-1', durationMinutes: 30 },
@@ -421,16 +422,17 @@ describe('PackageVisitsService', () => {
     };
     plans.getVisit.mockResolvedValue(inProgress);
     plans.listVisits.mockResolvedValue([inProgress]);
-    const result = await service.complete(vendorRequest({ body: completeBody() }));
+    const result = await staffActions.complete(vendorRequest({ body: completeBody() }));
     expect(result.status).toBe('COMPLETED');
     expect(result.entitlementConsumed).toBe(true);
     expect(result.validationStatus).toBe('PENDING_REVIEW');
     expect(result.payoutEligible).toBe(false);
-    expect(result.completionEvidence?.submittedBy.staffId).toBe('staff-1');
     expect(plans.completeVisitAndUpdatePlan).toHaveBeenCalled();
+    const saved = plans.completeVisitAndUpdatePlan.mock.calls[0][0].visit;
+    expect(saved.completionEvidence?.submittedBy.staffId).toBe('staff-1');
 
-    plans.getVisit.mockResolvedValue({ ...result, customerId: 'customer-1', crewAssignment: inProgress.crewAssignment, version: 2 } as PackageVisitRecord);
-    const replay = await service.complete(vendorRequest({ key: 'idem-1', body: completeBody() }));
+    plans.getVisit.mockResolvedValue(saved);
+    const replay = await staffActions.complete(vendorRequest({ key: 'idem-1', body: completeBody() }));
     expect(replay.status).toBe('COMPLETED');
     expect(plans.completeVisitAndUpdatePlan).toHaveBeenCalledTimes(1);
   });
@@ -442,14 +444,14 @@ describe('PackageVisitsService', () => {
     issues.listBlockingVisitIssues.mockResolvedValue([
       { issueId: 'issue-1', vendorId: 'vendor-1', visitId: 'visit-1', status: 'ACTION_REQUIRED', blocksVisit: true },
     ]);
-    await expect(service.complete(vendorRequest({ body: completeBody() })))
+    await expect(staffActions.complete(vendorRequest({ body: completeBody() })))
       .rejects.toMatchObject({ statusCode: 409, code: 'BLOCKING_ISSUE_OPEN' });
     expect(issues.listBlockingVisitIssues).toHaveBeenCalledWith('visit-1');
     expect(plans.completeVisitAndUpdatePlan).not.toHaveBeenCalled();
     expect(plans.saveVisit).not.toHaveBeenCalled();
 
     issues.listBlockingVisitIssues.mockResolvedValue([]);
-    await expect(service.complete(vendorRequest({ body: completeBody() }))).resolves.toMatchObject({
+    await expect(staffActions.complete(vendorRequest({ body: completeBody() }))).resolves.toMatchObject({
       status: 'COMPLETED',
     });
   });
@@ -457,8 +459,8 @@ describe('PackageVisitsService', () => {
   it('rejects a bodyless or incomplete checklist before writing anything', async () => {
     const inProgress = inProgressVisit();
     plans.getVisit.mockResolvedValue(inProgress);
-    await expect(service.complete(vendorRequest({ body: {} }))).rejects.toBeDefined();
-    await expect(service.complete(vendorRequest({
+    await expect(staffActions.complete(vendorRequest({ body: {} }))).rejects.toBeDefined();
+    await expect(staffActions.complete(vendorRequest({
       body: { checklist: [{ itemId: 'wash', label: 'Exterior washed', done: false }] },
     }))).rejects.toBeDefined();
     expect(plans.completeVisitAndUpdatePlan).not.toHaveBeenCalled();
@@ -468,17 +470,17 @@ describe('PackageVisitsService', () => {
     const inProgress = inProgressVisit();
     plans.getVisit.mockResolvedValue(inProgress);
     plans.listVisits.mockResolvedValue([inProgress]);
-    await expect(service.complete(vendorRequest({
+    await expect(staffActions.complete(vendorRequest({
       body: completeBody({ evidenceObjectKeys: ['visit-evidence/vendor-1/other-visit/a.jpg'] }),
     }))).rejects.toMatchObject({ statusCode: 400, code: 'INVALID_EVIDENCE_KEY' });
 
     const key = 'visit-evidence/vendor-1/visit-1/a.jpg';
     storage.headObject.mockResolvedValueOnce(null);
-    await expect(service.complete(vendorRequest({ body: completeBody({ evidenceObjectKeys: [key] }) })))
+    await expect(staffActions.complete(vendorRequest({ body: completeBody({ evidenceObjectKeys: [key] }) })))
       .rejects.toMatchObject({ statusCode: 409, code: 'EVIDENCE_NOT_UPLOADED' });
 
-    const done = await service.complete(vendorRequest({ body: completeBody({ evidenceObjectKeys: [key] }) }));
-    expect(done.completionEvidence?.evidenceKeys).toEqual([key]);
+    await staffActions.complete(vendorRequest({ body: completeBody({ evidenceObjectKeys: [key] }) }));
+    expect(plans.completeVisitAndUpdatePlan.mock.calls[0][0].visit.completionEvidence?.evidenceKeys).toEqual([key]);
   });
 
   it('answers 501 for evidence keys when storage is not configured but accepts checklist-only', async () => {
@@ -486,10 +488,10 @@ describe('PackageVisitsService', () => {
     plans.getVisit.mockResolvedValue(inProgress);
     plans.listVisits.mockResolvedValue([inProgress]);
     storage.isConfigured.mockReturnValue(false);
-    await expect(service.complete(vendorRequest({
+    await expect(staffActions.complete(vendorRequest({
       body: completeBody({ evidenceObjectKeys: ['visit-evidence/vendor-1/visit-1/a.jpg'] }),
     }))).rejects.toMatchObject({ statusCode: 501, code: 'EVIDENCE_STORAGE_NOT_CONFIGURED' });
-    await expect(service.complete(vendorRequest({ body: completeBody() }))).resolves.toMatchObject({
+    await expect(staffActions.complete(vendorRequest({ body: completeBody() }))).resolves.toMatchObject({
       validationStatus: 'PENDING_REVIEW',
       payoutEligible: false,
     });
@@ -510,11 +512,11 @@ describe('PackageVisitsService', () => {
       },
     };
     plans.getVisit.mockResolvedValue(completed);
-    await expect(service.complete(vendorRequest({
+    await expect(staffActions.complete(vendorRequest({
       body: { checklist: [{ itemId: 'other', label: 'Different', done: true }] },
     }))).rejects.toMatchObject({ statusCode: 409, code: 'EVIDENCE_LOCKED' });
     plans.getVisit.mockResolvedValue({ ...completed, validationStatus: 'PENDING_REVIEW', payoutEligible: false });
-    await expect(service.complete(vendorRequest({
+    await expect(staffActions.complete(vendorRequest({
       body: { checklist: [{ itemId: 'other', label: 'Different', done: true }] },
     }))).rejects.toMatchObject({ statusCode: 409, code: 'VISIT_ALREADY_COMPLETED' });
     expect(plans.completeVisitAndUpdatePlan).not.toHaveBeenCalled();
@@ -581,7 +583,7 @@ describe('PackageVisitsService', () => {
   it('refuses plan-route completion by non-manager staff when no crew is assigned', async () => {
     const inProgress = { ...visit, status: 'IN_PROGRESS' as const };
     plans.getVisit.mockResolvedValue(inProgress);
-    await expect(service.complete(vendorRequest({ body: completeBody() }))).rejects.toMatchObject({ statusCode: 409, code: 'VISIT_UNASSIGNED' });
+    await expect(staffActions.complete(vendorRequest({ body: completeBody() }))).rejects.toMatchObject({ statusCode: 409, code: 'VISIT_UNASSIGNED' });
     expect(plans.completeVisitAndUpdatePlan).not.toHaveBeenCalled();
   });
 
@@ -589,72 +591,10 @@ describe('PackageVisitsService', () => {
     const inProgress = { ...visit, status: 'IN_PROGRESS' as const, crewAssignment: { crewId: 'crew-1', assignedAt: '2026-01-09T00:00:00.000Z', assignedBy: 'owner-1' }, };
     plans.getVisit.mockResolvedValue(inProgress);
     plans.listVisits.mockResolvedValue([inProgress]);
-    await service.complete(vendorRequest({ body: completeBody() }));
+    await staffActions.complete(vendorRequest({ body: completeBody() }));
     expect(plans.completeVisitAndUpdatePlan).toHaveBeenCalledTimes(1);
     expect(availability.reserveBooking).not.toHaveBeenCalled();
     expect(availability.releaseAllocation).not.toHaveBeenCalled();
     expect(availability.consumeHold).not.toHaveBeenCalled();
-  });
-
-  it('blocks a scheduled visit with a required reason for managers only', async () => {
-    const scheduled: PackageVisitRecord = {
-      ...visit,
-      status: 'SCHEDULED',
-      schedule: {
-        date: '2026-01-10',
-        startTime: '09:00',
-        timezone: 'Asia/Kolkata',
-        branchId: 'branch-1',
-        allocationId: 'visit-1',
-        durationMinutes: 30,
-      },
-      crewAssignment: { crewId: 'crew-1', assignedAt: '2026-01-09T00:00:00.000Z', assignedBy: 'staff-1' },
-    };
-    plans.getVisit.mockResolvedValue(scheduled);
-
-    await expect(service.block(vendorRequest({ body: { reason: 'Gate locked' } })))
-      .rejects.toMatchObject({ statusCode: 403 });
-
-    const blocked = await service.block(vendorRequest({
-      body: { reason: 'Gate locked' },
-      roles: ['vendor_manager'],
-    }));
-    expect(blocked.status).toBe('BLOCKED');
-    expect(blocked.blockReason).toBe('Gate locked');
-    expect(plans.saveVisit.mock.calls.at(-1)?.[0]).toMatchObject({
-      status: 'BLOCKED',
-      blockReason: 'Gate locked',
-      crewAssignment: scheduled.crewAssignment,
-      schedule: scheduled.schedule,
-    });
-    expect(availability.releaseAllocation).not.toHaveBeenCalled();
-  });
-
-  it('unblocks a blocked visit back to SCHEDULED and clears block fields', async () => {
-    const blocked: PackageVisitRecord = {
-      ...visit,
-      status: 'BLOCKED',
-      blockReason: 'Gate locked',
-      blockedAt: '2026-01-10T01:00:00.000Z',
-      blockedBy: 'manager-1',
-      schedule: {
-        date: '2026-01-10',
-        startTime: '09:00',
-        timezone: 'Asia/Kolkata',
-        branchId: 'branch-1',
-        allocationId: 'visit-1',
-        durationMinutes: 30,
-      },
-    };
-    plans.getVisit.mockResolvedValue(blocked);
-    const result = await service.unblock(vendorRequest({ roles: ['vendor_owner'] }));
-    expect(result.status).toBe('SCHEDULED');
-    expect(result.blockReason).toBeUndefined();
-    expect(plans.saveVisit.mock.calls.at(-1)?.[0]).toMatchObject({
-      status: 'SCHEDULED',
-      schedule: blocked.schedule,
-    });
-    expect(plans.saveVisit.mock.calls.at(-1)?.[0].blockedAt).toBeUndefined();
-    expect(plans.saveVisit.mock.calls.at(-1)?.[0].blockReason).toBeUndefined();
   });
 });

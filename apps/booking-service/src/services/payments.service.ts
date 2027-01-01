@@ -1,4 +1,3 @@
-
 import { randomUUID } from 'crypto';
 
 import {
@@ -157,66 +156,6 @@ export class PaymentsService {
 
     this.logger.info({ event: 'payment_initiated', bookingId, paymentId: record.paymentId, provider });
     return toResponse(record);
-  }
-
-  async getPayment(request: LambdaRequest): Promise<CustomerPaymentResponse> {
-    const customerId = requireCustomerId(request);
-    const bookingId = pathId(request, 'bookingId');
-    const paymentId = pathId(request, 'paymentId');
-    const payment = await this.payments.getPayment(bookingId, paymentId);
-    if (!payment) throw new NotFoundError(`Payment ${paymentId} not found`);
-    if (payment.customerId !== customerId) {
-      throw new ForbiddenError('Not authorized to view this payment');
-    }
-    return toResponse(await this.reconcileExpiry(payment));
-  }
-
-  /**
-   * Client checkout callback confirmation. Signature must verify against the
-   * provider secret; the booking snapshot amount remains authoritative.
-   */
-  async confirmProviderPayment(request: LambdaRequest): Promise<CustomerPaymentResponse> {
-    const customerId = requireCustomerId(request);
-    const bookingId = pathId(request, 'bookingId');
-    const paymentId = pathId(request, 'paymentId');
-    const body = (request.body ?? {}) as {
-      razorpay_order_id?: string;
-      razorpay_payment_id?: string;
-      razorpay_signature?: string;
-      orderId?: string;
-      paymentId?: string;
-      signature?: string;
-    };
-    const orderId = (body.razorpay_order_id ?? body.orderId ?? '').trim();
-    const providerPaymentId = (body.razorpay_payment_id ?? body.paymentId ?? '').trim();
-    const signature = (body.razorpay_signature ?? body.signature ?? '').trim();
-    if (!orderId || !providerPaymentId || !signature) {
-      throw new ValidationError('orderId, paymentId, and signature are required');
-    }
-
-    let payment = await this.payments.getPayment(bookingId, paymentId);
-    if (!payment) throw new NotFoundError(`Payment ${paymentId} not found`);
-    if (payment.customerId !== customerId) {
-      throw new ForbiddenError('Not authorized to complete this payment');
-    }
-    payment = await this.reconcileExpiry(payment);
-    if (payment.status === 'PAID') return toResponse(payment);
-    if (payment.status !== 'PENDING') {
-      throw new BusinessRuleError(`Payment ${paymentId} is ${payment.status}`);
-    }
-    if (payment.provider !== 'RAZORPAY') {
-      throw new BusinessRuleError('Payment is not a Razorpay checkout');
-    }
-    if (payment.providerOrderId && payment.providerOrderId !== orderId) {
-      throw new BusinessRuleError('Razorpay order does not match this payment');
-    }
-
-    const razorpay = getRazorpayGateway();
-    if (!razorpay.verifyPaymentSignature({ orderId, paymentId: providerPaymentId, signature })) {
-      throw new BookingError('PAYMENT_SIGNATURE_INVALID', 'Razorpay payment signature verification failed', 400);
-    }
-
-    return this.markPaid(payment, providerPaymentId);
   }
 
   /**

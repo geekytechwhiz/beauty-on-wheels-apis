@@ -194,41 +194,6 @@ export function buildPlanPricingSnapshot(
   };
 }
 
- 
-
-/** Billing period end exclusive of renewals; anchored to first-job start. */
-export function billingPeriodEndIso(startIso: string, billingPeriod: PlanBillingPeriod): string {
-  const start = new Date(startIso);
-  if (Number.isNaN(start.getTime())) {
-    throw new BookingError('INVALID_BILLING_PERIOD', 'First job start time is invalid', 500);
-  }
-  const end = new Date(start.getTime());
-  switch (billingPeriod) {
-    case 'weekly':
-      end.setUTCDate(end.getUTCDate() + 7);
-      break;
-    case 'monthly':
-      addClampedMonths(end, 1);
-      break;
-    case 'yearly':
-      addClampedMonths(end, 12);
-      break;
-    case 'oneTime':
-      break;
-    default:
-      addClampedMonths(end, 1);
-  }
-  return end.toISOString();
-}
-
-/** 31 January plus one month is the last day of February, never early March. */
-function addClampedMonths(date: Date, months: number): void {
-  const day = date.getUTCDate();
-  date.setUTCDate(1);
-  date.setUTCMonth(date.getUTCMonth() + months);
-  date.setUTCDate(Math.min(day, new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate()));
-}
-
 /** Narrows a window to the days the customer picked. Availability checks that they suit the package's rules. */
 export function selectServiceDays(window: PlanVisitWindow, days: readonly VisitDay[] | undefined): PlanVisitWindow {
   if (!days?.length) return window;

@@ -165,12 +165,6 @@ export class VendorIssuesService {
     return { items };
   }
 
-  async get(request: LambdaRequest): Promise<VendorIssueResponse> {
-    const actor = await this.actor(request);
-    const issue = await this.requireScopedIssue(actor, requirePathParam(request, 'issueId'));
-    return toVendorIssueResponse(issue);
-  }
-
   /** Presigned PUT for one attachment. Register it afterwards with the confirm route. */
   async attachmentUploadUrl(request: LambdaRequest): Promise<{ uploadUrl: string; objectKey: string; expiresAt: string }> {
     const actor = await this.actor(request);

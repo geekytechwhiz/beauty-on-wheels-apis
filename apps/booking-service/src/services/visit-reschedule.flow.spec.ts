@@ -42,7 +42,7 @@ function setup(visits = [wash('v1', '2027-01-04'), wash('v2', '2027-01-07')], ot
   const listSupply = jest.fn().mockResolvedValue([supply]);
   const crews = { listCrews: async () => [{ crewId: 'crew-1', vendorId: 'vendor-1', status: 'ACTIVE', active: true, staff: [{ staffId: 's1', status: 'ACTIVE', name: 'A B' }] }] };
   const reserve = jest.fn();
-  const service = new PackageVisitsService(plans as any, { reserveBooking: reserve } as any, { reserveVisitCapacity: reserve } as any, undefined as any, undefined as any, {} as any, crews as any, undefined, undefined,
+  const service = new PackageVisitsService(plans as any, { reserveBooking: reserve } as any, { reserveVisitCapacity: reserve } as any, undefined as any, undefined as any, {} as any, crews as any, undefined,
     () => new DefaultCrewService(plans as any, { listSupply } as any, crews as any));
   const request = (body?: unknown, customer = 'customer-1') => ({
     body, pathParameters: { planId: 'plan-1', visitId: 'v1' }, 

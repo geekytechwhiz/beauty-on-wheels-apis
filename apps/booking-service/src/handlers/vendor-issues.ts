@@ -25,11 +25,6 @@ export const handleListVendorIssues = withApiHandler(
   async (request: LambdaRequest) => getVendorIssuesService().list(request),
 );
 
-export const handleGetVendorIssue = withApiHandler(
-  { operation: 'getvendorissue' },
-  async (request: LambdaRequest) => getVendorIssuesService().get(request),
-);
-
 export const handleCreateIssueAttachmentUploadUrl = withApiHandler(
   { operation: 'createissueattachmentuploadurl' },
   async (request: LambdaRequest) => getVendorIssuesService().attachmentUploadUrl(request),

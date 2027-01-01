@@ -18,11 +18,9 @@ import {
 import { windowElapsed } from '../domain/visit-window';
 import { assertWindowVisitMovable, isWindowVisit, movedTo, rescheduleDates, type RescheduleOption } from '../domain/visit-reschedule';
 import { isRolling, occurrencesOf, planProgress } from '../domain/visit-generation';
-import { STAFF_VISIT_ACTION, StaffVisitAction, authorizeStaffVisitAction } from '../auth/staff-visit-access';
 import {
   VisitActor,
   assertCustomerOrVendorForPlan,
-  assertVendorManager,
   assertVendorStaffForPlan,
   resolveVisitActor,
 } from '../auth/visit-access';
@@ -44,7 +42,7 @@ import {
   buildCompletionEvidence,
   completionPhotos,
 } from '../domain/visit-completion';
-import { activeStaff, buildAssignmentHistoryEntry } from '../domain/crew-assignment';
+import { buildAssignmentHistoryEntry } from '../domain/crew-assignment';
 import { DEFAULT_CREW_ACTOR } from '../domain/crew-day-capacity';
 import { packageVisitEventsEnabled } from '../configs/visit-review.config';
 import { visitCompletedOutbox, visitLifecycleOutbox } from '../domain/visit-events';
@@ -70,8 +68,6 @@ import {
   VendorIssuesRepository,
   getVendorIssuesRepository,
 } from '../repositories/vendor-issues.repository';
-import { parseCompleteVisitBody } from '../schemas/visit-completion.schema';
-import { OperationalAccessGateway, getOperationalAccessGateway } from '../integrations/vendor.client';
 import {
   EvidenceStorage,
   getEvidenceStorage,
@@ -111,7 +107,6 @@ export class PackageVisitsService {
       'getBookingDetailsItem' | 'updateBooking'
     > = getBookingsRepository(),
     private readonly crews: SchedulingCrewGateway = getSchedulingCrewGateway(),
-    private readonly access: () => OperationalAccessGateway = getOperationalAccessGateway,
     private readonly capacity: () => Pick<CapacityReservationGateway, 'listAllocations'> = getCapacityReservationGateway,
     private readonly defaultCrews: () => Pick<DefaultCrewService, 'assign' | 'place'> = () => new DefaultCrewService(this.plans),
   ) {}
@@ -603,161 +598,6 @@ export class PackageVisitsService {
   }
 
   /**
-   * Manager-only SCHEDULED → BLOCKED. Persists blockReason and audit history.
-   * Does not release Availability capacity or clear crew assignment.
-   */
-  async block(request: LambdaRequest): Promise<PackageVisitResponse> {
-    const actor = resolveVisitActor(request);
-    const planId = pathParam(request, 'planId');
-    const visitId = pathParam(request, 'visitId');
-    const plan = await this.requirePlanAccess(planId, actor);
-    assertVendorStaffForPlan(actor, plan);
-    assertVendorManager(actor);
-
-    const body = (request.body ?? {}) as Record<string, unknown>;
-    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-    if (!reason) throw new ValidationError('reason is required to block a visit');
-    if (reason.length > 500) throw new ValidationError('reason must be at most 500 characters');
-
-    const visit = await this.requireVisit(plan.planId, visitId);
-    if (visit.status === PACKAGE_VISIT_STATUS.BLOCKED) {
-      if (visit.blockReason === reason) return toVisitResponse(visit);
-      throw new BookingError(
-        'VISIT_ALREADY_BLOCKED',
-        'Visit is already blocked; unblock before changing the reason',
-        409,
-        'status',
-        false,
-      );
-    }
-    assertNoPendingTransfer(visit);
-    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.BLOCKED);
-
-    const now = new Date().toISOString();
-    const next: PackageVisitRecord = {
-      ...visit,
-      status: PACKAGE_VISIT_STATUS.BLOCKED,
-      blockedAt: now,
-      blockedBy: actor.staffId,
-      blockReason: reason,
-      scheduleHistory: appendScheduleHistory(visit, {
-        at: now,
-        action: 'blocked',
-        by: actor.staffId,
-        from: visit.schedule,
-        to: visit.schedule,
-        reason,
-      }),
-      updatedAt: now,
-      version: visit.version + 1,
-    };
-    await this.plans.saveVisit(next, visit.version);
-    await this.refreshPlanProgress(plan.planId);
-    this.logger.info({
-      event: 'package_visit_blocked',
-      planId: plan.planId,
-      visitId: visit.visitId,
-      blockedBy: actor.staffId,
-    });
-    return toVisitResponse(next);
-  }
-
-  /**
-   * Manager-only BLOCKED → SCHEDULED. Clears block fields and appends audit history.
-   * Keeps the schedule reservation and any crew assignment.
-   */
-  async unblock(request: LambdaRequest): Promise<PackageVisitResponse> {
-    const actor = resolveVisitActor(request);
-    const planId = pathParam(request, 'planId');
-    const visitId = pathParam(request, 'visitId');
-    const plan = await this.requirePlanAccess(planId, actor);
-    assertVendorStaffForPlan(actor, plan);
-    assertVendorManager(actor);
-
-    const visit = await this.requireVisit(plan.planId, visitId);
-    if (visit.status === PACKAGE_VISIT_STATUS.SCHEDULED) return toVisitResponse(visit);
-    // Unblock is BLOCKED → SCHEDULED only (UNSCHEDULED → SCHEDULED is schedule/crew).
-    if (visit.status !== PACKAGE_VISIT_STATUS.BLOCKED) {
-      throw new BookingError(
-        'INVALID_VISIT_TRANSITION',
-        `Cannot transition visit from ${visit.status} to ${PACKAGE_VISIT_STATUS.SCHEDULED}`,
-        409,
-        'status',
-        false,
-      );
-    }
-    assertVisitTransition(visit.status, PACKAGE_VISIT_STATUS.SCHEDULED);
-
-    const now = new Date().toISOString();
-    const next: PackageVisitRecord = {
-      ...visit,
-      status: PACKAGE_VISIT_STATUS.SCHEDULED,
-      updatedAt: now,
-      version: visit.version + 1,
-      scheduleHistory: appendScheduleHistory(visit, {
-        at: now,
-        action: 'unblocked',
-        by: actor.staffId,
-        from: visit.schedule,
-        to: visit.schedule,
-        ...(visit.blockReason ? { reason: visit.blockReason } : {}),
-      }),
-    };
-    delete next.blockedAt;
-    delete next.blockedBy;
-    delete next.blockReason;
-    await this.plans.saveVisit(next, visit.version);
-    await this.refreshPlanProgress(plan.planId);
-    this.logger.info({
-      event: 'package_visit_unblocked',
-      planId: plan.planId,
-      visitId: visit.visitId,
-      unblockedBy: actor.staffId,
-    });
-    return toVisitResponse(next);
-  }
-
-  async start(request: LambdaRequest): Promise<PackageVisitResponse> {
-    const actor = resolveVisitActor(request);
-    const planId = pathParam(request, 'planId');
-    const visitId = pathParam(request, 'visitId');
-    const plan = await this.requirePlanAccess(planId, actor);
-    assertVendorStaffForPlan(actor, plan);
-
-    const target = await this.executionTarget(request, actor, plan, visitId, STAFF_VISIT_ACTION.START);
-    return (await this.applyStart(target.plan, target.visit, target.staffId, new Date().toISOString(), target.team)).response;
-  }
-
-  /**
-   * Plan-scoped start/complete. Managers keep their existing access to every visit
-   * of their vendor. Any other vendor caller goes through the same crew-membership
-   * authorization as the staff routes, resolved from Vendor Service, not JWT claims.
-   */
-  private async executionTarget(
-    request: LambdaRequest,
-    actor: Extract<VisitActor, { kind: 'vendor' }>,
-    plan: CustomerPlanRecord,
-    visitId: string,
-    action: StaffVisitAction,
-  ): Promise<{ plan: CustomerPlanRecord; visit: PackageVisitRecord; staffId: string; team?: { activeStaffIds: ReadonlySet<string> } }> {
-    if (actor.isManager) {
-      return { plan, visit: await this.requireVisit(plan.planId, visitId), staffId: actor.staffId };
-    }
-    const authorized = await authorizeStaffVisitAction(
-      { vendors: this.access(), crews: this.crews, plans: this.plans },
-      { ...request, pathParameters: { ...(request.pathParameters ?? {}), visitId } },
-      action,
-    );
-    if (authorized.plan.planId !== plan.planId) throw new NotFoundError('Visit not found');
-    return {
-      plan: authorized.plan,
-      visit: authorized.visit,
-      staffId: authorized.staffId,
-      team: { activeStaffIds: new Set(activeStaff(authorized.crew).map((member) => member.staffId)) },
-    };
-  }
-
-  /**
    * SCHEDULED → IN_PROGRESS. Already in progress returns the stored visit.
    * `nowIso` is the server clock. A client timestamp is never accepted here.
    *
@@ -861,32 +701,6 @@ export class PackageVisitsService {
         now: now.toISOString(),
       }),
     });
-  }
-
-  /**
-   * Completes a visit and consumes one entitlement unit idempotently.
-   * The body must carry a fully-done checklist and may carry evidence object keys.
-   * Retry-safe: if already COMPLETED with entitlementConsumed and the same evidence,
-   * returns the visit.
-   */
-  async complete(request: LambdaRequest): Promise<PackageVisitResponse> {
-    const actor = resolveVisitActor(request);
-    const planId = pathParam(request, 'planId');
-    const visitId = pathParam(request, 'visitId');
-    requireIdempotency(request);
-    const plan = await this.requirePlanAccess(planId, actor);
-    assertVendorStaffForPlan(actor, plan);
-    const input = parseCompleteVisitBody(request.body);
-
-    const target = await this.executionTarget(request, actor, plan, visitId, STAFF_VISIT_ACTION.COMPLETE);
-    return (await this.applyComplete(
-      target.plan,
-      target.visit,
-      target.staffId,
-      new Date().toISOString(),
-      input,
-      request.context.authContext?.userId?.trim() || undefined,
-    )).response;
   }
 
   /**

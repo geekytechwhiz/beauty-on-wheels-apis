@@ -292,7 +292,7 @@ describeLocal('Rolling visit generation on DynamoDB Local', () => {
       const plan = await world.buy();
       const { PackageVisitsService } = await import('./package-visits.service');
       const none = {} as never;
-      const service = new PackageVisitsService(world.plans, none, none, none, undefined, none, none, undefined, () => world.capacity);
+      const service = new PackageVisitsService(world.plans, none, none, none, undefined, none, none, () => world.capacity);
       const ask = (query: Record<string, string>, userId = plan.customerId) => service.list({
         pathParameters: { planId: plan.planId }, queryStringParameters: query, event: { headers: {} }, context: { authContext: { userId, roles: [], permissions: [], claims: {} } },
       } as never);

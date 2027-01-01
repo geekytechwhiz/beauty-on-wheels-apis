@@ -1,7 +1,6 @@
 import { CatalogPackage } from '../integrations/catalog.client';
 import {
   assertPackageSellable,
-  billingPeriodEndIso,
   billingPeriodToCadence,
   deriveEntitlements,
   resolvePlanEntitlements,
@@ -94,9 +93,8 @@ describe('customer plan domain', () => {
     expect(() => resolveVisitWindow(pkg, 'anytime')).toThrow(/preferredDays/);
   });
 
-  it('maps billing period to cadence and computes period end from first-job start', () => {
+  it('maps billing period to cadence', () => {
     expect(billingPeriodToCadence('weekly')).toBe('WEEKLY');
-    expect(billingPeriodEndIso('2026-10-28T10:00:00.000Z', 'weekly')).toBe('2026-11-04T10:00:00.000Z');
   });
 
   it('rejects packages with no service entitlements', () => {
@@ -109,13 +107,5 @@ describe('customer plan domain', () => {
       },
       { vendorId: 'vendor_1', packageId: 'pkg_1', offeringId: 'pkg_1' },
     )).toThrow('no service entitlements');
-  });
-});
-
-describe('billing period month ends', () => {
-  it('ends on the last day of a shorter month', () => {
-    expect(billingPeriodEndIso('2027-01-31T04:00:00.000Z', 'monthly')).toBe('2027-02-28T04:00:00.000Z');
-    expect(billingPeriodEndIso('2028-02-29T04:00:00.000Z', 'yearly')).toBe('2029-02-28T04:00:00.000Z');
-    expect(billingPeriodEndIso('2027-03-15T04:00:00.000Z', 'monthly')).toBe('2027-04-15T04:00:00.000Z');
   });
 });

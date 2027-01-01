@@ -37,19 +37,14 @@ Package plans (`POST /customer-plans`) purchase a catalog PACKAGE offering (incl
 
 `GET /admin/customer-plans` is platform-admin only and lists commercial CustomerPlan purchase records via sparse GSI2 `PLAN_LIST` (includes `customerId`). Vendor operational work continues to use PackageVisit APIs — there is no vendor CustomerPlan ledger.
 
-Visit routes (customer owner or vendor staff; start/complete/schedule are vendor staff only):
+Visit routes (customer owner or vendor staff; schedule is vendor staff only):
 
 - `GET /customer-plans/{planId}/visits` — paginated visit list
 - `GET /customer-plans/{planId}/visits/{visitId}`
-- `POST .../schedule`, `.../reschedule`, `.../cancel`, `.../start`, `.../complete`
+- `POST .../schedule`, `.../reschedule`, `.../cancel`. Crew start and complete a visit on `/staff/me/package-visits/{visitId}`
 - `POST /customer-plans/{planId}/visits/confirm-schedules` — batch schedule with partial-failure reporting
 
 Visit statuses: `UNSCHEDULED` → `SCHEDULED` → `IN_PROGRESS` → `COMPLETED` (also `CANCELLED` / `MISSED` / `BLOCKED`).
-
-Manager block/unblock (persisted `BLOCKED`, required reason; keeps Availability reservation and crew):
-
-- `POST /customer-plans/{planId}/visits/{visitId}/block` — body `{ "reason": "..." }`
-- `POST /customer-plans/{planId}/visits/{visitId}/unblock`
 
 Indexes (do **not** use GSI2 for vendor work — GSI2 is visit lookup `VISIT#{visitId}` / `META`):
 
@@ -100,8 +95,6 @@ Counting: `total` excludes `CANCELLED` and `UNSCHEDULED`; `blocked` is persisted
 Customer payment HTTP paths:
 
 - `POST /bookings/{bookingId}/payments` — initiate payment bound to the booking snapshot amount (Idempotency-Key required).
-- `POST /bookings/{bookingId}/payments/{paymentId}/confirm` — verify a Razorpay checkout callback before payment and booking state change.
-- `GET /bookings/{bookingId}/payments/{paymentId}` — reconcile status after restart/timeout.
 - `POST /bookings/{bookingId}/payments/{paymentId}/sandbox-complete` — staging/dev only; `SUCCESS` calls the same confirm path as a verified gateway.
 
 Customer review HTTP paths:

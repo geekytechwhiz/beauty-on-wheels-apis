@@ -55,7 +55,6 @@ import {
 import { validateCreateBooking } from "../schemas/bookings.schema";
 import { Booking } from "../types/api-types";
 import { BookingDdbItem, BookingIdempotencyItem } from "../types/repository.types";
-import { getCustomerPlansService } from "./customer-plans.service";
 
 type BookingCreationPaymentPlan = {
     paymentMethod: 'CASH_ON_SERVICE' | 'ONLINE';
@@ -568,18 +567,6 @@ export class BookingsService {
         }
     }
 
-    async postcheckin(request: LambdaRequest) {
-        return this.transitionStatus(request, 'CHECKED_IN');
-    }
-
-    async poststart(request: LambdaRequest) {
-        return this.transitionStatus(request, 'IN_PROGRESS');
-    }
-
-    async postcomplete(request: LambdaRequest) {
-        return this.transitionStatus(request, 'COMPLETED');
-    }
-
     async postcancel(request: LambdaRequest) {
         const correlationId = (request.context as any)?.correlationId || "unknown";
         const bookingId = request.pathParameters?.bookingId;
@@ -621,62 +608,6 @@ export class BookingsService {
             });
             if (error instanceof ConditionalWriteConflictError) {
                 throw new ConflictError("Concurrency conflict while cancelling booking.");
-            }
-            throw error;
-        }
-    }
-
-    private async transitionStatus(request: LambdaRequest, targetStatus: Booking['bookingStatus']) {
-        const correlationId = (request.context as any)?.correlationId || "unknown";
-        const bookingId = request.pathParameters?.bookingId;
-
-        this.logger.info({
-            event: "transitionStatus_start",
-            bookingId,
-            targetStatus,
-            correlationId
-        });
-
-        if (!bookingId) {
-            throw new ValidationError("bookingId is required");
-        }
-
-        const original = await this.repository.getBookingDetailsItem(bookingId);
-        if (!original) {
-            throw new NotFoundError(`Booking with ID ${bookingId} not found`);
-        }
-        this.assertCustomerOwnsBooking(request, original.customerId);
-
-        // Validate transition
-        this.validateStateTransition(original.bookingStatus, targetStatus!);
-
-        try {
-            await this.repository.updateBookingStatus(targetStatus, original);
-
-            if (targetStatus === 'IN_PROGRESS' && original.planId) {
-                await getCustomerPlansService().markFirstJobStarted(
-                    original.planId,
-                    original.id,
-                    new Date().toISOString(),
-                );
-            }
-
-            this.logger.info({
-                event: "transitionStatus_success",
-                bookingId,
-                targetStatus,
-                correlationId
-            });
-
-            return { id: bookingId, bookingStatus: targetStatus };
-        } catch (error: any) {
-            this.logger.error({
-                event: "transitionStatus_failed",
-                error: error.message,
-                correlationId
-            });
-            if (error instanceof ConditionalWriteConflictError) {
-                throw new ConflictError(`Concurrency conflict while transitioning booking to ${targetStatus}.`);
             }
             throw error;
         }

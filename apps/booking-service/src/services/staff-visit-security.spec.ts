@@ -149,7 +149,6 @@ describe('staff visit authorization (G-01)', () => {
       () => storage,
       {} as never,
       crews,
-      () => vendors,
     );
     const deps = { vendors, crews, plans: plans as unknown as CustomerPlansRepository };
     service = new StaffVisitActionsService(deps, visits, () => NOW);

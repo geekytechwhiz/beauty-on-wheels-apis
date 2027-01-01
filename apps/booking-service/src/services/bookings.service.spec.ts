@@ -428,39 +428,6 @@ describe('BookingsService Unit Tests', () => {
             })).rejects.toThrow();
             expect(mockRepo.updateBookingStatus).not.toHaveBeenCalled();
         });
-
-        it('allows valid transition CONFIRMED -> CHECKED_IN', async () => {
-            const originalDdb = {
-                id: 'b1',
-                customerId: 'c1',
-                bookingStatus: 'CONFIRMED',
-                version: 1
-            } as any;
-
-            mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
-            mockRepo.updateBookingStatus.mockResolvedValue();
-
-            const req = customerRequest('b1');
-
-            const result = await service.postcheckin(req);
-            expect(result.bookingStatus).toBe('CHECKED_IN');
-            expect(mockRepo.updateBookingStatus).toHaveBeenCalledWith('CHECKED_IN', originalDdb);
-        });
-
-        it('rejects invalid transition CREATED -> IN_PROGRESS', async () => {
-            const originalDdb = {
-                id: 'b1',
-                customerId: 'c1',
-                bookingStatus: 'CREATED',
-                version: 1
-            } as any;
-
-            mockRepo.getBookingDetailsItem.mockResolvedValue(originalDdb);
-
-            const req = customerRequest('b1');
-
-            await expect(service.poststart(req)).rejects.toThrow(BusinessRuleError);
-        });
     });
 
     describe('validateBooking schema', () => {

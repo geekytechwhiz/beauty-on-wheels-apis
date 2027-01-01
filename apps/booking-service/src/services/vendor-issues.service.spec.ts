@@ -128,10 +128,8 @@ describe('VendorIssuesService', () => {
     await expect(service.create(req({ userId: 'other-crew-user', body }))).rejects.toMatchObject({ statusCode: 403 });
     await expect(service.create(req({ userId: 'crew-user', body: { type: 'OTHER', description: 'no visit' } })))
       .rejects.toMatchObject({ statusCode: 403 });
-    const owner = await service.create(req({ userId: 'owner-1', key: 'k-2', body: { type: 'OTHER', description: 'general' } }));
+    await service.create(req({ userId: 'owner-1', key: 'k-2', body: { type: 'OTHER', description: 'general' } }));
     await expect(service.list(req({ userId: 'crew-user' }))).rejects.toMatchObject({ statusCode: 403 });
-    await expect(service.get(req({ userId: 'crew-user', path: { issueId: owner.issueId } })))
-      .rejects.toMatchObject({ statusCode: 404 });
     await expect(service.create(req({ userId: 'stranger', body }))).rejects.toMatchObject({ statusCode: 403 });
   });
 
@@ -170,7 +168,7 @@ describe('VendorIssuesService', () => {
     expect(resolved.history.every((entry) => entry.at)).toBe(true);
     await expect(ops('triage', {})).rejects.toMatchObject({ statusCode: 409 });
 
-    const vendorView = await service.get(req({ userId: 'owner-1', path: { issueId: created.issueId } }));
+    const vendorView = (await service.list(req({ userId: 'owner-1' }))).items.find((issue) => issue.issueId === created.issueId)!;
     expect(vendorView).not.toHaveProperty('internalNotes');
     expect(vendorView).not.toHaveProperty('assignedTo');
     expect(vendorView.history.find((entry) => entry.by.role === 'ADMIN')?.by.userId).toBe('platform-ops');

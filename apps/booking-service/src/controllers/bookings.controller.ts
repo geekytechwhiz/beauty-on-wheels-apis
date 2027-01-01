@@ -14,8 +14,6 @@ export class BookingsController {
 
     ) {}
 
-
-
     async handleGetbookings(
         request: LambdaRequest
     ) {
@@ -51,8 +49,6 @@ export class BookingsController {
 
     }
 
-
-
     async handleGetbookingid(
         request: LambdaRequest
     ) {
@@ -63,8 +59,6 @@ export class BookingsController {
 
     }
 
-
-
     async handlePostconfirm(
         request: LambdaRequest
     ) {
@@ -74,44 +68,6 @@ export class BookingsController {
         );
 
     }
-
-
-
-    async handlePostcheckin(
-        request: LambdaRequest
-    ) {
-
-        return this.service.postcheckin(
-            request
-        );
-
-    }
-
-
-
-    async handlePoststart(
-        request: LambdaRequest
-    ) {
-
-        return this.service.poststart(
-            request
-        );
-
-    }
-
-
-
-    async handlePostcomplete(
-        request: LambdaRequest
-    ) {
-
-        return this.service.postcomplete(
-            request
-        );
-
-    }
-
-
 
     async handlePostcancel(
         request: LambdaRequest

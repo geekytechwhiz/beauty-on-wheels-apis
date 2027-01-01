@@ -373,22 +373,4 @@ describe('CustomerPlansService', () => {
       expect(plans.listAllPlansPage).not.toHaveBeenCalled();
     });
   });
-
-  describe('markFirstJobStarted', () => {
-    it('anchors billing to the first job start and activates the plan', async () => {
-      plans.getPlan.mockResolvedValue(planRecord({
-        status: 'AWAITING_FIRST_JOB',
-        paymentStatus: 'PAID',
-        firstJobId: 'job-1',
-        activatedAt: '2026-10-28T01:00:00.000Z',
-      }));
-      const result = await service.markFirstJobStarted('plan-1', 'job-1', '2026-10-28T10:00:00.000Z');
-      expect(result).toMatchObject({
-        status: 'ACTIVE',
-        billingPeriodStart: '2026-10-28T10:00:00.000Z',
-        billingPeriodEnd: '2026-11-04T10:00:00.000Z',
-        firstJobId: 'job-1',
-      });
-    });
-  });
 });

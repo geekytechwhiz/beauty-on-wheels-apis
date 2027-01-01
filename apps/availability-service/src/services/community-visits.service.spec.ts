@@ -1,7 +1,7 @@
-import { ConflictError, ForbiddenError, LambdaRequest, ValidationError } from '@api-hub/utils';
+import { ConflictError, LambdaRequest } from '@api-hub/utils';
 
 import { visitIdFor } from '../domain/community-visits';
-import { MemoryCommunityVisitStore } from '../repositories/community-visits.repository';
+import { CommunityVisitScheduleRecord, MemoryCommunityVisitStore } from '../repositories/community-visits.repository';
 import { CommunityVisitsService, VISIT_PERMISSION, VisitActor } from './community-visits.service';
 import { LegacyCapacityClosedError } from '../capacity-inventory/services/legacy-sales-guard';
 
@@ -43,7 +43,9 @@ function customerRequest(userId = 'customer-1'): LambdaRequest {
   return { context: { authContext: { userId }, userContext: { userId } } } as LambdaRequest;
 }
 
-const morning = {
+const morning: CommunityVisitScheduleRecord = {
+  scheduleId: 'cvr_morning',
+  vendorId,
   communityId,
   communityName: 'Ivy League',
   locality: 'Kakkanad',
@@ -56,27 +58,36 @@ const morning = {
   capacity: 8,
   bookingCutoffMinutes: 120,
   oneOff: false,
-  idempotencyKey: 'publish-morning',
+  active: true,
+  version: 1,
+  createdAt: now.toISOString(),
+  updatedAt: now.toISOString(),
+  updatedBy: 'user-1',
 };
 
+function saveSchedule(store: MemoryCommunityVisitStore, overrides: Partial<CommunityVisitScheduleRecord> = {}): void {
+  const schedule = { ...morning, ...overrides };
+  store.schedules.set(schedule.scheduleId, schedule);
+}
+
 describe('community visit service', () => {
-  it('publishes a morning series once when the request is retried', async () => {
-    const { service } = serviceFor();
-    const first = await service.publish(request(), vendorId, morning);
-    const second = await service.publish(request(), vendorId, morning);
-    expect(second).toEqual(first);
+  it('generates each dated visit of a saved schedule once', async () => {
+    const { service, store } = serviceFor();
+    saveSchedule(store);
+    const first = await service.listVisits(request(), vendorId, { limit: 50 });
     const visits = await service.listVisits(request(), vendorId, { limit: 50 });
     const ids = visits.items.map((visit) => visit.visitId);
+    expect(ids).toEqual(first.items.map((visit) => visit.visitId));
     expect(new Set(ids).size).toBe(ids.length);
     expect(visits.items.every((visit) => visit.overnight === false)).toBe(true);
     expect(visits.items.some((visit) => visit.date === '2026-10-26')).toBe(true);
   });
 
-  it('publishes night, weekend, custom, and one-off visits without changing the series', async () => {
-    const { service } = serviceFor();
-    await service.publish(request(), vendorId, { ...morning, idempotencyKey: 'night', days: [0, 2, 4], startTime: '22:00', endTime: '02:00', communityId: otherCommunity });
-    await service.publish(request(), vendorId, { ...morning, idempotencyKey: 'weekend', days: [5, 6], startTime: '07:00', endTime: '18:00' });
-    await service.publish(request(), vendorId, { ...morning, communityId: otherCommunity, idempotencyKey: 'one', oneOff: true, days: [], effectiveDate: '2026-11-20', startTime: '07:00', endTime: '18:00' });
+  it('generates night, weekend, and one-off visits without changing the series', async () => {
+    const { service, store } = serviceFor();
+    saveSchedule(store, { scheduleId: 'cvr_night', days: [0, 2, 4], startTime: '22:00', endTime: '02:00', communityId: otherCommunity });
+    saveSchedule(store, { scheduleId: 'cvr_weekend', days: [5, 6], startTime: '07:00', endTime: '18:00' });
+    saveSchedule(store, { scheduleId: 'cvr_one', communityId: otherCommunity, oneOff: true, days: [], effectiveDate: '2026-11-20', startTime: '07:00', endTime: '18:00' });
     const visits = await service.listVisits(request(), vendorId, { limit: 50 });
     expect(visits.items.some((visit) => visit.overnight && visit.date === '2026-10-26')).toBe(true);
     expect(visits.items.some((visit) => visit.oneOff && visit.date === '2026-11-20')).toBe(true);
@@ -84,61 +95,22 @@ describe('community visit service', () => {
     expect(series.every((visit) => visit.startTime === '22:00')).toBe(true);
   });
 
-  it('rejects an overlapping crew window and a same start and finish', async () => {
-    const { service } = serviceFor();
-    await service.publish(request(), vendorId, { ...morning, idempotencyKey: 'nights', days: [6], startTime: '22:00', endTime: '02:00' });
-    await expect(service.publish(request(), vendorId, { ...morning, communityId: otherCommunity, idempotencyKey: 'monday', days: [0], startTime: '00:30', endTime: '04:00' })).rejects.toBeInstanceOf(ConflictError);
-    await expect(service.publish(request(), vendorId, { ...morning, idempotencyKey: 'equal', startTime: '09:00', endTime: '09:00' })).rejects.toBeInstanceOf(ValidationError);
-  });
-
-  it('changes one visit capacity and cancellation without editing the series or its bookings', async () => {
-    const { service } = serviceFor();
-    await service.publish(request(), vendorId, morning);
-    const listed = await service.listVisits(request(), vendorId, { limit: 1 });
-    const visit = listed.items[0];
-    const reserved = await service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-1', units: 1, idempotencyKey: 'reserve-1' });
-    const updated = await service.updateCapacity(request(), vendorId, visit.visitId, { capacity: 3, expectedVersion: reserved.version, idempotencyKey: 'cap-1' });
-    expect(updated.capacity).toBe(3);
-    expect(updated.exception).toBe(true);
-    const cancelled = await service.cancel(request(), vendorId, visit.visitId, { expectedVersion: updated.version, idempotencyKey: 'cancel-1' });
-    expect(cancelled.status).toBe('cancelled');
-    expect(cancelled.affectedBookingCount).toBe(1);
-    expect(cancelled.bookingsCancelled).toBe(false);
-    expect(cancelled.bookingIds).toEqual(['booking-1']);
-    const schedules = await service.listSchedules(request(), vendorId);
-    expect(schedules.items[0].capacity).toBe(8);
-    await expect(service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-2', units: 1, idempotencyKey: 'reserve-2' })).rejects.toBeInstanceOf(ConflictError);
-  });
-
-  it('keeps a booked occurrence when the series changes and rejects capacity below reservations', async () => {
-    const { service } = serviceFor();
-    await service.publish(request(), vendorId, morning);
+  it('keeps a booked occurrence when the series changes', async () => {
+    const { service, store } = serviceFor();
+    saveSchedule(store);
     const visit = (await service.listVisits(request(), vendorId, { limit: 1 })).items[0];
-    await service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-1', units: 1, idempotencyKey: 'reserve-1' });
-    await service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-1', units: 1, idempotencyKey: 'reserve-1b' });
-    const published = await service.publish(request(), vendorId, { ...morning, idempotencyKey: 'edit', days: [5], startTime: '07:00', endTime: '12:00', expectedVersion: 1 });
-    expect(published.preservedVisits.map((item) => item.visitId)).toContain(visit.visitId);
+    const hold = await service.createHold(customerRequest(), { vendorId, visitId: visit.visitId, units: 1, idempotencyKey: 'book' });
+    await service.confirmHold({ holdId: hold.holdId, bookingId: 'booking-1' });
+    saveSchedule(store, { days: [5], startTime: '07:00', endTime: '12:00', version: 2 });
     const after = await service.listVisits(request(), vendorId, { limit: 50 });
-    const preserved = after.items.find((item) => item.visitId === visit.visitId);
-    expect(preserved?.startTime).toBe('05:00');
-    await expect(service.updateCapacity(request(), vendorId, visit.visitId, { capacity: 0, expectedVersion: preserved?.version ?? 0, idempotencyKey: 'too-small' })).rejects.toBeInstanceOf(ValidationError);
+    expect(after.items.find((item) => item.visitId === visit.visitId)).toMatchObject({ startTime: '05:00', bookedCount: 1, status: 'scheduled' });
   });
 
-  it('rejects a second reservation when capacity is already taken', async () => {
-    const { service } = serviceFor();
-    await service.publish(request(), vendorId, { ...morning, capacity: 1, idempotencyKey: 'one-car' });
-    const visit = (await service.listVisits(request(), vendorId, { limit: 1 })).items[0];
-    await service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-1', units: 1, idempotencyKey: 'a' });
-    await expect(service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-2', units: 1, idempotencyKey: 'b' })).rejects.toBeInstanceOf(ConflictError);
-    const released = await service.release(request(), vendorId, visit.visitId, 'booking-1');
-    expect(released.bookedCount).toBe(0);
-  });
-
-  it('shows staff only the visit reserved for them and rejects management', async () => {
+  it('shows staff only the visit reserved for them', async () => {
     const owner = serviceFor();
-    await owner.service.publish(request(), vendorId, morning);
+    saveSchedule(owner.store);
     const visit = (await owner.service.listVisits(request(), vendorId, { limit: 5 })).items[0];
-    await owner.service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-1', units: 1, staffId: 'staff-1', idempotencyKey: 'assign' });
+    owner.store.reservations.set('booking-1', { visitId: visit.visitId, bookingId: 'booking-1', vendorId, units: 1, staffId: 'staff-1', status: 'booked' });
     const staff = new CommunityVisitsService(owner.store, {
       resolve: async () => actor({ role: 'staff', staffId: 'staff-1', permissions: [VISIT_PERMISSION.VIEW], communityIds: [] }),
     }, () => now);
@@ -149,9 +121,6 @@ describe('community visit service', () => {
       resolve: async () => actor({ role: 'staff', staffId: 'staff-2', permissions: [VISIT_PERMISSION.VIEW], communityIds: [] }),
     }, () => now);
     expect((await other.listVisits(request(), vendorId, { limit: 20 })).items).toEqual([]);
-    await expect(other.listBookingRefs(request(), vendorId, visit.visitId)).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(staff.publish(request(), vendorId, { ...morning, idempotencyKey: 'staff-publish' })).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(staff.cancel(request(), vendorId, visit.visitId, { expectedVersion: visit.version, idempotencyKey: 'staff-cancel' })).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('uses a stable visit id for the Sunday overnight occurrence', () => {
@@ -159,8 +128,9 @@ describe('community visit service', () => {
   });
 
   it('lists bookable community occurrences by community and date range with optional vendor filter', async () => {
-    const { service } = serviceFor();
-    await service.publish(request(), vendorId, morning);
+    const { service, store } = serviceFor();
+    saveSchedule(store);
+    await service.listVisits(request(), vendorId, { limit: 50 });
     const empty = await service.listBookableOccurrences(customerRequest(), {
       communityId: 'community-missing',
       fromDate: '2026-10-26',
@@ -184,18 +154,16 @@ describe('community visit service', () => {
     expect(otherVendor.items).toEqual([]);
   });
 
-  it('refuses legacy community-visit holds and reservations once the scope leaves legacy, without consuming capacity', async () => {
+  it('refuses legacy community-visit holds once the scope leaves legacy, without consuming capacity', async () => {
     const store = new MemoryCommunityVisitStore();
     const open = { assertLegacySalesOpen: jest.fn().mockResolvedValue(undefined) };
     const publisher = new CommunityVisitsService(store, { resolve: async () => actor() }, () => now, emptyHolidays as never, 600, open);
-    await publisher.publish(request(), vendorId, morning);
+    saveSchedule(store);
     const visit = (await publisher.listVisits(request(), vendorId, { limit: 1 })).items[0];
     const closed = { assertLegacySalesOpen: jest.fn().mockRejectedValue(new LegacyCapacityClosedError('closed', { scopeId: 'scope-1' })) };
     const service = new CommunityVisitsService(store, { resolve: async () => actor() }, () => now, emptyHolidays as never, 600, closed);
     await expect(service.createHold(customerRequest(), { vendorId, visitId: visit.visitId, units: 1, idempotencyKey: 'hold-closed' }))
       .rejects.toMatchObject({ code: 'LEGACY_CAPACITY_CLOSED', statusCode: 409 });
-    await expect(service.reserve(request(), vendorId, visit.visitId, { bookingId: 'booking-closed', units: 1, idempotencyKey: 'reserve-closed' }))
-      .rejects.toMatchObject({ code: 'LEGACY_CAPACITY_CLOSED' });
     expect(closed.assertLegacySalesOpen).toHaveBeenCalledWith({ vendorId, communityId });
     const after = await store.getVisit(vendorId, visit.visitId);
     expect(after).toMatchObject({ bookedCount: 0, heldCount: 0 });
@@ -203,7 +171,7 @@ describe('community visit service', () => {
 
   it('holds capacity idempotently, rejects oversell, expires, releases, and confirms', async () => {
     const { service, store } = serviceFor();
-    await service.publish(request(), vendorId, { ...morning, capacity: 1, idempotencyKey: 'cap-1' });
+    saveSchedule(store, { capacity: 1 });
     const visit = (await service.listVisits(request(), vendorId, { limit: 1 })).items[0];
     const first = await service.createHold(customerRequest(), {
       vendorId,
@@ -257,7 +225,7 @@ describe('community visit service', () => {
       emptyHolidays as never,
       60,
     );
-    await service.publish(request(), vendorId, { ...morning, capacity: 1, idempotencyKey: 'expire' });
+    saveSchedule(store, { capacity: 1 });
     const visit = (await service.listVisits(request(), vendorId, { limit: 1 })).items[0];
     const hold = await service.createHold(customerRequest(), {
       vendorId,
@@ -272,7 +240,7 @@ describe('community visit service', () => {
     expect((await store.getVisit(vendorId, visit.visitId))?.heldCount).toBe(0);
   });
 
-  it('blocks and unblocks an occurrence and excludes holidays from customer availability', async () => {
+  it('excludes cancelled visits and holidays from customer availability', async () => {
     const holidays = {
       listVendorHolidays: async () => [{ date: '2026-10-27', holidayId: 'h1', vendorId, PK: '', SK: '', entityType: 'Holiday' as const, createdAt: '', updatedAt: '' }],
     };
@@ -283,27 +251,19 @@ describe('community visit service', () => {
       () => now,
       holidays as never,
     );
-    await service.publish(request(), vendorId, morning);
+    saveSchedule(store);
     const visit = (await service.listVisits(request(), vendorId, { fromDate: '2026-10-26', toDate: '2026-10-31', limit: 20 })).items
       .find((item) => item.date === '2026-10-26');
     expect(visit).toBeDefined();
-    const cancelled = await service.cancel(request(), vendorId, visit!.visitId, {
-      expectedVersion: visit!.version,
-      idempotencyKey: 'block-1',
-    });
-    expect(cancelled.status).toBe('cancelled');
-    const bookableWhileBlocked = await service.listBookableOccurrences(customerRequest(), {
+    const stored = await store.getVisit(vendorId, visit!.visitId);
+    await store.replaceVisit({ ...stored!, status: 'cancelled', version: stored!.version + 1 }, stored!.version);
+    const bookableWhileCancelled = await service.listBookableOccurrences(customerRequest(), {
       communityId,
       fromDate: '2026-10-26',
       toDate: '2026-10-26',
       vendorId,
     });
-    expect(bookableWhileBlocked.items).toEqual([]);
-    const restored = await service.unblock(request(), vendorId, visit!.visitId, {
-      expectedVersion: cancelled.version,
-      idempotencyKey: 'unblock-1',
-    });
-    expect(restored.status).toBe('scheduled');
+    expect(bookableWhileCancelled.items).toEqual([]);
     const holidayHidden = await service.listBookableOccurrences(customerRequest(), {
       communityId,
       fromDate: '2026-10-27',
@@ -313,15 +273,12 @@ describe('community visit service', () => {
     expect(holidayHidden.items).toEqual([]);
   });
 
-  it('deactivates a recurring schedule so future empty occurrences stop generating', async () => {
+  it('withdraws future empty occurrences once a schedule is inactive', async () => {
     const { service, store } = serviceFor();
-    const published = await service.publish(request(), vendorId, morning);
-    const deactivated = await service.deactivateSchedule(request(), vendorId, published.schedule.scheduleId, {
-      expectedVersion: published.schedule.version,
-      idempotencyKey: 'deact-1',
-    });
-    expect(deactivated.schedule.active).toBe(false);
-    const schedules = await store.listSchedules(vendorId);
-    expect(schedules[0].active).toBe(false);
+    saveSchedule(store);
+    expect((await service.listVisits(request(), vendorId, { limit: 50 })).items.length).toBeGreaterThan(0);
+    saveSchedule(store, { active: false, version: 2 });
+    const after = await service.listVisits(request(), vendorId, { limit: 50 });
+    expect(after.items.every((visit) => visit.status === 'cancelled')).toBe(true);
   });
 });

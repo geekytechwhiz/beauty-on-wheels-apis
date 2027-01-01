@@ -85,8 +85,6 @@ export interface CommunityVisitHoldRecord {
 
 export interface CommunityVisitStore {
   listSchedules(vendorId: string): Promise<CommunityVisitScheduleRecord[]>;
-  getSchedule(vendorId: string, scheduleId: string): Promise<CommunityVisitScheduleRecord | null>;
-  saveSchedule(record: CommunityVisitScheduleRecord): Promise<void>;
   listVisits(vendorId: string, options?: { fromDate?: string; toDate?: string }): Promise<DatedCommunityVisitRecord[]>;
   listVisitsByCommunity(communityId: string, options: {
     fromDate: string;
@@ -96,10 +94,7 @@ export interface CommunityVisitStore {
   getVisit(vendorId: string, visitId: string): Promise<DatedCommunityVisitRecord | null>;
   saveVisit(record: DatedCommunityVisitRecord): Promise<'created' | 'exists'>;
   replaceVisit(record: DatedCommunityVisitRecord, expectedVersion: number): Promise<void>;
-  getReservation(vendorId: string, visitId: string, bookingId: string): Promise<VisitReservationRecord | null>;
   listReservations(vendorId: string, visitId: string): Promise<VisitReservationRecord[]>;
-  reserve(input: { visit: DatedCommunityVisitRecord; bookingId: string; units: number; staffId?: string }): Promise<DatedCommunityVisitRecord>;
-  release(input: { visit: DatedCommunityVisitRecord; bookingId: string }): Promise<DatedCommunityVisitRecord>;
   createHold(input: {
     visit: DatedCommunityVisitRecord;
     hold: CommunityVisitHoldRecord;
@@ -118,8 +113,6 @@ export interface CommunityVisitStore {
     bookingId: string;
   }): Promise<{ visit: DatedCommunityVisitRecord; hold: CommunityVisitHoldRecord }>;
   listExpiredHolds(expiresAtOrBefore: string, hourBucket: string): Promise<CommunityVisitHoldRecord[]>;
-  getIdempotency(vendorId: string, key: string): Promise<unknown | null>;
-  saveIdempotency(vendorId: string, key: string, body: unknown): Promise<void>;
 }
 
 export class MemoryCommunityVisitStore implements CommunityVisitStore {
@@ -128,22 +121,9 @@ export class MemoryCommunityVisitStore implements CommunityVisitStore {
   readonly reservations = new Map<string, VisitReservationRecord>();
   readonly holds = new Map<string, CommunityVisitHoldRecord>();
   readonly holdIdempotency = new Map<string, string>();
-  readonly idempotency = new Map<string, unknown>();
 
   async listSchedules(vendorId: string) {
     return [...this.schedules.values()].filter((item) => item.vendorId === vendorId).map(withActive);
-  }
-
-  async getSchedule(vendorId: string, scheduleId: string) {
-    const item = this.schedules.get(this.key(vendorId, scheduleId));
-    return item ? withActive(item) : null;
-  }
-
-  async saveSchedule(record: CommunityVisitScheduleRecord) {
-    this.schedules.set(this.key(record.vendorId, record.scheduleId), {
-      ...withActive(record),
-      days: [...record.days],
-    });
   }
 
   async listVisits(vendorId: string, options: { fromDate?: string; toDate?: string } = {}) {
@@ -187,47 +167,8 @@ export class MemoryCommunityVisitStore implements CommunityVisitStore {
     this?.visits?.set(this.key(record.vendorId, record.visitId), { ...record, assignedStaffIds: [...record.assignedStaffIds] });
   }
 
-  async getReservation(vendorId: string, visitId: string, bookingId: string) {
-    return this.reservations.get(this.reservationKey(vendorId, visitId, bookingId)) ?? null;
-  }
-
   async listReservations(vendorId: string, visitId: string) {
     return [...this.reservations.values()].filter((item) => item.vendorId === vendorId && item.visitId === visitId);
-  }
-
-  async reserve(input: { visit: DatedCommunityVisitRecord; bookingId: string; units: number; staffId?: string }) {
-    const current = await this.requireCurrent(input.visit);
-    const existing = await this.getReservation(current.vendorId, current.visitId, input.bookingId);
-    if (existing?.status === 'booked') return current;
-    if (current.bookedCount + current.heldCount + input.units > current.capacity || current.status !== 'scheduled') {
-      throw new ConflictError('Visit capacity has been exceeded');
-    }
-    const next = { ...current, bookedCount: current.bookedCount + input.units, version: current.version + 1, updatedAt: new Date().toISOString() };
-    this?.visits?.set(this.key(next.vendorId, next.visitId), next);
-    this.reservations.set(this.reservationKey(next.vendorId, next.visitId, input.bookingId), {
-      visitId: next.visitId,
-      bookingId: input.bookingId,
-      vendorId: next.vendorId,
-      units: input.units,
-      staffId: input.staffId,
-      status: 'booked',
-    });
-    return next;
-  }
-
-  async release(input: { visit: DatedCommunityVisitRecord; bookingId: string }) {
-    const current = await this.requireCurrent(input.visit);
-    const existing = await this.getReservation(current.vendorId, current.visitId, input.bookingId);
-    if (!existing || existing.status === 'released') return current;
-    const next = {
-      ...current,
-      bookedCount: Math.max(0, current.bookedCount - existing.units),
-      version: current.version + 1,
-      updatedAt: new Date().toISOString(),
-    };
-    this?.visits?.set(this.key(next.vendorId, next.visitId), next);
-    this.reservations.set(this.reservationKey(next.vendorId, next.visitId, input.bookingId), { ...existing, status: 'released' });
-    return next;
   }
 
   async createHold(input: {
@@ -332,15 +273,6 @@ export class MemoryCommunityVisitStore implements CommunityVisitStore {
     );
   }
 
-  async getIdempotency(vendorId: string, key: string) {
-    return this.idempotency.get(this.key(vendorId, key)) ?? null;
-  }
-
-  async saveIdempotency(vendorId: string, key: string, body: unknown) {
-    const id = this.key(vendorId, key);
-    if (!this.idempotency.has(id)) this.idempotency.set(id, body);
-  }
-
   private async requireCurrent(visit: DatedCommunityVisitRecord) {
     const current = await this.getVisit(visit.vendorId, visit.visitId);
     if (!current || current.version !== visit.version) throw new ConflictError('This visit was updated. Refresh and try again.');
@@ -414,18 +346,6 @@ export class DynamoCommunityVisitStore extends BaseRepository implements Communi
       ExpressionAttributeValues: { ':pk': this.pk(vendorId), ':prefix': 'CVISIT_SCHEDULE#' },
     });
     return items.map((item) => withActive(strip(item)));
-  }
-
-  async getSchedule(vendorId: string, scheduleId: string) {
-    const item = await this.get<ScheduleItem>(this.getTableName(), {
-      PK: this.pk(vendorId),
-      SK: AvailabilityKeyBuilder.vendorCommunityScheduleSk(scheduleId),
-    });
-    return item ? withActive(strip(item)) : null;
-  }
-
-  async saveSchedule(record: CommunityVisitScheduleRecord) {
-    await this.put(this.getTableName(), this.scheduleItem(withActive(record)));
   }
 
   async listVisits(vendorId: string, options: { fromDate?: string; toDate?: string } = {}) {
@@ -511,11 +431,6 @@ export class DynamoCommunityVisitStore extends BaseRepository implements Communi
     });
   }
 
-  async getReservation(vendorId: string, visitId: string, bookingId: string) {
-    const item = await this.get<ReservationItem>(this.getTableName(), { PK: this.pk(vendorId), SK: this.reservationSk(visitId, bookingId) });
-    return item ? strip(item) : null;
-  }
-
   async listReservations(vendorId: string, visitId: string) {
     const items = await this.queryAll<ReservationItem>({
       TableName: this.getTableName(),
@@ -523,91 +438,6 @@ export class DynamoCommunityVisitStore extends BaseRepository implements Communi
       ExpressionAttributeValues: { ':pk': this.pk(vendorId), ':prefix': `CVISIT_RESERVATION#${visitId}#` },
     });
     return items.map(strip);
-  }
-
-  async reserve(input: { visit: DatedCommunityVisitRecord; bookingId: string; units: number; staffId?: string }) {
-    const existing = await this.getReservation(input.visit.vendorId, input.visit.visitId, input.bookingId);
-    if (existing?.status === 'booked') {
-      const current = await this.getVisit(input.visit.vendorId, input.visit.visitId);
-      if (!current) throw new ConflictError('Visit not found');
-      return current;
-    }
-    const next = { ...input.visit, bookedCount: input.visit.bookedCount + input.units, version: input.visit.version + 1, updatedAt: new Date().toISOString() };
-    try {
-      await this.transactWrite({
-        TransactItems: [
-          {
-            Put: {
-              TableName: this.getTableName(),
-              Item: this.visitItem(next),
-              ConditionExpression: 'attribute_exists(PK) AND version = :expected AND #status = :scheduled AND bookedCount = :booked AND heldCount = :held AND capacity >= :needed',
-              ExpressionAttributeNames: { '#status': 'status' },
-              ExpressionAttributeValues: {
-                ':expected': input.visit.version,
-                ':scheduled': 'scheduled',
-                ':booked': input.visit.bookedCount,
-                ':held': input.visit.heldCount,
-                ':needed': input.visit.bookedCount + input.visit.heldCount + input.units,
-              },
-            },
-          },
-          {
-            Put: {
-              TableName: this.getTableName(),
-              Item: {
-                ...this.reservationItem({
-                  visitId: next.visitId,
-                  bookingId: input.bookingId,
-                  vendorId: next.vendorId,
-                  units: input.units,
-                  staffId: input.staffId,
-                  status: 'booked',
-                }),
-              },
-              ConditionExpression: 'attribute_not_exists(PK)',
-            },
-          },
-        ],
-      });
-    } catch (error) {
-      if (error instanceof ConditionalWriteConflictError) throw new ConflictError('Visit capacity has been exceeded');
-      throw error;
-    }
-    return next;
-  }
-
-  async release(input: { visit: DatedCommunityVisitRecord; bookingId: string }) {
-    const existing = await this.getReservation(input.visit.vendorId, input.visit.visitId, input.bookingId);
-    if (!existing || existing.status === 'released') {
-      const current = await this.getVisit(input.visit.vendorId, input.visit.visitId);
-      if (!current) throw new ConflictError('Visit not found');
-      return current;
-    }
-    const next = {
-      ...input.visit,
-      bookedCount: Math.max(0, input.visit.bookedCount - existing.units),
-      version: input.visit.version + 1,
-      updatedAt: new Date().toISOString(),
-    };
-    await this.transactWrite({
-      TransactItems: [
-        {
-          Put: {
-            TableName: this.getTableName(),
-            Item: this.visitItem(next),
-            ConditionExpression: 'attribute_exists(PK) AND version = :expected AND bookedCount = :booked',
-            ExpressionAttributeValues: { ':expected': input.visit.version, ':booked': input.visit.bookedCount },
-          },
-        },
-        {
-          Put: {
-            TableName: this.getTableName(),
-            Item: this.reservationItem({ ...existing, status: 'released' }),
-          },
-        },
-      ],
-    });
-    return next;
   }
 
   async createHold(input: {
@@ -852,41 +682,12 @@ export class DynamoCommunityVisitStore extends BaseRepository implements Communi
       .map(stripHold);
   }
 
-  async getIdempotency(vendorId: string, key: string) {
-    const item = await this.get<{ body?: unknown }>(this.getTableName(), { PK: this.pk(vendorId), SK: `CVISIT_IDEMPOTENCY#${key}` });
-    return item?.body ?? null;
-  }
-
-  async saveIdempotency(vendorId: string, key: string, body: unknown) {
-    try {
-      await this.put(this.getTableName(), {
-        PK: this.pk(vendorId),
-        SK: `CVISIT_IDEMPOTENCY#${key}`,
-        entityType: 'CommunityVisitIdempotency',
-        body,
-      }, 'attribute_not_exists(PK)');
-    } catch (error) {
-      if (!(error instanceof ConditionalWriteConflictError)) throw error;
-    }
-  }
-
   private pk(vendorId: string) {
     return AvailabilityKeyBuilder.vendorCommunityVisitPk(vendorId);
   }
 
   private reservationSk(visitId: string, bookingId: string) {
     return `CVISIT_RESERVATION#${visitId}#${bookingId}`;
-  }
-
-  private scheduleItem(record: CommunityVisitScheduleRecord): ScheduleItem {
-    return {
-      ...record,
-      PK: this.pk(record.vendorId),
-      SK: AvailabilityKeyBuilder.vendorCommunityScheduleSk(record.scheduleId),
-      entityType: 'CommunityVisitSchedule',
-      GSI1PK: AvailabilityKeyBuilder.communityPk(record.communityId),
-      GSI1SK: AvailabilityKeyBuilder.communityScheduleSk(record.vendorId, record.scheduleId),
-    };
   }
 
   private visitItem(record: DatedCommunityVisitRecord): VisitItem {

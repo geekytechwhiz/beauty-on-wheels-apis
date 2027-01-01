@@ -1,23 +1,11 @@
-import { ConditionalWriteConflictError, LambdaRequest, ValidationError } from '@api-hub/utils';
+import { LambdaRequest, ValidationError } from '@api-hub/utils';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 
-import {
-  assertScheduleWriter,
-  getAuthenticatedUserId,
-  isScheduleManager,
-} from '../auth/access';
-import { ENTITY_TYPE, STORED_SLOT_STATUS } from '../domain/constants';
+import { getAuthenticatedUserId, isScheduleManager } from '../auth/access';
 import { hasBookableCapacity } from '../domain/capacity';
 import { parseBookableOfferingsQuery } from '../domain/bookable-offerings';
-import { deterministicSlotId } from '../domain/ids';
-import { AvailabilityKeyBuilder } from '../domain/keys';
 import { selectCapacityBlocks, supportsService, supportsVehicle } from '../domain/slot-coverage';
-import {
-  buildSlotWindows,
-  isSlotStartInPast,
-  isValidTime,
-  weekdayOfCivilDate,
-} from '../domain/time';
+import { isSlotStartInPast, isValidTime, weekdayOfCivilDate } from '../domain/time';
 import { toSlotView } from '../domain/view';
 import { AvailabilityErrors } from '../errors';
 import {
@@ -30,7 +18,7 @@ import {
 } from '../repositories/holidays.repository';
 import { getSlotsRepository, SlotsRepository } from '../repositories/slots.repository';
 import { VisitSlotsService } from './visit-slots.service';
-import { SlotItem, SlotLookupItem, SlotView, WorkingHoursItem } from '../types/records';
+import { SlotItem, SlotView, WorkingHoursItem } from '../types/records';
 import {
   decodeCursor,
   encodeCursor,
@@ -45,17 +33,6 @@ const baseLogger = createLogger({
   service: 'slots-service',
   redactPII: true,
 });
-
-interface GenerateBody {
-  branchId?: string;
-  date?: string;
-  fromDate?: string;
-  toDate?: string;
-  slotDurationMinutes?: number;
-  capacity?: number;
-  serviceIds?: string[];
-  vehicleTypeIds?: string[];
-}
 
 export class SlotsService {
   private readonly logger = createChildLogger(baseLogger, { service: 'SlotsService' });
@@ -233,135 +210,10 @@ export class SlotsService {
     return { keys: [...keys] };
   }
 
-  async postslots(request: LambdaRequest): Promise<{
-    items: SlotView[];
-    createdCount: number;
-    existingCount: number;
-  }> {
-    const vendorId = pathParam(request, 'vendorId');
-    const body = (request.body ?? {}) as GenerateBody;
-    const branchId = body.branchId?.trim();
-    if (!branchId) {
-      throw new ValidationError('branchId is required');
-    }
-    pathSafe(branchId, 'branchId');
-    const schedule = await this.schedules.getWorkingHours(vendorId, branchId);
-    await assertScheduleWriter(request, vendorId, schedule);
-    if (!schedule) {
-      throw AvailabilityErrors.vendorNotAvailable(
-        'Working hours are not configured for this branch',
-      );
-    }
-    const duration = body.slotDurationMinutes;
-    const capacity = body.capacity;
-    if (!duration || !Number.isInteger(duration) || duration < 15 || duration > 240) {
-      throw new ValidationError('slotDurationMinutes must be an integer between 15 and 240');
-    }
-    if (!capacity || !Number.isInteger(capacity) || capacity < 1 || capacity > 100) {
-      throw new ValidationError('capacity must be an integer between 1 and 100');
-    }
-    const serviceIds = stringList(body.serviceIds, 'serviceIds');
-    const vehicleTypeIds = stringList(body.vehicleTypeIds, 'vehicleTypeIds');
-    const range = rangeFromBody(body);
-    const holidayDates = await this.closedDates(vendorId, branchId, range.dates);
-    const openDates = range.dates.filter((date) => !holidayDates.has(date) && openWindow(schedule, date));
-    if (openDates.length === 0) {
-      throw AvailabilityErrors.vendorNotAvailable(
-        'No open working days in the requested range',
-      );
-    }
-
-    let createdCount = 0;
-    let existingCount = 0;
-    const items: SlotItem[] = [];
-    for (const date of openDates) {
-      const window = openWindow(schedule, date);
-      if (!window) {
-        continue;
-      }
-      const slots = buildSlotWindows(window.openTime, window.closeTime, duration);
-      for (const slotWindow of slots) {
-        const slot = this.buildSlot(schedule, date, slotWindow, {
-          duration,
-          capacity,
-          serviceIds,
-          vehicleTypeIds,
-        });
-        const outcome = await this.slots.createSlotIfAbsent(slot.item, slot.lookup);
-        if (outcome === 'created') {
-          createdCount += 1;
-          items.push(slot.item);
-        } else {
-          existingCount += 1;
-          const current = await this.slots.getCanonicalSlot(slot.item.PK, slot.item.SK);
-          if (current) {
-            items.push(current);
-          }
-        }
-      }
-    }
-
-    this.logger.info({
-      event: 'slots_generated',
-      vendorId,
-      branchId,
-      createdCount,
-      existingCount,
-    });
-
-    return {
-      items: items.sort(byStart).map(toSlotView),
-      createdCount,
-      existingCount,
-    };
-  }
-
   async getslotid(request: LambdaRequest): Promise<SlotView> {
     getAuthenticatedUserId(request);
     const slot = await this.requireSlot(pathParam(request, 'slotId'));
     return toSlotView(slot);
-  }
-
-  async postblock(request: LambdaRequest): Promise<SlotView> {
-    return this.changeBlock(request, true);
-  }
-
-  async postunblock(request: LambdaRequest): Promise<SlotView> {
-    return this.changeBlock(request, false);
-  }
-
-  private async changeBlock(request: LambdaRequest, blocked: boolean): Promise<SlotView> {
-    const slot = await this.requireSlot(pathParam(request, 'slotId'));
-    const schedule = await this.schedules.getWorkingHours(slot.vendorId, slot.branchId);
-    await assertScheduleWriter(request, slot.vendorId, schedule);
-    if (!schedule || schedule.ownerUserId !== getAuthenticatedUserId(request)) {
-      if (!isScheduleManager(request, schedule)) {
-        throw AvailabilityErrors.vendorNotAvailable('Working hours are not configured for this branch');
-      }
-    }
-    const target = blocked ? STORED_SLOT_STATUS.BLOCKED : STORED_SLOT_STATUS.AVAILABLE;
-    if (slot.status === target) {
-      return toSlotView(slot);
-    }
-    try {
-      await this.slots.setBlocked(slot, blocked, this.now().toISOString());
-    } catch (error) {
-      if (!(error instanceof ConditionalWriteConflictError)) {
-        throw error;
-      }
-      const current = await this.requireSlot(slot.slotId);
-      if (current.status === target) {
-        return toSlotView(current);
-      }
-      throw AvailabilityErrors.slotUnavailable('Slot status changed concurrently');
-    }
-    const updated = await this.requireSlot(slot.slotId);
-    this.logger.info({
-      event: blocked ? 'slot_blocked' : 'slot_unblocked',
-      slotId: slot.slotId,
-      vendorId: slot.vendorId,
-    });
-    return toSlotView(updated);
   }
 
   private isBookable(
@@ -408,64 +260,6 @@ export class SlotsService {
       timezone: slot.timezone,
     });
     return cover.ok && cover.slots.some((selected) => selected.slotId === slot.slotId);
-  }
-
-  private buildSlot(
-    schedule: WorkingHoursItem,
-    date: string,
-    window: { startTime: string; endTime: string },
-    input: {
-      duration: number;
-      capacity: number;
-      serviceIds: string[];
-      vehicleTypeIds: string[];
-    },
-  ): { item: SlotItem; lookup: SlotLookupItem } {
-    const now = this.now().toISOString();
-    const slotId = deterministicSlotId(
-      schedule.vendorId,
-      schedule.branchId,
-      date,
-      window.startTime,
-    );
-    const pk = AvailabilityKeyBuilder.dailyPk(schedule.vendorId, schedule.branchId, date);
-    const sk = AvailabilityKeyBuilder.slotSk(window.startTime, slotId);
-    return {
-      item: {
-        PK: pk,
-        SK: sk,
-        entityType: ENTITY_TYPE.SLOT,
-        slotId,
-        vendorId: schedule.vendorId,
-        branchId: schedule.branchId,
-        date,
-        startTime: window.startTime,
-        endTime: window.endTime,
-        timezone: schedule.timezone,
-        durationMinutes: input.duration,
-        capacity: input.capacity,
-        heldCount: 0,
-        bookedCount: 0,
-        availableCount: input.capacity,
-        status: STORED_SLOT_STATUS.AVAILABLE,
-        serviceIds: input.serviceIds,
-        vehicleTypeIds: input.vehicleTypeIds,
-        createdAt: now,
-        updatedAt: now,
-      },
-      lookup: {
-        PK: AvailabilityKeyBuilder.slotLookupPk(slotId),
-        SK: 'META',
-        entityType: ENTITY_TYPE.SLOT_LOOKUP,
-        slotId,
-        vendorId: schedule.vendorId,
-        branchId: schedule.branchId,
-        date,
-        canonicalPk: pk,
-        canonicalSk: sk,
-        createdAt: now,
-      },
-    };
   }
 
   private async closedDates(
@@ -530,16 +324,6 @@ function pathSafe(value: string, name: string): void {
   }
 }
 
-function stringList(value: unknown, name: string): string[] {
-  if (value === undefined) {
-    return [];
-  }
-  if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string' || !entry.trim())) {
-    throw new ValidationError(`${name} must be an array of strings`);
-  }
-  return value.map((entry) => entry.trim());
-}
-
 function optionalPositiveInt(raw: string | undefined, name: string): number | undefined {
   if (!raw) {
     return undefined;
@@ -549,18 +333,6 @@ function optionalPositiveInt(raw: string | undefined, name: string): number | un
     throw new ValidationError(`${name} must be a positive integer`);
   }
   return value;
-}
-
-function rangeFromBody(body: GenerateBody) {
-  const request = {
-    params: {
-      ...(body.date ? { date: body.date } : {}),
-      ...(body.fromDate ? { fromDate: body.fromDate } : {}),
-      ...(body.toDate ? { toDate: body.toDate } : {}),
-    },
-    event: { queryStringParameters: null },
-  } as LambdaRequest;
-  return parseDateRange(request);
 }
 
 async function mapPool<T>(

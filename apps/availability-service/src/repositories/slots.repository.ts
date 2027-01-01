@@ -168,31 +168,6 @@ export class SlotsRepository extends BaseRepository {
     });
   }
 
-  async setBlocked(
-    slot: SlotItem,
-    blocked: boolean,
-    now: string,
-  ): Promise<void> {
-    await this.transactWrite({
-      TransactItems: [
-        {
-          Update: {
-            TableName: this.getTableName(),
-            Key: { PK: slot.PK, SK: slot.SK },
-            UpdateExpression: 'SET #status = :next, updatedAt = :now',
-            ConditionExpression: blocked
-              ? 'attribute_exists(PK) AND #status = :available'
-              : 'attribute_exists(PK) AND #status = :blocked',
-            ExpressionAttributeNames: { '#status': 'status' },
-            ExpressionAttributeValues: blocked
-              ? { ':next': 'blocked', ':available': 'available', ':now': now }
-              : { ':next': 'available', ':blocked': 'blocked', ':now': now },
-          },
-        },
-      ],
-    });
-  }
-
   async replaceCountersIfUnchanged(input: {
     slot: SlotItem;
     readHeld: number;

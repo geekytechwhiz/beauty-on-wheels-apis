@@ -14,8 +14,6 @@ export class HolidaysController {
 
     ) {}
 
-
-
     async handlePostslotholds(
         request: LambdaRequest
     ) {
@@ -26,73 +24,11 @@ export class HolidaysController {
 
     }
 
-
-
     async handleDeleteslothold(
         request: LambdaRequest
     ) {
 
         return this.service.deleteslothold(
-            request
-        );
-
-    }
-
-
-
-    async handleGetslothold(
-        request: LambdaRequest
-    ) {
-
-        return this.service.getslothold(
-            request
-        );
-
-    }
-
-
-
-    async handleGetholidays(
-        request: LambdaRequest
-    ) {
-
-        return this.service.getholidays(
-            request
-        );
-
-    }
-
-
-
-    async handlePostholidays(
-        request: LambdaRequest
-    ) {
-
-        return this.service.postholidays(
-            request
-        );
-
-    }
-
-
-
-    async handlePatchholiday(
-        request: LambdaRequest
-    ) {
-
-        return this.service.patchholiday(
-            request
-        );
-
-    }
-
-
-
-    async handleDeleteholiday(
-        request: LambdaRequest
-    ) {
-
-        return this.service.deleteholiday(
             request
         );
 

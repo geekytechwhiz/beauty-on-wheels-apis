@@ -4,14 +4,10 @@ import { getAuthenticatedUserId } from '../auth/access';
 import { env } from '../configs/env.config';
 import {
   VISIT_HORIZON_DAYS,
-  assertVisitDraft,
   bookableBlock,
   crewKey,
   datedWindow,
   occurrenceDates,
-  oneOffScheduleId,
-  recurringScheduleId,
-  schedulesOverlap,
   todayInTimeZone,
   visitIdFor,
   type VisitWindowInput,
@@ -29,7 +25,7 @@ import {
 } from '../repositories/community-visits.repository';
 import { getHolidaysRepository, HolidaysRepository } from '../repositories/holidays.repository';
 import { getLegacySalesGuard, type LegacySalesGuard } from '../capacity-inventory/services/legacy-sales-guard';
-import { parseLimit, queryValue } from '../utils/request';
+import { parseLimit } from '../utils/request';
 
 export const VISIT_PERMISSION = {
   VIEW: 'visits:view',
@@ -49,24 +45,6 @@ export interface VisitActor {
 
 export interface VisitAccessPort {
   resolve(request: LambdaRequest, vendorId: string): Promise<VisitActor>;
-}
-
-export interface PublishVisitInput {
-  communityId: string;
-  communityName?: string;
-  locality?: string;
-  city?: string;
-  timezone: string;
-  days: number[];
-  startTime: string;
-  endTime: string;
-  effectiveDate: string;
-  capacity: number;
-  bookingCutoffMinutes: number;
-  oneOff: boolean;
-  active?: boolean;
-  expectedVersion?: number;
-  idempotencyKey: string;
 }
 
 export interface VisitView extends DatedCommunityVisitRecord {
@@ -127,91 +105,6 @@ export class CommunityVisitsService {
     private readonly holdTtlSeconds: number = env.SLOT_HOLD_TTL_SECONDS,
     private readonly legacySales: LegacySalesGuard | null = null,
   ) {}
-
-  async listSchedules(request: LambdaRequest, vendorId: string) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.VIEW);
-    const communityId = queryValue(request, 'communityId');
-    const schedules = await this.store.listSchedules(vendorId);
-    return {
-      items: schedules.filter((schedule) => {
-        if (communityId && schedule.communityId !== communityId) return false;
-        return actor.communityIds.includes('*') || actor.communityIds.includes(schedule.communityId) || schedule.oneOff;
-      }),
-    };
-  }
-
-  async publish(request: LambdaRequest, vendorId: string, input: PublishVisitInput) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.PUBLISH);
-    if (!actor.vendorActive) throw new ConflictError('Community visits can be published after the vendor is approved');
-    if (!actor.communityIds.includes('*') && !actor.communityIds.includes(input.communityId)) throw new NotFoundError('Community is not assigned to this vendor');
-    const replay = await this.store.getIdempotency(vendorId, input.idempotencyKey);
-    if (replay) return replay;
-    assertVisitDraft({ ...input, now: this.now() });
-    const scheduleId = input.oneOff ? oneOffScheduleId(input.idempotencyKey) : recurringScheduleId(input.communityId);
-    const existing = input.oneOff ? null : await this.store.getSchedule(vendorId, scheduleId);
-    if (existing && input.expectedVersion !== undefined && existing.version !== input.expectedVersion) {
-      throw new ConflictError('This schedule was updated. Refresh and try again.');
-    }
-    const candidate = this.toWindow(input);
-    const schedules = await this.store.listSchedules(vendorId);
-    if (schedules.some((schedule) => schedule.scheduleId !== scheduleId && schedule.active !== false && schedulesOverlap(candidate, this.toWindow(schedule)))) {
-      throw new ConflictError('This visit overlaps another community visit for the same crew. Adjust its days or time.');
-    }
-    const timestamp = this.now().toISOString();
-    const schedule: CommunityVisitScheduleRecord = {
-      scheduleId,
-      vendorId,
-      communityId: input.communityId,
-      communityName: clean(input.communityName),
-      locality: clean(input.locality),
-      city: clean(input.city),
-      timezone: input.timezone,
-      days: input.oneOff ? [] : [...new Set(input.days)].sort((left, right) => left - right),
-      startTime: input.startTime,
-      endTime: input.endTime,
-      effectiveDate: input.effectiveDate,
-      capacity: input.capacity,
-      bookingCutoffMinutes: input.bookingCutoffMinutes,
-      oneOff: input.oneOff,
-      active: input.active !== false,
-      version: (existing?.version ?? 0) + 1,
-      createdAt: existing?.createdAt ?? timestamp,
-      updatedAt: timestamp,
-      updatedBy: actor.userId,
-    };
-    await this.store.saveSchedule(schedule);
-    const preserved = await this.reconcile(schedule, actor.communityIds, actor.vendorActive);
-    const body = { schedule: this.scheduleView(schedule), preservedVisits: preserved };
-    await this.store.saveIdempotency(vendorId, input.idempotencyKey, body);
-    return body;
-  }
-
-  async deactivateSchedule(request: LambdaRequest, vendorId: string, scheduleId: string, input: { expectedVersion: number; idempotencyKey: string }) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.PUBLISH);
-    const replay = await this.store.getIdempotency(vendorId, input.idempotencyKey);
-    if (replay) return replay;
-    const existing = await this.store.getSchedule(vendorId, scheduleId);
-    if (!existing) throw new NotFoundError('Schedule not found');
-    if (!actor.communityIds.includes('*') && !actor.communityIds.includes(existing.communityId)) throw new NotFoundError('Community is not assigned to this vendor');
-    if (existing.version !== input.expectedVersion) {
-      throw new ConflictError('This schedule was updated. Refresh and try again.');
-    }
-    const schedule: CommunityVisitScheduleRecord = {
-      ...existing,
-      active: false,
-      version: existing.version + 1,
-      updatedAt: this.now().toISOString(),
-      updatedBy: actor.userId,
-    };
-    await this.store.saveSchedule(schedule);
-    const preserved = await this.reconcile(schedule, actor.communityIds, actor.vendorActive);
-    const body = { schedule: this.scheduleView(schedule), preservedVisits: preserved };
-    await this.store.saveIdempotency(vendorId, input.idempotencyKey, body);
-    return body;
-  }
 
   async listVisits(request: LambdaRequest, vendorId: string, options: {
     fromDate?: string;
@@ -305,64 +198,6 @@ export class CommunityVisitsService {
     };
   }
 
-  async updateCapacity(request: LambdaRequest, vendorId: string, visitId: string, input: { capacity: number; expectedVersion: number; idempotencyKey: string }) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.MANAGE);
-    const replay = await this.store.getIdempotency(vendorId, input.idempotencyKey);
-    if (replay) return replay;
-    const visit = await this.requireVisit(vendorId, visitId);
-    if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > 100) throw new ValidationError('Capacity must be a whole number from 1 to 100');
-    if (input.capacity < visit.bookedCount + visit.heldCount) {
-      throw new ValidationError('Capacity cannot be lower than confirmed reservations and active holds');
-    }
-    const next = { ...visit, capacity: input.capacity, exception: true, version: visit.version + 1, updatedAt: this.now().toISOString() };
-    await this.store.replaceVisit(next, input.expectedVersion);
-    const body = await this.viewFor(actor, next);
-    await this.store.saveIdempotency(vendorId, input.idempotencyKey, body);
-    return body;
-  }
-
-  async cancel(request: LambdaRequest, vendorId: string, visitId: string, input: { expectedVersion: number; idempotencyKey: string }) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.MANAGE);
-    const replay = await this.store.getIdempotency(vendorId, input.idempotencyKey);
-    if (replay) return replay;
-    const visit = await this.requireVisit(vendorId, visitId);
-    const next = { ...visit, status: 'cancelled' as const, exception: true, version: visit.version + 1, updatedAt: this.now().toISOString() };
-    await this.store.replaceVisit(next, input.expectedVersion);
-    const reservations = await this.store.listReservations(vendorId, visitId);
-    const body = {
-      ...(await this.viewFor(actor, next)),
-      affectedBookingCount: reservations.filter((item) => item.status === 'booked').length,
-      bookingsCancelled: false,
-    };
-    await this.store.saveIdempotency(vendorId, input.idempotencyKey, body);
-    return body;
-  }
-
-  /** Restore a cancelled exception occurrence so it is bookable again. */
-  async unblock(request: LambdaRequest, vendorId: string, visitId: string, input: { expectedVersion: number; idempotencyKey: string }) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.MANAGE);
-    const replay = await this.store.getIdempotency(vendorId, input.idempotencyKey);
-    if (replay) return replay;
-    const visit = await this.requireVisit(vendorId, visitId);
-    if (visit.status !== 'cancelled') {
-      throw new ConflictError('Visit is not blocked');
-    }
-    const next = {
-      ...visit,
-      status: 'scheduled' as const,
-      exception: true,
-      version: visit.version + 1,
-      updatedAt: this.now().toISOString(),
-    };
-    await this.store.replaceVisit(next, input.expectedVersion);
-    const body = await this.viewFor(actor, next);
-    await this.store.saveIdempotency(vendorId, input.idempotencyKey, body);
-    return body;
-  }
-
   async createHold(request: LambdaRequest, input: {
     vendorId: string;
     visitId: string;
@@ -410,14 +245,6 @@ export class CommunityVisitsService {
 
   async findHold(holdId: string): Promise<CommunityVisitHoldRecord | null> {
     return this.store.getHold(holdId);
-  }
-
-  async getHold(request: LambdaRequest, holdId: string): Promise<VisitHoldView | null> {
-    const hold = await this.store.getHold(holdId);
-    if (!hold) return null;
-    const userId = getAuthenticatedUserId(request);
-    if (userId !== hold.customerId) throw new ForbiddenError('Not authorized to access this hold');
-    return this.toHoldView(hold, true);
   }
 
   async releaseHold(request: LambdaRequest, holdId: string): Promise<VisitHoldView> {
@@ -483,40 +310,6 @@ export class CommunityVisitsService {
       }
     }
     return { expired, failed };
-  }
-
-  async listBookingRefs(request: LambdaRequest, vendorId: string, visitId: string) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.VIEW);
-    await this.requireVisit(vendorId, visitId);
-    const visible = await this.visibleVisits(vendorId, actor);
-    if (!visible.some((visit) => visit.visitId === visitId)) {
-      throw new ForbiddenError('Not authorized to access this visit');
-    }
-    const reservations = await this.reservationsFor(actor, visitId, vendorId);
-    return { items: reservations.filter((item) => item.status === 'booked').map((item) => ({ bookingId: item.bookingId, units: item.units, staffId: actor.role === 'owner' ? item.staffId : undefined })) };
-  }
-
-  async reserve(request: LambdaRequest, vendorId: string, visitId: string, input: { bookingId: string; units: number; staffId?: string; idempotencyKey: string }) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.PUBLISH);
-    const replay = await this.store.getIdempotency(vendorId, input.idempotencyKey);
-    if (replay) return replay;
-    const visit = await this.requireVisit(vendorId, visitId);
-    await this.legacySales?.assertLegacySalesOpen({ vendorId: visit.vendorId, communityId: visit.communityId });
-    const block = bookableBlock({ ...visit, units: input.units, covered: actor.communityIds.includes('*') || actor.communityIds.includes(visit.communityId), vendorActive: actor.vendorActive, now: this.now() });
-    if (block) throw new ConflictError(`Visit is not bookable: ${block}`);
-    const updated = await this.store.reserve({ visit, bookingId: input.bookingId, units: input.units, staffId: input.staffId });
-    const body = await this.viewFor(actor, updated);
-    await this.store.saveIdempotency(vendorId, input.idempotencyKey, body);
-    return body;
-  }
-
-  async release(request: LambdaRequest, vendorId: string, visitId: string, bookingId: string) {
-    const actor = await this.access.resolve(request, vendorId);
-    this.assert(actor, VISIT_PERMISSION.PUBLISH);
-    const visit = await this.requireVisit(vendorId, visitId);
-    return this.viewFor(actor, await this.store.release({ visit, bookingId }));
   }
 
   private async reconcile(schedule: CommunityVisitScheduleRecord, communityIds: string[], vendorActive: boolean) {
@@ -633,16 +426,12 @@ export class CommunityVisitsService {
     }
   }
 
-  private toWindow(input: Pick<PublishVisitInput, 'days' | 'startTime' | 'endTime' | 'effectiveDate' | 'timezone' | 'oneOff'> & { crewId?: string }): VisitWindowInput {
+  private toWindow(input: Pick<CommunityVisitScheduleRecord, 'days' | 'startTime' | 'endTime' | 'effectiveDate' | 'timezone' | 'oneOff' | 'crewId'>): VisitWindowInput {
     return { ...input, crewId: crewKey(input.crewId) === 'shared' ? undefined : input.crewId };
   }
 
   private windowChanged(visit: DatedCommunityVisitRecord, schedule: CommunityVisitScheduleRecord) {
     return visit.startTime !== schedule.startTime || visit.endTime !== schedule.endTime || visit.timezone !== schedule.timezone;
-  }
-
-  private scheduleView(schedule: CommunityVisitScheduleRecord) {
-    return schedule;
   }
 
   private toBookable(visit: DatedCommunityVisitRecord, available: number): BookableVisitOccurrence {
@@ -721,11 +510,6 @@ export function communityIdsFrom(value: unknown): string[] {
     const id = typeof record.communityId === 'string' ? record.communityId : typeof record.id === 'string' ? record.id : '';
     return id ? [id] : [];
   });
-}
-
-function clean(value: string | undefined) {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed.slice(0, 120) : undefined;
 }
 
 let service: CommunityVisitsService;

@@ -14,8 +14,6 @@ export class SlotsController {
 
     ) {}
 
-
-
     async handleGetslots(
         request: LambdaRequest
     ) {
@@ -26,49 +24,11 @@ export class SlotsController {
 
     }
 
-
-
-    async handlePostslots(
-        request: LambdaRequest
-    ) {
-
-        return this.service.postslots(
-            request
-        );
-
-    }
-
-
-
     async handleGetslotid(
         request: LambdaRequest
     ) {
 
         return this.service.getslotid(
-            request
-        );
-
-    }
-
-
-
-    async handlePostblock(
-        request: LambdaRequest
-    ) {
-
-        return this.service.postblock(
-            request
-        );
-
-    }
-
-
-
-    async handlePostunblock(
-        request: LambdaRequest
-    ) {
-
-        return this.service.postunblock(
             request
         );
 

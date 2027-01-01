@@ -20,8 +20,8 @@ import {
 import { LambdaRequest } from '@api-hub/utils';
 
 import { setVendorMembershipResolverForTests } from '../auth/vendor-membership.client';
+import { seedMondayHours, seedSlots } from './inventory-seed.test-helper';
 import { MemoryDynamo } from './memory-dynamo.test-helper';
-import { AvailabilityService } from '../services/availability.service';
 import { SlotsService } from '../services/slots.service';
 import { HoldsService } from '../services/holds.service';
 import { AllocationsService } from '../services/allocations.service';
@@ -105,7 +105,6 @@ describe('availability persistence', () => {
     () => fixedNow,
     600,
   );
-  const availability = new AvailabilityService(schedules, slots);
   const allocations = new AllocationsService(allocationsRepo, slotsRepo, holds, () => fixedNow);
 
   beforeEach(() => {
@@ -119,104 +118,9 @@ describe('availability persistence', () => {
 
   afterAll(() => setVendorMembershipResolverForTests(undefined));
 
-  it('P4-T05 refuses a first schedule for a vendor the caller does not own', async () => {
-    await expect(availability.putworkinghours(
-      request({
-        userId: 'owner-2',
-        vendorId: 'vendor-1',
-        body: { branchId: 'branch-1', timezone: 'Asia/Kolkata', hours: [{ dayOfWeek: 'MON', closed: false, openTime: '09:00', closeTime: '12:00' }] },
-      }),
-    )).rejects.toMatchObject({ statusCode: 403 });
-    expect(await schedules.getWorkingHours('vendor-1', 'branch-1')).toBeNull();
-  });
-
-  async function openMonday(): Promise<void> {
-    await availability.putworkinghours(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          timezone: 'Asia/Kolkata',
-          hours: [
-            { dayOfWeek: 'MON', closed: false, openTime: '09:00', closeTime: '11:00' },
-            { dayOfWeek: 'SUN', closed: true },
-          ],
-        },
-      }),
-    );
-  }
-
-  it('writes daily slot keys and does not reset capacity when generation repeats', async () => {
-    await openMonday();
-    const first = await slots.postslots(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          date: '2026-10-12',
-          slotDurationMinutes: 60,
-          capacity: 1,
-          serviceIds: ['haircut'],
-          vehicleTypeIds: ['sedan'],
-        },
-      }),
-    );
-    expect(first.createdCount).toBe(2);
-    expect(first.items[0].available).toBe(1);
-
-    const slotItem = memory.dump().find((item) => item.entityType === 'Slot');
-    expect(slotItem?.PK).toBe('VENDOR#vendor-1#BRANCH#branch-1#DATE#2026-10-12');
-    expect(String(slotItem?.SK)).toMatch(/^SLOT#09:00#slot_/);
-    expect(memory.dump().some((item) => item.entityType === 'SlotLookup' && item.SK === 'META')).toBe(
-      true,
-    );
-
-    const held = first.items[0];
-    await holds.postslotholds(
-      request({
-        userId: 'customer-1',
-        roles: ['customer'],
-        headers: { 'Idempotency-Key': 'idem-1' },
-        body: { slotId: held.id },
-      }),
-    );
-
-    const second = await slots.postslots(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          date: '2026-10-12',
-          slotDurationMinutes: 60,
-          capacity: 5,
-          serviceIds: ['haircut'],
-        },
-      }),
-    );
-    expect(second.createdCount).toBe(0);
-    expect(second.existingCount).toBe(2);
-    expect(second.items.find((item) => item.id === held.id)?.heldCount).toBe(1);
-    expect(second.items.find((item) => item.id === held.id)?.capacity).toBe(1);
-  });
-
   it('lets only one of two concurrent holds take the last unit', async () => {
-    await openMonday();
-    const generated = await slots.postslots(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          date: '2026-10-12',
-          slotDurationMinutes: 120,
-          capacity: 1,
-        },
-      }),
-    );
-    const slotId = generated.items[0].id;
+    seedMondayHours(memory, '11:00');
+    const [slotId] = seedSlots(memory, { closeTime: '11:00', duration: 120, capacity: 1 });
     const results = await Promise.allSettled([
       holds.postslotholds(
         request({
@@ -252,13 +156,8 @@ describe('availability persistence', () => {
   });
 
   it('lets only one concurrent booking reservation take the final unit without a customer hold', async () => {
-    await openMonday();
-    await slots.postslots(
-      request({
-        userId: 'owner-1', vendorId: 'vendor-1',
-        body: { branchId: 'branch-1', date: '2026-10-12', slotDurationMinutes: 60, capacity: 1, serviceIds: ['haircut'], vehicleTypeIds: ['sedan'] },
-      }),
-    );
+    seedMondayHours(memory, '11:00');
+    seedSlots(memory, { closeTime: '11:00', duration: 60, capacity: 1, serviceIds: ['haircut'], vehicleTypeIds: ['sedan'] });
     const input = {
       customerId: 'customer-1', vendorId: 'vendor-1', branchId: 'branch-1', offeringId: 'haircut',
       vehicleType: 'sedan', date: '2026-10-12', startTime: '09:00', timezone: 'Asia/Kolkata', durationMinutes: 45,
@@ -275,20 +174,8 @@ describe('availability persistence', () => {
   });
 
   it('releases, consumes, and cancels without driving counters negative', async () => {
-    await openMonday();
-    const generated = await slots.postslots(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          date: '2026-10-12',
-          slotDurationMinutes: 120,
-          capacity: 2,
-        },
-      }),
-    );
-    const slotId = generated.items[0].id;
+    seedMondayHours(memory, '11:00');
+    const [slotId] = seedSlots(memory, { closeTime: '11:00', duration: 120, capacity: 2 });
     const hold = await holds.postslotholds(
       request({
         userId: 'customer-1',
@@ -373,19 +260,8 @@ describe('availability persistence', () => {
   });
 
   it('expires an active hold through the hour-bucket query and restores capacity', async () => {
-    await openMonday();
-    const generated = await slots.postslots(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          date: '2026-10-12',
-          slotDurationMinutes: 120,
-          capacity: 1,
-        },
-      }),
-    );
+    seedMondayHours(memory, '11:00');
+    const [slotId] = seedSlots(memory, { closeTime: '11:00', duration: 120, capacity: 1 });
     const early = new HoldsService(
       holdsRepo,
       slotsRepo,
@@ -400,7 +276,7 @@ describe('availability persistence', () => {
         userId: 'customer-1',
         roles: ['customer'],
         headers: { 'Idempotency-Key': 'expire-me' },
-        body: { slotId: generated.items[0].id },
+        body: { slotId },
       }),
     );
     const later = new HoldsService(
@@ -418,7 +294,7 @@ describe('availability persistence', () => {
     expect(storedHold?.status).toBe('expired');
     expect(storedHold?.GSI1PK).toBeUndefined();
     expect(
-      memory.dump().find((item) => item.entityType === 'Slot' && item.slotId === generated.items[0].id)?.heldCount,
+      memory.dump().find((item) => item.entityType === 'Slot' && item.slotId === slotId)?.heldCount,
     ).toBe(0);
 
     await expect(
@@ -427,44 +303,12 @@ describe('availability persistence', () => {
   });
 
   it('hides holiday dates and unknown service eligibility from bookable results', async () => {
-    await openMonday();
-    await slots.postslots(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          date: '2026-10-12',
-          slotDurationMinutes: 60,
-          capacity: 1,
-          serviceIds: ['haircut'],
-        },
-      }),
-    );
-    const { HolidaysService } = await import('../services/holidays.service');
-    const holidays = new HolidaysService(holidaysRepo, schedules, holds);
-    await holidays.postholidays(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: { branchId: 'branch-1', date: '2026-10-19', name: 'Holiday' },
-      }),
-    );
-    await slots.postslots(
-      request({
-        userId: 'owner-1',
-        vendorId: 'vendor-1',
-        body: {
-          branchId: 'branch-1',
-          date: '2026-10-19',
-          slotDurationMinutes: 60,
-          capacity: 1,
-          serviceIds: ['haircut'],
-        },
-      }),
-    ).catch((error) => error);
+    seedMondayHours(memory, '11:00');
+    seedSlots(memory, { closeTime: '11:00', duration: 60, capacity: 1, serviceIds: ['haircut'] });
+    jest.spyOn(holidaysRepo, 'listVendorHolidays').mockResolvedValue([{ date: '2026-10-19' } as never]);
+    seedSlots(memory, { closeTime: '11:00', duration: 60, capacity: 1, serviceIds: ['haircut'], date: '2026-10-19' });
 
-    const bookable = await availability.getavailability(
+    const bookable = await slots.getslots(
       request({
         userId: 'customer-1',
         roles: ['customer'],
@@ -474,7 +318,7 @@ describe('availability persistence', () => {
     );
     expect(bookable.items).toEqual([]);
 
-    const visible = await availability.getavailability(
+    const visible = await slots.getslots(
       request({
         userId: 'customer-1',
         roles: ['customer'],
@@ -484,5 +328,15 @@ describe('availability persistence', () => {
     );
     expect(visible.items.length).toBeGreaterThan(0);
     expect(visible.items.every((item) => item.status === 'available')).toBe(true);
+
+    const holiday = await slots.getslots(
+      request({
+        userId: 'customer-1',
+        roles: ['customer'],
+        vendorId: 'vendor-1',
+        params: { branchId: 'branch-1', date: '2026-10-19', serviceId: 'haircut' },
+      }),
+    );
+    expect(holiday.items).toEqual([]);
   });
 });

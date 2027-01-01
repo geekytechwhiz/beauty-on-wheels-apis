@@ -4,8 +4,6 @@ import {
   bookableBlock,
   datedWindow,
   occurrenceDates,
-  recurringSchedulesOverlap,
-  schedulesOverlap,
   visitIdFor,
   weekdayIndex,
 } from './community-visits';
@@ -24,19 +22,6 @@ describe('community visit scheduling', () => {
 
   it('rejects a window that starts and finishes at the same time', () => {
     expect(() => datedWindow('2026-10-26', '09:00', '09:00', kolkata)).toThrow(ValidationError);
-  });
-
-  it('detects a Sunday-night overlap with a Monday-morning visit for the same crew', () => {
-    const nights = { days: [6], startTime: '22:00', endTime: '02:00', effectiveDate: '2026-10-25', timezone: kolkata, oneOff: false };
-    const monday = { days: [0], startTime: '00:30', endTime: '04:00', effectiveDate: '2026-10-26', timezone: kolkata, oneOff: false };
-    expect(recurringSchedulesOverlap(nights, monday)).toBe(true);
-    expect(recurringSchedulesOverlap(nights, { ...monday, crewId: 'crew-b' })).toBe(false);
-  });
-
-  it('detects an overnight one-off that crosses into another community visit', () => {
-    const oneOff = { days: [], startTime: '22:00', endTime: '02:00', effectiveDate: '2026-10-25', timezone: kolkata, oneOff: true };
-    const monday = { days: [0], startTime: '01:00', endTime: '05:00', effectiveDate: '2026-10-01', timezone: kolkata, oneOff: false };
-    expect(schedulesOverlap(oneOff, monday)).toBe(true);
   });
 
   it('generates only the selected weekdays inside the horizon', () => {

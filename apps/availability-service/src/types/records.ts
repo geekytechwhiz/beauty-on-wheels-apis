@@ -184,13 +184,6 @@ export interface WorkingHoursItem extends KeyedItem {
   updatedAt: string;
 }
 
-export interface ScheduleIndexItem extends KeyedItem {
-  entityType: 'ScheduleIndex';
-  vendorId: string;
-  branchId: string;
-  createdAt: string;
-}
-
 export interface HolidayItem extends KeyedItem {
   entityType: 'Holiday' | 'HolidayIndex';
   holidayId: string;
@@ -198,21 +191,6 @@ export interface HolidayItem extends KeyedItem {
   branchId?: string;
   date: string;
   holidayName?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface HolidayLookupItem extends KeyedItem {
-  entityType: 'HolidayLookup';
-  holidayId: string;
-  vendorId: string;
-  branchId?: string;
-  date: string;
-  holidayName?: string;
-  canonicalPk: string;
-  canonicalSk: string;
-  indexPk: string;
-  indexSk: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -260,19 +238,4 @@ export interface HoldReservationView {
   endTime: string;
   timezone: string;
   durationMinutes: number;
-}
-
-export interface HolidayView {
-  id: string;
-  vendorId: string;
-  branchId?: string;
-  date: string;
-  name?: string;
-}
-
-export interface WorkingHoursView {
-  vendorId: string;
-  branchId: string;
-  timezone: string;
-  hours: WorkingHoursInterval[];
 }

@@ -8,9 +8,6 @@ export const VISIT_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 export type VisitWeekday = (typeof VISIT_WEEKDAYS)[number];
 
 export const VISIT_HORIZON_DAYS = 28;
-export const MIN_VISIT_CAPACITY = 1;
-export const MAX_VISIT_CAPACITY = 100;
-export const MAX_BOOKING_CUTOFF_MINUTES = 7 * 24 * 60;
 export const SHARED_CREW_ID = 'shared';
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -35,14 +32,6 @@ export interface DatedVisitWindow {
 export function visitIdFor(scheduleId: string, date: string): string {
   const digest = createHash('sha256').update(`${scheduleId}|${date}`).digest('hex').slice(0, 24);
   return `vst_${digest}`;
-}
-
-export function recurringScheduleId(communityId: string): string {
-  return stableToken('cvr', communityId);
-}
-
-export function oneOffScheduleId(idempotencyKey: string): string {
-  return stableToken('cvo', idempotencyKey);
 }
 
 export function crewKey(crewId?: string): string {
@@ -129,55 +118,6 @@ export function occurrenceDates(input: VisitWindowInput, fromDate: string, throu
   return dates;
 }
 
-interface MinuteSpan { start: number; end: number }
-
-export function weeklySpans(input: Pick<VisitWindowInput, 'days' | 'startTime' | 'endTime' | 'oneOff'>): MinuteSpan[] {
-  if (input.oneOff) return [];
-  const length = durationMinutes(input.startTime, input.endTime);
-  return input.days.map((day) => {
-    const start = day * 1440 + minutes(input.startTime);
-    return { start, end: start + length };
-  });
-}
-
-function spansOverlap(left: MinuteSpan, right: MinuteSpan): boolean {
-  return left.start < right.end && right.start < left.end;
-}
-
-export function recurringSchedulesOverlap(left: VisitWindowInput, right: VisitWindowInput): boolean {
-  if (crewKey(left.crewId) !== crewKey(right.crewId)) return false;
-  if (left.oneOff || right.oneOff) return false;
-  const rightSpans = weeklySpans(right);
-  return weeklySpans(left).some((span) => rightSpans.some((other) => (
-    [-10080, 0, 10080].some((shift) => spansOverlap(span, { start: other.start + shift, end: other.end + shift }))
-  )));
-}
-
-export function concreteSpans(input: VisitWindowInput, aroundDate: string): Array<{ start: number; end: number }> {
-  if (input.oneOff) {
-    const window = datedWindow(input.effectiveDate, input.startTime, input.endTime, input.timezone);
-    return [{ start: Date.parse(window.startAt), end: Date.parse(window.endAt) }];
-  }
-  const spans: Array<{ start: number; end: number }> = [];
-  for (let offset = -1; offset <= 1; offset += 1) {
-    const date = addCivilDays(aroundDate, offset);
-    if (date < input.effectiveDate || !input.days.includes(weekdayIndex(date))) continue;
-    const window = datedWindow(date, input.startTime, input.endTime, input.timezone);
-    spans.push({ start: Date.parse(window.startAt), end: Date.parse(window.endAt) });
-  }
-  return spans;
-}
-
-export function schedulesOverlap(left: VisitWindowInput, right: VisitWindowInput): boolean {
-  if (crewKey(left.crewId) !== crewKey(right.crewId)) return false;
-  if (!left.oneOff && !right.oneOff) return recurringSchedulesOverlap(left, right);
-  const single = left.oneOff ? left : right;
-  const other = left.oneOff ? right : left;
-  const singleSpans = concreteSpans(single, single.effectiveDate);
-  const otherSpans = concreteSpans(other, single.effectiveDate);
-  return singleSpans.some((span) => otherSpans.some((candidate) => spansOverlap(span, candidate)));
-}
-
 export type BookableBlock = 'cancelled' | 'past' | 'cutoff' | 'capacity' | 'coverage' | 'inactive';
 
 export function bookableBlock(input: {
@@ -205,36 +145,6 @@ export function bookableBlock(input: {
   return null;
 }
 
-export function assertVisitDraft(input: {
-  days: number[];
-  startTime: string;
-  endTime: string;
-  effectiveDate: string;
-  timezone: string;
-  capacity: number;
-  bookingCutoffMinutes: number;
-  oneOff: boolean;
-  now?: Date;
-}): void {
-  assertTimeZone(input.timezone);
-  if (!isValidDate(input.effectiveDate)) throw new ValidationError('Enter a valid schedule date');
-  if (!isValidTime(input.startTime) || !isValidTime(input.endTime)) throw new ValidationError('Enter a valid start and finish time');
-  durationMinutes(input.startTime, input.endTime);
-  datedWindow(input.effectiveDate, input.startTime, input.endTime, input.timezone);
-  if (!input.oneOff && input.days.length === 0) throw new ValidationError('Select at least one visit day');
-  if (!input.oneOff && input.days.some((day) => !VISIT_WEEKDAYS.includes(day as VisitWeekday))) {
-    throw new ValidationError('Visit days must be Monday through Sunday');
-  }
-  if (!Number.isInteger(input.capacity) || input.capacity < MIN_VISIT_CAPACITY || input.capacity > MAX_VISIT_CAPACITY) {
-    throw new ValidationError('Capacity must be a whole number from 1 to 100');
-  }
-  if (!Number.isInteger(input.bookingCutoffMinutes) || input.bookingCutoffMinutes < 0 || input.bookingCutoffMinutes > MAX_BOOKING_CUTOFF_MINUTES) {
-    throw new ValidationError('Booking cutoff must be a whole number of minutes up to 7 days');
-  }
-  const today = todayInTimeZone(input.timezone, input.now ?? new Date());
-  if (input.effectiveDate < today) throw new ValidationError('Choose a start date on or after today');
-}
-
 function minutes(time: string): number {
   const [hour, minute] = time.split(':').map(Number);
   return hour * 60 + minute;
@@ -246,11 +156,4 @@ function assertTimeZone(timeZone: string): void {
   } catch {
     throw new ValidationError('timezone must be an IANA timezone');
   }
-}
-
-function stableToken(prefix: string, value: string): string {
-  const cleaned = value.trim();
-  if (/^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$/.test(cleaned)) return `${prefix}_${cleaned}`.slice(0, 80);
-  const digest = createHash('sha256').update(cleaned).digest('hex').slice(0, 24);
-  return `${prefix}_${digest}`;
 }

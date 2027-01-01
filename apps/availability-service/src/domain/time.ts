@@ -13,10 +13,6 @@ const WEEKDAY_BY_UTC: DayOfWeek[] = [
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^(\d{2}):(\d{2})$/;
 
-export function assertTimeZone(timeZone: string): void {
-  Intl.DateTimeFormat('en-US', { timeZone });
-}
-
 export function isValidDate(value: string): boolean {
   const match = DATE_PATTERN.exec(value);
   if (!match) {
@@ -139,19 +135,4 @@ export function hourBucketsEndingAt(instant: Date, hours: number): string[] {
     buckets.push(cursor.toISOString().slice(0, 13));
   }
   return buckets;
-}
-
-export function buildSlotWindows(
-  openTime: string,
-  closeTime: string,
-  durationMinutes: number,
-): Array<{ startTime: string; endTime: string }> {
-  const windows: Array<{ startTime: string; endTime: string }> = [];
-  let startTime = openTime;
-  while (timeToMinutes(startTime) + durationMinutes <= timeToMinutes(closeTime)) {
-    const endTime = addMinutes(startTime, durationMinutes);
-    windows.push({ startTime, endTime });
-    startTime = endTime;
-  }
-  return windows;
 }

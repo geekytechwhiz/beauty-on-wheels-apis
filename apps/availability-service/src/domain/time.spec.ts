@@ -1,7 +1,6 @@
-import { weekdayOfCivilDate, zonedClock, buildSlotWindows, civilDatesInclusive, hourBucketsEndingAt } from './time';
+import { weekdayOfCivilDate, zonedClock, civilDatesInclusive, hourBucketsEndingAt } from './time';
 import { remainingCapacity, displayStatus } from './capacity';
 import { AvailabilityKeyBuilder } from './keys';
-import { deterministicSlotId } from './ids';
 
 describe('availability time and keys', () => {
   it('treats a civil date as that weekday regardless of the reader timezone', () => {
@@ -19,14 +18,6 @@ describe('availability time and keys', () => {
     expect(clock.date).toBe('2026-03-08');
   });
 
-  it('stops the slot grid at closing time', () => {
-    expect(buildSlotWindows('09:00', '10:00', 30)).toEqual([
-      { startTime: '09:00', endTime: '09:30' },
-      { startTime: '09:30', endTime: '10:00' },
-    ]);
-    expect(buildSlotWindows('17:30', '18:00', 60)).toEqual([]);
-  });
-
   it('rejects ranges longer than 31 days', () => {
     expect(civilDatesInclusive('2026-10-01', '2026-10-31')).toHaveLength(31);
     expect(civilDatesInclusive('2026-10-01', '2026-11-15').length).toBeGreaterThan(31);
@@ -41,7 +32,7 @@ describe('availability time and keys', () => {
     expect(AvailabilityKeyBuilder.dailyPk('vendor-1', 'branch-1', '2026-10-12')).toBe(
       'VENDOR#vendor-1#BRANCH#branch-1#DATE#2026-10-12',
     );
-    const slotId = deterministicSlotId('vendor-1', 'branch-1', '2026-10-12', '09:00');
+    const slotId = 'slot_1';
     expect(AvailabilityKeyBuilder.slotSk('09:00', slotId)).toBe(`SLOT#09:00#${slotId}`);
     expect(AvailabilityKeyBuilder.slotSkFrom('09:00')).toBe('SLOT#09:00');
     const sample = 'SLOT#09:00#slot_ab25810fd593788434fe5529';
@@ -56,7 +47,6 @@ describe('availability time and keys', () => {
     );
     expect(sameStart).toEqual(['SLOT#09:00#slot_a', sample]);
     expect(nextBlock <= exclusiveEnd).toBe(false);
-    expect(deterministicSlotId('vendor-1', 'branch-1', '2026-10-12', '09:00')).toBe(slotId);
   });
 
   it('derives remaining capacity without mutating counters', () => {

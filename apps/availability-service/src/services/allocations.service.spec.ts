@@ -20,8 +20,8 @@ import {
 import { LambdaRequest } from '@api-hub/utils';
 
 import { setVendorMembershipResolverForTests } from '../auth/vendor-membership.client';
+import { seedMondayHours, seedSlots } from '../repositories/inventory-seed.test-helper';
 import { MemoryDynamo } from '../repositories/memory-dynamo.test-helper';
-import { AvailabilityService } from './availability.service';
 import { SlotsService } from './slots.service';
 import { HoldsService } from './holds.service';
 import { AllocationsService } from './allocations.service';
@@ -107,7 +107,6 @@ describe('reserveBooking capacity blocks', () => {
     () => fixedNow,
     600,
   );
-  const availability = new AvailabilityService(schedules, slots);
   const allocations = new AllocationsService(
     allocationsRepo,
     slotsRepo,
@@ -128,30 +127,19 @@ describe('reserveBooking capacity blocks', () => {
 
   afterAll(() => setVendorMembershipResolverForTests(undefined));
 
+  let closesAt = '12:00';
+
   async function openHours(closeTime = '12:00'): Promise<void> {
-    await availability.putworkinghours(request({
-      userId: 'owner-1',
-      vendorId: 'vendor-1',
-      body: {
-        branchId: 'branch-1',
-        timezone: 'Asia/Kolkata',
-        hours: [{ dayOfWeek: 'MON', closed: false, openTime: '09:00', closeTime }],
-      },
-    }));
+    closesAt = closeTime;
+    seedMondayHours(memory, closeTime);
   }
 
-  async function generate(duration = 30, capacity = 2, extra: Record<string, unknown> = {}): Promise<void> {
-    await slots.postslots(request({
-      userId: 'owner-1',
-      vendorId: 'vendor-1',
-      body: {
-        branchId: 'branch-1',
-        date: '2026-10-12',
-        slotDurationMinutes: duration,
-        capacity,
-        ...extra,
-      },
-    }));
+  async function generate(
+    duration = 30,
+    capacity = 2,
+    extra: { date?: string; serviceIds?: string[]; vehicleTypeIds?: string[] } = {},
+  ): Promise<void> {
+    seedSlots(memory, { closeTime: closesAt, duration, capacity, ...extra });
   }
 
   function reserve(overrides: Record<string, unknown> = {}) {
@@ -336,7 +324,7 @@ describe('reserveBooking capacity blocks', () => {
     expect(booked('09:00')).toBe(0);
 
     const blocked = memory.dump().find((item) => item.slotId === 'slot_0930' && item.entityType === 'Slot') as unknown as SlotItem;
-    await slotsRepo.setBlocked(blocked, false, fixedNow.toISOString());
+    memory.put({ Item: { ...blocked, status: 'available' } });
     await putSlot({
       slotId: 'slot_held',
       startTime: '11:00',

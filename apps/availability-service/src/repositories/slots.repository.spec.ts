@@ -126,16 +126,6 @@ describe('availability repositories', () => {
     expect(calls[1].args[0].input.ExclusiveStartKey).toEqual({ PK: slot.PK, SK: slot.SK });
   });
 
-  it('blocks a slot only while it is available', async () => {
-    ddbMock.on(TransactWriteCommand).resolves({});
-    const repository = new SlotsRepository();
-    await repository.setBlocked(slot, true, '2026-10-12T04:00:00.000Z');
-    const update = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input.TransactItems?.[0].Update;
-    expect(update?.Key).toEqual({ PK: slot.PK, SK: slot.SK });
-    expect(update?.ConditionExpression).toBe('attribute_exists(PK) AND #status = :available');
-    expect(update?.ExpressionAttributeValues).toMatchObject({ ':next': 'blocked' });
-  });
-
   it('creates a hold with a capacity condition and separate lookup items', async () => {
     ddbMock.on(TransactWriteCommand).resolves({});
     const repository = new HoldsRepository();

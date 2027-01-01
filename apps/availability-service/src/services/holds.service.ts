@@ -166,18 +166,6 @@ export class HoldsService {
     return this.releaseLoadedHold(hold, slot, 'released');
   }
 
-  async getslothold(request: LambdaRequest): Promise<HoldView | VisitHoldView> {
-    const holdId = pathParam(request, 'holdId');
-    const visitHold = await this.communityVisits.findHold(holdId);
-    if (visitHold) {
-      const view = await this.communityVisits.getHold(request, holdId);
-      if (!view) throw AvailabilityErrors.holdNotFound();
-      return view;
-    }
-    const hold = await this.requireHold(holdId);
-    return toHoldView(hold, true);
-  }
-
   async releaseLoadedHold(
     hold: HoldItem,
     slot: SlotItem,

@@ -846,8 +846,8 @@
         }
       },
       "patch": {
-        "summary": "Cancel a plan or change its service days",
-        "description": "Plan owner or administrator. Send either status CANCELLED (with an optional reason) or preferredServiceDays, never both. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing.",
+        "summary": "Cancel a plan, change its service days or switch its package",
+        "description": "Plan owner or administrator. Send one of status CANCELLED (with an optional reason), preferredServiceDays or switchTo. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing.",
         "tags": [
           "Customer Plans"
         ],
@@ -1069,7 +1069,7 @@
     "/customer-plans/{planId}/visits/{visitId}": {
       "get": {
         "summary": "Get package visit",
-        "description": "Returns one package visit with schedule and audit fields.",
+        "description": "Returns one package visit with schedule and audit fields. include=rescheduleOptions adds the days it can move to.",
         "tags": [
           "Customer Plans"
         ],
@@ -1236,7 +1236,7 @@
     "/customer-plans/{planId}/visits/{visitId}/reschedule": {
       "post": {
         "summary": "Reschedule a package visit",
-        "description": "Reserves the replacement slot before releasing the old reservation. Idempotency-Key required.",
+        "description": "Moves a package wash to another open day in its arrival window, or a slot booking to another slot. Idempotency-Key required.",
         "tags": [
           "Customer Plans"
         ],

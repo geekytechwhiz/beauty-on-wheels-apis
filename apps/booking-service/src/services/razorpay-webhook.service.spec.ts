@@ -16,6 +16,7 @@ describe('RazorpayWebhookService', () => {
   let checkout: jest.Mocked<Pick<PlanCheckoutRepository, 'findAttemptByOrder' | 'getAttempt' | 'recordWebhookReceipt' | 'deleteWebhookReceipt'>>;
   let v2: { recordCapture: jest.Mock };
   let legacy: { processVerifiedRazorpayWebhook: jest.Mock };
+  let planPayments: { recordProviderCapture: jest.Mock; recordProviderFailure: jest.Mock };
   let service: RazorpayWebhookService;
 
   beforeEach(() => {
@@ -27,8 +28,9 @@ describe('RazorpayWebhookService', () => {
     };
     v2 = { recordCapture: jest.fn().mockResolvedValue({}) };
     legacy = { processVerifiedRazorpayWebhook: jest.fn().mockResolvedValue({ received: true }) };
+    planPayments = { recordProviderCapture: jest.fn().mockResolvedValue(undefined), recordProviderFailure: jest.fn().mockResolvedValue(undefined) };
     const razorpay = new FakeRazorpay();
-    service = new RazorpayWebhookService(() => razorpay, checkout as unknown as PlanCheckoutRepository, () => v2 as unknown as PlanCheckoutV2Service, legacy);
+    service = new RazorpayWebhookService(() => razorpay, checkout as unknown as PlanCheckoutRepository, () => v2 as unknown as PlanCheckoutV2Service, legacy, () => planPayments);
   });
 
   it('rejects a missing or forged signature before reading the body', async () => {
@@ -60,7 +62,31 @@ describe('RazorpayWebhookService', () => {
 
     checkout.getAttempt.mockResolvedValueOnce({ paymentId: 'PY-legacy' } as never);
     await service.handle(event('payment.captured', { id: 'pay_2', order_id: 'order_2', notes: { planId: 'PL-2', paymentId: 'PY-legacy' } }));
-    expect(legacy.processVerifiedRazorpayWebhook).toHaveBeenCalledTimes(1);
+    expect(planPayments.recordProviderCapture).toHaveBeenCalledWith({ planId: 'PL-2', paymentId: 'PY-legacy', providerPaymentId: 'pay_2' });
+    expect(v2.recordCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it('activates a legacy plan from its order, keeps it open after a failed try, and lets every error be retried', async () => {
+    checkout.findAttemptByOrder.mockResolvedValue({ planId: 'PL-1', paymentId: 'PY-1', legacy: true });
+    await service.handle(event('payment.failed', { id: 'pay_0', order_id: 'order_1' }));
+    expect(planPayments.recordProviderCapture).not.toHaveBeenCalled();
+    expect(planPayments.recordProviderFailure).toHaveBeenCalledWith({ planId: 'PL-1', paymentId: 'PY-1' });
+    await service.handle(event('payment.captured', { id: 'pay_1', order_id: 'order_1' }));
+    expect(planPayments.recordProviderCapture).toHaveBeenCalledWith({ planId: 'PL-1', paymentId: 'PY-1', providerPaymentId: 'pay_1' });
+    planPayments.recordProviderCapture.mockRejectedValueOnce(new BookingError('PAYMENT_NEEDS_REVIEW', 'late', 409));
+    await expect(service.handle(event('payment.captured', { id: 'pay_1', order_id: 'order_1' }))).rejects.toMatchObject({ code: 'PAYMENT_NEEDS_REVIEW' });
+    expect(checkout.recordWebhookReceipt).not.toHaveBeenCalled();
+    expect(legacy.processVerifiedRazorpayWebhook).not.toHaveBeenCalled();
+  });
+
+  it('applies an event from the Payment Service once, whichever way it arrives first', async () => {
+    checkout.findAttemptByOrder.mockResolvedValue({ planId: 'PL-1', paymentId: 'PY-1' });
+    const entity = { id: 'pay_1', order_id: 'order_1' };
+    await service.process({ event: 'payment.captured', payload: { payment: { entity } } }, 'evt-payment.captured');
+    expect(v2.recordCapture).toHaveBeenCalledWith({ planId: 'PL-1', paymentId: 'PY-1', providerPaymentId: 'pay_1', source: 'webhook' });
+    await service.handle(event('payment.captured', entity));
+    const ids = checkout.recordWebhookReceipt.mock.calls.map(([receipt]) => receipt.eventId);
+    expect(ids).toEqual(['evt-payment.captured', 'evt-payment.captured']);
   });
 
   it('does not treat payment.failed as final for the order', async () => {

@@ -89,6 +89,7 @@ provider:
             - dynamodb:BatchWriteItem
             - dynamodb:TransactWriteItems
             - dynamodb:TransactGetItems
+            - dynamodb:ConditionCheckItem
             - dynamodb:DescribeTable
           Resource:
             - !GetAtt AvailabilityTable.Arn

@@ -697,14 +697,20 @@
                 "header": [
                     {
                         "disabled": false,
+                        "key": "Authorization",
+                        "value": "Bearer {{serviceToken}}",
+                        "description": "INTERNAL_SERVICE_TOKEN or SERVICE_AUTH_TOKEN. Do not send the Meta access token."
+                    },
+                    {
+                        "disabled": false,
                         "key": "X-Idempotency-Key",
-                        "value": "<string>",
+                        "value": "{{$guid}}",
                         "description": ""
                     },
                     {
                         "disabled": false,
                         "key": "X-Correlation-Id",
-                        "value": "<string>",
+                        "value": "{{$guid}}",
                         "description": ""
                     },
                     {
@@ -718,11 +724,18 @@
                 ],
                 "method": "POST",
                 "auth": {
-                    "type": "noauth"
+                    "type": "bearer",
+                    "bearer": [
+                        {
+                            "key": "token",
+                            "value": "{{serviceToken}}",
+                            "type": "string"
+                        }
+                    ]
                 },
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n  \"to\": \"<string>\",\n  \"purpose\": \"<string>\",\n  \"templateKey\": \"<string>\",\n  \"type\": \"<string>\",\n  \"template\": {\n    \"name\": \"<string>\",\n    \"language\": {\n      \"code\": \"<string>\"\n    },\n    \"components\": [\n      \"<object>\",\n      \"<object>\"\n    ]\n  },\n  \"locale\": \"<string>\",\n  \"parameters\": {\n    \"key_0\": \"<string>\"\n  },\n  \"correlationId\": \"<string>\",\n  \"idempotencyKey\": \"<string>\",\n  \"message\": \"<string>\"\n}",
+                    "raw": "{\n  \"to\": \"{{recipient}}\",\n  \"message\": \"Beauty on Wheels local send verification\"\n}",
                     "options": {
                         "raw": {
                             "language": "json"
@@ -730,6 +743,23 @@
                     }
                 }
             },
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "pm.test('send returns 200 submitted', function () {",
+                            "  pm.response.to.have.status(200);",
+                            "  const payload = pm.response.json();",
+                            "  pm.expect(payload.success).to.eql(true);",
+                            "  pm.expect(payload.data.status).to.eql('submitted');",
+                            "  pm.expect(payload.data.messageId).to.be.a('string').and.not.empty;",
+                            "});"
+                        ]
+                    }
+                }
+            ],
             "response": [
                 {
                     "id": "3540ab7a-5345-4b10-94b2-e8b4cb110a65",
@@ -1279,6 +1309,34 @@
             "protocolProfileBehavior": {
                 "disableBodyPruning": true
             }
+        },
+        {
+            "name": "Get WhatsApp delivery status",
+            "request": {
+                "name": "Get WhatsApp delivery status",
+                "description": {
+                    "content": "Returns the requested template, Meta message id, current delivery status, timestamps and failure details for a notification id.",
+                    "type": "text/plain"
+                },
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{serviceToken}}",
+                        "description": "INTERNAL_SERVICE_TOKEN or SERVICE_AUTH_TOKEN. Do not send the Meta access token."
+                    }
+                ],
+                "url": {
+                    "path": [
+                        "whatsapp",
+                        "messages",
+                        "{{notificationId}}"
+                    ],
+                    "host": [
+                        "{{baseUrl}}"
+                    ]
+                }
+            }
         }
     ],
     "event": [],
@@ -1303,8 +1361,26 @@
         },
         {
             "type": "string",
-            "value": "https://{{apiId}}.execute-api.us-east-1.amazonaws.com/{{stage}}",
+            "value": "http://localhost:4010/{{stage}}",
             "key": "baseUrl"
+        },
+        {
+            "type": "string",
+            "value": "",
+            "key": "serviceToken",
+            "description": "INTERNAL_SERVICE_TOKEN or SERVICE_AUTH_TOKEN for POST /whatsapp/messages"
+        },
+        {
+            "type": "string",
+            "value": "",
+            "key": "recipient",
+            "description": "Allowlisted development recipient digits, no plus sign"
+        },
+        {
+            "type": "string",
+            "value": "",
+            "key": "notificationId",
+            "description": "notificationId returned by POST /whatsapp/messages"
         }
     ],
     "info": {

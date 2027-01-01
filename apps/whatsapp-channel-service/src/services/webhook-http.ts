@@ -1,9 +1,13 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { ApiResponse, buildCorsHeaders } from '@api-hub/utils';
-import { extractCorrelationId } from '@api-hub/observability';
+import { createChildLogger, createLogger, extractCorrelationId } from '@api-hub/observability';
 import { CHANNEL_ERROR_CODE } from '../errors/channel-error';
 import { recordMetric, WHATSAPP_METRIC } from '../infra/metrics';
 import { InboundEnvelope, WhatsAppWebhookPayload } from '../types/whatsapp';
+
+const logger = createChildLogger(createLogger({ service: 'whatsapp-channel-service', redactPII: true }), {
+  component: 'whatsapp-webhook-http',
+});
 
 export interface HttpRequest {
   method: string;
@@ -103,6 +107,15 @@ export async function handleHttpRequest(request: HttpRequest, runtime: WebhookRu
         const response = ApiResponse.ok({ received: true, ignored: true }, 'Ignored', options);
         return { statusCode: response.statusCode, body: response.body, headers: asHeaders(response.headers) };
       }
+
+      logger.info({
+        event: 'whatsapp_webhook_accepted',
+        correlationId,
+        processInline: runtime.processInline,
+        statusCount: payload.entry?.reduce((count, entry) => (
+          count + (entry.changes ?? []).reduce((inner, change) => inner + (change.value?.statuses?.length ?? 0), 0)
+        ), 0) ?? 0,
+      });
 
       if (runtime.processInline || !runtime.enqueue) {
         await runtime.processWebhook(payload, correlationId);

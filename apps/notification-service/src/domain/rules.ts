@@ -7,6 +7,7 @@ import {
   CUSTOMER_PLAN_PAYMENT_FAILED_EVENT_TYPE,
   CUSTOMER_PLAN_RENEWAL_DUE_EVENT_TYPE,
   CUSTOMER_PLAN_RENEWED_EVENT_TYPE,
+  CUSTOMER_PLAN_SWITCH_PAYMENT_DUE_EVENT_TYPE,
   PACKAGE_VISIT_CANCELLED_EVENT_TYPE,
   PACKAGE_VISIT_COMPLETED_EVENT_TYPE,
   PACKAGE_VISIT_CREW_ASSIGNMENT_CHANGED_EVENT_TYPE,
@@ -25,6 +26,7 @@ import {
   type CustomerPlanPaymentFailedPayload,
   type CustomerPlanRenewalDuePayload,
   type CustomerPlanRenewedPayload,
+  type CustomerPlanSwitchPaymentDuePayload,
   type PackageVisitCancelledPayload,
   type PackageVisitCompletedPayload,
   type PackageVisitCrewAssignmentChangedPayload,
@@ -184,8 +186,8 @@ const EVENT_RULES: readonly NotificationRule<never>[] = [
     // C01 pushes at the same moment, so the schedule is a second inbox item, not a second push.
     inboxOnly: true,
     plan: (payload) =>
-      // Legacy plans are activated before their washes have dates.
-      payload.capacityEngine === 'v2' && payload.visitCount > 0
+      // Some legacy plans are activated before their washes have dates.
+      payload.visitCount > 0 && (payload.capacityEngine === 'v2' || payload.firstServiceDate)
         ? {
             recipient: customer(payload.customerId),
             facts: [payload.planId],
@@ -288,6 +290,14 @@ const EVENT_RULES: readonly NotificationRule<never>[] = [
     eventType: CUSTOMER_PLAN_CANCELLED_EVENT_TYPE,
     templateCode: 'planCancelled',
     plan: (payload) => ({ ...billing(payload, at(payload.requestedAt)), facts: [payload.planId] }),
+  }),
+  rule<CustomerPlanSwitchPaymentDuePayload>({
+    ...subscription,
+    ruleCode: 'C13',
+    eventType: CUSTOMER_PLAN_SWITCH_PAYMENT_DUE_EVENT_TYPE,
+    templateCode: 'planSwitchPaymentDue',
+    actionRequired: true,
+    plan: (payload) => ({ ...billing(payload, at(payload.occurredAt)), facts: [payload.planId, payload.requestedAt] }),
   }),
 
   rule<CapacityProposalSentPayload>({

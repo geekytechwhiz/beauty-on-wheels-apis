@@ -103,6 +103,38 @@ describe('MetaWhatsAppProvider', () => {
     expect(statuses[0]).toMatchObject({ messageId: 'm1', status: 'delivered' });
   });
 
+  it('parses failed delivery error details from Meta status webhooks', () => {
+    const statuses = provider.parseStatuses({
+      entry: [{
+        changes: [{
+          value: {
+            statuses: [{
+              id: 'm-fail',
+              status: 'failed',
+              timestamp: '1798795970',
+              errors: [{
+                code: 131026,
+                title: 'Message undeliverable',
+                message: 'Receiver is incapable of receiving this message',
+                error_data: { details: 'The recipient cannot receive this message' },
+              }],
+            }],
+          },
+        }],
+      }],
+    });
+    expect(statuses[0]).toMatchObject({
+      messageId: 'm-fail',
+      status: 'failed',
+      errors: [{
+        code: 131026,
+        title: 'Message undeliverable',
+        message: 'Receiver is incapable of receiving this message',
+        details: 'The recipient cannot receive this message',
+      }],
+    });
+  });
+
   it('retries a rate-limited Meta response and then succeeds', async () => {
     const fetchImpl = jest.fn()
       .mockResolvedValueOnce({ ok: false, status: 429, text: async () => JSON.stringify({ error: { code: 130429 } }) })

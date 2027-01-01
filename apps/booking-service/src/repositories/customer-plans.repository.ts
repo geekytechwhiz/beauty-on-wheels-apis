@@ -1,7 +1,9 @@
-import { BaseRepository } from '@api-hub/utils';
+import { BaseRepository, ConditionalWriteConflictError } from '@api-hub/utils';
 import { QueryCommandInput } from '@aws-sdk/lib-dynamodb';
 
 import { env } from '../configs/env.config';
+import { CAPACITY_ENGINE } from '../configs/capacity-v2.config';
+import type { PlanActivationOutboxItem, PlanBillingOutboxItem } from '../domain/plan-billing-events';
 import type { PackageVisitOutboxItem } from '../domain/visit-events';
 import {
   CustomerPlanDdbItem,
@@ -39,6 +41,8 @@ export const MAX_RANGE_SCHEDULE_DAYS = 7;
  *   assignment hist PK VISIT#{visitId}  SK ASSIGNMENT_HISTORY#{eventId}
  *                   (base-table query by visitId; no new GSI)
  *   plan quote      PK PLAN_QUOTE#{quoteId}  SK PLAN_QUOTE  (expiresAt = epoch-seconds cleanup; validUntil decides use)
+ *   switch notice   PK CUSTOMER_PLAN#{planId}  SK SWITCH_NOTICE#{requestedAt}
+ *                   GSI2 SWITCH_NOTICE_DUE / {nextActionAt}#{planId}   deleted once the customer was told
  *   plan idempotency  PK PLAN_IDEMPOTENCY#{customerId}#{key}  SK PLAN_IDEMPOTENCY
  * The customer GSI1 prefix `PLAN#` never collides with the `BOOKING#` and
  * `PAYMENT#` prefixes already used on `CUSTOMER#{customerId}`.
@@ -132,7 +136,13 @@ export class CustomerPlansRepository extends BaseRepository {
   }
 
   /** With a quoteId the quote is consumed in the same transaction, so it can back one plan only. */
-  async createPlan(record: CustomerPlanRecord, requestHash: string, idempotencyKey: string): Promise<CustomerPlanRecord> {
+  /** `replaces` links the plan being switched away from in the same write, so a switch never gets two new plans. */
+  async createPlan(
+    record: CustomerPlanRecord,
+    requestHash: string,
+    idempotencyKey: string,
+    replaces?: { next: CustomerPlanRecord; expectedVersion: number },
+  ): Promise<CustomerPlanRecord> {
     const idempotency: CustomerPlanIdempotencyItem = {
       PK: `PLAN_IDEMPOTENCY#${record.customerId}#${idempotencyKey}`,
       SK: 'PLAN_IDEMPOTENCY',
@@ -157,6 +167,16 @@ export class CustomerPlansRepository extends BaseRepository {
             ConditionExpression: 'attribute_not_exists(PK)',
           },
         },
+        ...(replaces
+          ? [{
+              Put: {
+                TableName: this.getTableName(),
+                Item: toPlanItem(replaces.next),
+                ConditionExpression: 'version = :expectedVersion',
+                ExpressionAttributeValues: { ':expectedVersion': replaces.expectedVersion },
+              },
+            }]
+          : []),
         ...(record.quoteId
           ? [{
               Update: {
@@ -173,8 +193,11 @@ export class CustomerPlansRepository extends BaseRepository {
     return record;
   }
 
-  /** Optimistic write: fails with ConditionalWriteConflictError when another writer bumped the version. */
-  async savePlan(next: CustomerPlanRecord, expectedVersion: number): Promise<CustomerPlanRecord> {
+  /**
+   * Optimistic write: fails with ConditionalWriteConflictError when another writer bumped the version.
+   * `outbox` commits with the plan, so an event exists exactly when the change does.
+   */
+  async savePlan(next: CustomerPlanRecord, expectedVersion: number, ...outbox: Array<PlanActivationOutboxItem | SwitchNoticeItem>): Promise<CustomerPlanRecord> {
     await this.transactWrite({
       TransactItems: [
         {
@@ -185,9 +208,42 @@ export class CustomerPlansRepository extends BaseRepository {
             ExpressionAttributeValues: { ':expectedVersion': expectedVersion },
           },
         },
+        ...outbox.map((Item) => ({
+          Put: { TableName: this.getTableName(), Item, ConditionExpression: 'attribute_not_exists(PK)' },
+        })),
       ],
     });
     return next;
+  }
+
+  // --- Switch notices ----------------------------------------------------
+
+  /** Switches whose customer may have to be told that the new plan can be paid, oldest first. */
+  async listDueSwitchNotices(nowIso: string, limit: number): Promise<SwitchNotice[]> {
+    const page = await this.queryPage<SwitchNoticeItem>({
+      TableName: this.getTableName(),
+      IndexName: 'GSI2',
+      KeyConditionExpression: 'GSI2PK = :pk AND GSI2SK <= :upTo',
+      ExpressionAttributeValues: { ':pk': SWITCH_NOTICE_DUE_PK, ':upTo': `${nowIso}#\uffff` },
+      ScanIndexForward: true,
+      Limit: limit,
+    });
+    return page.items.map(({ planId, requestedAt, nextActionAt }) => ({ planId, requestedAt, nextActionAt }));
+  }
+
+  async deferSwitchNotice(notice: SwitchNotice): Promise<void> {
+    await this.put(this.getTableName(), switchNoticeItem(notice));
+  }
+
+  /** Ends the notice. With an outbox row the event commits with it, so the customer is told once. */
+  async closeSwitchNotice(notice: SwitchNotice, outbox?: PlanBillingOutboxItem): Promise<void> {
+    const { PK, SK } = switchNoticeItem(notice);
+    await this.transactWrite({
+      TransactItems: [
+        { Delete: { TableName: this.getTableName(), Key: { PK, SK }, ConditionExpression: 'attribute_exists(PK)' } },
+        ...(outbox ? [{ Put: { TableName: this.getTableName(), Item: outbox, ConditionExpression: 'attribute_not_exists(PK)' } }] : []),
+      ],
+    });
   }
 
   // --- Plan payments -----------------------------------------------------
@@ -245,9 +301,85 @@ export class CustomerPlansRepository extends BaseRepository {
             ConditionExpression: 'attribute_not_exists(PK)',
           },
         },
+        // Lets a Razorpay event find this payment by its order. Read by PlanCheckoutRepository.findAttemptByOrder.
+        ...(record.providerOrderId ? [{
+          Put: {
+            TableName: this.getTableName(),
+            Item: {
+              PK: `PROVIDER_ORDER#${record.provider}#${record.providerOrderId}`,
+              SK: 'POINTER',
+              entityType: 'ProviderOrderPointer',
+              provider: record.provider,
+              providerOrderId: record.providerOrderId,
+              planId: record.planId,
+              paymentId: record.paymentId,
+              capacityEngine: CAPACITY_ENGINE.LEGACY,
+            },
+            ConditionExpression: 'attribute_not_exists(PK)',
+          },
+        }] : []),
       ],
     });
     return record;
+  }
+
+  /**
+   * One caller at a time may activate the plan for a payment: the app's confirmation and the
+   * Razorpay event arrive together, and both would create visits. False when another caller holds it
+   * or the payment is no longer pending. Saving the payment drops the lease.
+   */
+  async claimPaymentActivation(planId: string, paymentId: string, nowMs: number, leaseMs: number): Promise<boolean> {
+    try {
+      await this.update({
+        TableName: this.getTableName(),
+        Key: paymentKey(planId, paymentId),
+        UpdateExpression: 'SET activationLeaseUntil = :until',
+        ConditionExpression: '#status = :pending AND (attribute_not_exists(activationLeaseUntil) OR activationLeaseUntil < :now)',
+        ExpressionAttributeNames: { '#status': 'status' },
+        ExpressionAttributeValues: { ':pending': 'PENDING', ':until': nowMs + leaseMs, ':now': nowMs },
+      });
+      return true;
+    } catch (error) {
+      if ((error as { name?: string })?.name === 'ConditionalCheckFailedException') return false;
+      throw error;
+    }
+  }
+
+  /** Lets the next caller try at once after a failed activation. */
+  async releasePaymentActivation(planId: string, paymentId: string): Promise<void> {
+    await this.update({
+      TableName: this.getTableName(),
+      Key: paymentKey(planId, paymentId),
+      UpdateExpression: 'REMOVE activationLeaseUntil',
+      ConditionExpression: 'attribute_exists(PK)',
+    });
+  }
+
+  /**
+   * Announces a refused try without ending the payment, which the customer can still complete.
+   * Written once per payment. False when it was announced before or the payment is no longer pending.
+   */
+  async announcePaymentFailure(payment: PlanPaymentRecord, outbox: PlanBillingOutboxItem): Promise<boolean> {
+    try {
+      await this.transactWrite({
+        TransactItems: [
+          {
+            ConditionCheck: {
+              TableName: this.getTableName(),
+              Key: paymentKey(payment.planId, payment.paymentId),
+              ConditionExpression: '#status = :pending',
+              ExpressionAttributeNames: { '#status': 'status' },
+              ExpressionAttributeValues: { ':pending': 'PENDING' },
+            },
+          },
+          { Put: { TableName: this.getTableName(), Item: outbox, ConditionExpression: 'attribute_not_exists(PK)' } },
+        ],
+      });
+      return true;
+    } catch (error) {
+      if (error instanceof ConditionalWriteConflictError) return false;
+      throw error;
+    }
   }
 
   async savePayment(record: PlanPaymentRecord): Promise<PlanPaymentRecord> {
@@ -811,6 +943,34 @@ function toPlanItem(record: CustomerPlanRecord): CustomerPlanDdbItem {
   };
 }
 
+const SWITCH_NOTICE_DUE_PK = 'SWITCH_NOTICE_DUE';
+
+/** A switch that was asked for and whose customer has not been told yet that it can be paid. */
+export interface SwitchNotice {
+  planId: string;
+  requestedAt: string;
+  nextActionAt: string;
+}
+
+export interface SwitchNoticeItem extends SwitchNotice {
+  PK: string;
+  SK: string;
+  GSI2PK: string;
+  GSI2SK: string;
+  entityType: 'PlanSwitchNotice';
+}
+
+export function switchNoticeItem(notice: SwitchNotice): SwitchNoticeItem {
+  return {
+    PK: `CUSTOMER_PLAN#${notice.planId}`,
+    SK: `SWITCH_NOTICE#${notice.requestedAt}`,
+    GSI2PK: SWITCH_NOTICE_DUE_PK,
+    GSI2SK: `${notice.nextActionAt}#${notice.planId}`,
+    entityType: 'PlanSwitchNotice',
+    ...notice,
+  };
+}
+
 /** Used-up quotes stay readable for a day of support queries; `validUntil` is the business expiry. */
 const QUOTE_CLEANUP_SECONDS = 86_400;
 
@@ -852,7 +1012,7 @@ function toPaymentItem(record: PlanPaymentRecord): PlanPaymentDdbItem {
 }
 
 function toPaymentRecord(item: PlanPaymentDdbItem): PlanPaymentRecord {
-  const { PK: _pk, SK: _sk, GSI1PK: _g1pk, GSI1SK: _g1sk, entityType: _entityType, ...record } = item;
+  const { PK: _pk, SK: _sk, GSI1PK: _g1pk, GSI1SK: _g1sk, entityType: _entityType, activationLeaseUntil: _lease, ...record } = item;
   return record;
 }
 

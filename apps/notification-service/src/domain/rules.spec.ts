@@ -32,9 +32,9 @@ function outcome(eventType: string, payload: object): Record<string, Notificatio
 const planOf = (eventType: string, payload: object, ruleCode: string) => outcome(eventType, payload)[ruleCode] as NotificationPlan;
 
 describe('rule registry', () => {
-  it('covers the 30 agreed rules, each event at most once per rule', () => {
+  it('covers the 30 agreed rules and the switched plan, each event at most once per rule', () => {
     const expected = [
-      ...Array.from({ length: 12 }, (_, index) => `C${String(index + 1).padStart(2, '0')}`),
+      ...Array.from({ length: 13 }, (_, index) => `C${String(index + 1).padStart(2, '0')}`),
       ...Array.from({ length: 10 }, (_, index) => `M${String(index + 1).padStart(2, '0')}`),
       ...Array.from({ length: 8 }, (_, index) => `S${String(index + 1).padStart(2, '0')}`),
     ];
@@ -50,6 +50,7 @@ describe('rule registry', () => {
   it.each([
     ['C01', 'CustomerPlan.Activated', activated, 'customerPlan'],
     ['C02', 'CustomerPlan.Activated', activated, 'customerUpcomingWashes'],
+    ['C02', 'CustomerPlan.Activated', { ...activated, capacityEngine: 'legacy', firstServiceDate: '2027-01-08' }, 'customerUpcomingWashes'],
     ['C04', 'PackageVisit.Started', visit, 'customerVisit'],
     ['C05', 'PackageVisit.Completed', { ...visit, completedAt: occurredAt }, 'customerVisitReview'],
     ['C06', 'PackageVisit.Rescheduled', { ...visit, previousServiceDate: '2027-01-06', serviceDate: '2027-01-08' }, 'customerVisit'],
@@ -59,6 +60,7 @@ describe('rule registry', () => {
     ['C10', 'CustomerPlan.Renewed', { ...billing, paymentId: 'payment-1' }, 'customerPlan'],
     ['C11', 'CustomerPlan.PaymentFailed', { ...billing, paymentId: 'payment-1' }, 'customerPlanPayment'],
     ['C12', 'CustomerPlan.Cancelled', { ...activated, requestedAt: occurredAt }, 'customerPlan'],
+    ['C13', 'CustomerPlan.SwitchPaymentDue', { planId: 'plan-1', customerId: 'customer-1', requestedAt: occurredAt, startsOn: '2027-01-28', occurredAt }, 'customerPlan'],
     ['M01', 'CapacityProposal.Sent', proposal, 'managerProposal'],
     ['M03', 'VendorCommitmentActivated', { vendorId: 'vendor-1', commitmentId: 'commitment-1' }, 'managerCommitment'],
     ['M06', 'StaffAvailability.Changed', availability, 'managerWorkforce'],

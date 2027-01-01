@@ -65,6 +65,8 @@ export interface CapacityV2Config {
   renewalsEnabled: boolean;
   /** Days before a cycle starts that its renewal becomes payable. */
   renewalLeadDays: number;
+  /** Days before a switched plan starts that it can be bought. Longer than maxFutureStartDays only works on the legacy engine. */
+  planSwitchLeadDays: number;
   /** Days after the cycle starts that an unpaid renewal keeps its capacity. */
   renewalGraceDays: number;
   renewalPricePolicy: RenewalPricePolicy;
@@ -153,6 +155,7 @@ export function loadCapacityV2Config(source: NodeJS.ProcessEnv = process.env): C
     maxFutureStartDays: int(source.CAPACITY_MAX_FUTURE_START_DAYS, 7, 0, 92),
     renewalsEnabled: (source.PLAN_RENEWALS_ENABLED ?? 'true').trim() !== 'false',
     renewalLeadDays: int(source.RENEWAL_LEAD_DAYS, 3, 0, 14),
+    planSwitchLeadDays: int(source.PLAN_SWITCH_LEAD_DAYS, 3, 0, 62),
     renewalGraceDays: int(source.RENEWAL_GRACE_DAYS, 3, 0, 14),
     renewalPricePolicy: pricePolicy,
     visitGeneration: {

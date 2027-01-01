@@ -33,6 +33,13 @@ export async function handleSendMessageRequest(
   try {
     assertCallerAuthorized(request.headers);
     const command = readCommand(request.rawBody, correlationId, header(request.headers, 'x-idempotency-key'));
+    logger.info({
+      event: 'whatsapp_send_template_requested',
+      correlationId,
+      requestedTemplateName: typeof command.templateName === 'string' ? command.templateName : undefined,
+      requestedTemplateKey: typeof command.templateKey === 'string' ? command.templateKey : undefined,
+      notificationType: typeof command.notificationType === 'string' ? command.notificationType : undefined,
+    });
     const service = await serviceFactory();
     const result = await service.send(command);
     return fromApi(ApiResponse.ok(
@@ -62,6 +69,8 @@ export async function handleSendMessageRequest(
       event: 'whatsapp_send_failed',
       correlationId,
       code: channel.code,
+      error: channel,
+      field: typeof channel.metadata?.field === 'string' ? channel.metadata.field : undefined,
       denialSource: channel.metadata?.denialSource,
       metaErrorCode: channel.metadata?.metaErrorCode,
       metaFbtraceId: channel.metadata?.metaFbtraceId,
@@ -119,8 +128,9 @@ function readCommand(
   }
   const record = parsed as Record<string, unknown>;
   const metaTemplate = readMetaTemplate(record);
-  const templateKey = record.templateKey ?? record.notificationType ?? metaTemplate?.templateKey;
-  const templateName = record.templateName ?? metaTemplate?.templateName;
+  const resolved = resolveRequestedTemplate(record, metaTemplate);
+  const templateKey = resolved.templateKey;
+  const templateName = resolved.templateName;
   const locale = record.locale ?? record.languageCode ?? metaTemplate?.locale;
   const parameters = record.parameters ?? metaTemplate?.parameters;
   const components = record.components ?? metaTemplate?.components;
@@ -160,7 +170,36 @@ function isMetaTemplateIntent(record: Record<string, unknown>): boolean {
   return record.template !== undefined && record.template !== null;
 }
 
+function optionalTrimmed(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+}
+
+/**
+ * Explicit Meta template identifiers win over a leftover registry templateKey.
+ * Notification type remains the registry path when no Meta name was requested.
+ */
+function resolveRequestedTemplate(
+  record: Record<string, unknown>,
+  metaTemplate: ReturnType<typeof readMetaTemplate>,
+): { templateKey?: unknown; templateName?: unknown } {
+  const explicitName = optionalTrimmed(record.templateName) ?? optionalTrimmed(metaTemplate?.requestedName);
+  if (explicitName) {
+    const resolvedKey = resolveTemplateKey(explicitName);
+    if (resolvedKey) {
+      return { templateKey: resolvedKey, templateName: explicitName };
+    }
+    return { templateKey: undefined, templateName: explicitName };
+  }
+  return {
+    templateKey: record.templateKey ?? record.notificationType ?? metaTemplate?.templateKey,
+    templateName: record.templateName ?? metaTemplate?.templateName,
+  };
+}
+
 function readMetaTemplate(record: Record<string, unknown>): {
+  requestedName?: string;
   templateKey?: string;
   templateName?: string;
   locale?: string;
@@ -186,7 +225,14 @@ function readMetaTemplate(record: Record<string, unknown>): {
     if (typeof code === 'string' && code.trim()) locale = code.trim();
   }
   const parameters = resolved ? readMetaTemplateParameters(body.components, templateKey) : undefined;
-  return { templateKey, templateName, locale, parameters, components: resolved ? undefined : body.components };
+  return {
+    requestedName: name || undefined,
+    templateKey,
+    templateName,
+    locale,
+    parameters,
+    components: resolved ? undefined : body.components,
+  };
 }
 
 function readMetaTemplateParameters(
@@ -229,10 +275,8 @@ export function normalizeError(error: unknown): ChannelError {
   const name = error instanceof Error ? error.name : '';
   const text = error instanceof Error ? error.message : '';
   if (
-    name === 'AccessDeniedException'
-    || name === 'AccessDenied'
-    || /not authorized to perform: secretsmanager:getsecretvalue/i.test(text)
-    || /accessdenied/i.test(text)
+    /not authorized to perform: secretsmanager:getsecretvalue/i.test(text)
+    || ((name === 'AccessDeniedException' || name === 'AccessDenied') && /secretsmanager/i.test(text))
   ) {
     return new ChannelError(
       CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING,
@@ -241,6 +285,22 @@ export function normalizeError(error: unknown): ChannelError {
         metadata: {
           field: 'WHATSAPP_SECRET_NAME',
           denialSource: 'awsSecretsManager',
+          errorName: name || 'AccessDenied',
+        },
+      },
+    );
+  }
+  if (
+    /not authorized to perform: dynamodb:/i.test(text)
+    || ((name === 'AccessDeniedException' || name === 'AccessDenied') && /dynamodb/i.test(text))
+  ) {
+    return new ChannelError(
+      CHANNEL_ERROR_CODE.WHATSAPP_SEND_FAILED,
+      'Cannot persist WhatsApp delivery state in DynamoDB (access denied). Grant dynamodb:GetItem/PutItem on WHATSAPP_CONVERSATION_TABLE, or run serverless-offline so the local in-memory store is used.',
+      {
+        metadata: {
+          field: 'WHATSAPP_CONVERSATION_TABLE',
+          denialSource: 'awsDynamoDb',
           errorName: name || 'AccessDenied',
         },
       },
@@ -292,9 +352,14 @@ function publicError(error: ChannelError): { statusCode: number; code: string; m
       return { statusCode: 400, code: CHANNEL_ERROR_CODE.VALIDATION_ERROR, message: error.message };
     case CHANNEL_ERROR_CODE.NOT_FOUND:
       return { statusCode: 404, code: CHANNEL_ERROR_CODE.NOT_FOUND, message: error.message };
+    case CHANNEL_ERROR_CODE.CONFLICT:
+      return { statusCode: 409, code: CHANNEL_ERROR_CODE.CONFLICT, message: error.message };
     case CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING:
       return { statusCode: 500, code: CHANNEL_ERROR_CODE.WHATSAPP_CONFIG_MISSING, message: error.message };
     case CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR:
+      if (error.metadata?.denialSource === 'serviceAuthToken') {
+        return { statusCode: 401, code: CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR, message: 'Caller is not authorized' };
+      }
       return { statusCode: 401, code: 'WHATSAPP_AUTH_FAILED', message: SEND_FAILED_MESSAGE };
     case CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR:
       return { statusCode: 403, code: 'WHATSAPP_AUTH_FAILED', message: error.message.includes('consent') || error.message.includes('allowlist') ? error.message : SEND_FAILED_MESSAGE };

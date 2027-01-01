@@ -8,6 +8,7 @@ export const CUSTOMER_PLAN_BILLING_EVENT_VERSION = '1.0.0' as const;
 export const CUSTOMER_PLAN_RENEWAL_DUE_EVENT_TYPE = 'CustomerPlan.RenewalDue' as const;
 export const CUSTOMER_PLAN_RENEWED_EVENT_TYPE = 'CustomerPlan.Renewed' as const;
 export const CUSTOMER_PLAN_PAYMENT_FAILED_EVENT_TYPE = 'CustomerPlan.PaymentFailed' as const;
+export const CUSTOMER_PLAN_SWITCH_PAYMENT_DUE_EVENT_TYPE = 'CustomerPlan.SwitchPaymentDue' as const;
 
 const id = z.string().min(1);
 const plan = { planId: id, customerId: id, occurredAt: id };
@@ -29,6 +30,10 @@ export const CustomerPlanPaymentFailedPayloadSchema = z
   .strict();
 export type CustomerPlanPaymentFailedPayload = z.infer<typeof CustomerPlanPaymentFailedPayloadSchema>;
 
+/** The package a car switches to can be bought now. `planId` is the plan being left; it stays the car's plan until then. */
+export const CustomerPlanSwitchPaymentDuePayloadSchema = z.object({ ...plan, requestedAt: id, startsOn: id }).strict();
+export type CustomerPlanSwitchPaymentDuePayload = z.infer<typeof CustomerPlanSwitchPaymentDuePayloadSchema>;
+
 const meta = <T extends string>(eventType: T) => ({
   eventType,
   eventVersion: CUSTOMER_PLAN_BILLING_EVENT_VERSION,
@@ -39,11 +44,13 @@ const meta = <T extends string>(eventType: T) => ({
 export const CustomerPlanRenewalDueEvent = defineEvent(CustomerPlanRenewalDuePayloadSchema, meta(CUSTOMER_PLAN_RENEWAL_DUE_EVENT_TYPE));
 export const CustomerPlanRenewedEvent = defineEvent(CustomerPlanRenewedPayloadSchema, meta(CUSTOMER_PLAN_RENEWED_EVENT_TYPE));
 export const CustomerPlanPaymentFailedEvent = defineEvent(CustomerPlanPaymentFailedPayloadSchema, meta(CUSTOMER_PLAN_PAYMENT_FAILED_EVENT_TYPE));
+export const CustomerPlanSwitchPaymentDueEvent = defineEvent(CustomerPlanSwitchPaymentDuePayloadSchema, meta(CUSTOMER_PLAN_SWITCH_PAYMENT_DUE_EVENT_TYPE));
 
 for (const eventType of [
   CUSTOMER_PLAN_RENEWAL_DUE_EVENT_TYPE,
   CUSTOMER_PLAN_RENEWED_EVENT_TYPE,
   CUSTOMER_PLAN_PAYMENT_FAILED_EVENT_TYPE,
+  CUSTOMER_PLAN_SWITCH_PAYMENT_DUE_EVENT_TYPE,
 ]) {
   registerEventDefinition({
     eventType,

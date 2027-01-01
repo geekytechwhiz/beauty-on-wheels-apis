@@ -72,6 +72,9 @@ export class PlanRenewalsService {
   async pay(input: { plan: CustomerPlanRecord; idempotencyKey: string; provider: PaymentProvider }): Promise<PlanPaymentRecord> {
     const { plan, idempotencyKey, provider } = input;
     if (!this.deps.config().renewalsEnabled || !renews(plan)) throw new BusinessRuleError('Plan is already paid');
+    if (plan.pendingSwitch) {
+      throw new BookingError('SWITCH_SCHEDULED', 'This plan is switching to another package; undo the switch to renew it', 409, 'planId', false);
+    }
     for (let tries = 0; tries < 3; tries += 1) {
       const renewal = await this.requireNext(plan);
       const now = this.deps.clock();
@@ -156,7 +159,8 @@ export class PlanRenewalsService {
         await this.save(
           renewal,
           { status: RENEWAL_STATUS.DUE, nextActionAt: renewal.payBy },
-          renewalDueOutbox(renewal, this.nowIso()),
+          // Nobody is asked to renew a package they are leaving; unpaid, its capacity is given back as usual.
+          plan.pendingSwitch ? [] : renewalDueOutbox(renewal, this.nowIso()),
         );
       } else {
         await this.save(renewal, { nextActionAt: renewal.status === RENEWAL_STATUS.DUE ? renewal.payBy : renewal.opensAt });

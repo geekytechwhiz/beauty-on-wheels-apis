@@ -98,6 +98,8 @@ export const CreateCustomerPlanSchema = z
     ...scheduleChoice,
     /** Binds the plan to a schedule quote the customer accepted. */
     quoteId: z.string().trim().min(1).max(64).optional(),
+    /** Buys the package a plan was asked to switch to. The start day is then set by the server. */
+    replacesPlanId: z.string().trim().min(1).max(64).optional(),
 
     expectedPrice: z
       .object({
@@ -148,10 +150,17 @@ export const validateCreateCustomerPlan = (req: LambdaRequest): CreateCustomerPl
   };
 };
 
-/** One change per request: end the plan, or move its later billing cycles to other days. */
+/** One change per request: end the plan, move its later billing cycles to other days, or switch package (null undoes it). */
 export const UpdateCustomerPlanSchema = z.union([
   z.object({ status: z.literal('CANCELLED'), reason: z.string().trim().min(1).max(500).optional() }).strict(),
   z.object({ preferredServiceDays: serviceDays }).strict(),
+  z.object({
+    switchTo: z.object({
+      offeringId: z.string().trim().min(1),
+      visitWindowId: z.string().trim().min(1),
+      preferredServiceDays: serviceDays.optional(),
+    }).strict().nullable(),
+  }).strict(),
 ]);
 
 export type UpdateCustomerPlanCommand = z.infer<typeof UpdateCustomerPlanSchema>;

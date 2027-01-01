@@ -12,6 +12,7 @@ export interface TemplateLookupResult {
   verified: boolean;
   template?: MetaMessageTemplate;
   unavailableReason?: string;
+  requestedName?: string;
 }
 
 export class TemplateCatalog {
@@ -41,14 +42,14 @@ export class TemplateCatalog {
   async lookupForSend(name: string, language: string, refresh = false): Promise<TemplateLookupResult> {
     try {
       const templates = await this.list(refresh);
-      return { verified: true, template: findTemplate(templates, name, language) };
+      return { verified: true, template: findTemplate(templates, name, language), requestedName: name };
     } catch (error) {
       if (isChannelError(error) && (error.code === CHANNEL_ERROR_CODE.AUTHENTICATION_ERROR || error.code === CHANNEL_ERROR_CODE.AUTHORIZATION_ERROR)) {
         throw error;
       }
       const reason = isChannelError(error) ? error.code : error instanceof Error ? error.name : 'Error';
       logger.warn({ event: 'whatsapp_template_inventory_unavailable', reason, templateName: name });
-      return { verified: false, unavailableReason: reason };
+      return { verified: false, unavailableReason: reason, requestedName: name };
     }
   }
 
@@ -56,9 +57,13 @@ export class TemplateCatalog {
     if (!lookup.verified) return;
     const template = lookup.template;
     if (!template) {
-      throw new ChannelError(CHANNEL_ERROR_CODE.NOT_FOUND, 'Meta template was not found on the configured WhatsApp Business Account', {
-        metadata: { field: 'templateName' },
-      });
+      throw new ChannelError(
+        CHANNEL_ERROR_CODE.NOT_FOUND,
+        lookup.requestedName
+          ? `Meta template was not found on the configured WhatsApp Business Account: ${lookup.requestedName}`
+          : 'Meta template was not found on the configured WhatsApp Business Account',
+        { metadata: { field: 'templateName', templateName: lookup.requestedName } },
+      );
     }
     if (template.status.toUpperCase() !== 'APPROVED') {
       throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Meta template is not approved: ${template.name}`, {

@@ -169,6 +169,38 @@ export interface CustomerPlanRecord {
   /** A change of days that capacity has not confirmed yet. */
   pendingScheduleChange?: { preferredServiceDays: VisitDay[]; fromBillingCycle: number; requestedAt: string };
   cancellation?: PlanCancellation;
+  /** Another package this car moves to when the paid time ends. Kept after the new plan is paid. */
+  pendingSwitch?: PendingPlanSwitch;
+  /** The plan this one follows, when it was bought as a switch. */
+  replacesPlanId?: string;
+}
+
+/** The package a customer wants next, with the price they were shown. */
+export interface PlanSwitchRequest {
+  offeringId: string;
+  packageName: string;
+  visitWindowId: string;
+  preferredServiceDays?: VisitDay[];
+  /** Whole rupees, like every catalog price. The price is checked again when the new plan is bought. */
+  totalMinor: number;
+  currency: string;
+}
+
+export interface PendingPlanSwitch extends PlanSwitchRequest {
+  requestedAt: string;
+  /** The new plan, once its checkout was started. */
+  successorPlanId?: string;
+}
+
+/** Public view of a switch. Dates are civil days in the plan's timezone. */
+export interface PlanSwitchView extends PlanSwitchRequest {
+  requestedAt: string;
+  /** First day of the new plan. */
+  startsOn: string;
+  /** First day the new plan can be paid. */
+  payFrom: string;
+  status: 'scheduled' | 'paymentDue' | 'paid';
+  newPlanId?: string;
 }
 
 export interface PlanCancellation {
@@ -200,7 +232,7 @@ export interface PlanCoverage {
 export type CustomerPlanResponse = Omit<
   CustomerPlanRecord,
   | 'customerId' | 'version' | 'activeCheckoutAttemptId' | 'capacityReservationId' | 'capacityManifestId'
-  | 'generationStrategy' | 'pendingScheduleChange' | 'cancellation'
+  | 'generationStrategy' | 'pendingScheduleChange' | 'cancellation' | 'pendingSwitch'
 > & {
   coverage?: PlanCoverage;
   /** Later days asked for and still being arranged. */
@@ -208,6 +240,8 @@ export type CustomerPlanResponse = Omit<
   cancellation?: Omit<PlanCancellation, 'actorId'>;
   /** V2 auto-renewing plans, single-plan read only: the next cycle to pay. */
   renewal?: PlanRenewalResponse;
+  /** Set while a switch to another package is waiting or has been paid. */
+  switch?: PlanSwitchView;
 };
 
 /** Admin shape includes customerId for ops cross-customer reads. */
@@ -298,6 +332,8 @@ export interface PlanPaymentDdbItem extends PlanPaymentRecord {
   GSI2PK?: string;
   GSI2SK?: string;
   entityType: 'CustomerPlanPayment';
+  /** Epoch ms. Set while one caller activates the plan for this payment. */
+  activationLeaseUntil?: number;
 }
 
 export interface PlanPaymentIdempotencyItem {

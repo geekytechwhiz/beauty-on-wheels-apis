@@ -2,7 +2,9 @@
 
 30 December 2026. Working tree on branch `code-gen` (backend) and `dev-v2` (mobile).
 
-**Status:** the code for all 30 rules is written and tested locally, from the business change to the screen it opens. **Nothing is committed, deployed or switched on, and no phone has received one of these notifications.** End-to-end tests on DEV and on physical phones have not been done.
+> **Update, 1 January 2027.** The code has since been committed and deployed to DEV with its switches off. Changes since this report: plans sold on the legacy engine now publish `CustomerPlan.Activated` (C01, C02) and announce a refused payment once (C11), and a tap the Partner app has no screen for opens its notification centre. These three are local and not deployed. Current DEV state and next steps: [rollout](./rollout-and-operations.md#dev-on-1-january-2027-what-is-live-and-the-next-deploy). C09, C10 and C12 still need a V2 plan, because legacy plans cannot renew or be cancelled as a whole.
+
+**Status on 30 December:** the code for all 30 rules is written and tested locally, from the business change to the screen it opens. **Nothing is committed, deployed or switched on, and no phone has received one of these notifications.** End-to-end tests on DEV and on physical phones have not been done.
 
 Related: [gap matrix before the work](./business-notifications-gap-matrix.md), [rollout, monitoring and rollback](./rollout-and-operations.md), [Malayalam draft](./malayalam-copy-review.md).
 
@@ -18,8 +20,8 @@ Reused without a replacement: the notification service, its table, queues, devic
 
 | Rule | Trigger | Opens | State and limits |
 |---|---|---|---|
-| C01 Subscription active | `CustomerPlan.Activated` | Plan details | Built. The older payment path writes no event, so it sends nothing |
-| C02 Schedule confirmed | Same event | Upcoming washes | Built. Inbox only, because C01 pushes at the same moment |
+| C01 Subscription active | `CustomerPlan.Activated` | Plan details | Built. Legacy plans included since 1 January |
+| C02 Schedule confirmed | Same event | Upcoming washes | Built. Inbox only, because C01 pushes at the same moment. Legacy plans need a dated first wash |
 | C03 Wash tomorrow | 7:00 PM | Upcoming washes | Built. One per customer for all cars |
 | C04 Wash started | `PackageVisit.Started` | Wash details | Built |
 | C05 Wash completed | `PackageVisit.Completed` | Wash and review form | Built. Replaces C04 |
@@ -28,7 +30,7 @@ Reused without a replacement: the notification service, its table, queues, devic
 | C08 Vehicle access issue | `VisitIssue.Reported` | Wash details | Built |
 | C09 Renewal due | `CustomerPlan.RenewalDue`, 3 days before | Plan details | Built |
 | C10 Renewed | `CustomerPlan.Renewed` | Plan details | Built. One path that closes an already paid cycle writes no event |
-| C11 Payment failed | `CustomerPlan.PaymentFailed` | Payment | Built |
+| C11 Payment failed | `CustomerPlan.PaymentFailed` | Payment | Built. On legacy plans it depends on the Razorpay webhook of the Payment Service |
 | C12 Cancelled | `CustomerPlan.Cancelled` | Plan details | Built |
 | M01 New proposal | `CapacityProposal.Sent` | Proposal | Built |
 | M02 Proposal deadline | 24 hours before | Proposal | Built. Dropped once answered |

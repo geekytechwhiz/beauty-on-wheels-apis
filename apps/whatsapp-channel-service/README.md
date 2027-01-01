@@ -51,6 +51,7 @@ Send a development session text (only when `WHATSAPP_ALLOW_SESSION_TEXT=true`):
 ```bash
 curl -s -X POST http://localhost:4010/dev/whatsapp/messages \
   -H 'content-type: application/json' \
+  -H "authorization: Bearer ${INTERNAL_SERVICE_TOKEN}" \
   -H 'x-correlation-id: local-test-1' \
   -d '{"to":"919876543210","message":"Hello from Car Wash WhatsApp!"}'
 ```
@@ -60,15 +61,25 @@ Prefer a registered template (OTP / utility / marketing):
 ```bash
 curl -s -X POST http://localhost:4010/dev/whatsapp/messages \
   -H 'content-type: application/json' \
+  -H "authorization: Bearer ${INTERNAL_SERVICE_TOKEN}" \
   -H 'x-idempotency-key: booking-b1-confirm' \
   -d '{"to":"919876543210","purpose":"utility","templateKey":"BOOKING_CONFIRMATION","parameters":{"bookingId":"b1","date":"2026-04-01","amount":"499"}}'
 ```
 
 A successful response uses the platform envelope. `data.status` is `submitted` when Meta accepted the request (not delivered). `data.messageId` is Meta’s id when present; `data.notificationId` is the internal id. Webhook status events advance delivery to `sent` / `delivered` / `read` / `failed`.
 
+Read delivery status with the same bearer:
+
+```bash
+curl -s http://localhost:4010/dev/whatsapp/messages/<notificationId> \
+  -H "authorization: Bearer ${INTERNAL_SERVICE_TOKEN}"
+```
+
+The response includes the requested template, Meta message id, current status, timestamps and failure details when Meta reported a failed delivery.
+
 Local Offline credentials: `serverless-dotenv-plugin` excludes `WHATSAPP_ACCESS_TOKEN` from the Lambda env. Put the Meta test token in `WHATSAPP_TOKEN` for Offline, or grant `secretsmanager:GetSecretValue` on `WHATSAPP_SECRET_NAME`. Never commit tokens. Empty `WHATSAPP_TOKEN` before deploy.
 
-Auth: set `SERVICE_AUTH_TOKEN` to require `Authorization: Bearer …` on this route. For AWS, uncomment `authorizer: ${self:custom.securedAuthorizer}` on `sendMessage` after `authorizer-service` is deployed.
+Auth: send `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>` on this route. `SERVICE_AUTH_TOKEN` overrides that bearer when it is set. A missing or Meta access token in this header returns `401` `AUTHENTICATION_ERROR`. For AWS, uncomment `authorizer: ${self:custom.securedAuthorizer}` on `sendMessage` after `authorizer-service` is deployed. Restart `serverless offline` after pulling these changes so port `4010` loads the new bundle.
 
 ## AWS deployment
 
@@ -96,8 +107,9 @@ Persisted states use camelCase: `welcome`, `mainMenu`, `browseCategory`, `select
 | Source | Evidence | Fix |
 |---|---|---|
 | AWS Secrets Manager | Log `whatsapp_secret_read_failed` with `errorName=AccessDeniedException`; HTTP `WHATSAPP_CONFIG_MISSING` and `denialSource=awsSecretsManager` | Grant `secretsmanager:GetSecretValue` on `WHATSAPP_SECRET_NAME`, or set local `WHATSAPP_TOKEN` for Offline |
+| AWS DynamoDB | HTTP `WHATSAPP_SEND_FAILED` and `denialSource=awsDynamoDb` | Grant `dynamodb:GetItem`/`PutItem` on `WHATSAPP_CONVERSATION_TABLE`. Local Offline uses an in-memory store and does not need that grant |
 | API Gateway / platform authorizer | API Gateway `401`/`403` before Lambda logs | Send a valid Cognito/service bearer; enable only after authorizer-service exists |
-| Service token | `denialSource=serviceAuthToken` | Send `Authorization: Bearer <SERVICE_AUTH_TOKEN>` |
+| Service token | `denialSource=serviceAuthToken` | Send `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>` (or `SERVICE_AUTH_TOKEN` when that override is set). Do not send the Meta access token in this header. |
 | Meta Graph API | Log `meta_api_failed` with `denialSource=metaGraphApi`, `metaErrorCode` (`190` token, `10`/`3` permission, `100`/`33` phone-number object not found or not permitted), `metaFbtraceId` | Refresh system-user token; assign WABA + **phone number** assets to the system user; confirm `WHATSAPP_PHONE_NUMBER_ID` belongs to that WABA; verify test recipients in development mode |
 | Marketing consent / allowlist | `403` with consent or allowlist message | Opt-in via STOP/consent flow, or add digits to `WHATSAPP_TEST_RECIPIENTS` |
 

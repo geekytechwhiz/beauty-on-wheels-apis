@@ -1,0 +1,58 @@
+{
+  "appointment_confirmed": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_confirmed",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "appointment_cancelled": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_cancelled",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "appointment_reschedule_1": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_reschedule_1",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245",
+      "newFormattedVisitDate": "04 January 2027"
+    }
+  },
+  "cancellation_confirmation": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "cancellation_confirmation",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "delivery_update_1": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "delivery_update_1",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "orderNumber": "CR10245",
+      "businessName": "Carish",
+      "deliveryDate": "02 January 2027"
+    }
+  }
+}

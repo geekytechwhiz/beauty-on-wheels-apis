@@ -1,0 +1,63 @@
+{
+  "hello_world": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "hello_world"
+  },
+  "appointment_confirmed": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_confirmed",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "cancellation_confirmation": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateName": "cancellation_confirmation",
+    "languageCode": "en_US",
+    "components": [
+      {
+        "type": "body",
+        "parameters": [
+          { "type": "text", "text": "Arun" },
+          { "type": "text", "text": "Exterior Wash" }
+        ]
+      }
+    ]
+  },
+  "appointment_confirmation_v1": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateName": "appointment_confirmation_v1",
+    "languageCode": "en_US",
+    "components": [
+      {
+        "type": "body",
+        "parameters": [
+          { "type": "text", "text": "Arun" },
+          { "type": "text", "text": "Carish" },
+          { "type": "text", "text": "Exterior Wash" },
+          { "type": "text", "text": "02 January 2027" },
+          { "type": "text", "text": "10:00 AM" }
+        ]
+      }
+    ]
+  },
+  "jaspers_market_order_confirmation_v1": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateName": "jaspers_market_order_confirmation_v1",
+    "languageCode": "en_US",
+    "components": [
+      {
+        "type": "body",
+        "parameters": [
+          { "type": "text", "text": "Arun" },
+          { "type": "text", "text": "CR10245" },
+          { "type": "text", "text": "02 January 2027" }
+        ]
+      }
+    ]
+  }
+}

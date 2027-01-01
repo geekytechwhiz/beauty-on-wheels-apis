@@ -14,6 +14,7 @@ import { createChildLogger, createLogger } from '@api-hub/observability';
 import { headerValue, requireCustomerId } from '../auth/access';
 import { assertProviderAmountMatches, toProviderMinor } from '../domain/money';
 import { resolveVisitWindow } from '../domain/customer-plan';
+import { legacyActivationOutbox, paymentFailedOutbox } from '../domain/plan-billing-events';
 import { buildFirstJobBooking } from '../domain/package-first-job';
 import {
   computeVisitProgress,
@@ -33,6 +34,7 @@ import { CapacityReservationGateway, getCapacityReservationGateway } from '../in
 import { CHECKOUT_METRIC, recordCheckoutMetric } from './checkout-metrics';
 import { getPlanCheckoutV2Service, PlanCheckoutV2Service } from './plan-checkout-v2.service';
 import { DefaultCrewService } from './default-crew.service';
+import { assertCarHasNoPlan } from './one-plan-per-car';
 import { getPlanRenewalsService, PlanRenewalsService } from './plan-renewals.service';
 import { PAYMENT_CAPTURE_SOURCE } from '../types/plan-checkout.types';
 import { getVendorGateway, VendorGateway } from '../integrations/vendor.client';
@@ -49,6 +51,8 @@ import { pathId, resolveProvider, sandboxEnabled } from './payments.service';
 
 const baseLogger = createLogger({ service: 'customer-plan-payments-service', redactPII: true });
 const PAYMENT_TTL_MS = 15 * 60 * 1000;
+/** Longer than any function that activates a plan may run. */
+const ACTIVATION_LEASE_MS = 60 * 1000;
 
 /** Internal V2 attempt bookkeeping that never leaves the service. */
 type InternalAttemptField =
@@ -119,6 +123,8 @@ export class CustomerPlanPaymentsService {
     if (plan.status !== 'PENDING_PAYMENT') {
       throw new BusinessRuleError(`Plan ${planId} is not awaiting payment`);
     }
+    // The car may have got a plan since this order was made.
+    await assertCarHasNoPlan(this.plans, plan);
     if (plan.capacityEngine === CAPACITY_ENGINE.V2) {
       // The engine was fixed at plan creation; legacy Vendor holds never apply to V2 plans.
       return toResponse(await this.v2.initiate({ plan, customerId, idempotencyKey, provider: resolveProvider() }));
@@ -294,7 +300,65 @@ export class CustomerPlanPaymentsService {
     return toResponse(await this.markPaid(payment, providerPaymentId));
   }
 
+  /**
+   * A captured Razorpay payment reported by the Payment Service. Works when the app closed before it
+   * could confirm. Anything that cannot be applied throws, so the event is retried and then kept in
+   * the dead-letter queue for a person: the customer's money is already taken.
+   */
+  async recordProviderCapture(input: { planId: string; paymentId: string; providerPaymentId: string }): Promise<void> {
+    const { planId, paymentId, providerPaymentId } = input;
+    const payment = await this.plans.getPayment(planId, paymentId);
+    if (!payment) throw new NotFoundError(`Payment ${paymentId} not found`);
+    if (payment.status === 'PAID' && payment.providerPaymentId === providerPaymentId) return;
+
+    // Provider truth, never the event's own claims.
+    const captured = await getRazorpayGateway().fetchPayment(providerPaymentId);
+    if (captured.orderId !== payment.providerOrderId) {
+      throw new BookingError('PAYMENT_ORDER_MISMATCH', 'Payment does not belong to this checkout order', 409, undefined, false);
+    }
+    if (captured.status !== 'captured') {
+      throw new BookingError('PAYMENT_NOT_CAPTURED', 'Razorpay has not captured this payment', 409, undefined, true);
+    }
+    if (captured.amount !== payment.providerAmountMinor || captured.currency.toUpperCase() !== payment.currency.toUpperCase()) {
+      throw new BookingError('PAYMENT_AMOUNT_MISMATCH', 'Captured amount does not match the checkout', 409, 'amount', false);
+    }
+    const paidBefore = (await this.plans.listPayments(planId)).some((other) => other.status === 'PAID');
+    if (payment.status !== 'PENDING' || paidBefore) {
+      this.logger.error({ event: 'plan_payment_needs_review', planId, paymentId, status: payment.status, paidBefore });
+      throw new BookingError('PAYMENT_NEEDS_REVIEW', 'Money was captured for a payment that can no longer be applied', 409, undefined, false);
+    }
+    if ((await this.markPaid(payment, providerPaymentId)).status !== 'PAID') {
+      throw new BookingError('PAYMENT_ACTIVATION_IN_PROGRESS', 'Another request is activating this plan', 409, undefined, true);
+    }
+  }
+
+  /**
+   * A refused try reported by the Payment Service. The payment stays open, because the customer can
+   * try again on the same order; they are told once per payment in case they already left the app.
+   */
+  async recordProviderFailure(input: { planId: string; paymentId: string }): Promise<void> {
+    const payment = await this.plans.getPayment(input.planId, input.paymentId);
+    if (payment?.status !== 'PENDING') return;
+    for (const item of paymentFailedOutbox(payment, new Date().toISOString())) {
+      await this.plans.announcePaymentFailure(payment, item);
+    }
+  }
+
+  /** Returns the payment still pending when another caller is activating the plan right now. */
   private async markPaid(payment: PlanPaymentRecord, providerPaymentId?: string): Promise<PlanPaymentRecord> {
+    const { planId, paymentId } = payment;
+    if (!(await this.plans.claimPaymentActivation(planId, paymentId, Date.now(), ACTIVATION_LEASE_MS))) {
+      return (await this.plans.getPayment(planId, paymentId)) ?? payment;
+    }
+    try {
+      return await this.activateAndSave(payment, providerPaymentId);
+    } catch (error) {
+      await this.plans.releasePaymentActivation(planId, paymentId).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  private async activateAndSave(payment: PlanPaymentRecord, providerPaymentId?: string): Promise<PlanPaymentRecord> {
     const plan = await this.plans.getPlan(payment.planId);
     if (!plan) throw new NotFoundError(`Plan with ID ${payment.planId} not found`);
     if (payment.amountMinor !== plan.pricingSnapshot.totalMinor
@@ -349,7 +413,12 @@ export class CustomerPlanPaymentsService {
     const firstJobId = activatedPlan.firstJobId ?? firstVisitId ?? EntityIdGenerator.BookingId();
 
     if (!activatedPlan.firstJobId) {
-      await this.bookings.createPackageLinkedBooking(buildFirstJobBooking(activatedPlan, firstJobId, now));
+      try {
+        await this.bookings.createPackageLinkedBooking(buildFirstJobBooking(activatedPlan, firstJobId, now));
+      } catch (error) {
+        // An interrupted earlier activation already wrote this job; carry on from there.
+        if (!(error instanceof ConditionalWriteConflictError)) throw error;
+      }
     }
     if (alreadyPaid) {
       // Payment replay: visits may have been missing on older activations.
@@ -410,6 +479,7 @@ export class CustomerPlanPaymentsService {
         autoRenew: activatedPlan.autoRenew === true,
       },
       activatedPlan.version,
+      ...legacyActivationOutbox(activatedPlan, payment.paymentId, visits, now),
     );
     this.logger.info({
       event: 'customer_plan_awaiting_first_job',

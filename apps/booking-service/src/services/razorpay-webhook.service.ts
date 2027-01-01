@@ -9,6 +9,7 @@ import { getCustomerPlansRepository } from '../repositories/customer-plans.repos
 import { getPlanCheckoutRepository, type PlanCheckoutRepository } from '../repositories/plan-checkout.repository';
 import { PAYMENT_CAPTURE_SOURCE } from '../types/plan-checkout.types';
 import { CHECKOUT_METRIC, recordCheckoutMetric } from './checkout-metrics';
+import { getCustomerPlanPaymentsService, type CustomerPlanPaymentsService } from './customer-plan-payments.service';
 import { getPaymentsService } from './payments.service';
 import { getPlanCheckoutV2Service, type PlanCheckoutV2Service } from './plan-checkout-v2.service';
 
@@ -23,8 +24,10 @@ export interface RawWebhookRequest {
 type Entity = Record<string, unknown>;
 
 /**
- * One Razorpay webhook endpoint for the account. The HMAC is checked once over
- * the exact bytes received; V2 plan checkouts go to the capture processor and
+ * Applies Razorpay events. The Payment Service owns the public webhook and
+ * publishes verified events, which arrive through `process`. `handle` is this
+ * service's older endpoint, kept until Razorpay points at the Payment Service:
+ * it checks the HMAC over the exact bytes received. V2 plan checkouts go to the capture processor and
  * every other event keeps the existing booking-payment behaviour.
  */
 export class RazorpayWebhookService {
@@ -35,6 +38,7 @@ export class RazorpayWebhookService {
     private readonly checkout: PlanCheckoutRepository = getPlanCheckoutRepository(),
     private readonly v2: () => PlanCheckoutV2Service = () => getPlanCheckoutV2Service(getCustomerPlansRepository()),
     private readonly bookingPayments: { processVerifiedRazorpayWebhook(payload: Record<string, unknown>): Promise<unknown> } = getPaymentsService(),
+    private readonly planPayments: () => Pick<CustomerPlanPaymentsService, 'recordProviderCapture' | 'recordProviderFailure'> = getCustomerPlanPaymentsService,
   ) {}
 
   async handle(request: RawWebhookRequest): Promise<{ received: true; duplicate?: true }> {
@@ -52,6 +56,12 @@ export class RazorpayWebhookService {
     } catch {
       throw new BookingError('VALIDATION_ERROR', 'Webhook body is not JSON', 400);
     }
+    const eventId = header(request.headers, 'x-razorpay-event-id') || createHash('sha256').update(raw).digest('hex');
+    return this.process(payload, eventId);
+  }
+
+  /** The caller has already established that Razorpay sent this event. */
+  async process(payload: Record<string, unknown>, eventId: string): Promise<{ received: true; duplicate?: true }> {
     recordCheckoutMetric(CHECKOUT_METRIC.WEBHOOK_RECEIVED);
     const eventType = typeof payload.event === 'string' ? payload.event : '';
     const payment = nested(payload, ['payload', 'payment', 'entity']);
@@ -59,10 +69,19 @@ export class RazorpayWebhookService {
     const orderId = str(payment?.order_id) || (eventType.startsWith('order.') ? str(order?.id) : '');
     const providerPaymentId = str(payment?.id);
 
-    const attempt = orderId ? await this.findV2Attempt(orderId, payment ?? order ?? {}) : null;
+    const attempt = orderId ? await this.findPlanAttempt(orderId, payment ?? order ?? {}) : null;
     if (!attempt) return this.bookingPayments.processVerifiedRazorpayWebhook(payload) as Promise<{ received: true }>;
+    if (attempt.legacy) {
+      // Repeats are harmless here, so no receipt is kept: every error stays retryable for the sender.
+      if ((eventType === 'payment.captured' || eventType === 'order.paid') && providerPaymentId) {
+        await this.planPayments().recordProviderCapture({ planId: attempt.planId, paymentId: attempt.paymentId, providerPaymentId });
+      } else if (eventType === 'payment.failed') {
+        // Not final for an order: the customer may retry inside checkout, so the payment stays open.
+        await this.planPayments().recordProviderFailure({ planId: attempt.planId, paymentId: attempt.paymentId });
+      }
+      return { received: true };
+    }
 
-    const eventId = header(request.headers, 'x-razorpay-event-id') || createHash('sha256').update(raw).digest('hex');
     const fresh = await this.checkout.recordWebhookReceipt({
       provider: 'RAZORPAY',
       eventId,
@@ -100,7 +119,7 @@ export class RazorpayWebhookService {
     return { received: true };
   }
 
-  private async findV2Attempt(orderId: string, entity: Entity): Promise<{ planId: string; paymentId: string } | null> {
+  private async findPlanAttempt(orderId: string, entity: Entity): Promise<{ planId: string; paymentId: string; legacy?: true } | null> {
     const pointer = await this.checkout.findAttemptByOrder('RAZORPAY', orderId);
     if (pointer) return pointer;
     // The order response may have been lost before the pointer was written; notes carry the attempt.
@@ -109,7 +128,8 @@ export class RazorpayWebhookService {
     const paymentId = str(notes.paymentId);
     if (!planId || !paymentId) return null;
     const attempt = await this.checkout.getAttempt(planId, paymentId);
-    return attempt?.capacityEngine === CAPACITY_ENGINE.V2 ? { planId, paymentId } : null;
+    if (!attempt) return null;
+    return { planId, paymentId, ...(attempt.capacityEngine === CAPACITY_ENGINE.V2 ? {} : { legacy: true as const }) };
   }
 }
 

@@ -5,7 +5,7 @@ provider:
   name: aws
   runtime: nodejs22.x
   stage: ${opt:stage, 'dev'}
-  region: ${opt:region, 'us-east-1'}
+  region: ${opt:region, 'ap-south-1'}
   versionFunctions: false
   memorySize: 256
   timeout: 30
@@ -18,6 +18,7 @@ provider:
   environment:
     CORS_ALLOWED_ORIGINS: ${self:custom.corsAllowedOrigins}
     STAGE: ${self:provider.stage}
+    DEFAULT_AWS_REGION: ${self:provider.region}
     SERVICE_NAME: whatsapp-channel-service
     LOG_LEVEL: INFO
     METRICS_NAMESPACE: ApiHub
@@ -31,6 +32,9 @@ provider:
     WHATSAPP_ALLOW_SESSION_TEXT: ${env:WHATSAPP_ALLOW_SESSION_TEXT, 'true'}
     WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS: ${env:WHATSAPP_TEMPLATE_CACHE_TTL_SECONDS, '60'}
     WHATSAPP_SECRET_NAME: ${self:custom.whatsappSecretName}
+    # Local Offline override. Leave empty before deploy so Lambdas read Secrets Manager.
+    WHATSAPP_TOKEN: ${env:WHATSAPP_TOKEN, ''}
+    WHATSAPP_LOCAL_APP_SECRET: ${env:WHATSAPP_LOCAL_APP_SECRET, ''}
     WHATSAPP_CONVERSATION_TABLE: ${self:custom.conversationTableName}
     CATALOG_SERVICE_URL: ${env:CATALOG_SERVICE_URL, ''}
     AVAILABILITY_SERVICE_URL: ${env:AVAILABILITY_SERVICE_URL, ''}
@@ -440,6 +444,36 @@ functions:
               - statusCode: '504'
                 responseBody:
                   description: Meta API timed out
+      - http:
+          path: /whatsapp/messages/{notificationId}
+          method: get
+          cors: ${self:custom.httpCors}
+          summary: Get WhatsApp delivery status
+          description: Returns the requested template, Meta message id, current delivery status, timestamps and failure details for a notification id.
+          documentation:
+            summary: Get WhatsApp delivery status
+            description: Returns the requested template, Meta message id, current delivery status, timestamps and failure details for a notification id.
+            operationId: getWhatsAppDeliveryStatus
+            tags:
+              - Messages
+            security:
+              - {}
+              - bearerAuth: []
+            pathParams:
+              - name: notificationId
+                required: true
+                schema:
+                  type: string
+            methodResponses:
+              - statusCode: '200'
+                responseBody:
+                  description: Delivery status for the notification
+              - statusCode: '401'
+                responseBody:
+                  description: Caller is not authorized
+              - statusCode: '404'
+                responseBody:
+                  description: Delivery record was not found
       - http:
           path: /whatsapp/templates
           method: get

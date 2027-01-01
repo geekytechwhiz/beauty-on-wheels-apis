@@ -17,6 +17,7 @@ import {
   isTemplateKey,
   MESSAGE_PURPOSE,
   redactTemplateVariables,
+  resolveTemplateKey,
   TEMPLATE_REGISTRY,
   TemplateKey,
 } from '../templates/registry';
@@ -28,7 +29,8 @@ const logger = createChildLogger(createLogger({ service: 'whatsapp-channel-servi
   component: 'whatsapp-message',
 });
 
-const E164 = /^\+?[1-9]\d{7,14}$/;
+const E164_DIGITS = /^[1-9]\d{7,14}$/;
+const INDIAN_MOBILE = /^[6-9]\d{9}$/;
 const MAX_TEXT_LENGTH = 4096;
 const DELIVERY_TTL_SECONDS = 30 * 24 * 60 * 60;
 const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
@@ -68,9 +70,19 @@ export interface SendNotificationResult {
 }
 
 export function normalizeWhatsAppRecipient(value: string): string | null {
-  const trimmed = value.trim();
-  if (!E164.test(trimmed)) return null;
-  return trimmed.replace(/^\+/, '');
+  let compact = value.trim();
+  if (!compact) return null;
+  if (/^whatsapp:/i.test(compact)) compact = compact.slice(compact.indexOf(':') + 1).trim();
+  compact = compact.replace(/[^\d+]/g, '');
+  if (compact.startsWith('00')) compact = `+${compact.slice(2)}`;
+  if (compact.startsWith('+')) compact = compact.slice(1);
+  if (compact.startsWith('0') && compact.length === 11 && INDIAN_MOBILE.test(compact.slice(1))) {
+    compact = `91${compact.slice(1)}`;
+  } else if (INDIAN_MOBILE.test(compact)) {
+    compact = `91${compact}`;
+  }
+  if (!E164_DIGITS.test(compact)) return null;
+  return compact;
 }
 
 export class WhatsAppMessageService {
@@ -90,10 +102,19 @@ export class WhatsAppMessageService {
     const correlationId = optionalString(command.correlationId);
     const idempotencyKey = optionalString(command.idempotencyKey);
 
+    const target = resolveSendTarget(command);
     if (idempotencyKey) {
       const existing = await this.store.getIdempotency(idempotencyKey);
       if (existing) {
         const delivery = await this.store.getDeliveryByNotificationId(existing.notificationId);
+        const previousName = delivery?.resolvedTemplateName ?? delivery?.templateKey;
+        if (target.metaName && previousName && previousName !== target.metaName) {
+          throw new ChannelError(
+            CHANNEL_ERROR_CODE.CONFLICT,
+            `Idempotency key was already used for template ${previousName}`,
+            { metadata: { field: 'idempotencyKey', templateName: previousName, requestedTemplateName: target.metaName } },
+          );
+        }
         return {
           notificationId: existing.notificationId,
           messageId: existing.whatsappMessageId ?? delivery?.whatsappMessageId,
@@ -101,27 +122,32 @@ export class WhatsAppMessageService {
           status: existing.status,
           purpose: delivery?.purpose,
           templateKey: delivery?.templateKey,
-          templateName: delivery?.templateKey,
-          sendMode: delivery?.notificationType ? 'registry' : undefined,
+          templateName: delivery?.resolvedTemplateName ?? delivery?.templateKey,
+          sendMode: delivery?.templateKey
+            ? (isTemplateKey(delivery.templateKey) ? 'registry' : 'direct')
+            : undefined,
           idempotentReplay: true,
         };
       }
     }
 
-    const notificationType = optionalString(command.notificationType);
-    const templateKey = optionalString(command.templateKey);
-    const templateName = optionalString(command.templateName);
-    if (notificationType) {
-      return this.sendTemplate(to, notificationType, command, correlationId, idempotencyKey);
+    logger.info({
+      event: 'whatsapp_template_resolved',
+      correlationId,
+      requestedTemplateName: target.requestedName,
+      resolvedTemplateKey: target.templateKey,
+      resolvedTemplateName: target.metaName,
+      sendMode: target.mode,
+    });
+
+    if (target.mode === 'registry' && target.templateKey) {
+      return this.sendTemplate(to, target.templateKey, command, correlationId, idempotencyKey, target.requestedName);
     }
-    if (templateKey && isTemplateKey(templateKey)) {
-      return this.sendTemplate(to, templateKey, command, correlationId, idempotencyKey);
+    if (target.mode === 'direct' && target.metaName) {
+      return this.sendDirect(to, target.metaName, command, correlationId, idempotencyKey, target.requestedName);
     }
-    if (templateName || (templateKey && isMetaTemplateName(templateKey) && !isInternalNotificationKey(templateKey))) {
-      return this.sendDirect(to, templateName ?? templateKey ?? '', command, correlationId, idempotencyKey);
-    }
-    if (templateKey) {
-      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Unknown template key: ${templateKey}`, {
+    if (target.unknownKey) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Unknown template key: ${target.unknownKey}`, {
         metadata: { field: 'templateKey' },
       });
     }
@@ -145,6 +171,22 @@ export class WhatsAppMessageService {
     return this.sendSessionText(to, command.message, correlationId, idempotencyKey);
   }
 
+  async getDelivery(notificationId: string) {
+    const id = notificationId.trim();
+    if (!id) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, 'notificationId is required', {
+        metadata: { field: 'notificationId' },
+      });
+    }
+    const delivery = await this.store.getDeliveryByNotificationId(id);
+    if (!delivery) {
+      throw new ChannelError(CHANNEL_ERROR_CODE.NOT_FOUND, 'WhatsApp delivery was not found', {
+        metadata: { field: 'notificationId' },
+      });
+    }
+    return delivery;
+  }
+
   /** @deprecated Prefer send() with a registered templateKey. */
   async sendText(command: { to?: unknown; message?: unknown }): Promise<{ messageId: string; to: string }> {
     const result = await this.send(command);
@@ -160,6 +202,7 @@ export class WhatsAppMessageService {
     command: SendNotificationCommand,
     correlationId: string | undefined,
     idempotencyKey: string | undefined,
+    requestedTemplateName?: string,
   ): Promise<SendNotificationResult> {
     if (!isTemplateKey(templateKey)) {
       throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, `Unknown template key: ${templateKey}`, {
@@ -186,9 +229,14 @@ export class WhatsAppMessageService {
     });
     logger.info({
       event: 'whatsapp_send_attempted',
+      correlationId,
       to: maskPhone(to),
       purpose: purpose ?? definition.purpose,
+      requestedTemplateName: requestedTemplateName ?? templateKey,
       templateKey,
+      templateName: definition.metaName,
+      sendMode: 'registry',
+      outboundMetaTemplateName: definition.metaName,
       parameters: redactTemplateVariables(definition, parameters),
     });
 
@@ -219,6 +267,17 @@ export class WhatsAppMessageService {
         idempotencyKey,
         now,
         expiresAt,
+      });
+      logger.info({
+        event: 'whatsapp_send_submitted',
+        sendMode: 'registry',
+        requestedTemplateName: requestedTemplateName ?? templateKey,
+        templateKey,
+        templateName: definition.metaName,
+        outboundMetaTemplateName: definition.metaName,
+        messageId: result.messageId,
+        correlationId,
+        reachedProvider: true,
       });
       return {
         notificationId,
@@ -251,6 +310,7 @@ export class WhatsAppMessageService {
     command: SendNotificationCommand,
     correlationId: string | undefined,
     idempotencyKey: string | undefined,
+    requestedTemplateName?: string,
   ): Promise<SendNotificationResult> {
     const templateName = assertMetaTemplateName(rawTemplateName);
     const language = assertLanguageCode(optionalString(command.languageCode) ?? optionalString(command.locale) ?? 'en_US');
@@ -264,7 +324,10 @@ export class WhatsAppMessageService {
       event: 'whatsapp_send_attempted',
       sendMode: 'direct',
       to: maskPhone(to),
+      requestedTemplateName: requestedTemplateName ?? templateName,
+      templateKey: templateName,
       templateName,
+      outboundMetaTemplateName: templateName,
       language,
       parameterCount: components.find((component: MetaTemplateComponent) => component.type === 'body')?.parameters?.length ?? 0,
       correlationId,
@@ -298,7 +361,10 @@ export class WhatsAppMessageService {
       logger.info({
         event: 'whatsapp_send_submitted',
         sendMode: 'direct',
+        requestedTemplateName: requestedTemplateName ?? templateName,
+        templateKey: templateName,
         templateName,
+        outboundMetaTemplateName: templateName,
         language,
         parameterCount: result.parameterCount,
         messageId: result.messageId,
@@ -445,12 +511,13 @@ export class WhatsAppMessageService {
   }
 
   private recipient(value: unknown): string {
-    if (typeof value !== 'string' || value.trim() === '') {
+    const raw = recipientInput(value);
+    if (!raw) {
       throw new ChannelError(CHANNEL_ERROR_CODE.VALIDATION_ERROR, 'Recipient phone number is required', {
         metadata: { field: 'to' },
       });
     }
-    const to = normalizeWhatsAppRecipient(value);
+    const to = normalizeWhatsAppRecipient(raw);
     if (!to) {
       throw new ChannelError(
         CHANNEL_ERROR_CODE.VALIDATION_ERROR,
@@ -475,6 +542,65 @@ export class WhatsAppMessageService {
     }
     return message;
   }
+}
+
+interface SendTarget {
+  mode?: 'registry' | 'direct';
+  requestedName?: string;
+  templateKey?: string;
+  metaName?: string;
+  unknownKey?: string;
+}
+
+function resolveSendTarget(command: SendNotificationCommand): SendTarget {
+  const templateName = optionalString(command.templateName);
+  const templateKey = optionalString(command.templateKey);
+  const notificationType = optionalString(command.notificationType);
+  const requestedName = templateName ?? templateKey ?? notificationType;
+
+  if (templateName) {
+    const resolved = resolveTemplateKey(templateName);
+    const canUseRegistry = Boolean(resolved)
+      && command.components === undefined
+      && (resolved === templateName || TEMPLATE_REGISTRY[resolved as TemplateKey].metaName === templateName);
+    if (canUseRegistry && resolved) {
+      return {
+        mode: 'registry',
+        requestedName,
+        templateKey: resolved,
+        metaName: TEMPLATE_REGISTRY[resolved].metaName || templateName,
+      };
+    }
+    return { mode: 'direct', requestedName, templateKey: templateName, metaName: templateName };
+  }
+
+  if (notificationType) {
+    if (!isTemplateKey(notificationType)) {
+      return { requestedName, unknownKey: notificationType };
+    }
+    return {
+      mode: 'registry',
+      requestedName,
+      templateKey: notificationType,
+      metaName: TEMPLATE_REGISTRY[notificationType].metaName || notificationType,
+    };
+  }
+
+  if (templateKey && isTemplateKey(templateKey)) {
+    return {
+      mode: 'registry',
+      requestedName,
+      templateKey,
+      metaName: TEMPLATE_REGISTRY[templateKey].metaName || templateKey,
+    };
+  }
+  if (templateKey && isMetaTemplateName(templateKey) && !isInternalNotificationKey(templateKey)) {
+    return { mode: 'direct', requestedName, templateKey, metaName: templateKey };
+  }
+  if (templateKey) {
+    return { requestedName, unknownKey: templateKey };
+  }
+  return { requestedName };
 }
 
 function bindParameters(required: string[], values: Record<string, string>): Record<string, string> {
@@ -504,6 +630,16 @@ function namedParametersToComponents(value: unknown): MetaTemplateComponent[] {
     return { type: 'text', parameter_name: name, text: String(entry) };
   });
   return parameters.length > 0 ? [{ type: 'body', parameters }] : [];
+}
+
+function recipientInput(value: unknown): string | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const digits = String(Math.trunc(value));
+    return digits || undefined;
+  }
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
 }
 
 function optionalString(value: unknown): string | undefined {

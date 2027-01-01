@@ -24,14 +24,14 @@ WhatsApp credentials are one JSON secret in Secrets Manager. The secret name is 
 | Name | Required | Purpose |
 |---|---|---|
 | `STAGE` | Yes | Deployment stage. Default `dev`. |
-| `DEFAULT_AWS_REGION` | Injected | Region for DynamoDB and Secrets Manager. |
+| `DEFAULT_AWS_REGION` | Injected | Region for DynamoDB and Secrets Manager. Falls back to `AWS_REGION`, then `ap-south-1`. |
 | `WHATSAPP_API_VERSION` | Yes | Graph API version. Default `v25.0`. |
 | `WHATSAPP_SECRET_NAME` | Yes to send or validate POST signatures | Secrets Manager name. Dev default `whatsapp-secret`. |
 | `WHATSAPP_PHONE_NUMBER_ID` | Yes to send | Meta phone number id. Dev value `1431657753354506`. |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | Yes | WhatsApp Business Account id. Dev value `1390181996618679`. |
 | `WHATSAPP_VERIFY_TOKEN` | Yes | Meta webhook verify token. Not stored in the WhatsApp secret. |
 | `WHATSAPP_ACCESS_TOKEN` | Local override only | When empty, the access token comes from the JSON secret. Excluded from dotenv→Lambda injection. Never put this in `serverless.yml`. |
-| `WHATSAPP_TOKEN` | Local Offline override | Alias for the access token that Offline can inject (because `WHATSAPP_ACCESS_TOKEN` is excluded). Empty before deploy. Never commit. |
+| `WHATSAPP_TOKEN` | Local Offline override | Preferred local access token. Injected into Offline through `serverless.yml`. Empty before deploy. Never commit. When both local overrides are set, `WHATSAPP_TOKEN` wins. |
 | `WHATSAPP_APP_SECRET` | Local override only | When empty, taken from the same JSON secret if present. Excluded from dotenv→Lambda. |
 | `WHATSAPP_LOCAL_APP_SECRET` | Local Offline override | App secret alias for Offline webhook signature tests. |
 | `WHATSAPP_MODE` | No | `development` (default) or `production`. Development may enforce `WHATSAPP_TEST_RECIPIENTS`. |
@@ -46,6 +46,7 @@ WhatsApp credentials are one JSON secret in Secrets Manager. The secret name is 
 | `VEHICLE_SERVICE_URL` | Yes to choose a vehicle | Vehicle base URL. |
 | `VENDOR_SERVICE_URL` | Yes to choose a provider | Vendor base URL. |
 | `SERVICE_AUTH_TOKEN` | No | Optional local bearer for downstream calls. This repo has no shared service-auth secret. Health and webhook verification do not use it. |
+| `INTERNAL_SERVICE_TOKEN` | Yes to send | Shared platform bearer for `POST /whatsapp/messages`. Callers send `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>`. Do not send the Meta access token in this header. |
 | `CONVERSATION_TTL_SECONDS` | No | Conversation TTL. Default `1800`. |
 | `DOWNSTREAM_TIMEOUT_MS` | No | Per downstream and Meta call. Default `8000`. |
 | `WHATSAPP_PROCESS_INLINE` | No | `true` handles the webhook in the HTTP Lambda. Deployed default is `false` (SQS). |

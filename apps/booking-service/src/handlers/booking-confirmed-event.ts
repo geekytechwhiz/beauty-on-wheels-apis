@@ -7,6 +7,7 @@ import {
   CustomerPlanPaymentFailedEvent,
   CustomerPlanRenewalDueEvent,
   CustomerPlanRenewedEvent,
+  CustomerPlanSwitchPaymentDueEvent,
   CustomerPlanScheduleChangedEvent,
   PackageVisitCancelledEvent,
   PackageVisitCompletedEvent,
@@ -67,6 +68,7 @@ export async function handleBookingConfirmedEvent(event: DynamoDBStreamEvent): P
       const options = { eventId: image.eventId, idempotencyKey: image.idempotencyKey, meta: { correlationId: image.correlationId } };
       if (image.change === 'renewalDue') await publishEvent(CustomerPlanRenewalDueEvent, image.payload, options);
       else if (image.change === 'renewed') await publishEvent(CustomerPlanRenewedEvent, image.payload, options);
+      else if (image.change === 'switchPaymentDue') await publishEvent(CustomerPlanSwitchPaymentDueEvent, image.payload, options);
       else await publishEvent(CustomerPlanPaymentFailedEvent, image.payload, options);
       continue;
     }

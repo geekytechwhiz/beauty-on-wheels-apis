@@ -32,6 +32,7 @@ describe('booking outbox publisher', () => {
     ['CustomerPlanBillingOutbox', 'renewalDue', eventPlatform.CustomerPlanRenewalDueEvent],
     ['CustomerPlanBillingOutbox', 'renewed', eventPlatform.CustomerPlanRenewedEvent],
     ['CustomerPlanBillingOutbox', 'paymentFailed', eventPlatform.CustomerPlanPaymentFailedEvent],
+    ['CustomerPlanBillingOutbox', 'switchPaymentDue', eventPlatform.CustomerPlanSwitchPaymentDueEvent],
   ])('publishes %s %s as its own event with the stored identity', async (entityType, change, definition) => {
     await handleBookingConfirmedEvent(stream(entityType, change));
     expect(publish).toHaveBeenCalledTimes(1);

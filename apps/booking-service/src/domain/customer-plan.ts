@@ -290,6 +290,7 @@ export function toPlanResponse(record: CustomerPlanRecord, now = new Date()): Cu
     capacityManifestId: _manifest,
     generationStrategy: _strategy,
     pendingScheduleChange,
+    pendingSwitch: _switch,
     cancellation,
     ...response
   } = record;

@@ -346,6 +346,8 @@ export type PackageVisitResponse = Omit<
 > & {
   /** Whether the visit is paid for, separate from its status. V2 visits only. */
   paymentEligibility?: PaymentEligibility;
+  /** Days the wash can move to. Only with `include=rescheduleOptions` on a single-visit read. */
+  rescheduleOptions?: Array<{ date: string; startTime?: string; endTime?: string; timezone: string }>;
 };
 
 export const PAYMENT_ELIGIBILITY = {

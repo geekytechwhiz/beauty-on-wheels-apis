@@ -10,12 +10,20 @@ export interface IncomingMessage {
   interactiveTitle?: string;
 }
 
+export interface StatusError {
+  code?: string | number;
+  title?: string;
+  message?: string;
+  details?: string;
+}
+
 export interface StatusEvent {
   eventId: string;
   messageId?: string;
   status?: string;
   recipientId?: string;
   timestamp?: string;
+  errors?: StatusError[];
 }
 
 export interface WhatsAppWebhookPayload {

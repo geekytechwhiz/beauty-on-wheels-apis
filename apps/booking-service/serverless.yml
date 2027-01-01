@@ -51,6 +51,8 @@
       PLAN_RENEWALS_ENABLED: ${env:PLAN_RENEWALS_ENABLED, 'true'}
       RENEWAL_LEAD_DAYS: ${env:RENEWAL_LEAD_DAYS, '3'}
       RENEWAL_GRACE_DAYS: ${env:RENEWAL_GRACE_DAYS, '3'}
+      # Days before its start that a switched plan can be bought. Long on dev so a switch can be paid and tested at once.
+      PLAN_SWITCH_LEAD_DAYS: ${self:custom.planSwitchLeadDays.${self:provider.stage}, '3'}
       # How NEW V2 plans get their visits: rollingGenerationV2 (30 days ahead) or legacyPregenerated (all at once).
       # ROLLING_GENERATION_COMMUNITIES limits the rolling calendar to a comma-separated list; empty means every community.
       VISIT_GENERATION_STRATEGY: ${env:VISIT_GENERATION_STRATEGY, 'rollingGenerationV2'}
@@ -104,6 +106,7 @@
               - dynamodb:BatchWriteItem
               - dynamodb:TransactWriteItems
               - dynamodb:TransactGetItems
+              - dynamodb:ConditionCheckItem
               - dynamodb:DescribeTable
             Resource:
               - !GetAtt BookingTable.Arn
@@ -161,7 +164,11 @@
                     Fn::ImportValue: nv${self:provider.stage}-bw-vendor-event-bus-name
 
   custom:
+    planSwitchLeadDays:
+      dev: '62'
     vendorFunctionPrefix: aps1dev-carish-vendor-${self:provider.stage}-
+    # Created by the Payment Service stack, which must be deployed to the stage first.
+    paymentEventsTopicArn: !Sub arn:aws:sns:${AWS::Region}:${AWS::AccountId}:aps1-crih-${self:provider.stage}-payment-events
     availabilityFunctionPrefix: aps1dev-availability-api-${self:provider.stage}-
     # Injecting every .env key into every function's environment pushes it over
     # Lambda's 4 KB limit; useDotenv resolves the ${env:...} references above instead.
@@ -930,6 +937,9 @@
                         type: string
                         pattern: '^[A-Za-z0-9][A-Za-z0-9 #/._-]{0,31}$'
                         description: Optional bay label inside the community. Copied to each visit for the partner work list; no address lines are shared.
+                  replacesPlanId:
+                    type: string
+                    description: Plan whose switchTo asked for this package. The server sets the start day; expectedPrice must be the current price.
                   visitWindowId:
                     type: string
                     description: Stable id from the offering visitWindows preference list.
@@ -980,7 +990,7 @@
                     totalMinor: 1499
                     currency: INR
         - name: UpdateCustomerPlanRequest
-          description: Exactly one of the two forms.
+          description: Exactly one of the three forms.
           content:
             application/json:
               schema:
@@ -1000,6 +1010,24 @@
                         minItems: 1
                         maxItems: 7
                         items: { type: string, enum: [MON, TUE, WED, THU, FRI, SAT, SUN] }
+                  - type: object
+                    additionalProperties: false
+                    required: [switchTo]
+                    properties:
+                      switchTo:
+                        description: Package this car moves to when the paid time ends. null undoes it while the new plan is unpaid.
+                        nullable: true
+                        type: object
+                        additionalProperties: false
+                        required: [offeringId, visitWindowId]
+                        properties:
+                          offeringId: { type: string }
+                          visitWindowId: { type: string }
+                          preferredServiceDays:
+                            type: array
+                            minItems: 1
+                            maxItems: 7
+                            items: { type: string, enum: [MON, TUE, WED, THU, FRI, SAT, SUN] }
                 example:
                   preferredServiceDays: [WED, SAT]
         - name: CustomerPlan
@@ -2133,6 +2161,17 @@
             maximumConcurrency: 10
             functionResponseType: ReportBatchItemFailures
 
+    # Verified Razorpay events published by the Payment Service, which owns the public webhook.
+    applyPaymentEvents:
+      handler: src/handlers/payment-events.applyPaymentEvents
+      timeout: 30
+      events:
+        - sqs:
+            arn: !GetAtt PaymentEventsQueue.Arn
+            batchSize: 5
+            functionResponseType: ReportBatchItemFailures
+
+    # Older endpoint, kept only until the Razorpay dashboard points at the Payment Service.
     # Unauthenticated by design: the HMAC over the raw body is the only trust anchor.
     razorpayWebhook:
       handler: src/handlers/plan-checkout-v2.handleRazorpayWebhook
@@ -2870,7 +2909,7 @@
                     application/json: ErrorResponse
                 - statusCode: "409"
                   responseBody:
-                    description: CAPACITY_SALES_CLOSED (retryable) while the community's capacity activation scope is migrating, reconciling or paused. With a quote also QUOTE_EXPIRED, QUOTE_ALREADY_USED, QUOTE_MISMATCH or QUOTE_VERSION_CONFLICT. No plan is created.
+                    description: CAPACITY_SALES_CLOSED (retryable) while the community's capacity activation scope is migrating, reconciling or paused. With a quote also QUOTE_EXPIRED, QUOTE_ALREADY_USED, QUOTE_MISMATCH or QUOTE_VERSION_CONFLICT. CAR_ALREADY_HAS_PLAN when the car has a current plan that this order does not replace. No plan is created.
                   responseModels:
                     application/json: ErrorResponse
 
@@ -3043,8 +3082,8 @@
             method: patch
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
-            summary: "Cancel a plan or change its service days"
-            description: "Plan owner or administrator. Send either status CANCELLED (with an optional reason) or preferredServiceDays, never both. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing."
+            summary: "Cancel a plan, change its service days or switch its package"
+            description: "Plan owner or administrator. Send one of status CANCELLED (with an optional reason), preferredServiceDays or switchTo. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing."
             swaggerTags:
               - Customer Plans
             bodyType: UpdateCustomerPlanRequest
@@ -3052,8 +3091,8 @@
               200:
                 description: "Updated customer plan"
             documentation:
-              summary: Cancel a plan or change its service days
-              description: Plan owner or administrator. Send either status CANCELLED (with an optional reason) or preferredServiceDays, never both. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing.
+              summary: Cancel a plan, change its service days or switch its package
+              description: Plan owner or administrator. Send one of status CANCELLED (with an optional reason), preferredServiceDays or switchTo. Cancelling closes every visit from today that has not started, gives the crew time back and never refunds by itself. New days apply from the next billing cycle that has not started; the old days are given up only once the new ones are reserved. Repeating a request changes nothing.
               tags:
                 - Customer Plans
               requestModels:
@@ -3081,7 +3120,7 @@
                     application/json: ErrorResponse
                 - statusCode: "409"
                   responseBody:
-                    description: "CAPACITY_UNAVAILABLE, SERVICE_DAY_NOT_OFFERED, SERVICE_DAYS_FIXED, SCHEDULE_CHANGE_NOT_AVAILABLE, RENEWAL_PAYMENT_IN_PROGRESS, PLAN_NOT_PAID, PLAN_NEEDS_REVIEW or PLAN_CHANGE_NOT_SUPPORTED"
+                    description: "CAPACITY_UNAVAILABLE, SERVICE_DAY_NOT_OFFERED, SERVICE_DAYS_FIXED, SCHEDULE_CHANGE_NOT_AVAILABLE, RENEWAL_PAYMENT_IN_PROGRESS, PLAN_NOT_PAID, PLAN_NEEDS_REVIEW or PLAN_CHANGE_NOT_SUPPORTED. For a switch also SWITCH_SAME_PACKAGE, SWITCH_TARGET_NOT_A_PLAN, SWITCH_TARGET_ALREADY_HELD, SWITCH_ALREADY_PAID or SWITCH_PAYMENT_IN_PROGRESS"
                   responseModels:
                     application/json: ErrorResponse
               pathParams:
@@ -3312,6 +3351,7 @@
 
     getplanvisit:
       handler: src/handlers/customer-plans.handleGetPlanVisit
+      timeout: 20
       events:
         - http:
             path: /customer-plans/{planId}/visits/{visitId}
@@ -3319,7 +3359,7 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Get package visit"
-            description: "Returns one package visit with schedule and audit fields."
+            description: "Returns one package visit with schedule and audit fields. include=rescheduleOptions adds the days it can move to."
             swaggerTags:
               - Customer Plans
             responseData:
@@ -3531,7 +3571,7 @@
             cors: ${self:custom.httpCors}
             authorizer: ${self:custom.securedAuthorizer}
             summary: "Reschedule a package visit"
-            description: "Reserves the replacement slot before releasing the old reservation. Idempotency-Key required."
+            description: "Moves a package wash to another open day in its arrival window, or a slot booking to another slot. Idempotency-Key required."
             swaggerTags:
               - Customer Plans
             responseData:
@@ -5785,6 +5825,73 @@
           Dimensions:
             - Name: QueueName
               Value: !GetAtt VisitGenerationDlq.QueueName
+          Statistic: Maximum
+          Period: 300
+          EvaluationPeriods: 1
+          Threshold: 1
+          ComparisonOperator: GreaterThanOrEqualToThreshold
+          TreatMissingData: notBreaching
+
+      # Money was taken for these messages, so an unprocessed one waits here for a person.
+      PaymentEventsDlq:
+        Type: AWS::SQS::Queue
+        Properties:
+          QueueName: booking-payment-events-dlq-${self:provider.stage}
+          MessageRetentionPeriod: 1209600
+          SqsManagedSseEnabled: true
+
+      PaymentEventsQueue:
+        Type: AWS::SQS::Queue
+        Properties:
+          QueueName: booking-payment-events-${self:provider.stage}
+          MessageRetentionPeriod: 1209600
+          VisibilityTimeout: 180
+          SqsManagedSseEnabled: true
+          RedrivePolicy:
+            deadLetterTargetArn: !GetAtt PaymentEventsDlq.Arn
+            maxReceiveCount: 5
+
+      # Only the payment topic may write here: Booking trusts these events without a signature.
+      PaymentEventsQueuePolicy:
+        Type: AWS::SQS::QueuePolicy
+        Properties:
+          Queues:
+            - !Ref PaymentEventsQueue
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Principal:
+                  Service: sns.amazonaws.com
+                Action: sqs:SendMessage
+                Resource: !GetAtt PaymentEventsQueue.Arn
+                Condition:
+                  ArnEquals:
+                    aws:SourceArn: ${self:custom.paymentEventsTopicArn}
+
+      PaymentEventsSubscription:
+        Type: AWS::SNS::Subscription
+        DependsOn: PaymentEventsQueuePolicy
+        Properties:
+          TopicArn: ${self:custom.paymentEventsTopicArn}
+          Protocol: sqs
+          Endpoint: !GetAtt PaymentEventsQueue.Arn
+          RawMessageDelivery: true
+          FilterPolicy:
+            eventType:
+              - ProviderPaymentCaptured
+              - ProviderPaymentFailed
+
+      PaymentEventsDlqAlarm:
+        Type: AWS::CloudWatch::Alarm
+        Properties:
+          AlarmName: booking-payment-events-dlq-depth-${self:provider.stage}
+          AlarmDescription: A Razorpay payment event could not be applied to its plan or booking
+          MetricName: ApproximateNumberOfMessagesVisible
+          Namespace: AWS/SQS
+          Dimensions:
+            - Name: QueueName
+              Value: !GetAtt PaymentEventsDlq.QueueName
           Statistic: Maximum
           Period: 300
           EvaluationPeriods: 1

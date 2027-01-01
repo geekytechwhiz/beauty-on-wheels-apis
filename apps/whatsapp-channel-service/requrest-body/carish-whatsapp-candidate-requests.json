@@ -1,0 +1,186 @@
+{
+  "appointment_reminder": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_reminder",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "appointment_reminder_1": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_reminder_1",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "appointment_rescheduled": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_rescheduled",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "appointment_confirmation": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "appointment_confirmation",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+    
+  "booking_confirmation": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "booking_confirmation",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "booking_reminder": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "booking_reminder",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "booking_cancelled": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "booking_cancelled",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  },
+   
+  "service_completed": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "service_completed",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "formattedVisitDate": "02 January 2027",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  }, 
+  "payment_confirmation": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "payment_confirmation",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "amount": "₹499",
+      "formattedVisitDate": "02 January 2027",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "payment_due_reminder": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "payment_due_reminder",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "amount": "₹499",
+      "formattedVisitDate": "02 January 2027",
+      "confirmationNumber": "CR10245"
+    }
+  } ,
+  "payment_failed": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "payment_failed",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "amount": "₹499",
+      "formattedVisitDate": "02 January 2027",
+      "confirmationNumber": "CR10245"
+    }
+  } ,
+  "auto_pay_reminder": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "auto_pay_reminder",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "amount": "₹499",
+      "formattedVisitDate": "02 January 2027",
+      "confirmationNumber": "CR10245"
+    }
+  },
+  "refund_confirmation": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "refund_confirmation",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "amount": "₹499",
+      "formattedVisitDate": "02 January 2027",
+      "confirmationNumber": "CR10245"
+    }
+  } ,
+  "account_creation_confirmation": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "account_creation_confirmation",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "serviceName": "Exterior Wash",
+      "formattedVisitDate": "02 January 2027"
+    }
+  },
+  "account_update": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "account_update",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "serviceName": "Exterior Wash",
+      "formattedVisitDate": "02 January 2027"
+    }
+  } ,
+  
+  "customer_feedback": {
+    "to": "{{RECIPIENT_PHONE}}",
+    "templateKey": "customer_feedback",
+    "locale": "en_US",
+    "parameters": {
+      "customerName": "Arun",
+      "businessName": "Carish",
+      "serviceName": "Exterior Wash",
+      "confirmationNumber": "CR10245"
+    }
+  } 
+}

@@ -295,11 +295,12 @@ async function vendorPlans(
   const unassigned = visits.filter((visit) => !visit.crewId).length;
   const byCrew = groupBy(visits.filter((visit) => visit.crewId), (visit) => visit.crewId ?? '');
   const inWindow = (windowId: string) => visits.filter((visit) => visit.windowId === windowId).length;
+  const windows = { morning: inWindow('morning'), night: inWindow('night'), weekend: inWindow('weekend') };
+  // Vendors name their own windows. A split that leaves washes out would read as "Washes: 1 (Morning 0, ...)".
+  const splits = windows.morning + windows.night + windows.weekend === visits.length;
   const summary = {
     washes: visits.length,
-    morning: inWindow('morning'),
-    night: inWindow('night'),
-    weekend: inWindow('weekend'),
+    ...(splits ? windows : {}),
     communities: new Set(visits.map((visit) => visit.communityId).filter(Boolean)).size,
     crews: byCrew.size,
     unassigned,
@@ -312,6 +313,7 @@ async function vendorPlans(
         recipient: managers,
         facts: [date],
         target: { routeKey: ROUTE_KEY.MANAGER_PLANNING, resourceId: date },
+        ...(splits ? {} : { templateCode: 'operationsTomorrowTotal' }),
         variables: { ...summary, unconfirmed },
       }];
     }
@@ -320,6 +322,7 @@ async function vendorPlans(
         recipient: managers,
         facts: [date],
         target: { routeKey: ROUTE_KEY.MANAGER_TODAY, resourceId: date },
+        ...(splits ? {} : { templateCode: 'operationsTodayTotal' }),
         variables: summary,
       }];
     case 'M07': {

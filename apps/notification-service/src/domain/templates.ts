@@ -36,6 +36,7 @@ const ENGLISH: Readonly<Record<string, Copy>> = {
   washCancelled: ['Your wash is cancelled', 'One of your washes was cancelled. Open the app to see the details.'],
   vehicleAccessIssue: ['We need your help', 'Our Carish team cannot reach your car. Please open the app to see what to do.'],
   planRenewalDue: ['Your subscription is due for renewal', 'Renew now to keep your upcoming washes.'],
+  planSwitchPaymentDue: ['Your new plan is ready to pay for', 'Pay now so your new plan can start as soon as this one ends.'],
   planRenewed: ['Your subscription is renewed', 'Your payment went through and your washes are confirmed.'],
   planPaymentFailed: ['Your payment did not go through', 'Open the app to try the payment again.'],
   planCancelled: ['Your subscription is cancelled', 'Your cancellation is confirmed. Open the app to see the details.'],
@@ -54,6 +55,18 @@ const ENGLISH: Readonly<Record<string, Copy>> = {
     'Washes: {{washes}} (Morning {{morning}}, Night {{night}}, Weekend {{weekend}}). Communities: {{communities}}. ' +
       'Crews: {{crews}}. Without a crew: {{unassigned}}.',
     ['washes', 'morning', 'night', 'weekend', 'communities', 'crews', 'unassigned'],
+  ],
+  // For vendors whose windows are not simply morning, night or weekend.
+  operationsTomorrowTotal: [
+    "Tomorrow's operations",
+    'Washes: {{washes}}. Communities: {{communities}}. Crews: {{crews}}. Without a crew: {{unassigned}}. ' +
+      'People not confirmed: {{unconfirmed}}.',
+    ['washes', 'communities', 'crews', 'unassigned', 'unconfirmed'],
+  ],
+  operationsTodayTotal: [
+    "Today's operations",
+    'Washes: {{washes}}. Communities: {{communities}}. Crews: {{crews}}. Without a crew: {{unassigned}}.',
+    ['washes', 'communities', 'crews', 'unassigned'],
   ],
   staffUnavailable: ['A crew member is unavailable', 'Someone with scheduled work is unavailable on {{date}}. Check the crew.', ['date']],
   crewUnderstaffed: ['A crew needs more people', 'A crew does not have enough people for its work on {{date}}.', ['date']],

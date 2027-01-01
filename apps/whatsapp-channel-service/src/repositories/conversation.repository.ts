@@ -53,7 +53,12 @@ export interface ConversationStore {
   updateDeliveryStatus(
     whatsappMessageId: string,
     status: DeliveryStatus,
-    options?: { metaErrorCode?: string | number },
+    options?: {
+      metaErrorCode?: string | number;
+      metaErrorTitle?: string;
+      metaErrorMessage?: string;
+      occurredAt?: string;
+    },
   ): Promise<OutboundDeliveryRecord | undefined>;
   getDeliveryByNotificationId(notificationId: string): Promise<OutboundDeliveryRecord | undefined>;
 }
@@ -199,7 +204,12 @@ export class InMemoryConversationStore implements ConversationStore {
   async updateDeliveryStatus(
     whatsappMessageId: string,
     status: DeliveryStatus,
-    options?: { metaErrorCode?: string | number },
+    options?: {
+      metaErrorCode?: string | number;
+      metaErrorTitle?: string;
+      metaErrorMessage?: string;
+      occurredAt?: string;
+    },
   ): Promise<OutboundDeliveryRecord | undefined> {
     const notificationId = this.deliveriesByMeta.get(whatsappMessageId);
     if (!notificationId) return undefined;
@@ -209,15 +219,18 @@ export class InMemoryConversationStore implements ConversationStore {
       return clone(current);
     }
     const updatedAt = new Date().toISOString();
+    const occurredAt = options?.occurredAt ?? updatedAt;
     const next: OutboundDeliveryRecord = {
       ...current,
       status,
       metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
+      metaErrorTitle: options?.metaErrorTitle ?? current.metaErrorTitle,
+      metaErrorMessage: options?.metaErrorMessage ?? current.metaErrorMessage,
       updatedAt,
-      ...(status === 'sent' ? { sentAt: current.sentAt ?? updatedAt } : {}),
-      ...(status === 'delivered' ? { deliveredAt: current.deliveredAt ?? updatedAt } : {}),
-      ...(status === 'read' ? { readAt: current.readAt ?? updatedAt } : {}),
-      ...(status === 'failed' ? { failedAt: current.failedAt ?? updatedAt } : {}),
+      ...(status === 'sent' ? { sentAt: current.sentAt ?? occurredAt } : {}),
+      ...(status === 'delivered' ? { deliveredAt: current.deliveredAt ?? occurredAt } : {}),
+      ...(status === 'read' ? { readAt: current.readAt ?? occurredAt } : {}),
+      ...(status === 'failed' ? { failedAt: current.failedAt ?? occurredAt } : {}),
     };
     this.deliveries.set(notificationId, next);
     return clone(next);
@@ -543,7 +556,12 @@ export class DynamoConversationStore implements ConversationStore {
   async updateDeliveryStatus(
     whatsappMessageId: string,
     status: DeliveryStatus,
-    options?: { metaErrorCode?: string | number },
+    options?: {
+      metaErrorCode?: string | number;
+      metaErrorTitle?: string;
+      metaErrorMessage?: string;
+      occurredAt?: string;
+    },
   ): Promise<OutboundDeliveryRecord | undefined> {
     const index = await this.db.send(new GetCommand({
       TableName: this.tableName,
@@ -557,15 +575,18 @@ export class DynamoConversationStore implements ConversationStore {
       return current;
     }
     const updatedAt = new Date().toISOString();
+    const occurredAt = options?.occurredAt ?? updatedAt;
     const next: OutboundDeliveryRecord = {
       ...current,
       status,
       metaErrorCode: options?.metaErrorCode ?? current.metaErrorCode,
+      metaErrorTitle: options?.metaErrorTitle ?? current.metaErrorTitle,
+      metaErrorMessage: options?.metaErrorMessage ?? current.metaErrorMessage,
       updatedAt,
-      ...(status === 'sent' ? { sentAt: current.sentAt ?? updatedAt } : {}),
-      ...(status === 'delivered' ? { deliveredAt: current.deliveredAt ?? updatedAt } : {}),
-      ...(status === 'read' ? { readAt: current.readAt ?? updatedAt } : {}),
-      ...(status === 'failed' ? { failedAt: current.failedAt ?? updatedAt } : {}),
+      ...(status === 'sent' ? { sentAt: current.sentAt ?? occurredAt } : {}),
+      ...(status === 'delivered' ? { deliveredAt: current.deliveredAt ?? occurredAt } : {}),
+      ...(status === 'read' ? { readAt: current.readAt ?? occurredAt } : {}),
+      ...(status === 'failed' ? { failedAt: current.failedAt ?? occurredAt } : {}),
     };
     await this.putDelivery(next);
     return next;
@@ -594,6 +615,8 @@ export class DynamoConversationStore implements ConversationStore {
       correlationId: out.Item.correlationId ? String(out.Item.correlationId) : undefined,
       idempotencyKey: out.Item.idempotencyKey ? String(out.Item.idempotencyKey) : undefined,
       metaErrorCode: out.Item.metaErrorCode as string | number | undefined,
+      metaErrorTitle: out.Item.metaErrorTitle ? String(out.Item.metaErrorTitle) : undefined,
+      metaErrorMessage: out.Item.metaErrorMessage ? String(out.Item.metaErrorMessage) : undefined,
       attemptCount: typeof out.Item.attemptCount === 'number' ? out.Item.attemptCount : undefined,
       sentAt: out.Item.sentAt ? String(out.Item.sentAt) : undefined,
       deliveredAt: out.Item.deliveredAt ? String(out.Item.deliveredAt) : undefined,

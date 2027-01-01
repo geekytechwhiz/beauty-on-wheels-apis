@@ -62,6 +62,32 @@
         }
       }
     },
+    "/whatsapp/messages/{notificationId}": {
+      "get": {
+        "summary": "Get WhatsApp delivery status",
+        "description": "Returns the requested template, Meta message id, current delivery status, timestamps and failure details for a notification id.",
+        "operationId": "sendMessage.get./whatsapp/messages/{notificationId}",
+        "consumes": [
+          "application/json"
+        ],
+        "produces": [
+          "application/json"
+        ],
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 response"
+          }
+        }
+      }
+    },
     "/whatsapp/messages": {
       "post": {
         "summary": "Send a WhatsApp notification",

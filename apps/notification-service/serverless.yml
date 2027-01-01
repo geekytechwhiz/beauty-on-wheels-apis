@@ -1178,6 +1178,7 @@ resources:
             - CustomerPlan.RenewalDue
             - CustomerPlan.Renewed
             - CustomerPlan.PaymentFailed
+            - CustomerPlan.SwitchPaymentDue
             - PackageVisit.Started
             - PackageVisit.Completed
             - PackageVisit.Rescheduled

@@ -94,6 +94,8 @@ Example create body:
 
 Carish platform packages use a separate path: `GET /packages?communityId=` reads sparse GSI3 `PLATFORM_PACKAGE#…` sales-control rows. Admin must `PUT /admin/packages/{packageId}/sales-controls/{communityId}` with `enabled=true` (plus coverage and capacity commitments). Publish alone does not open community sales.
 
+`GET /packages?communityId=…&includeComingSoon=true` also returns `comingSoon`: packages with enabled, supplied sales whose start date (sales control or package `effectiveFrom`, whichever is later) is still ahead. Items carry `salesStatus: "comingSoon"`, `purchasable: false`, `salesOpenAt` (ISO instant) and `salesOpenOn` (Asia/Kolkata day). Without the parameter the response is unchanged, and `GET /packages/{packageId}` and checkout keep refusing these packages until sales open.
+
 The offerings list response is a discovery page (`items`, `hasMore`, optional `nextCursor`) — not the full PACKAGE detail. Use `GET /offerings/{id}` for `includedServices`, `visitWindows`, vehicle-specific pricing, billing period, currency, publication/active state, and `communities` eligibility. Package detail does not require `branchId`. Community marketplace listing prefers an operational branch when one exists, but does not hide a valid community offering solely because `branchId` is absent or `branchOperational` is false.
 
 ## Removed HTTP surfaces

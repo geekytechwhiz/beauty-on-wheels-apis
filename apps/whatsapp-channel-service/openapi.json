@@ -383,6 +383,28 @@
         }
       }
     },
+    "/whatsapp/messages/{notificationId}": {
+      "get": {
+        "summary": "Get WhatsApp delivery status",
+        "description": "Returns the requested template, Meta message id, current delivery status, timestamps and failure details for a notification id.",
+        "operationId": "getWhatsAppDeliveryStatus",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "tags": ["Messages"],
+        "security": [{}, { "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Delivery status for the notification" },
+          "401": { "description": "Caller is not authorized" },
+          "404": { "description": "Delivery record was not found" }
+        }
+      }
+    },
     "/whatsapp/messages": {
       "post": {
         "summary": "Send a WhatsApp notification",

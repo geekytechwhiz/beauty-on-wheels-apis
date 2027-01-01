@@ -41,7 +41,21 @@ export class WhatsAppChannelService {
           continue;
         }
         try {
-          await this.store.updateDeliveryStatus(status.messageId, normalized);
+          const firstError = status.errors?.[0];
+          const updated = await this.store.updateDeliveryStatus(status.messageId, normalized, {
+            metaErrorCode: firstError?.code,
+            metaErrorTitle: firstError?.title,
+            metaErrorMessage: firstError?.message ?? firstError?.details,
+            occurredAt: metaTimestampToIso(status.timestamp),
+          });
+          logger.info({
+            event: 'whatsapp_status_persisted',
+            status: updated?.status ?? normalized,
+            whatsappMessageId: status.messageId,
+            notificationId: updated?.notificationId,
+            correlationId: updated?.correlationId ?? correlationId,
+            metaErrorCode: updated?.metaErrorCode,
+          });
           await this.store.completeEvent(status.eventId);
         } catch (error) {
           await this.store.releaseEvent(status.eventId);
@@ -84,6 +98,13 @@ export class WhatsAppChannelService {
       }
     });
   }
+}
+
+function metaTimestampToIso(timestamp: string | undefined): string | undefined {
+  if (!timestamp) return undefined;
+  const seconds = Number(timestamp);
+  if (!Number.isFinite(seconds) || seconds <= 0) return undefined;
+  return new Date(seconds * 1000).toISOString();
 }
 
 function normalizeDeliveryStatus(status: string | undefined): DeliveryStatus | undefined {

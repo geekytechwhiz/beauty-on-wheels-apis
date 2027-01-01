@@ -49,7 +49,9 @@ async function createChannel(
     throw new Error('WHATSAPP_CONVERSATION_TABLE is required');
   }
   const meta = await metaProvider();
-  const store = new DynamoConversationStore(config.conversationTable);
+  const store = config.offline
+    ? new InMemoryConversationStore()
+    : new DynamoConversationStore(config.conversationTable);
   const customers = new CustomerChannelService(
     store,
     HttpUserClient.fromConfig(config, config.serviceAuthToken),
@@ -163,7 +165,11 @@ export function getWhatsAppMessageService(): Promise<WhatsAppMessageService> {
   if (!messageServicePromise) {
     const config = loadConfig();
     messageServicePromise = loadWhatsAppCredentials(config)
-      .then((credentials) => createWhatsAppMessageService(config, credentials))
+      .then((credentials) => createWhatsAppMessageService(
+        config,
+        credentials,
+        config.offline ? new InMemoryConversationStore() : undefined,
+      ))
       .catch((error: unknown) => {
         messageServicePromise = undefined;
         throw error;

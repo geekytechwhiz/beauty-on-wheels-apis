@@ -16,6 +16,7 @@ import {
   assertVisitDeliverable,
 } from '../domain/v2-visit-rules';
 import { windowElapsed } from '../domain/visit-window';
+import { assertWindowVisitMovable, isWindowVisit, movedTo, rescheduleDates, type RescheduleOption } from '../domain/visit-reschedule';
 import { isRolling, occurrencesOf, planProgress } from '../domain/visit-generation';
 import { STAFF_VISIT_ACTION, StaffVisitAction, authorizeStaffVisitAction } from '../auth/staff-visit-access';
 import {
@@ -47,8 +48,10 @@ import { activeStaff, buildAssignmentHistoryEntry } from '../domain/crew-assignm
 import { DEFAULT_CREW_ACTOR } from '../domain/crew-day-capacity';
 import { packageVisitEventsEnabled } from '../configs/visit-review.config';
 import { visitCompletedOutbox, visitLifecycleOutbox } from '../domain/visit-events';
+import { planTimezone } from '../domain/plan-renewal';
 import { VISIT_QUEUE_STATE, assertClaimDue, effectiveClaims, queueState, withClaim } from '../domain/visit-claims';
 import { BookingError } from '../errors';
+import { requestQuery } from '../http/request-query';
 import { CapacityReservationGateway, getCapacityReservationGateway } from '../integrations/capacity-reservation.client';
 import { AvailabilityGateway, getAvailabilityGateway } from '../integrations/availability.client';
 import { VendorGateway, getVendorGateway } from '../integrations/vendor.client';
@@ -110,7 +113,7 @@ export class PackageVisitsService {
     private readonly crews: SchedulingCrewGateway = getSchedulingCrewGateway(),
     private readonly access: () => OperationalAccessGateway = getOperationalAccessGateway,
     private readonly capacity: () => Pick<CapacityReservationGateway, 'listAllocations'> = getCapacityReservationGateway,
-    private readonly defaultCrews: () => Pick<DefaultCrewService, 'assign'> = () => new DefaultCrewService(this.plans),
+    private readonly defaultCrews: () => Pick<DefaultCrewService, 'assign' | 'place'> = () => new DefaultCrewService(this.plans),
   ) {}
 
   async list(request: LambdaRequest): Promise<PackageVisitListPage> {
@@ -143,7 +146,44 @@ export class PackageVisitsService {
     const visitId = pathParam(request, 'visitId');
     const plan = await this.requirePlanAccess(planId, actor);
     const visit = await this.requireVisit(plan.planId, visitId);
-    return this.customerVisitResponse(visit, actor);
+    const response = await this.customerVisitResponse(visit, actor);
+    if (requestQuery(request).include !== 'rescheduleOptions') return response;
+    return { ...response, rescheduleOptions: await this.rescheduleOptions(plan, visit) };
+  }
+
+  /** Days this wash can move to, each with a crew that still has room. Empty when it cannot move. */
+  private async rescheduleOptions(plan: CustomerPlanRecord, visit: PackageVisitRecord): Promise<RescheduleOption[]> {
+    const now = new Date();
+    if (!isWindowVisit(visit) || plan.paymentStatus !== 'PAID') return [];
+    assertWindowVisitMovable(visit, now);
+    const dates = rescheduleDates(plan, visit, await this.plans.listVisits(plan.planId), now);
+    const placed = await this.placeOn(plan, visit, dates, now.toISOString());
+    const { startTime, endTime } = visit.visitWindowSnapshot ?? plan.visitWindow;
+    return placed
+      .filter((candidate) => candidate.crewAssignment?.crewId)
+      .map((candidate) => ({
+        date: candidate.serviceDate!,
+        ...(startTime ? { startTime } : {}),
+        ...(endTime ? { endTime } : {}),
+        timezone: planTimezone(plan),
+      }));
+  }
+
+  /** The wash on each date, with the crew committed to it. No crew means no room that day. */
+  private async placeOn(plan: CustomerPlanRecord, visit: PackageVisitRecord, dates: string[], now: string): Promise<PackageVisitRecord[]> {
+    if (dates.length === 0) return [];
+    const unassigned = withoutCrewAssignment({ ...visit, ...operationalSnapshot(plan) });
+    try {
+      return await this.defaultCrews().place({
+        vendorId: plan.vendorId,
+        offeringId: plan.offeringId || plan.packageId,
+        visits: dates.map((date) => movedTo(unassigned, date)),
+        now,
+      });
+    } catch (error) {
+      this.logger.error({ event: 'package_visit_reschedule_lookup_failed', visitId: visit.visitId, error: error instanceof Error ? error.message : String(error) });
+      throw new BookingError('DEPENDENCY_UNAVAILABLE', 'Open dates could not be checked; try again', 503, undefined, true);
+    }
   }
 
   /** Reserved washes whose visit does not exist yet. They cannot be opened, moved or started. */
@@ -339,6 +379,10 @@ export class PackageVisitsService {
     this.assertPlanPaid(plan);
 
     const body = (request.body ?? {}) as Record<string, unknown>;
+    const visit = await this.requireVisit(plan.planId, visitId);
+    assertV2CommitmentUnchanged(visit, 'reschedule');
+    if (isWindowVisit(visit)) return this.rescheduleWindowVisit({ plan, visit, body, actor, idempotencyKey });
+
     const schedule = {
       date: String(body.date ?? ''),
       startTime: String(body.startTime ?? ''),
@@ -348,8 +392,6 @@ export class PackageVisitsService {
     };
     assertSchedulePayload(schedule);
 
-    const visit = await this.requireVisit(plan.planId, visitId);
-    assertV2CommitmentUnchanged(visit, 'reschedule');
     if (visit.status !== PACKAGE_VISIT_STATUS.SCHEDULED || !visit.schedule) {
       throw new BookingError('VISIT_NOT_SCHEDULED', 'Only scheduled visits can be rescheduled', 409, 'visitId', false);
     }
@@ -450,6 +492,60 @@ export class PackageVisitsService {
     }
 
     await this.releaseQuietly(previous.allocationId ?? visit.visitId);
+    await this.refreshPlanProgress(plan.planId);
+    return toVisitResponse(next);
+  }
+
+  /** Moves a package wash to another day in the same arrival window. Nothing is reserved elsewhere: the crew's day is the limit. */
+  private async rescheduleWindowVisit(input: {
+    plan: CustomerPlanRecord;
+    visit: PackageVisitRecord;
+    body: Record<string, unknown>;
+    actor: VisitActor;
+    idempotencyKey: string;
+  }): Promise<PackageVisitResponse> {
+    const { plan, visit, body, actor, idempotencyKey } = input;
+    const clock = new Date();
+    const now = clock.toISOString();
+    const date = String(body.date ?? '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new BookingError('INVALID_SCHEDULE', 'date must be YYYY-MM-DD', 400, 'date', false);
+    }
+    const startTime = visit.visitWindowSnapshot?.startTime;
+    if (body.startTime !== undefined && startTime && body.startTime !== startTime) {
+      throw new BookingError('INVALID_SCHEDULE', 'This wash can move to another day, not to another arrival window', 400, 'startTime', false);
+    }
+    assertWindowVisitMovable(visit, clock);
+    // Also answers a retry of a move that was already saved.
+    if (visit.serviceDate === date) return toVisitResponse(visit);
+
+    const offered = rescheduleDates(plan, visit, await this.plans.listVisits(plan.planId, { consistent: true }), clock);
+    const [placed] = offered.includes(date) ? await this.placeOn(plan, visit, [date], now) : [];
+    if (!placed?.crewAssignment?.crewId) {
+      throw new BookingError('RESCHEDULE_DATE_UNAVAILABLE', 'This day is no longer open; choose another one', 409, 'date', false);
+    }
+    const next: PackageVisitRecord = {
+      ...placed,
+      scheduleHistory: appendScheduleHistory(visit, {
+        at: now,
+        action: 'rescheduled',
+        by: actor.kind === 'vendor' ? actor.staffId : actor.customerId,
+        from: windowSnapshot(visit),
+        to: windowSnapshot(placed),
+        reason: `idempotency:${idempotencyKey}`,
+      }),
+      updatedAt: now,
+      version: visit.version + 1,
+    };
+    try {
+      await this.saveScheduled(visit, next, now);
+    } catch (error) {
+      if (error instanceof ConditionalWriteConflictError) {
+        throw new ConflictError('Visit was updated concurrently; retry with the same idempotency key');
+      }
+      throw error;
+    }
+    this.logger.info({ event: 'package_visit_moved', planId: plan.planId, visitId: visit.visitId, from: visit.serviceDate, to: date });
     await this.refreshPlanProgress(plan.planId);
     return toVisitResponse(next);
   }
@@ -1269,6 +1365,14 @@ function previousScheduleRestorable(
   schedule: PackageVisitSchedule | undefined,
 ): schedule is PackageVisitSchedule {
   return Boolean(schedule?.date && schedule.startTime);
+}
+
+function windowSnapshot(visit: PackageVisitRecord) {
+  return {
+    date: visit.serviceDate,
+    ...(visit.visitWindowId ? { visitWindowId: visit.visitWindowId } : {}),
+    ...(visit.crewAssignment?.crewId ? { crewId: visit.crewAssignment.crewId } : {}),
+  };
 }
 
 /** Existing customer privacy policy fallback: first name plus surname initial only. */

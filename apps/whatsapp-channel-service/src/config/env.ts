@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 const schema = z.object({
   STAGE: z.string().default('dev'),
-  DEFAULT_AWS_REGION: z.string().default('us-east-1'),
+  DEFAULT_AWS_REGION: z.string().optional(),
+  AWS_REGION: z.string().optional(),
   WHATSAPP_API_VERSION: z.string().default('v25.0'),
   WHATSAPP_PHONE_NUMBER_ID: z.string().default(''),
   WHATSAPP_BUSINESS_ACCOUNT_ID: z.string().default(''),
@@ -41,6 +42,8 @@ const schema = z.object({
   STAFF_AVAILABILITY_DECLARE_FUNCTION: z.string().default(''),
   DEFAULT_TIMEZONE: z.string().default('Asia/Kolkata'),
   PORT: z.coerce.number().int().positive().default(4010),
+  IS_OFFLINE: z.string().optional(),
+  IS_LOCAL: z.string().optional(),
 });
 
 export interface ChannelConfig {
@@ -76,6 +79,7 @@ export interface ChannelConfig {
   staffAvailabilityDeclareFunction: string;
   timezone: string;
   port: number;
+  offline: boolean;
 }
 
 let cached: ChannelConfig | undefined;
@@ -119,6 +123,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
     parsed = schema.parse({
       STAGE: source.STAGE,
       DEFAULT_AWS_REGION: source.DEFAULT_AWS_REGION,
+      AWS_REGION: source.AWS_REGION,
       WHATSAPP_API_VERSION: source.WHATSAPP_API_VERSION,
       WHATSAPP_PHONE_NUMBER_ID: source.WHATSAPP_PHONE_NUMBER_ID,
       WHATSAPP_BUSINESS_ACCOUNT_ID: source.WHATSAPP_BUSINESS_ACCOUNT_ID,
@@ -151,6 +156,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
       STAFF_AVAILABILITY_DECLARE_FUNCTION: source.STAFF_AVAILABILITY_DECLARE_FUNCTION,
       DEFAULT_TIMEZONE: source.DEFAULT_TIMEZONE,
       PORT: source.PORT,
+      IS_OFFLINE: source.IS_OFFLINE,
+      IS_LOCAL: source.IS_LOCAL,
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -164,13 +171,15 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
 
   const config: ChannelConfig = {
     stage: parsed.STAGE,
-    region: parsed.DEFAULT_AWS_REGION,
+    region: blank(parsed.DEFAULT_AWS_REGION) ?? blank(parsed.AWS_REGION) ?? 'ap-south-1',
     apiVersion: parsed.WHATSAPP_API_VERSION,
     phoneNumberId: parsed.WHATSAPP_PHONE_NUMBER_ID.trim(),
     businessAccountId: parsed.WHATSAPP_BUSINESS_ACCOUNT_ID.trim(),
     verifyToken: parsed.WHATSAPP_VERIFY_TOKEN,
     whatsappSecretName: parsed.WHATSAPP_SECRET_NAME.trim(),
-    accessToken: blank(parsed.WHATSAPP_ACCESS_TOKEN) ?? blank(parsed.WHATSAPP_TOKEN),
+    // Prefer the Offline alias: WHATSAPP_ACCESS_TOKEN is dotenv-excluded and is
+    // often a stale local leftover, while WHATSAPP_TOKEN is the live local override.
+    accessToken: blank(parsed.WHATSAPP_TOKEN) ?? blank(parsed.WHATSAPP_ACCESS_TOKEN),
     appSecret: blank(parsed.WHATSAPP_APP_SECRET) ?? blank(parsed.WHATSAPP_LOCAL_APP_SECRET),
     mode: parsed.WHATSAPP_MODE,
     testRecipients: parseRecipients(parsed.WHATSAPP_TEST_RECIPIENTS),
@@ -195,6 +204,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): ChannelConf
     staffAvailabilityDeclareFunction: parsed.STAFF_AVAILABILITY_DECLARE_FUNCTION.trim(),
     timezone: parsed.DEFAULT_TIMEZONE,
     port: parsed.PORT,
+    offline: parsed.IS_OFFLINE === 'true' || parsed.IS_LOCAL === 'true',
   };
 
   if (source === process.env) cached = config;

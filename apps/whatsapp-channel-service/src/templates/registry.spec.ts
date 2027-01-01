@@ -72,5 +72,7 @@ describe('WhatsApp template registry', () => {
     expect(resolveTemplateKey('WASH_SCHEDULE_CONFIRMED')).toBe('WASH_SCHEDULE_CONFIRMED');
     expect(resolveTemplateKey('appointment_confirmed')).toBe('appointment_confirmed');
     expect(resolveTemplateKey('hello_world')).toBe('hello_world');
+    expect(resolveTemplateKey('cancellation_confirmation')).toBeUndefined();
+    expect(resolveTemplateKey('appointment_cancelled')).toBeUndefined();
   });
 });

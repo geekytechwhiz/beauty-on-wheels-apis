@@ -2,6 +2,7 @@ import { BaseRepository, ConditionalWriteConflictError } from '@api-hub/utils';
 import type { TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 
 import { env } from '../configs/env.config';
+import { CAPACITY_ENGINE } from '../configs/capacity-v2.config';
 import type { PlanBillingOutboxItem } from '../domain/plan-billing-events';
 import type { CustomerPlanRecord, PlanPaymentDdbItem, PlanPaymentRecord } from '../types/customer-plan.types';
 import type { PackageVisitRecord } from '../types/package-visit.types';
@@ -297,12 +298,15 @@ export class PlanCheckoutRepository extends BaseRepository {
     };
   }
 
-  async findAttemptByOrder(provider: string, orderId: string): Promise<{ planId: string; paymentId: string } | null> {
-    const item = await this.get<{ planId: string; paymentId: string }>(this.getTableName(), {
+  async findAttemptByOrder(provider: string, orderId: string): Promise<{ planId: string; paymentId: string; legacy?: true } | null> {
+    const item = await this.get<{ planId: string; paymentId: string; capacityEngine?: string }>(this.getTableName(), {
       PK: `PROVIDER_ORDER#${provider}#${orderId}`,
       SK: 'POINTER',
     });
-    return item ? { planId: item.planId, paymentId: item.paymentId } : null;
+    if (!item) return null;
+    // Only legacy plan payments store their engine on the pointer.
+    const legacy = item.capacityEngine === CAPACITY_ENGINE.LEGACY;
+    return { planId: item.planId, paymentId: item.paymentId, ...(legacy ? { legacy } : {}) };
   }
 
   claimProviderPaymentPut(claim: ProviderPaymentClaimRecord): TransactItem {

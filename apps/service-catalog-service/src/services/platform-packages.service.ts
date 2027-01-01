@@ -465,37 +465,12 @@ export class PlatformPackagesService {
       categoryId,
     );
     const now = this.now();
-    const rows = await Promise.all(
-      controls
-        .filter((item) => item.enabled === true && effective(item, now))
-        .map(async (control) => {
-          const vendorId = salesVendorId(control);
-          if (!vendorId || awaitingSupply(control)) return null;
-          const current = await this.packages.getPackage(control.packageId);
-          if (
-            !current ||
-            current.status === 'archived' ||
-            current.status === 'paused' ||
-            !current.publishedVersion
-          )
-            return null;
-          const published = await this.packages.getRevision(
-            current.packageId,
-            current.publishedVersion,
-          );
-          if (!published || published.status !== 'published' || !purchasableOn(published, now)) return null;
-          const offered = withServedWindows(published, control);
-          if (!offered) return null;
-          return {
-            package: offered,
-            packageRevision: current.publishedVersion,
-            control,
-            vendorId,
-            fulfilmentVendorIds: control.fulfilmentVendorIds,
-          };
-        }),
-    );
-    const listed = rows.filter((row): row is NonNullable<typeof row> => row !== null);
+    const wantsComingSoon = parseIncludeComingSoon(query);
+    const [rows, upcoming] = await Promise.all([
+      Promise.all(controls.filter((item) => effective(item, now)).map((control) => this.offeredPackage(control))),
+      wantsComingSoon ? this.comingSoon(controls, now) : undefined,
+    ]);
+    const listed = rows.filter((row): row is NonNullable<typeof row> => row !== null && purchasableOn(row.published, now));
     const availability = await this.availability.annotate(
       availabilityQuery,
       listed.map((row) => ({ packageId: row.package.packageId, packageRevision: row.packageRevision, revision: row.package, control: row.control })),
@@ -505,7 +480,52 @@ export class PlatformPackagesService {
       ...customerVendorFields(row.vendorId, row.fulfilmentVendorIds),
       ...withAvailability(availability, row.package.packageId),
     }));
-    return { items, total: items.length };
+    return { items, total: items.length, ...(upcoming ? { comingSoon: upcoming } : {}) };
+  }
+
+  /**
+   * Packages whose sales are decided and supplied but have not started. Kept apart from `items`
+   * so a client that does not ask for them can never show one as buyable; the detail read and
+   * checkout keep refusing them until sales open.
+   */
+  private async comingSoon(controls: readonly PlatformPackageSalesControl[], now: string) {
+    const rows = await Promise.all(controls.map(async (control) => {
+      const row = await this.offeredPackage(control);
+      const opensAt = row && salesOpenAt(control, row.published, now);
+      return row && opensAt ? { row, opensAt } : null;
+    }));
+    return rows
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .sort((a, b) => a.opensAt.localeCompare(b.opensAt) || a.row.package.displayOrder - b.row.package.displayOrder)
+      .map(({ row, opensAt }) => ({
+        ...toCustomerResponse(row.package),
+        ...customerVendorFields(row.vendorId, row.fulfilmentVendorIds),
+        salesStatus: 'comingSoon' as const,
+        purchasable: false as const,
+        salesOpenAt: opensAt,
+        salesOpenOn: businessDay(opensAt),
+      }));
+  }
+
+  /** The published package a sales control offers, whatever its sale dates. Null when it could not be sold. */
+  private async offeredPackage(control: PlatformPackageSalesControl) {
+    const vendorId = salesVendorId(control);
+    if (!vendorId || awaitingSupply(control)) return null;
+    const current = await this.packages.getPackage(control.packageId);
+    if (!current || current.status === 'archived' || current.status === 'paused' || !current.publishedVersion)
+      return null;
+    const published = await this.packages.getRevision(current.packageId, current.publishedVersion);
+    if (!published || published.status !== 'published') return null;
+    const offered = withServedWindows(published, control);
+    if (!offered) return null;
+    return {
+      package: offered,
+      published,
+      packageRevision: current.publishedVersion,
+      control,
+      vendorId,
+      fulfilmentVendorIds: control.fulfilmentVendorIds,
+    };
   }
 
   /** Customer purchase read; community is required so sales-control is enforced again at checkout. */
@@ -772,12 +792,42 @@ function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-function effective(control: PlatformPackageSalesControl, now: string) {
+function effective(
+  control: Pick<PlatformPackageSalesControl, 'enabled' | 'effectiveFrom' | 'effectiveUntil'>,
+  now: string,
+) {
   return (
     control.enabled &&
     (!control.effectiveFrom || control.effectiveFrom <= now) &&
     (!control.effectiveUntil || control.effectiveUntil > now)
   );
+}
+
+function parseIncludeComingSoon(query: Record<string, unknown>): boolean {
+  const value = text(query.includeComingSoon);
+  if (value !== undefined && value !== 'true' && value !== 'false') {
+    throw new ValidationError('includeComingSoon must be true or false');
+  }
+  return value === 'true';
+}
+
+/**
+ * When a package that is not on sale yet goes on sale: the later of the community start and the
+ * package start. Undefined when it is already on sale, or when sales end before they would start.
+ */
+function salesOpenAt(
+  control: Pick<PlatformPackageSalesControl, 'enabled' | 'effectiveFrom' | 'effectiveUntil'>,
+  revision: Pick<PlatformPackageRecord, 'effectiveFrom' | 'effectiveUntil'>,
+  now: string,
+): string | undefined {
+  const starts = [
+    control.effectiveFrom,
+    // Package dates are civil days in the business timezone (Asia/Kolkata).
+    revision.effectiveFrom && `${revision.effectiveFrom}T00:00:00+05:30`,
+  ].flatMap((value) => (value ? [new Date(value).toISOString()] : []));
+  const opensAt = starts.sort().at(-1);
+  if (!opensAt || opensAt <= now) return undefined;
+  return effective(control, opensAt) && purchasableOn(revision, opensAt) ? opensAt : undefined;
 }
 
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;

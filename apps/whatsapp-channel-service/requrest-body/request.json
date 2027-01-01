@@ -1,0 +1,48 @@
+{
+    "appointment_confirmed":{
+        "to": "{{RECIPIENT_PHONE}}",
+        "templateKey": "appointment_confirmed",
+        "locale": "en_US",
+        "parameters": {
+            "customerName": "Arun",
+            "formattedVisitDate": "02 January 2027",
+            "serviceName": "Exterior Wash",
+            "confirmationNumber": "CR10245"
+        }
+    },
+    "appointment_cancelled":{
+        "messaging_product": "whatsapp",
+        "to": "{{RECIPIENT_PHONE}}",
+        "type": "template",
+        "template": {
+            "name": "appointment_cancelled",
+            "language": {
+                "code": "en_US"
+            },
+            "components": [
+                {
+                    "type": "body",
+                    "parameters": [
+                        {
+                            "type": "text",
+                            "text": "Arun"
+                        },
+                        {
+                            "type": "text",
+                            "text": "02 January 2027"
+                        },
+                        {
+                            "type": "text",
+                            "text": "Exterior Wash"
+                        },
+                        {
+                            "type": "text",
+                            "text": "CR10245"
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    
+}

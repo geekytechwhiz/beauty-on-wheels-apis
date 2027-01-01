@@ -6,6 +6,7 @@ import { getCustomerPlansRepository } from '../repositories/customer-plans.repos
 import { getCapacityScopeObligationsService } from '../services/capacity-scope-obligations.service';
 import { getPlanCheckoutV2Service } from '../services/plan-checkout-v2.service';
 import { getPlanRenewalsService } from '../services/plan-renewals.service';
+import { PlanSwitchNoticeService, PlanSwitchService } from '../services/plan-switch.service';
 import { getRazorpayWebhookService, type RawWebhookRequest } from '../services/razorpay-webhook.service';
 import { getVisitAgendaService } from '../services/visit-agenda.service';
 import { getVisitExecutionSnapshotService } from '../services/visit-execution-snapshot.service';
@@ -69,7 +70,7 @@ export const getVisitAgenda = internal('getVisitAgenda', (input) => getVisitAgen
 /**
  * Scheduled: drives due checkout attempts forward (expiry, lost orders, unfinished fulfilment),
  * then resumes fenced visit allocation transfers, then opens, lapses and extends plan renewals, then
- * queues the rolling plans whose next visits are due.
+ * tells customers whose switched plan can be paid, then queues the rolling plans whose next visits are due.
  * A failure in one kind of work never blocks the others.
  */
 export const recoverPlanCheckouts = async (): Promise<{
@@ -77,13 +78,18 @@ export const recoverPlanCheckouts = async (): Promise<{
   failed: number;
   transfers?: { processed: number; failed: number };
   renewals?: { processed: number; failed: number };
+  switchNotices?: { processed: number; failed: number };
   visitGeneration?: { dispatched: number; failed: number };
 }> => {
   const checkouts = await v2().recoverDue();
   const transfers = await independently('visit_transfer_recovery_unavailable', () => getVisitTransferService().recoverDue());
   const renewals = await independently('plan_renewal_work_unavailable', () => getPlanRenewalsService(getCustomerPlansRepository()).runDue());
+  const switchNotices = await independently('plan_switch_notice_unavailable', () => {
+    const plans = getCustomerPlansRepository();
+    return new PlanSwitchNoticeService(plans, new PlanSwitchService(plans)).runDue();
+  });
   const visitGeneration = await independently('visit_generation_dispatch_unavailable', () => getVisitGenerationService().dispatchDue());
-  return { ...checkouts, ...(transfers ? { transfers } : {}), ...(renewals ? { renewals } : {}), ...(visitGeneration ? { visitGeneration } : {}) };
+  return { ...checkouts, ...(transfers ? { transfers } : {}), ...(renewals ? { renewals } : {}), ...(switchNotices ? { switchNotices } : {}), ...(visitGeneration ? { visitGeneration } : {}) };
 };
 
 async function independently<T>(event: string, run: () => Promise<T>): Promise<T | undefined> {

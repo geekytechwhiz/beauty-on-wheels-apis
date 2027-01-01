@@ -45,4 +45,82 @@ describe('WhatsAppChannelService idempotency', () => {
     await service.processWebhook({}, 'corr-2');
     expect(attempts).toBe(2);
   });
+
+  it('persists sent, delivered and read statuses and ignores out-of-order regressions', async () => {
+    const store = new InMemoryConversationStore();
+    await store.putDelivery({
+      notificationId: 'n1',
+      whatsappMessageId: 'wamid.1',
+      status: 'submitted',
+      createdAt: '2027-01-01T00:00:00.000Z',
+      updatedAt: '2027-01-01T00:00:00.000Z',
+      expiresAt: 9999999999,
+    });
+    const statuses = [
+      { eventId: 'wamid.1:delivered:3', messageId: 'wamid.1', status: 'delivered', timestamp: '3' },
+      { eventId: 'wamid.1:sent:2', messageId: 'wamid.1', status: 'sent', timestamp: '2' },
+      { eventId: 'wamid.1:read:4', messageId: 'wamid.1', status: 'read', timestamp: '4' },
+    ];
+    let index = 0;
+    const meta = {
+      parseStatuses: () => [statuses[index]],
+      parseMessages: () => [],
+    } as unknown as MetaWhatsAppProvider;
+    const service = new WhatsAppChannelService(
+      store,
+      meta,
+      { handle: jest.fn() } as unknown as ConversationFlow,
+      { resolveCustomer: jest.fn() } as unknown as CustomerChannelService,
+    );
+
+    await service.processWebhook({}, 'corr-status');
+    index = 1;
+    await service.processWebhook({}, 'corr-status');
+    index = 2;
+    await service.processWebhook({}, 'corr-status');
+    await service.processWebhook({}, 'corr-status');
+
+    await expect(store.getDeliveryByNotificationId('n1')).resolves.toMatchObject({
+      status: 'read',
+      deliveredAt: '1970-01-01T00:00:03.000Z',
+      readAt: '1970-01-01T00:00:04.000Z',
+    });
+  });
+
+  it('persists failed delivery error details', async () => {
+    const store = new InMemoryConversationStore();
+    await store.putDelivery({
+      notificationId: 'n-fail',
+      whatsappMessageId: 'wamid.fail',
+      status: 'submitted',
+      createdAt: '2027-01-01T00:00:00.000Z',
+      updatedAt: '2027-01-01T00:00:00.000Z',
+      expiresAt: 9999999999,
+    });
+    const meta = {
+      parseStatuses: () => [{
+        eventId: 'wamid.fail:failed:10',
+        messageId: 'wamid.fail',
+        status: 'failed',
+        timestamp: '10',
+        errors: [{ code: 131026, title: 'Message undeliverable', message: 'Receiver is incapable of receiving this message' }],
+      }],
+      parseMessages: () => [],
+    } as unknown as MetaWhatsAppProvider;
+    const service = new WhatsAppChannelService(
+      store,
+      meta,
+      { handle: jest.fn() } as unknown as ConversationFlow,
+      { resolveCustomer: jest.fn() } as unknown as CustomerChannelService,
+    );
+
+    await service.processWebhook({}, 'corr-fail');
+    await expect(store.getDeliveryByNotificationId('n-fail')).resolves.toMatchObject({
+      status: 'failed',
+      metaErrorCode: 131026,
+      metaErrorTitle: 'Message undeliverable',
+      metaErrorMessage: 'Receiver is incapable of receiving this message',
+      failedAt: '1970-01-01T00:00:10.000Z',
+    });
+  });
 });

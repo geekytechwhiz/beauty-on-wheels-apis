@@ -3272,6 +3272,13 @@ functions:
                 required: false
                 description: Whether every renewal cycle must fit within the published horizon.
                 schema: { type: boolean }
+              - name: includeComingSoon
+                required: false
+                description: >
+                  true adds a comingSoon array of packages whose sales have not started. Each has the
+                  package payload plus salesStatus comingSoon, purchasable false, salesOpenAt and
+                  salesOpenOn. They never appear in items, and detail and checkout refuse them until then.
+                schema: { type: boolean }
             methodResponses:
               - statusCode: "200"
                 responseBody: { description: Customer package page; vendorId and fulfilmentVendorIds are deprecated }

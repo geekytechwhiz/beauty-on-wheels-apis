@@ -123,6 +123,14 @@ describe('loadWhatsAppCredentials', () => {
     expectNoSecretValues(ACCESS_TOKEN, APP_SECRET);
   });
 
+  it('prefers WHATSAPP_TOKEN over a stale WHATSAPP_ACCESS_TOKEN override', () => {
+    resetConfigForTests();
+    expect(loadConfig({
+      WHATSAPP_TOKEN: 'offline-token',
+      WHATSAPP_ACCESS_TOKEN: 'stale-access-token',
+    }).accessToken).toBe('offline-token');
+  });
+
   it('accepts WHATSAPP_TOKEN as a local serverless-offline access token alias', async () => {
     const send = installClient(secretJson());
     const credentials = await loadWhatsAppCredentials(config({
@@ -215,6 +223,9 @@ describe('loadWhatsAppCredentials', () => {
 
   it('defaults the Graph API version to v25.0 and reads the secret name from configuration', () => {
     expect(loadConfig({}).apiVersion).toBe('v25.0');
+    expect(loadConfig({}).region).toBe('ap-south-1');
+    expect(loadConfig({ AWS_REGION: 'ap-south-1' }).region).toBe('ap-south-1');
+    expect(loadConfig({ DEFAULT_AWS_REGION: 'eu-west-1', AWS_REGION: 'ap-south-1' }).region).toBe('eu-west-1');
     expect(loadConfig({ WHATSAPP_SECRET_NAME: SECRET_NAME, STAGE: 'prod' }).whatsappSecretName).toBe(SECRET_NAME);
   });
 });

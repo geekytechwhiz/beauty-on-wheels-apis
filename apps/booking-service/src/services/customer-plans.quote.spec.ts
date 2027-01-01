@@ -60,6 +60,7 @@ function setup(engine: 'v2' | 'legacy' = 'v2') {
     }),
   };
   const plans = {
+    listCustomerPlans: jest.fn(async () => []),
     getIdempotency: jest.fn(async () => null),
     getQuote: jest.fn(async (id: string) => quotes.get(id) ?? null),
     createQuote: jest.fn(async (record: PlanQuoteRecord) => { quotes.set(record.quoteId, record); }),

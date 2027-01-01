@@ -177,6 +177,8 @@ export interface OutboundDeliveryRecord {
   correlationId?: string;
   idempotencyKey?: string;
   metaErrorCode?: string | number;
+  metaErrorTitle?: string;
+  metaErrorMessage?: string;
   attemptCount?: number;
   sentAt?: string;
   deliveredAt?: string;

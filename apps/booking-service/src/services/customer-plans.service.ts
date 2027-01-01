@@ -73,6 +73,8 @@ import {
 import { getPlanCheckoutV2Service, type PlanCheckoutV2Service } from './plan-checkout-v2.service';
 import { getPlanLifecycleService, type PlanLifecycleService } from './plan-lifecycle.service';
 import { getPlanRenewalsService, type PlanRenewalsService } from './plan-renewals.service';
+import { assertCarHasNoPlan } from './one-plan-per-car';
+import { PlanSwitchService } from './plan-switch.service';
 
 import { getPlanScheduleRepository, type PlanScheduleRepository } from '../repositories/plan-schedule.repository';
 import type { PlanExceptionRecord } from '../types/plan-schedule.types';
@@ -97,6 +99,7 @@ export class CustomerPlansService {
     private readonly lifecycle: () => Pick<PlanLifecycleService, 'cancel' | 'changeServiceDays'> = getPlanLifecycleService,
     private readonly exceptions: () => Pick<PlanScheduleRepository, 'listExceptions'> =
       () => getPlanScheduleRepository(() => capacityV2Config().visitGeneration.shards),
+    private readonly switches: PlanSwitchService = new PlanSwitchService(plans),
   ) {}
 
   /**
@@ -138,10 +141,17 @@ export class CustomerPlansService {
 
     const existing = await this.plans.getIdempotency(customerId, idempotencyKey);
     if (existing) return this.resume(existing, hash);
+    const replacing = command.replacesPlanId
+      ? await this.switches.purchase(customerId, { ...command, replacesPlanId: command.replacesPlanId })
+      : undefined;
+    if (replacing?.existing) return toPlanResponse(replacing.existing);
 
     const quote = command.quoteId ? await this.usableQuote(command.quoteId, customerId, command) : null;
     const chosenDays = chosenServiceDays(command) ?? (quote ? chosenServiceDays(quote) : undefined);
-    const requestedStartDate = quote?.startDate ?? command.requestedStartDate;
+    if (replacing && quote && quote.startDate !== replacing.startsOn) {
+      throw new BookingError('QUOTE_MISMATCH', `The new plan starts on ${replacing.startsOn}; request a quote for that day`, 409, 'quoteId', false);
+    }
+    const requestedStartDate = replacing?.startsOn ?? quote?.startDate ?? command.requestedStartDate;
 
     const { vehicle, catalogPackage, vendorId, visitWindow, offeredServiceDays, pricingSnapshot } = await this.resolvePurchase(
       { ...command, preferredServiceDays: chosenDays, requestedStartDate },
@@ -151,7 +161,15 @@ export class CustomerPlansService {
     if (command.packageVersion !== undefined && catalogPackage.version !== command.packageVersion) {
       throw new BookingError('PACKAGE_VERSION_MISMATCH', 'Package terms changed; refresh and retry', 409, 'packageVersion', false);
     }
+    await assertCarHasNoPlan(this.plans, {
+      customerId, vehicleId: command.vehicleId, billingPeriod: catalogPackage.billingPeriod, requestedStartDate, replacesPlanId: command.replacesPlanId,
+    });
     assertExpectedPrice(command.expectedPrice, pricingSnapshot);
+    // The price was first shown up to a month ago, so a switch always has to name the current one.
+    if (replacing && (command.expectedPrice.totalMinor !== pricingSnapshot.totalMinor
+      || command.expectedPrice.currency.toUpperCase() !== pricingSnapshot.currency.toUpperCase())) {
+      throw new BookingError('PRICE_MISMATCH', 'The price of the new plan changed; refresh and confirm it', 409, 'expectedPrice', false);
+    }
     if (quote && (catalogPackage.version !== quote.packageVersion
       || pricingSnapshot.totalMinor !== quote.totalMinor
       || pricingSnapshot.currency !== quote.currency
@@ -194,6 +212,7 @@ export class CustomerPlansService {
       ...serviceDayFields(chosenDays),
       ...(offeredServiceDays.length > 0 ? { offeredServiceDays } : {}),
       ...(requestedStartDate ? { requestedStartDate } : {}),
+      ...(replacing ? { replacesPlanId: replacing.current.planId } : {}),
       ...(quote
         ? {
             quoteId: quote.quoteId,
@@ -224,7 +243,15 @@ export class CustomerPlansService {
     };
 
     try {
-      await this.plans.createPlan(record, hash, idempotencyKey);
+      if (replacing) {
+        const { current } = replacing;
+        await this.plans.createPlan(record, hash, idempotencyKey, {
+          next: { ...current, pendingSwitch: { ...current.pendingSwitch!, successorPlanId: record.planId }, updatedAt: now, version: current.version + 1 },
+          expectedVersion: current.version,
+        });
+      } else {
+        await this.plans.createPlan(record, hash, idempotencyKey);
+      }
     } catch (error) {
       if (error instanceof ConditionalWriteConflictError) {
         const replay = await this.plans.getIdempotency(customerId, idempotencyKey);
@@ -354,10 +381,41 @@ export class CustomerPlansService {
     const customerId = admin ? undefined : requireCustomerId(request);
     const command = validateUpdateCustomerPlan(request);
     const plan = await this.requireOwnedPlan(request, customerId);
+    if ('switchTo' in command) return this.withSwitch(await this.changePackage(request, plan, command.switchTo));
     const updated = 'status' in command
       ? await this.lifecycle().cancel(plan, admin ? { type: 'admin', id: admin } : { type: 'customer', id: customerId! }, command.reason)
       : await this.lifecycle().changeServiceDays(plan, command.preferredServiceDays);
     return toPlanResponse(updated);
+  }
+
+  /** The target is checked like a purchase today; it is checked again, with its price, when it is bought. */
+  private async changePackage(
+    request: LambdaRequest,
+    plan: CustomerPlanRecord,
+    target: { offeringId: string; visitWindowId: string; preferredServiceDays?: VisitDay[] } | null,
+  ): Promise<CustomerPlanRecord> {
+    if (!target) return this.switches.undo(plan);
+    const { catalogPackage, pricingSnapshot } = await this.resolvePurchase(
+      { ...target, packageId: target.offeringId, vehicleId: plan.vehicleId, location: plan.location as PurchaseCommand['location'], autoRenew: false },
+      plan.customerId,
+      authorizationHeader(request),
+    );
+    if (catalogPackage.billingPeriod === 'oneTime') {
+      throw new BookingError('SWITCH_TARGET_NOT_A_PLAN', 'A car can only switch to a recurring plan', 409, 'switchTo.offeringId', false);
+    }
+    return this.switches.request(plan, {
+      offeringId: target.offeringId,
+      packageName: catalogPackage.name,
+      visitWindowId: target.visitWindowId,
+      ...(target.preferredServiceDays ? { preferredServiceDays: target.preferredServiceDays } : {}),
+      totalMinor: pricingSnapshot.totalMinor,
+      currency: pricingSnapshot.currency,
+    });
+  }
+
+  private async withSwitch(plan: CustomerPlanRecord): Promise<CustomerPlanResponse> {
+    const view = await this.switches.view(plan);
+    return { ...toPlanResponse(plan), ...(view ? { switch: view } : {}) };
   }
 
   private async requireOwnedPlan(request: LambdaRequest, customerId: string | undefined): Promise<CustomerPlanRecord> {
@@ -404,7 +462,9 @@ export class CustomerPlansService {
     const offeredWindow = resolveVisitWindow(catalogPackage, command.visitWindowId);
     const visitWindow = selectServiceDays(offeredWindow, chosenServiceDays(command));
     const today = planServiceStartDate(new Date().toISOString(), visitWindow.timezone);
-    assertStartDateAllowed(command.requestedStartDate, today, capacityV2Config().maxFutureStartDays);
+    // The server picks the start of a switched plan, and may sell it further ahead than a customer may choose.
+    const { maxFutureStartDays, planSwitchLeadDays } = capacityV2Config();
+    assertStartDateAllowed(command.requestedStartDate, today, command.replacesPlanId ? Math.max(maxFutureStartDays, planSwitchLeadDays) : maxFutureStartDays);
     return {
       vehicle,
       catalogPackage,
@@ -461,10 +521,9 @@ export class CustomerPlansService {
       .filter((plan) => !status || plan.status === status)
       .filter((plan) => !vendorId || plan.vendorId === vendorId)
       .filter((plan) => !offeringId || plan.offeringId === offeringId || plan.packageId === offeringId)
-      .filter((plan) => !communityId || plan.location?.communityId === communityId)
-      .map((plan) => toPlanResponse(plan));
+      .filter((plan) => !communityId || plan.location?.communityId === communityId);
 
-    const items = filtered.slice(offset, offset + limit);
+    const items = await Promise.all(filtered.slice(offset, offset + limit).map((plan) => this.withSwitch(plan)));
     const nextOffset = offset + items.length;
     const hasMore = nextOffset < filtered.length;
     return {
@@ -478,7 +537,7 @@ export class CustomerPlansService {
     const customerId = requireCustomerId(request);
     const plan = await this.requireOwnedPlan(request, customerId);
     const renewal = await this.renewals().view(plan);
-    return { ...toPlanResponse(plan), ...(renewal ? { renewal } : {}) };
+    return { ...(await this.withSwitch(plan)), ...(renewal ? { renewal } : {}) };
   }
 
   /**
@@ -634,7 +693,7 @@ export class CustomerPlansService {
 
 type PurchaseCommand = Pick<
   CreateCustomerPlanCommand,
-  'offeringId' | 'packageId' | 'vehicleId' | 'location' | 'visitWindowId' | 'autoRenew' | 'vendorId' | 'preferredServiceDay' | 'preferredServiceDays' | 'requestedStartDate'
+  'offeringId' | 'packageId' | 'vehicleId' | 'location' | 'visitWindowId' | 'autoRenew' | 'vendorId' | 'preferredServiceDay' | 'preferredServiceDays' | 'requestedStartDate' | 'replacesPlanId'
 >;
 
 /** Refusals another day of the same window may avoid. */

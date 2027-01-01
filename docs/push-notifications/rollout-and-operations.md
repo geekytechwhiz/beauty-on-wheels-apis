@@ -1,6 +1,65 @@
 # Rollout, monitoring and rollback
 
-For the 30 business notifications. Nothing here has been deployed. Every step that deploys or changes a setting needs the owner's approval.
+For the 30 business notifications. Every step that deploys or changes a setting needs the owner's approval.
+
+## DEV on 1 January 2027: what is live, and the next deploy
+
+Read-only check of the DEV account. The code of all services is deployed, but no business event can reach a phone:
+
+| Finding | Effect |
+|---|---|
+| The publisher switches of booking, vendor and availability are `false` | Seven real purchases and the washes of 28 to 31 December wrote no event at all |
+| Push is off, the scheduler is off and the provider is `fake` | Nothing is sent, and the daily rules do not run |
+| `USER_BASE_URL` and `VENDOR_BASE_URL` of notification-service are `http://localhost:4099` | The Partner app cannot register a phone or open its inbox, and managers and crew cannot be found |
+| `WHATSAPP_BASE_URL` is `http://localhost:4010/dev` | WhatsApp cannot be reached from DEV |
+| DEV sells plans on the legacy capacity engine | C01, C02 and C11 had no event. Added in Booking on 1 January, needs the deploy below |
+| review-service | Deployed on 30 December with the corrected event names |
+
+The wrong addresses come from `apps/notification-service/.env`, which holds values for local testing and is also read by a deploy. Values given on the command line win over that file, so the commands below leave it alone. Run each from the service's folder. Real pushes go only to the users in `NOTIFICATIONS_PUSH_AUDIENCE`.
+
+1. `apps/vendor-service`: `CAPACITY_PROPOSAL_EVENTS_ENABLED=true npx serverless deploy --stage dev`
+2. `apps/availability-service`: `STAFF_AVAILABILITY_EVENTS_ENABLED=true npx serverless deploy --stage dev`
+3. `apps/notification-service`:
+
+   ```bash
+   USER_BASE_URL=https://p0s5phckql.execute-api.ap-south-1.amazonaws.com/dev \
+   VENDOR_BASE_URL=https://flxnnhk0be.execute-api.ap-south-1.amazonaws.com/dev \
+   NOTIFICATIONS_PUSH_ENABLED=true PUSH_PROVIDER=expo NOTIFICATIONS_SCHEDULER_ENABLED=true \
+   NOTIFICATIONS_WHATSAPP_ENABLED=false \
+   NOTIFICATIONS_ENABLED_RULES=<all rule codes, including C13> \
+   NOTIFICATIONS_PUSH_AUDIENCE=<test user ids, comma-separated> \
+   npx serverless deploy --stage dev
+   ```
+
+4. `apps/booking-service`, last, so that no event is published before someone can receive it: `BOOKING_LIFECYCLE_EVENTS_ENABLED=true PACKAGE_VISIT_EVENTS_ENABLED=true npx serverless deploy --stage dev`
+
+These switches are not stored anywhere. A later deploy without them turns the notifications off again.
+
+### Done on 1 January 2027
+
+All four services were deployed with these settings between 12:01 and 12:05 IST, with three test users in the push audience. Seen afterwards: the manager's emulator, which had failed to register, registered by itself; 40 old pushes of the 31 December test were dropped (28 outside the audience, 12 expired); the daily rules run without an error.
+
+**Reminder test, 12:30 IST.** The times were moved for one test through `NOTIFICATIONS_SCHEDULE` on the `runClockRules` function, and put back at 12:36. Expo accepted every push.
+
+| Rule | Who | Result |
+|---|---|---|
+| C03 | Customer | Shown on the emulator. Tap opened Visits, where the app already was |
+| M04 | Manager | Shown on the emulator. Tap opened Plan Ahead on 2 January |
+| S01, S02, S03 | Crew member | Sent to two registered phones, not seen by us |
+| M07, M09 | Manager | Ran, nothing to report |
+| M05, S04 | Manager, crew | Did not run: the test of 31 December had already used up the run of 1 January |
+
+A rule runs once per date, so the reminders for 2 January do not repeat that evening.
+
+Found while testing:
+
+- The roles of booking-service and availability-service missed `dynamodb:ConditionCheckItem`. Deployed at 12:25. Capacity generation in Availability, which had failed since at least 29 December, now succeeds. Rescheduling a package wash is fixed since about 3 PM, in Booking: `GET /customer-plans/{planId}/visits/{visitId}?include=rescheduleOptions` returns the open days from tomorrow to 45 days ahead, limited to the days the package offers, days without a wash of the same plan and service, and days when a committed crew has room. `POST …/reschedule` then needs only `date`. The Customer app reads these days (local, needs an app build). On the emulator the list loads with live data; no wash has been moved yet. Two customers moving at the same moment can exceed a crew's day by one.
+- C13 (a switched plan is ready to pay for) is deployed. Booking stores a notice with the switch request and `recoverPlanCheckouts` publishes `CustomerPlan.SwitchPaymentDue` once, when payment opens. Not yet seen on a phone.
+- The Customer app had no address for the Availability service, so the reschedule dates never loaded. Fixed locally, needs an app build.
+- Customer pushes use Firebase's fallback channel, because `app.json` named none. Fixed locally, needs an app build.
+- The manager's summary said "Washes: 1 (Morning 0, Night 0, Weekend 0)" when a vendor uses its own windows. It now gives only the total. Deployed at about 1:35 PM on 1 January.
+
+The table below is the state of 30 December.
 
 ## Before the first DEV deploy
 

@@ -40,12 +40,8 @@ export class DefaultCrewService {
   ) {}
 
   async assign(input: DefaultCrewInput): Promise<PackageVisitRecord[]> {
-    let timer: NodeJS.Timeout | undefined;
     try {
-      const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('Default crew lookup timed out')), this.budgetMs);
-      });
-      const visits = await Promise.race([this.resolve(input), timeout]);
+      const visits = await this.place(input);
       this.logger.info({
         event: 'default_crew_assigned',
         vendorId: input.vendorId,
@@ -62,6 +58,17 @@ export class DefaultCrewService {
         error: error instanceof Error ? error.message : String(error),
       });
       return input.visits;
+    }
+  }
+
+  /** As `assign`, for a visit that may only move where a crew has room: a failed lookup throws. */
+  async place(input: DefaultCrewInput): Promise<PackageVisitRecord[]> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Default crew lookup timed out')), this.budgetMs);
+      });
+      return await Promise.race([this.resolve(input), timeout]);
     } finally {
       clearTimeout(timer);
     }

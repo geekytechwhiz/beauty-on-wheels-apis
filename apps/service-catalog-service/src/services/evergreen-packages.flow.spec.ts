@@ -238,6 +238,77 @@ describe('evergreen sales controls', () => {
   });
 });
 
+describe('coming soon packages', () => {
+  const list = async (t: ReturnType<typeof setup>, query: Record<string, string> = { includeComingSoon: 'true' }) =>
+    (await t.service.discover({ query: { communityId: COMMUNITY, ...query } } as any)) as any;
+
+  it('lists a package before its community start only on request, and refuses to sell it', async () => {
+    const t = setup();
+    const packageId = await t.publish();
+    t.commit(packageId);
+    await t.control(packageId, { ...t.linked, effectiveFrom: '2027-01-10T04:30:00.000Z' });
+    expect(await list(t, {})).toEqual({ items: [], total: 0 });
+    expect(await list(t, { includeComingSoon: 'false' })).toEqual({ items: [], total: 0 });
+    const page = await list(t);
+    expect(page).toMatchObject({ items: [], total: 0 });
+    expect(page.comingSoon).toEqual([expect.objectContaining({
+      packageId, name: 'Weekend Full Wash', salesStatus: 'comingSoon', purchasable: false,
+      salesOpenAt: '2027-01-10T04:30:00.000Z', salesOpenOn: '2027-01-10',
+      vehiclePricing: [{ vehicleType: 'SEDAN', price: 120000, durationMinutes: 120 }],
+    })]);
+    expect(page.comingSoon[0]).not.toHaveProperty('createdBy');
+    await expect(t.read(packageId)).rejects.toThrow('not available');
+    await expect(t.resolve(packageId)).rejects.toMatchObject({ code: 'PACKAGE_NOT_SELLABLE' });
+  });
+
+  it('moves to the sellable list at the start instant', async () => {
+    const t = setup();
+    const packageId = await t.publish();
+    t.commit(packageId);
+    await t.control(packageId, { ...t.linked, effectiveFrom: '2027-01-10T04:30:00.000Z' });
+    t.at('2027-01-10T04:30:00.000Z');
+    const page = await list(t);
+    expect(page.items.map((item: any) => item.packageId)).toEqual([packageId]);
+    expect(page.items[0]).not.toHaveProperty('salesStatus');
+    expect(page.comingSoon).toEqual([]);
+  });
+
+  it('uses the later of the package day and the community start, in India time', async () => {
+    const t = setup();
+    const packageId = await t.publish({ effectiveFrom: '2027-01-15' });
+    t.commit(packageId);
+    await t.control(packageId, { ...t.linked, effectiveFrom: '2027-01-10T04:30:00.000Z' });
+    const [item] = (await list(t)).comingSoon;
+    expect(item).toMatchObject({ salesOpenAt: '2027-01-14T18:30:00.000Z', salesOpenOn: '2027-01-15' });
+    await expect(t.read(packageId)).rejects.toThrow('not available');
+    t.at('2027-01-14T18:30:00.000Z');
+    expect((await list(t)).items).toHaveLength(1);
+  });
+
+  it('leaves out paused packages, closed sales and sales that end before they start', async () => {
+    const t = setup();
+    const packageId = await t.publish({ effectiveUntil: '2027-01-05' });
+    t.commit(packageId);
+    const soon = { ...t.linked, effectiveFrom: '2027-01-10T04:30:00.000Z' };
+    await t.control(packageId, soon);
+    expect((await list(t)).comingSoon).toEqual([]);
+
+    const other = await t.publish();
+    t.commit(other);
+    await t.control(other, soon);
+    expect((await list(t)).comingSoon).toHaveLength(1);
+    await t.service.transition(admin({ expectedVersion: 2 }, { packageId: other }), 'paused');
+    expect((await list(t)).comingSoon).toEqual([]);
+    await t.service.transition(admin({ expectedVersion: 3 }, { packageId: other }), 'published');
+    await t.control(other, { ...soon, enabled: false, expectedVersion: 1 });
+    expect((await list(t)).comingSoon).toEqual([]);
+  });
+
+  it('rejects an unclear value', async () => {
+    await expect(list(setup(), { includeComingSoon: 'yes' })).rejects.toThrow('includeComingSoon');
+  });
+});
+
 describe('start-date setting', () => {
   it.each([['0', 0], ['14', 14], ['200', 7], ['abc', 7]])('reads %s as %i', (raw, expected) => {
     expect(maxFutureStartDays(raw)).toBe(expected);

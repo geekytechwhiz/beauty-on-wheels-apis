@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createChildLogger, createLogger } from '@api-hub/observability';
 import { ChannelError, CHANNEL_ERROR_CODE } from '../errors/channel-error';
 import { recordMetric, WHATSAPP_METRIC } from '../infra/metrics';
-import { IncomingMessage, SendMessageRequest, StatusEvent, WhatsAppWebhookPayload } from '../types/whatsapp';
+import { IncomingMessage, SendMessageRequest, StatusError, StatusEvent, WhatsAppWebhookPayload } from '../types/whatsapp';
 import type { MetaTemplateComponent } from '../templates/types';
 
 const logger = createChildLogger(createLogger({ service: 'whatsapp-channel-service', redactPII: true }), {
@@ -100,6 +100,7 @@ export class MetaWhatsAppProvider {
             status: state,
             recipientId: typeof status.recipient_id === 'string' ? status.recipient_id : undefined,
             timestamp: typeof status.timestamp === 'string' ? status.timestamp : undefined,
+            errors: parseStatusErrors(status.errors),
           });
         }
       }
@@ -182,6 +183,12 @@ export class MetaWhatsAppProvider {
       language: { code: language },
     };
     if (components.length > 0) template.components = components;
+    logger.info({
+      event: 'meta_template_send',
+      outboundMetaTemplateName: name,
+      language,
+      parameterCount: components.find((component) => component.type === 'body')?.parameters?.length ?? 0,
+    });
     const payload = await this.deliver({
       to,
       type: 'template',
@@ -540,6 +547,25 @@ function readMetaError(raw: string): {
     details: typeof details === 'string' ? details : undefined,
     fbtraceId: typeof record.fbtrace_id === 'string' ? record.fbtrace_id : undefined,
   };
+}
+
+function parseStatusErrors(value: unknown): StatusError[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const errors: StatusError[] = [];
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const details = record.error_data && typeof record.error_data === 'object' && !Array.isArray(record.error_data)
+      ? (record.error_data as Record<string, unknown>).details
+      : undefined;
+    errors.push({
+      code: typeof record.code === 'number' || typeof record.code === 'string' ? record.code : undefined,
+      title: typeof record.title === 'string' ? record.title : undefined,
+      message: typeof record.message === 'string' ? record.message : undefined,
+      details: typeof details === 'string' ? details : undefined,
+    });
+  }
+  return errors.length > 0 ? errors : undefined;
 }
 
 function isMetaAuthError(status: number, code: number | string | undefined): boolean {

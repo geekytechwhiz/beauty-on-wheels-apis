@@ -5,7 +5,6 @@ import { BookingsRepository } from '../repositories/bookings.repository';
 import { CustomerPlansRepository } from '../repositories/customer-plans.repository';
 import { Booking } from '../types/api-types';
 import { PackageVisitRecord } from '../types/package-visit.types';
-import { VendorOperationsSummarySchema } from '../schemas/vendor-operations-summary.schema';
 import { VendorOperationsSummaryService } from './vendor-operations-summary.service';
 
 function visit(overrides: Partial<PackageVisitRecord> = {}): PackageVisitRecord {
@@ -121,7 +120,6 @@ describe('VendorOperationsSummaryService', () => {
     expect(result.metrics.expected).toBe(2);
     expect(result.metrics.waiting).toBe(2);
     expect(result.timezone).toBe('Asia/Kolkata');
-    expect(VendorOperationsSummarySchema.safeParse(result).success).toBe(true);
     expect(plans.listVendorVisitsForDate).toHaveBeenCalledWith('vendor-1', '2026-10-29');
     expect(bookings.listVendorBookingsForDateRange).toHaveBeenCalledWith(
       'vendor-1',

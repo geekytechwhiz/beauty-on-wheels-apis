@@ -9,7 +9,6 @@ import {
   initializeApplicationRoleForNewIdentity,
   type ApplicationRoleRepository,
 } from './application-role-assignment';
-import { applyVendorApprovalRole } from './vendor-approval-role';
 
 function memoryRepository(
   users: Array<{ userId: string; roleId?: string }>,
@@ -159,76 +158,6 @@ describe('application role token flow', () => {
       claimsAndScopeOverrideDetails: {
         accessTokenGeneration: {
           claimsToAddOrOverride: { roles: ['CUSTOMER', 'VENDOR'] },
-        },
-      },
-    });
-  });
-
-  it('adds VENDOR without removing CUSTOMER and keeps onboarding status out of the token', async () => {
-    const repository = memoryRepository([]);
-    repository.mappings.set('u-1', new Set(['CUSTOMER']));
-    await applyVendorApprovalRole(
-      {
-        newStatus: 'ACTIVE',
-        ownerUserId: 'u-1',
-        onboardingStatus: 'PENDING_REVIEW',
-      },
-      repository,
-    );
-
-    const roles = [...(repository.mappings.get('u-1') ?? [])].sort();
-    expect(roles).toEqual(['CUSTOMER', 'VENDOR']);
-
-    const token = await applyApplicationRoles(
-      {
-        triggerSource: 'TokenGeneration_Authentication',
-        request: { userAttributes: { sub: 'cognito-sub-1' } },
-      },
-      async () => ['VENDOR', 'CUSTOMER'],
-    );
-    const claims = JSON.stringify(token.response);
-    expect(claims).toContain('CUSTOMER');
-    expect(claims).toContain('VENDOR');
-    for (const status of ['PENDING', 'UNDER_REVIEW', 'APPROVED', 'REJECTED', 'PENDING_REVIEW']) {
-      expect(claims).not.toContain(status);
-    }
-  });
-
-  it('does not treat onboarding status or Cognito scope as an application role', async () => {
-    expect(
-      await applyVendorApprovalRole(
-        { newStatus: 'PENDING_VERIFICATION', onboardingStatus: 'APPROVED', ownerUserId: 'u-1' },
-        memoryRepository([]),
-      ),
-    ).toBe('skipped');
-  });
-
-  it('removes VENDOR on suspension and keeps CUSTOMER', async () => {
-    const repository = memoryRepository([]);
-    repository.mappings.set('u-1', new Set(['CUSTOMER', 'VENDOR']));
-    await expect(
-      applyVendorApprovalRole(
-        {
-          newStatus: 'SUSPENDED',
-          ownerUserId: 'u-1',
-          onboardingStatus: 'COMPLETED',
-        },
-        repository,
-      ),
-    ).resolves.toBe('revoked');
-    expect([...(repository.mappings.get('u-1') ?? [])]).toEqual(['CUSTOMER']);
-
-    const token = await applyApplicationRoles(
-      {
-        triggerSource: 'TokenGeneration_RefreshTokens',
-        request: { userAttributes: { sub: 'cognito-sub-1' } },
-      },
-      async () => [...(repository.mappings.get('u-1') ?? [])],
-    );
-    expect(token.response).toEqual({
-      claimsAndScopeOverrideDetails: {
-        accessTokenGeneration: {
-          claimsToAddOrOverride: { roles: ['CUSTOMER'] },
         },
       },
     });

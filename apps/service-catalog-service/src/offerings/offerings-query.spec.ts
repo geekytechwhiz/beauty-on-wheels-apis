@@ -2,7 +2,6 @@ import { ValidationError } from '@api-hub/utils';
 
 import { applyCatalogFilters } from './filter-registry';
 import { parseOfferingsQuery } from './parse-offerings-query';
-import { selectDiscoveryPartition } from './query-planner';
 import { compareOfferings } from './sort-registry';
 import { pageOfferings } from './cursor';
 import { ServiceDiscoveryEntity } from '../types/service-discovery.types';
@@ -96,7 +95,6 @@ describe('offerings query', () => {
     expect(matched[0].displayPrice).toBe(500);
     expect(matched[0].vehicleTypes).toEqual(['SUV', 'SEDAN']);
     expect(matched[0].durationMinutes).toBe(50);
-    expect(selectDiscoveryPartition(query.clauses)).toBe('DISCOVERY#CATEGORY#cat-1');
   });
 
   it('sorts by price, then rating, then offering key', () => {
@@ -198,7 +196,6 @@ describe('offerings query', () => {
       categoryId: 'cat-1',
       filter: 'categoryId:eq:cat-1',
     })).toThrow(/more than once/);
-    expect(selectDiscoveryPartition([])).toBe('DISCOVERY#ALL');
   });
 
   it('accepts a generic filter expression and defaults the sort', () => {

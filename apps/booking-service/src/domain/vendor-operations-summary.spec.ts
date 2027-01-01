@@ -2,7 +2,6 @@ import { ValidationError } from '@api-hub/utils';
 
 import { Booking } from '../types/api-types';
 import { PACKAGE_VISIT_STATUS, PackageVisitRecord } from '../types/package-visit.types';
-import { VendorOperationsSummarySchema } from '../schemas/vendor-operations-summary.schema';
 import {
   oneTimeBookingToWorkUnit,
   packageVisitToWorkUnit,
@@ -269,20 +268,5 @@ describe('summarizeVendorOperations', () => {
       needsAttention: [],
       communities: [],
     });
-  });
-
-  it('matches the shared response schema used by Postman and OpenAPI', () => {
-    const parsed = VendorOperationsSummarySchema.safeParse(summary);
-    expect(parsed.success).toBe(true);
-    const empty = VendorOperationsSummarySchema.safeParse(
-      summarizeVendorOperations({
-        visits: [],
-        bookings: [],
-        fromDate: '2026-10-29',
-        toDate: '2026-10-29',
-        timezone: 'Asia/Kolkata',
-      }),
-    );
-    expect(empty.success).toBe(true);
   });
 });

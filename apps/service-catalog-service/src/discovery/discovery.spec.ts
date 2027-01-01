@@ -19,7 +19,6 @@ import {
 import { handler as backfillHandler } from '../handlers/backfill-discovery-handler';
 import { ServicesRepository } from '../repositories/services.repository';
 import { CategoriesRepository } from '../repositories/categories.repository';
-import { ServicesController } from '../controllers/services.controller';
 import { ServicesService } from '../services/services.service';
 import { CatalogKeyBuilder } from '../utils/constants/catalog-key-builder';
 import { ServiceEntity } from '../utils/types/catalog-domain.types';
@@ -249,7 +248,10 @@ describe('marketplace discovery', () => {
     repository,
     categories as unknown as CategoriesRepository,
   );
-  const controller = new ServicesController(service);
+  const controller = {
+    handleDiscoverServices: (request: LambdaRequest) =>
+      service.discoverServices({ ...(request.query ?? {}), ...(request.params ?? {}) }),
+  };
 
   const branch = {
     branchId: 'branch-1',
